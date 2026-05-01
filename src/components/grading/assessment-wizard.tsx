@@ -146,7 +146,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
           break;
         }
 
-        const { status, step: stepMsg, draft } = event as any;
+        const { status, step: stepMsg, draft } = event as { status?: string; step?: string; draft?: AISuggestion };
         
         if (stepMsg) {
           setAgentStep(stepMsg);
@@ -166,7 +166,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
 
         if (status === "completed") {
           // The graph finished (this happens on resume path)
-          setSuggestion(draft);
+          setSuggestion(draft ?? null);
           setFinalGrade(draft?.suggested_grade || "");
           setStep(4);
           setLoading(false);
@@ -174,7 +174,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
           return;
         }
       }
-    } catch (e: any) {
+    } catch (e) {
       console.error("Grading agent error:", e);
       toast.error("Error en el sistema de evaluación.");
       setStep(2);
@@ -199,7 +199,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
           break;
         }
 
-        const { status, step: stepMsg, draft } = event as any;
+        const { status, step: stepMsg, draft } = event as { status?: string; step?: string; draft?: AISuggestion };
         
         if (stepMsg) {
           setAgentStep(stepMsg);
@@ -218,14 +218,14 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
         }
 
         if (status === "completed") {
-          setSuggestion(draft);
+          setSuggestion(draft ?? null);
           setFinalGrade(draft?.suggested_grade || "");
           setStep(4);
           toast.success("¡Evaluación finalizada!");
           return;
         }
       }
-    } catch (e: any) {
+    } catch (e) {
       console.error("Resume agent error:", e);
       toast.error("Error al procesar tu feedback.");
     } finally {

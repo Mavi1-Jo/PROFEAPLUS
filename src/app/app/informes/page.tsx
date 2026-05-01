@@ -3,6 +3,7 @@ import { getDocuments } from "@/app/actions/documents";
 import { ReportWizard } from "@/components/reports/report-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, Clock } from "lucide-react";
+import Link from "next/link";
 
 export default async function InformesPage() {
   const [courses, documents] = await Promise.all([getCourses(), getDocuments()]);
@@ -25,12 +26,12 @@ export default async function InformesPage() {
             <p className="text-sm text-muted-foreground max-w-md mx-auto">
               Para generar informes necesitas tener al menos un curso con alumnos registrados.
             </p>
-            <a
+            <Link
               href="/app/cursos"
               className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
             >
               Ir a Cursos y Alumnos →
-            </a>
+            </Link>
           </CardContent>
         </Card>
       ) : (

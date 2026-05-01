@@ -119,10 +119,11 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           toast.success("¡Informe generado exitosamente!");
         }
       }
-    } catch (e: any) {
-      const msg = e?.message?.includes("429") 
-        ? "Cuota de IA agotada. Intenta en unos minutos." 
-        : (e?.message || "Error de conexión al generar el informe.");
+    } catch (e) {
+      const eMsg = e instanceof Error ? e.message : "";
+      const msg = eMsg.includes("429")
+        ? "Cuota de IA agotada. Intenta en unos minutos."
+        : (eMsg || "Error de conexión al generar el informe.");
       toast.error(msg);
       setStep(2);
     } finally {

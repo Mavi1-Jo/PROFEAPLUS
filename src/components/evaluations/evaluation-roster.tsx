@@ -1,0 +1,176 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { updateEvaluationStudentStatus } from "@/app/actions/evaluations";
+
+interface RosterStudent {
+  id: string;
+  first_name: string;
+  last_name: string | null;
+}
+
+interface RosterRow {
+  id: string;
+  student_id: string;
+  attendance_status: string;
+  submission_status: string;
+  grading_status: string;
+  makeup_date: string | null;
+  students: RosterStudent | null;
+}
+
+interface EvaluationRosterProps {
+  evaluationId: string;
+  roster: RosterRow[];
+}
+
+const ATTENDANCE_OPTIONS = [
+  { value: "expected", label: "Esperado" },
+  { value: "present", label: "Presente" },
+  { value: "absent", label: "Ausente" },
+  { value: "justified", label: "Justificado" },
+  { value: "exempted", label: "Eximido" },
+  { value: "late", label: "Atrasado" },
+];
+
+const ATTENDANCE_COLORS: Record<string, string> = {
+  expected: "text-muted-foreground",
+  present: "text-green-600",
+  absent: "text-red-600",
+  justified: "text-blue-600",
+  exempted: "text-purple-600",
+  late: "text-amber-600",
+};
+
+const GRADING_LABELS: Record<string, string> = {
+  not_started: "Sin iniciar",
+  in_review: "En revisión",
+  needs_teacher_approval: "Pendiente aprobación",
+  graded: "Corregido",
+};
+
+const SUBMISSION_LABELS: Record<string, string> = {
+  pending: "Pendiente",
+  submitted: "Entregada",
+  missing: "Faltante",
+  excused: "Justificada",
+};
+
+export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps) {
+  const router = useRouter();
+  const [updating, setUpdating] = useState<string | null>(null);
+
+  async function handleAttendanceChange(evalStudentId: string, newStatus: string) {
+    setUpdating(evalStudentId);
+    try {
+      await updateEvaluationStudentStatus({
+        evaluationStudentId: evalStudentId,
+        evaluationId,
+        attendanceStatus: newStatus,
+      });
+      toast.success("Estado actualizado");
+      router.refresh();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Error al actualizar";
+      toast.error(msg);
+    } finally {
+      setUpdating(null);
+    }
+  }
+
+  if (roster.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground text-center py-8">
+        No hay alumnos en el roster. El curso no tenía alumnos al crear la
+        evaluación. Usa &quot;Sincronizar Roster&quot; si agregaste alumnos
+        después.
+      </p>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-border">
+            <th className="text-left py-3 px-2 font-semibold text-muted-foreground">
+              Alumno
+            </th>
+            <th className="text-left py-3 px-2 font-semibold text-muted-foreground">
+              Asistencia
+            </th>
+            <th className="text-left py-3 px-2 font-semibold text-muted-foreground">
+              Entrega
+            </th>
+            <th className="text-left py-3 px-2 font-semibold text-muted-foreground">
+              Corrección
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {roster.map((row) => {
+            const studentName = row.students
+              ? `${row.students.first_name}${
+                  row.students.last_name ? ` ${row.students.last_name}` : ""
+                }`
+              : "—";
+            return (
+              <tr
+                key={row.id}
+                className="border-b border-border/50 hover:bg-muted/30 transition-colors"
+              >
+                <td className="py-3 px-2 font-medium">{studentName}</td>
+                <td className="py-3 px-2">
+                  <Select
+                    value={row.attendance_status}
+                    onValueChange={(v) => { if (v) handleAttendanceChange(row.id, v); }}
+                    disabled={updating === row.id}
+                  >
+                    <SelectTrigger
+                      className={`w-36 h-8 text-xs ${
+                        ATTENDANCE_COLORS[row.attendance_status] ?? ""
+                      }`}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ATTENDANCE_OPTIONS.map((opt) => (
+                        <SelectItem
+                          key={opt.value}
+                          value={opt.value}
+                          className="text-xs"
+                        >
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </td>
+                <td className="py-3 px-2">
+                  <span className="text-muted-foreground text-xs">
+                    {SUBMISSION_LABELS[row.submission_status] ??
+                      row.submission_status}
+                  </span>
+                </td>
+                <td className="py-3 px-2">
+                  <span className="text-muted-foreground text-xs">
+                    {GRADING_LABELS[row.grading_status] ?? row.grading_status}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { getMessages } from "@/app/actions/messages";
 import { MessageWizard } from "@/components/messages/message-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageCircle, Clock } from "lucide-react";
+import Link from "next/link";
 
 const MESSAGE_TYPE_LABELS: Record<string, string> = {
   felicitacion: "🎉 Felicitación",
@@ -42,12 +43,12 @@ export default async function ComunicacionesPage() {
             <p className="text-sm text-muted-foreground max-w-md mx-auto">
               Para personalizar los mensajes necesitas tener al menos un curso con alumnos.
             </p>
-            <a
+            <Link
               href="/app/cursos"
               className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
             >
               Ir a Cursos y Alumnos →
-            </a>
+            </Link>
           </CardContent>
         </Card>
       ) : (

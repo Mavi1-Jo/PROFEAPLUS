@@ -120,7 +120,7 @@ export default async function StudentProfilePage({
                 <div className="space-y-4">
                   <div className="text-xs font-semibold text-muted-foreground tracking-wider uppercase mb-1">Total: {history.documents.length + history.assessments.length + history.messages.length} registros</div>
                   
-                  {history.documents.map((d: any) => (
+                  {history.documents.map((d: { id: string; created_at: string; doc_type: string }) => (
                     <div key={d.id} className="text-sm pb-3 border-b last:border-0 border-border">
                       <div className="flex justify-between items-start">
                         <span className="font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded text-xs mb-1 inline-block">Informe</span>
@@ -129,7 +129,7 @@ export default async function StudentProfilePage({
                       <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{d.doc_type}</p>
                     </div>
                   ))}
-                  {history.assessments.map((a: any) => (
+                  {history.assessments.map((a: { id: string; created_at: string; title: string; final_grade?: string }) => (
                     <div key={a.id} className="text-sm pb-3 border-b last:border-0 border-border">
                       <div className="flex justify-between items-start">
                         <span className="font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-xs mb-1 inline-block">Evaluación</span>
@@ -139,7 +139,7 @@ export default async function StudentProfilePage({
                       <p className="text-xs text-muted-foreground mt-0.5">Nota Final: {a.final_grade || "Pendiente"}</p>
                     </div>
                   ))}
-                  {history.messages.map((m: any) => (
+                  {history.messages.map((m: { id: string; created_at: string; message_type: string; tone: string }) => (
                     <div key={m.id} className="text-sm pb-3 border-b last:border-0 border-border">
                        <div className="flex justify-between items-start">
                         <span className="font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-xs mb-1 inline-block">Comunicación</span>

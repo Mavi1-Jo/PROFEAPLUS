@@ -33,11 +33,12 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
       
       setAnalyzedProfile(data);
       toast.success("¡Estilo analizado exitosamente!");
-    } catch (e: any) {
-      if (e.message?.includes("límite de tu plan") && onPlanLimitReached) {
+    } catch (e) {
+      const eMsg = e instanceof Error ? e.message : "";
+      if (eMsg.includes("límite de tu plan") && onPlanLimitReached) {
         onPlanLimitReached();
       } else {
-        toast.error(e.message || "Ocurrió un error inesperado al analizar el estilo.");
+        toast.error(eMsg || "Ocurrió un error inesperado al analizar el estilo.");
       }
     } finally {
       setAnalyzing(false);

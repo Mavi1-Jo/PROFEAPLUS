@@ -7,7 +7,7 @@ import { assertWithinPlanLimit } from "@/lib/usage";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-export async function generateStudentMemory(studentId: string, courseId: string, history: any) {
+export async function generateStudentMemory(studentId: string, courseId: string, history: Record<string, unknown>) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -138,7 +138,7 @@ export async function getStudentMemory(studentId: string) {
   return data; // will return null if PGRST116
 }
 
-export async function saveStudentMemory(studentId: string, contentJson: any) {
+export async function saveStudentMemory(studentId: string, contentJson: Record<string, unknown>) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 

@@ -96,8 +96,8 @@ export function MessageWizard({ courses }: MessageWizardProps) {
       setEditedMessage(formattedMessage);
       setStep(3);
       toast.success("¡Mensaje generado exitosamente!");
-    } catch (e: any) {
-      toast.error(e.message || "Error de conexión al generar el mensaje.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error de conexión al generar el mensaje.");
     } finally {
       setLoading(false);
     }

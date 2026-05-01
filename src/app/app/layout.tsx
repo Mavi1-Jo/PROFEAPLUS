@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard } from "lucide-react";
+import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard, ClipboardList, Bell, ListTodo } from "lucide-react";
 import { LogoutButton, MobileLogoutButton } from "@/components/auth/logout-button";
 
 const navigation = [
   { name: "Inicio", href: "/app", icon: LayoutDashboard, exact: true },
   { name: "Informes", href: "/app/informes", icon: FileText },
   { name: "Evaluar", href: "/app/evaluar", icon: CheckSquare },
+  { name: "Evaluaciones", href: "/app/evaluaciones", icon: ClipboardList },
+  { name: "Alertas", href: "/app/alertas", icon: Bell },
+  { name: "Pendientes", href: "/app/pendientes", icon: ListTodo },
   { name: "Comunicaciones", href: "/app/comunicaciones", icon: MessageSquare },
   { name: "Cursos", href: "/app/cursos", icon: Users },
 ];

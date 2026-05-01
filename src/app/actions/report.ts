@@ -21,13 +21,8 @@ const DOC_TYPES: Record<string, string> = {
   "otro": "Informe general",
 };
 
-/**
- * Server Action con Generador Asíncrono para el módulo de Informes.
- * Mismo patrón que runGradingAgent: Auth + Limits + LangGraph + HITL + Streaming.
- */
-export async function* runReportAgent(threadId: string, initialParams: any, humanFeedback?: string) {
+export async function* runReportAgent(threadId: string, initialParams: unknown, humanFeedback?: string) {
   try {
-    // 1. Verificar Auth
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
@@ -35,23 +30,19 @@ export async function* runReportAgent(threadId: string, initialParams: any, huma
       return;
     }
 
-    // 2. Verificar Límites del Plan
     const canGenerate = await assertWithinPlanLimit(user.id, "generate_report", 1);
     if (!canGenerate) {
       yield { error: "Has alcanzado el límite de informes de tu plan." };
       return;
     }
 
-    // 3. Inicializar PostgresSaver
     await ensureSetup();
 
-    // 4. Configuración del Hilo
     const config = { configurable: { thread_id: threadId } };
 
     let stateSnapshot = await reportGraph.getState(config);
     let isResuming = false;
 
-    // 5. Preparar datos iniciales (fetch de Supabase)
     if (!stateSnapshot.next || stateSnapshot.next.length === 0) {
       const parsedParams = inputSchema.safeParse(initialParams);
       if (!parsedParams.success) {
@@ -61,14 +52,12 @@ export async function* runReportAgent(threadId: string, initialParams: any, huma
 
       const { courseId, studentId, docType, context } = parsedParams.data;
 
-      // Fetch course info
       const { data: course } = await supabase
         .from("courses")
         .select("name, level")
         .eq("id", courseId)
         .single();
 
-      // Fetch student info
       let studentInfo = "";
       if (studentId) {
         const { data: student } = await supabase
@@ -82,7 +71,6 @@ export async function* runReportAgent(threadId: string, initialParams: any, huma
         }
       }
 
-      // Fetch style profile
       const { data: styleProfile } = await supabase
         .from("style_profiles")
         .select("style_summary")
@@ -99,7 +87,6 @@ export async function* runReportAgent(threadId: string, initialParams: any, huma
 - Reglas de estilo (evitar): ${(styleProfile.style_summary.donts || []).join("; ")}`
         : "NOTA: El profesor no ha configurado un perfil de estilo. Usa un tono profesional, cálido y empático propio de un profesor chileno.";
 
-      // Construir el state inicial con datos enriquecidos
       initialParams = {
         docType,
         context,
@@ -115,21 +102,23 @@ export async function* runReportAgent(threadId: string, initialParams: any, huma
       isResuming = true;
 
       if (humanFeedback.trim() !== "") {
-        yield { status: "streaming", step: "⚙️ Aplicando correcciones del profesor..." };
+        yield { status: "streaming", step: "Aplicando correcciones del profesor..." };
         await reportGraph.updateState(
           config,
           { humanFeedback },
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           "corrector" as any
         );
       } else {
-        yield { status: "streaming", step: "✅ Profesor aprobó. Generando versión final..." };
+        yield { status: "streaming", step: "Profesor aprobó. Generando versión final..." };
       }
     } else {
-      yield { status: "streaming", step: "📝 Redactor inicial generando borrador del informe..." };
+      yield { status: "streaming", step: "Redactor inicial generando borrador del informe..." };
     }
 
     const events = await reportGraph.stream(
-      isResuming ? null : initialParams,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      isResuming ? null : initialParams as any,
       { ...config, streamMode: "updates" }
     );
 
@@ -137,7 +126,7 @@ export async function* runReportAgent(threadId: string, initialParams: any, huma
       if (event.redactor) {
         yield {
           status: "streaming",
-          step: "🕵️ Revisor de calidad revisando el borrador...",
+          step: "Revisor de calidad revisando el borrador...",
           draft: event.redactor.draftReport
         };
       }
@@ -145,26 +134,26 @@ export async function* runReportAgent(threadId: string, initialParams: any, huma
         if (event.reviewer.revisorStatus === "MAL") {
           yield {
             status: "streaming",
-            step: `✍️ Revisor encontró problema: "${event.reviewer.revisorFeedback}". Corrector procesando...`
+            step: `Revisor encontró problema: "${event.reviewer.revisorFeedback}". Corrector procesando...`
           };
         } else {
           yield {
             status: "streaming",
-            step: "✅ Revisor aprobó el informe. Preparando validación final..."
+            step: "Revisor aprobó el informe. Preparando validación final..."
           };
         }
       }
       else if (event.corrector) {
         yield {
           status: "streaming",
-          step: "🕵️ Correcciones aplicadas. Enviando a revisar de nuevo...",
+          step: "Correcciones aplicadas. Enviando a revisar de nuevo...",
           draft: event.corrector.draftReport
         };
       }
       else if (event.finalMaster) {
         yield {
           status: "streaming",
-          step: "✨ Maestro final puliendo redacción del informe...",
+          step: "Maestro final puliendo redacción del informe...",
           draft: event.finalMaster.draftReport
         };
       }
@@ -179,7 +168,6 @@ export async function* runReportAgent(threadId: string, initialParams: any, huma
         draft: stateSnapshot.values.draftReport
       };
     } else {
-      // Registro de Consumo
       await supabase.from("usage_events").insert({
         user_id: user.id,
         event_type: "generate_report",
@@ -193,8 +181,8 @@ export async function* runReportAgent(threadId: string, initialParams: any, huma
       };
     }
 
-  } catch (e: any) {
+  } catch (e) {
     console.error("[Report Server Action Error]", e);
-    yield { error: e.message ?? "Error en el grafo de informes." };
+    yield { error: e instanceof Error ? e.message : "Error en el grafo de informes." };
   }
 }

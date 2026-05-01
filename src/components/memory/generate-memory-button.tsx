@@ -14,7 +14,7 @@ export function GenerateMemoryButton({
 }: {
   studentId: string;
   courseId: string;
-  history: any;
+  history: Record<string, unknown>;
   hasExistingMemory: boolean;
 }) {
   const [loading, setLoading] = useState(false);
@@ -26,8 +26,8 @@ export function GenerateMemoryButton({
 
       await saveStudentMemory(studentId, data);
       toast.success("Memoria Pedagógica guardada");
-    } catch (err: any) {
-      toast.error(err.message || "Error desconocido al generar la memoria.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error desconocido al generar la memoria.");
     } finally {
       setLoading(false);
     }
