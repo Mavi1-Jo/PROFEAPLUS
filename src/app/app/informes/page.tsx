@@ -1,0 +1,82 @@
+import { getCourses } from "@/app/actions/courses";
+import { getDocuments } from "@/app/actions/documents";
+import { ReportWizard } from "@/components/reports/report-wizard";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FileText, Clock } from "lucide-react";
+
+export default async function InformesPage() {
+  const [courses, documents] = await Promise.all([getCourses(), getDocuments()]);
+
+  return (
+    <div className="space-y-8 max-w-4xl mx-auto">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Generador de Informes</h1>
+        <p className="text-muted-foreground mt-2">
+          Crea informes personalizados con tu estilo de redacción. Gemini los genera y tú los revisas.
+        </p>
+      </div>
+
+      {/* Wizard */}
+      {courses.length === 0 ? (
+        <Card className="border-amber-200 bg-amber-50/50">
+          <CardContent className="pt-6 text-center space-y-3">
+            <FileText className="w-10 h-10 text-amber-400 mx-auto" />
+            <h3 className="font-semibold text-foreground">Primero crea un curso</h3>
+            <p className="text-sm text-muted-foreground max-w-md mx-auto">
+              Para generar informes necesitas tener al menos un curso con alumnos registrados.
+            </p>
+            <a
+              href="/app/cursos"
+              className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+            >
+              Ir a Cursos y Alumnos →
+            </a>
+          </CardContent>
+        </Card>
+      ) : (
+        <ReportWizard courses={courses} />
+      )}
+
+      {/* Report History */}
+      {documents.length > 0 && (
+        <div className="space-y-4">
+          <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
+            <Clock className="w-5 h-5" /> Historial de Informes
+          </h2>
+          <div className="grid gap-4">
+            {documents.map((doc) => (
+              <Card key={doc.id} className="hover:shadow-sm transition-shadow">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-blue-500" />
+                      {doc.doc_type === "informe_semestral" ? "Informe Semestral" :
+                       doc.doc_type === "informe_conductual" ? "Informe Conductual" :
+                       doc.doc_type === "informe_progreso" ? "Informe de Progreso" :
+                       doc.doc_type === "informe_personalidad" ? "Informe de Personalidad" :
+                       "Informe"}
+                    </CardTitle>
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(doc.created_at).toLocaleDateString("es-CL", {
+                        day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+                      })}
+                    </span>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground mb-1">
+                    {doc.courses?.name}
+                    {doc.students ? ` • ${doc.students.first_name} ${doc.students.last_name}` : ""}
+                  </p>
+                  <p className="text-sm text-foreground line-clamp-3">
+                    {doc.output_text}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
