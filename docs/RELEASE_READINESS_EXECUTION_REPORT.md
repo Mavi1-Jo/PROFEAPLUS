@@ -1,45 +1,50 @@
 # PROFEA — Release Readiness Execution Report
 ## v0.1.0-pilot-rc1
 
-**Fecha de ejecución:** 2026-05-02  
-**Rama Git:** main  
-**Ejecutado por:** Lead QA Engineer + Release Manager (Claude Sonnet 4.6)  
+**Fecha de ejecución:** 2026-05-02
+**Rama Git:** release/pilot-rc1
+**Ejecutado por:** Lead QA Engineer + Release Manager (Claude Sonnet 4.6)
 **Proyecto Supabase:** PROFEAPLUS (pajhtlpltxbaobkuxajm) — East US (North Virginia)
 
 ---
 
-## 1. Git Status al inicio
+## Resumen por fases
 
-```
-On branch main
-Changes not staged for commit:
-  modified: docs/INTERCONNECTED_WORKFLOWS.md
-  modified: src/app/actions/messages.ts
-  modified: src/app/app/comunicaciones/page.tsx
-  modified: src/app/app/layout.tsx
-  modified: src/components/alerts/alerts-list.tsx
-  modified: src/components/tasks/tasks-list.tsx
+| Fase | Descripción | Estado |
+|------|-------------|--------|
+| FASE 1 | Preflight Git | ⚠️ WARNING (doc modificado, no código) |
+| FASE 2 | Entorno y secretos | ✅ OK |
+| FASE 3 | Validación técnica local | ✅ OK |
+| FASE 4 | Supabase remoto | ✅ OK |
+| FASE 5 | Seguridad por código | ✅ OK |
+| FASE 6 | Verificación funcional por código | ✅ OK |
+| FASE 7 | Documentación | ✅ OK |
+| FASE 8 | Backup local | ✅ OK |
+| FASE 9 | Git release local | ⚠️ WARNING (doc modificado, resuelto en FASE 10) |
 
-Untracked files (Phase F/G nuevos):
-  docs/RELEASE_READINESS_GLOBAL_QA.md
-  prompts/v1/message-from-alert.md
-  prompts/v1/message-from-task.md
-  src/app/actions/weekly-summary.ts
-  src/app/app/resumen-semanal/
-  src/components/alerts/generate-message-from-alert-button.tsx
-  src/components/tasks/generate-message-from-task-button.tsx
-  src/components/weekly-summary/
-  src/lib/week-range.ts
-  supabase/migrations/20260501220000_messages_links.sql
-  supabase/migrations/20260501230000_weekly_summaries.sql
-  supabase/migrations/20260501231000_weekly_summaries_alignment.sql
-```
-
-Último commit: `c886c57 feat: implement teacher tasks from alerts`
+**Errores bloqueantes:** 0
+**Warnings:** 4 (todos no bloqueantes)
 
 ---
 
-## 2. Variables de entorno (.env.local)
+## FASE 1 — Preflight Git
+
+| Check | Resultado |
+|-------|-----------|
+| Rama | `release/pilot-rc1` ✅ |
+| Working tree | Modificado: `docs/RELEASE_READINESS_EXECUTION_REPORT.md` (solo doc) |
+| Commit de release | `eb5f28d release: pilot readiness rc1` ✅ |
+| Tag `v0.1.0-pilot-rc1` | existe ✅ |
+
+---
+
+## FASE 2 — Entorno y secretos
+
+| Tool | Versión |
+|------|---------|
+| Node.js | v24.11.1 |
+| npm | 11.6.2 |
+| Supabase CLI | 2.84.4 |
 
 | Variable | Estado |
 |----------|--------|
@@ -50,79 +55,55 @@ Untracked files (Phase F/G nuevos):
 | DATABASE_URL | ✅ PRESENTE |
 
 - `.env.local` existe ✅
-- `.env.local` NO está trackeado por Git ✅ (`git ls-files .env.local` retornó vacío)
-- `.gitignore` contiene `.env*` que cubre todos los patrones requeridos ✅
+- `.env.local` NO trackeado por Git ✅ (git ls-files vacío)
+- `.gitignore` cubre `.env*` en línea 34 ✅
 - Valores NO mostrados ✅
 
----
-
-## 3. Entorno base
-
-| Tool | Versión |
-|------|---------|
-| Node.js | v24.11.1 |
-| npm | 11.6.2 |
-| Supabase CLI | 2.84.4 (disponible 2.95.4) |
-| Next.js | 16.1.6 |
+> ⚠️ W1: Supabase CLI v2.84.4 — disponible v2.95.4. No bloqueante.
 
 ---
 
-## 4. Seguridad
-
-| Check | Resultado |
-|-------|-----------|
-| `SUPABASE_SERVICE_ROLE_KEY` — solo en `/api/payments/webhook/route.ts` | ✅ |
-| `GEMINI_API_KEY` — solo en `src/app/actions/*.ts` y `src/lib/ai/` | ✅ |
-| No service client en componentes cliente | ✅ |
-| No llamadas IA automáticas al cargar páginas | ✅ |
-| No `sendEmail`, `resend`, `whatsapp` | ✅ |
-| `.env.local` fuera de Git | ✅ |
-
----
-
-## 5. Resultado lint / build / test
+## FASE 3 — Validación técnica local
 
 | Herramienta | Salida | Exit code |
 |-------------|--------|-----------|
-| `npm run lint` | 0 errores, 0 warnings | 0 ✅ |
+| `npm run lint` | 0 errores | 0 ✅ |
 | `npm run build` | 21 rutas compiladas, 0 errores | 0 ✅ |
-| `npm test` (`tsc --noEmit`) | 0 errores TypeScript | 0 ✅ |
+| `npm test` (tsc --noEmit) | 0 errores TypeScript | 0 ✅ |
 
-### Rutas confirmadas en build
+### Rutas críticas confirmadas en build
 
 | Ruta | Tipo |
 |------|------|
-| /app/evaluaciones | ƒ Dynamic ✅ |
-| /app/evaluaciones/[id] | ƒ Dynamic ✅ |
 | /app/alertas | ƒ Dynamic ✅ |
 | /app/pendientes | ƒ Dynamic ✅ |
 | /app/comunicaciones | ƒ Dynamic ✅ |
+| /app/evaluaciones | ƒ Dynamic ✅ |
+| /app/evaluaciones/[id] | ƒ Dynamic ✅ |
 | /app/resumen-semanal | ƒ Dynamic ✅ |
+
+> ⚠️ W2: `middleware → proxy` warning cosmético de Next.js 16.1.6. No bloqueante.
 
 ---
 
-## 6. Supabase remoto
+## FASE 4 — Supabase remoto
 
-**Proyecto:** PROFEAPLUS  
-**Reference ID:** pajhtlpltxbaobkuxajm  
-**Región:** East US (North Virginia)  
+**Proyecto:** PROFEAPLUS
+**Reference ID:** pajhtlpltxbaobkuxajm
+**Región:** East US (North Virginia)
 **Estado:** LINKED ●
 
 ### Migraciones (17 total)
 
-16/17 con match local=remoto. **Advertencia (BAJO):** timestamp `20260307000004` tiene dos archivos locales (`memories.sql` y `messages.sql`). Uno aparece sin match remoto en el historial de migraciones. Ambas tablas (`student_memories`, `messages`) existen y funcionan correctamente. NO se corrige — está documentado en `STRUCTURE_PRESERVATION_CONTRACT.md`.
+16/17 con match local=remoto.
+
+> ⚠️ W3: timestamp `20260307000004` tiene dos archivos locales — uno sin match remoto. Cosmético. Tablas `student_memories` y `messages` existen y funcionan. Documentado en `STRUCTURE_PRESERVATION_CONTRACT.md`.
 
 ### Tablas públicas (21 confirmadas)
 
 alerts, assessment_submissions, assessments, courses, documents, evaluation_students, evaluations, gradebook_entries, messages, profiles, rubrics, student_action_plans, student_memories, students, style_profiles, style_samples, subscriptions, system_events, teacher_tasks, usage_events, weekly_summaries
 
-### Tablas críticas requeridas
-
-alerts ✅ | assessment_submissions ✅ | courses ✅ | evaluation_students ✅ | evaluations ✅ | gradebook_entries ✅ | messages ✅ | students ✅ | system_events ✅ | teacher_tasks ✅ | weekly_summaries ✅
-
----
-
-## 7. Estado RLS — 11/11 tablas críticas
+### RLS — 11/11 tablas críticas
 
 | Tabla | RLS |
 |-------|-----|
@@ -138,82 +119,175 @@ alerts ✅ | assessment_submissions ✅ | courses ✅ | evaluation_students ✅ 
 | teacher_tasks | ✅ true |
 | weekly_summaries | ✅ true |
 
-### Políticas owner-only
+### Policies
 
-Todas las tablas críticas tienen políticas SELECT/INSERT/UPDATE/DELETE con `auth.uid() = user_id`. No hay políticas abiertas ni sin restricción de owner.
+Todas las 11 tablas críticas con políticas owner-only (SELECT/INSERT/UPDATE/DELETE o ALL con `auth.uid() = user_id`).
 
-### Constraints críticos confirmados
+### Constraints críticos
 
 | Constraint | Tabla | Tipo |
 |-----------|-------|------|
-| alerts_dedupe_unique | alerts | UNIQUE |
-| teacher_tasks_user_id_dedupe_key_key | teacher_tasks | UNIQUE |
-| weekly_summaries_unique_week | weekly_summaries | UNIQUE |
-| evaluation_students_unique | evaluation_students | UNIQUE |
-| assessment_submissions_eval_student_unique | assessment_submissions | UNIQUE |
-| gradebook_eval_student_id_unique | gradebook_entries | UNIQUE |
-| messages_source_type_check | messages | CHECK |
-| messages_draft_status_check | messages | CHECK |
+| alerts_dedupe_unique | alerts | UNIQUE ✅ |
+| teacher_tasks_user_id_dedupe_key_key | teacher_tasks | UNIQUE ✅ |
+| weekly_summaries_unique_week | weekly_summaries | UNIQUE ✅ |
+| evaluation_students_unique | evaluation_students | UNIQUE ✅ |
+| assessment_submissions_eval_student_unique | assessment_submissions | UNIQUE ✅ |
+| gradebook_eval_student_id_unique | gradebook_entries | UNIQUE ✅ |
+| messages_source_type_check | messages | CHECK ✅ |
+| messages_draft_status_check | messages | CHECK ✅ |
 
-### Columnas Phase F en messages — 7/7
+### Columnas Fase F en messages — 7/7
 
-alert_id (uuid) ✅ | teacher_task_id (uuid) ✅ | source_type (text, default 'manual') ✅ | draft_status (text, default 'draft') ✅ | edited_text (text) ✅ | approved_at (timestamptz) ✅ | updated_at (timestamptz, default now()) ✅
+| Columna | Tipo | Default |
+|---------|------|---------|
+| alert_id | uuid | null |
+| teacher_task_id | uuid | null |
+| source_type | text | 'manual' ✅ |
+| draft_status | text | 'draft' ✅ |
+| edited_text | text | null |
+| approved_at | timestamptz | null |
+| updated_at | timestamptz | now() ✅ |
 
-### Columnas Phase G en weekly_summaries — 8/8
+### Columnas Fase G en weekly_summaries — 8/8
 
-archived_at ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NULL) ✅ | recommended_actions (jsonb NOT NULL) ✅ | reviewed_at ✅ | risks (jsonb NOT NULL) ✅ | source_snapshot (jsonb NOT NULL) ✅ | summary_text (text) ✅
+| Columna | Tipo | Nullable |
+|---------|------|----------|
+| summary_text | text | YES |
+| counts | jsonb | NO ✅ |
+| highlights | jsonb | NO ✅ |
+| risks | jsonb | NO ✅ |
+| recommended_actions | jsonb | NO ✅ |
+| source_snapshot | jsonb | NO ✅ |
+| reviewed_at | timestamptz | YES |
+| archived_at | timestamptz | YES |
 
 ---
 
-## 8. Flujos por código — Fase A–G
+## FASE 5 — Seguridad por código
 
-| Fase | Funciones clave | IA | Estado |
-|------|---------------|-----|--------|
-| A | getCourses, getMessages, auth | Bajo demanda | ✅ |
-| B | createEvaluationWithRoster, syncEvaluationRoster | ❌ None | ✅ |
-| C | syncEvaluationSubmissions, updateSubmission, upsertGradebookEntry | ❌ None | ✅ |
-| D | runAlertEngineForEvaluation (5 reglas) | ❌ None | ✅ |
-| E | runTaskEngineFromAlerts | ❌ None | ✅ |
-| F | generateMessageFromTask, generateMessageFromAlert | Solo botón ✅ | ✅ |
-| G | generateWeeklySummary (datos), generateWeeklySummaryNarrative | Solo botón ✅ | ✅ |
+| Check | Resultado |
+|-------|-----------|
+| `SUPABASE_SERVICE_ROLE_KEY` | Solo en `lib/supabase/service.ts:10` ✅ |
+| `createServiceClient` consumidores | Solo `api/payments/webhook/route.ts:50` ✅ |
+| `GEMINI_API_KEY` | Solo en `src/app/actions/*.ts` y `src/lib/ai/` ✅ |
+| `assertWithinPlanLimit` antes de `generateContent` | Presente en todos los puntos de generación IA ✅ |
+| `sendEmail` / `resend` / `whatsapp` | Ninguno ✅ |
+| `process.env` en `.tsx` | Ninguno ✅ |
+| `"use client"` en `app/actions/` | Ninguno ✅ |
+| `createClient` server en `components/` | Ninguno ✅ |
 
 ---
 
-## 9. Riesgos detectados
+## FASE 6 — Verificación funcional
+
+### Funciones clave — 11/11
+
+| Función | Archivo | Línea |
+|---------|---------|-------|
+| createEvaluationWithRoster | evaluations.ts | :69 ✅ |
+| syncEvaluationRoster | evaluations.ts | :269 ✅ |
+| syncEvaluationSubmissions | gradebook.ts | :57 ✅ |
+| updateSubmission | gradebook.ts | :202 ✅ |
+| upsertGradebookEntry | gradebook.ts | :252 ✅ |
+| runAlertEngineForEvaluation | alerts.ts | :171 ✅ |
+| runTaskEngineFromAlerts | tasks.ts | :131 ✅ |
+| generateMessageFromTask | messages.ts | :296 ✅ |
+| generateMessageFromAlert | messages.ts | :440 ✅ |
+| generateWeeklySummary | weekly-summary.ts | :66 ✅ |
+| generateWeeklySummaryNarrative | weekly-summary.ts | :320 ✅ |
+
+| Check | Resultado |
+|-------|-----------|
+| Motor D (`alerts.ts`) sin IA | ✅ 100% determinístico |
+| Motor E (`tasks.ts`) sin IA | ✅ 100% determinístico |
+| Dedupe en alerts | ✅ `upsertAlert` + `dedupe_key` (5 reglas) |
+| Dedupe en tasks | ✅ `upsertTask` + `dedupe_key = task:{alert.id}:{type}` |
+| Dedupe en messages desde task | ✅ `isExisting` check :333 |
+| Dedupe en messages desde alert | ✅ `isExisting` check :477 |
+| Dedupe en weekly-summary | ✅ `.maybeSingle()` + `.upsert()` + `isExisting` |
+
+---
+
+## FASE 7 — Documentación
+
+| Documento | Estado | Tamaño |
+|-----------|--------|--------|
+| RELEASE_READINESS_GLOBAL_QA.md | ✅ | 18.498 bytes |
+| RELEASE_READINESS_EXECUTION_REPORT.md | ✅ | actualizado |
+| PILOT_MANUAL_CHECKLIST.md | ✅ | 6.375 bytes |
+| INTERCONNECTED_WORKFLOWS.md | ✅ | 14.559 bytes |
+| COST_GUARDRAILS.md | ✅ | 5.911 bytes |
+| STRUCTURE_PRESERVATION_CONTRACT.md | ✅ | 5.668 bytes |
+
+---
+
+## FASE 8 — Backup local
+
+| Check | Resultado |
+|-------|-----------|
+| Ruta | `c:\Users\Jorge\Desktop\PROFEAPLUS\PROFEAPLUS_v0.1.0_pilot_rc1_backup.zip` |
+| Tamaño | 0.4 MB ✅ |
+| Elementos | 22 (excluye node_modules y .next) ✅ |
+
+---
+
+## FASE 9 — Git release local
+
+| Check | Resultado |
+|-------|-----------|
+| Rama | `release/pilot-rc1` ✅ |
+| Commit de release | `eb5f28d release: pilot readiness rc1` ✅ |
+| Tag | `v0.1.0-pilot-rc1` ✅ |
+| Push ejecutado | ❌ NO — pendiente confirmación manual |
+
+---
+
+## Riesgos abiertos
 
 | ID | Severidad | Descripción |
 |----|-----------|-------------|
-| R1 | BAJO | Timestamp duplicado `20260307000004` — cosmético, funcional OK |
-| R2 | BAJO | Supabase CLI v2.84.4 (disponible v2.95.4) |
-| R3 | BAJO | `npm run audit:prompts` no existe en package.json |
-| R4 | BAJO | Deduplicación de messages por alert/task solo en código, sin unique DB constraint |
-| R5 | BAJO | `next/proxy` migration warning (cosmético de Next.js 16.1.6) |
+| W1 | BAJO | Supabase CLI v2.84.4 (disponible v2.95.4) |
+| W2 | BAJO | Warning `middleware → proxy` de Next.js 16.1.6 |
+| W3 | BAJO | Timestamp duplicado `20260307000004` — cosmético, documentado |
+| W4 | BAJO | Dedupe de messages por alert/task solo en código, sin UNIQUE DB constraint adicional |
 
 ---
 
-## 10. Bloqueantes
-
-**NINGUNO.**
-
----
-
-## 11. Veredicto
+## Veredicto final
 
 ```
 ╔══════════════════════════════════════════════╗
 ║   LISTO PARA PILOTO CON OBSERVACIONES        ║
 ║                                              ║
-║   lint:     ✅ 0 errores                     ║
-║   build:    ✅ 21 rutas                      ║
-║   test:     ✅ 0 errores TS                  ║
-║   RLS:      ✅ 11/11                         ║
-║   Secretos: ✅ seguros                       ║
-║   IA auto:  ✅ ninguna                       ║
-║   Envíos:   ✅ ninguno                       ║
-║   Bloqueos: ✅ 0                             ║
+║   lint:       ✅ 0 errores                   ║
+║   build:      ✅ 21 rutas                    ║
+║   test:       ✅ 0 errores TS                ║
+║   RLS:        ✅ 11/11                       ║
+║   Secretos:   ✅ seguros                     ║
+║   IA auto:    ✅ ninguna                     ║
+║   Envíos:     ✅ ninguno                     ║
+║   Bloqueos:   ✅ 0                           ║
 ╚══════════════════════════════════════════════╝
 ```
 
 ---
 
-*Generado: 2026-05-02 | rama: main → release/pilot-rc1*
+## Próximos comandos manuales
+
+```bash
+# 1. Publicar rama de release
+git push origin release/pilot-rc1
+
+# 2. Publicar tag
+git push origin v0.1.0-pilot-rc1
+```
+
+Luego crear Pull Request en GitHub:
+```
+release/pilot-rc1 → main
+Título: "release: pilot readiness rc1 — v0.1.0-pilot-rc1"
+```
+
+---
+
+*Generado: 2026-05-02 | rama: release/pilot-rc1 | commit: ver git log*
