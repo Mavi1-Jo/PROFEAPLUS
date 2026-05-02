@@ -9,7 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface AuthRequiredDialogProps {
   open: boolean;
@@ -23,12 +24,12 @@ export function AuthRequiredDialog({
   open,
   onOpenChange,
   title,
-  description = "Las funciones de inteligencia artificial requieren una cuenta para guardar tus resultados, proteger tus datos y aplicar los límites del plan.",
+  description = "Las funciones de PROFEA requieren una cuenta para guardar tus resultados, proteger tus datos y aplicar los límites del plan.",
   featureName,
 }: AuthRequiredDialogProps) {
   const resolvedTitle = featureName
     ? `Usa ${featureName} con tu cuenta`
-    : (title ?? "Crea tu cuenta para usar IA en PROFEA");
+    : (title ?? "Crea tu cuenta para usar PROFEA");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -44,13 +45,20 @@ export function AuthRequiredDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-2 mt-1">
-          <Button render={<Link href="/signup" />} className="w-full">
+          <Link
+            href="/signup"
+            className={cn(buttonVariants({ variant: "default" }), "w-full justify-center")}
+          >
             Crear cuenta gratis
-          </Button>
-          <Button render={<Link href="/login" />} variant="outline" className="w-full">
+          </Link>
+          <Link
+            href="/login"
+            className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center")}
+          >
             Ya tengo cuenta
-          </Button>
+          </Link>
           <button
+            type="button"
             onClick={() => onOpenChange(false)}
             className="text-sm text-muted-foreground hover:text-foreground transition-colors text-center py-1"
           >
