@@ -6,12 +6,12 @@ import { MessageCircle, Clock } from "lucide-react";
 import Link from "next/link";
 
 const MESSAGE_TYPE_LABELS: Record<string, string> = {
-  felicitacion: "🎉 Felicitación",
-  aviso: "📢 Aviso General",
-  atraso: "⏰ Inasistencia / Atraso",
-  refuerzo: "📚 Refuerzo Pedagógico",
-  reunion: "🤝 Reunión",
-  conducta: "🔔 Observación de Conducta",
+  felicitacion: "Felicitación",
+  aviso: "Aviso General",
+  atraso: "Inasistencia / Atraso",
+  refuerzo: "Refuerzo Pedagógico",
+  reunion: "Reunión",
+  conducta: "Observación de Conducta",
 };
 
 const TONE_LABELS: Record<string, string> = {
@@ -20,8 +20,52 @@ const TONE_LABELS: Record<string, string> = {
   cercano: "Cercano",
 };
 
+const SOURCE_LABELS: Record<string, string> = {
+  manual: "Manual",
+  alert: "Alerta",
+  task: "Pendiente",
+};
+
+const SOURCE_COLORS: Record<string, string> = {
+  manual: "bg-gray-100 text-gray-600",
+  alert: "bg-amber-100 text-amber-700",
+  task: "bg-blue-100 text-blue-700",
+};
+
+const DRAFT_STATUS_LABELS: Record<string, string> = {
+  draft: "Borrador",
+  edited: "Editado",
+  approved: "Aprobado",
+  copied: "Copiado",
+  discarded: "Descartado",
+};
+
+const DRAFT_STATUS_COLORS: Record<string, string> = {
+  draft: "bg-yellow-50 text-yellow-700",
+  edited: "bg-blue-50 text-blue-700",
+  approved: "bg-green-50 text-green-700",
+  copied: "bg-purple-50 text-purple-700",
+  discarded: "bg-gray-50 text-gray-500",
+};
+
+type MessageRow = {
+  id: string;
+  message_type: string;
+  tone: string;
+  output_text: string;
+  created_at: string;
+  source_type: string | null;
+  draft_status: string | null;
+  edited_text: string | null;
+  alert_id: string | null;
+  teacher_task_id: string | null;
+  courses: { name: string } | null;
+  students: { first_name: string; last_name: string } | null;
+};
+
 export default async function ComunicacionesPage() {
-  const [courses, messages] = await Promise.all([getCourses(), getMessages()]);
+  const [courses, rawMessages] = await Promise.all([getCourses(), getMessages()]);
+  const messages = (rawMessages ?? []) as unknown as MessageRow[];
 
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
@@ -62,34 +106,58 @@ export default async function ComunicacionesPage() {
             <Clock className="w-5 h-5" /> Historial de Mensajes
           </h2>
           <div className="grid gap-4">
-            {messages.map((msg) => (
-              <Card key={msg.id} className="hover:shadow-sm transition-shadow">
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm font-medium flex items-center gap-2">
-                      <span>{MESSAGE_TYPE_LABELS[msg.message_type] || msg.message_type}</span>
-                      <span className="text-xs font-normal bg-accent px-2 py-0.5 rounded-full text-muted-foreground">
-                        {TONE_LABELS[msg.tone] || msg.tone}
+            {messages.map((msg) => {
+              const displayText = msg.edited_text ?? msg.output_text;
+              const source = msg.source_type ?? "manual";
+              const draftStatus = msg.draft_status ?? "draft";
+
+              return (
+                <Card key={msg.id} className="hover:shadow-sm transition-shadow">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <CardTitle className="text-sm font-medium flex flex-wrap items-center gap-2">
+                        <span>{MESSAGE_TYPE_LABELS[msg.message_type] || msg.message_type}</span>
+                        <span className="text-xs font-normal bg-accent px-2 py-0.5 rounded-full text-muted-foreground">
+                          {TONE_LABELS[msg.tone] || msg.tone}
+                        </span>
+                        <span
+                          className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                            SOURCE_COLORS[source] ?? "bg-gray-100 text-gray-600"
+                          }`}
+                        >
+                          Origen: {SOURCE_LABELS[source] ?? source}
+                        </span>
+                        <span
+                          className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                            DRAFT_STATUS_COLORS[draftStatus] ?? "bg-gray-50 text-gray-500"
+                          }`}
+                        >
+                          {DRAFT_STATUS_LABELS[draftStatus] ?? draftStatus}
+                        </span>
+                      </CardTitle>
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        {new Date(msg.created_at).toLocaleDateString("es-CL", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                       </span>
-                    </CardTitle>
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(msg.created_at).toLocaleDateString("es-CL", {
-                        day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
-                      })}
-                    </span>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground mb-1">
-                    {msg.courses?.name || "General"}
-                    {msg.students ? ` • ${msg.students.first_name} ${msg.students.last_name}` : ""}
-                  </p>
-                  <p className="text-sm text-foreground line-clamp-3">
-                    {msg.output_text}
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground mb-1">
+                      {msg.courses?.name || "General"}
+                      {msg.students
+                        ? ` • ${msg.students.first_name} ${msg.students.last_name}`
+                        : ""}
+                    </p>
+                    <p className="text-sm text-foreground line-clamp-3">{displayText}</p>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         </div>
       )}

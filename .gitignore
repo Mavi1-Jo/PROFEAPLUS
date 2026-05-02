@@ -42,3 +42,4 @@ next-env.d.ts
 
 # mcp
 mcp_config.json
+supabase/.temp/

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CheckCircle, XCircle, AlertCircle, Info, Clock } from "lucide-react";
 import { updateAlertStatus } from "@/app/actions/alerts";
+import { GenerateMessageFromAlertButton } from "@/components/alerts/generate-message-from-alert-button";
 
 const ALERT_TYPE_LABELS: Record<string, string> = {
   student_absent: "Alumno ausente",
@@ -138,6 +139,12 @@ export function AlertsList({ alerts }: AlertsListProps) {
                     <p className="text-xs text-muted-foreground italic">
                       Acción sugerida: {alert.recommended_action}
                     </p>
+                  )}
+
+                  {student && alert.status !== "resolved" && alert.status !== "dismissed" && (
+                    <div className="mt-2">
+                      <GenerateMessageFromAlertButton alertId={alert.id} />
+                    </div>
                   )}
                 </div>
               </div>
