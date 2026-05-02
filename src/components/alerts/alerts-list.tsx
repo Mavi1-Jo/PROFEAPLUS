@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { CheckCircle, XCircle, AlertCircle, Info, Clock } from "lucide-react";
 import { updateAlertStatus } from "@/app/actions/alerts";
 import { GenerateMessageFromAlertButton } from "@/components/alerts/generate-message-from-alert-button";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 const ALERT_TYPE_LABELS: Record<string, string> = {
   student_absent: "Alumno ausente",
@@ -63,9 +65,15 @@ interface AlertsListProps {
 
 export function AlertsList({ alerts }: AlertsListProps) {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
   async function handleStatus(alertId: string, status: string) {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setLoadingId(alertId);
     try {
       await updateAlertStatus(alertId, status);
@@ -87,6 +95,8 @@ export function AlertsList({ alerts }: AlertsListProps) {
   }
 
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="gestionar alertas" />
     <div className="space-y-3">
       {alerts.map((alert) => {
         const course = alert.courses as { id: string; name: string } | null;
@@ -178,5 +188,6 @@ export function AlertsList({ alerts }: AlertsListProps) {
         );
       })}
     </div>
+    </>
   );
 }

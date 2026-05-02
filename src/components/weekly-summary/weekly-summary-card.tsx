@@ -26,6 +26,8 @@ import {
   generateWeeklySummaryNarrative,
   updateWeeklySummaryStatus,
 } from "@/app/actions/weekly-summary";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import type { WeeklySummaryRow, WeeklyCounts } from "@/app/actions/weekly-summary";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -63,6 +65,8 @@ export function WeeklySummaryCard({
   defaultExpanded = false,
 }: WeeklySummaryCardProps) {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [generatingNarrative, setGeneratingNarrative] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
@@ -75,6 +79,10 @@ export function WeeklySummaryCard({
   const recommendedActions = summary.recommended_actions ?? [];
 
   async function handleGenerateNarrative() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setGeneratingNarrative(true);
     try {
       await generateWeeklySummaryNarrative(summary.id);
@@ -88,6 +96,10 @@ export function WeeklySummaryCard({
   }
 
   async function handleStatus(status: string) {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setUpdatingStatus(true);
     try {
       await updateWeeklySummaryStatus(summary.id, status);
@@ -101,6 +113,8 @@ export function WeeklySummaryCard({
   }
 
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="gestionar resumen semanal" />
     <Card className="hover:shadow-sm transition-shadow">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2 flex-wrap">
@@ -356,6 +370,7 @@ export function WeeklySummaryCard({
         )}
       </CardContent>
     </Card>
+    </>
   );
 }
 

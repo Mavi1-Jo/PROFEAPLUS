@@ -11,6 +11,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { updateEvaluationStudentStatus } from "@/app/actions/evaluations";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface RosterStudent {
   id: string;
@@ -67,9 +69,15 @@ const SUBMISSION_LABELS: Record<string, string> = {
 
 export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps) {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [updating, setUpdating] = useState<string | null>(null);
 
   async function handleAttendanceChange(evalStudentId: string, newStatus: string) {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setUpdating(evalStudentId);
     try {
       await updateEvaluationStudentStatus({
@@ -98,6 +106,8 @@ export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps
   }
 
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="actualizar asistencia" />
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
@@ -172,5 +182,6 @@ export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps
         </tbody>
       </table>
     </div>
+    </>
   );
 }

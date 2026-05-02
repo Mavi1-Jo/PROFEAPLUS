@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { updateTeacherTaskStatus } from "@/app/actions/tasks";
 import { GenerateMessageFromTaskButton } from "@/components/tasks/generate-message-from-task-button";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 const TASK_TYPE_LABELS: Record<string, string> = {
   contact_guardian: "Contactar apoderado",
@@ -93,9 +95,15 @@ interface TasksListProps {
 
 export function TasksList({ tasks, compact = false }: TasksListProps) {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
   async function handleStatus(taskId: string, status: string) {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setLoadingId(taskId);
     try {
       await updateTeacherTaskStatus(taskId, status);
@@ -117,6 +125,8 @@ export function TasksList({ tasks, compact = false }: TasksListProps) {
   }
 
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="gestionar pendientes" />
     <div className="space-y-3">
       {tasks.map((task) => {
         const course = task.courses as { id: string; name: string } | null;
@@ -272,5 +282,6 @@ export function TasksList({ tasks, compact = false }: TasksListProps) {
         );
       })}
     </div>
+    </>
   );
 }

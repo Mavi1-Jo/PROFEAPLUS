@@ -23,6 +23,8 @@ import {
 import { toast } from "sonner";
 import { ClipboardList, Loader2 } from "lucide-react";
 import { createEvaluationWithRoster } from "@/app/actions/evaluations";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface Course {
   id: string;
@@ -45,6 +47,8 @@ const ASSESSMENT_TYPES = [
 
 export function EvaluationForm({ courses }: EvaluationFormProps) {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [courseId, setCourseId] = useState("");
   const [title, setTitle] = useState("");
@@ -55,6 +59,10 @@ export function EvaluationForm({ courses }: EvaluationFormProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     if (!courseId || !title.trim()) {
       toast.error("Curso y título son obligatorios");
       return;
@@ -88,6 +96,8 @@ export function EvaluationForm({ courses }: EvaluationFormProps) {
   }
 
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="crear evaluaciones" />
     <Card className="shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
@@ -197,5 +207,6 @@ export function EvaluationForm({ courses }: EvaluationFormProps) {
         </CardFooter>
       </form>
     </Card>
+    </>
   );
 }

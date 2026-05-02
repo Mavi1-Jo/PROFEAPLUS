@@ -8,14 +8,26 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { createStudent } from "@/app/actions/students";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface Props {
   courseId: string;
 }
 
 export function NewStudentModal({ courseId }: Props) {
+  const { isAuthenticated } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  function handleOpenChange(v: boolean) {
+    if (v && !isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
+    setOpen(v);
+  }
 
   async function handleSubmit(formData: FormData) {
     setLoading(true);
@@ -35,46 +47,49 @@ export function NewStudentModal({ courseId }: Props) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={
-        <Button>
-          <Plus className="w-4 h-4 mr-2" />
-          Añadir Alumno
-        </Button>
-      }/>
-      <DialogContent>
-        <form action={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>Añadir Nuevo Alumno</DialogTitle>
-            <DialogDescription>
-              Registra un estudiante en este curso.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="first_name">Nombres</Label>
-              <Input id="first_name" name="first_name" placeholder="Ej: Martina" required />
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="añadir alumnos" />
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogTrigger render={
+          <Button>
+            <Plus className="w-4 h-4 mr-2" />
+            Añadir Alumno
+          </Button>
+        }/>
+        <DialogContent>
+          <form action={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>Añadir Nuevo Alumno</DialogTitle>
+              <DialogDescription>
+                Registra un estudiante en este curso.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="first_name">Nombres</Label>
+                <Input id="first_name" name="first_name" placeholder="Ej: Martina" required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="last_name">Inicial del Apellido (Opcional)</Label>
+                <Input id="last_name" name="last_name" placeholder="Ej: L." maxLength={2} />
+                <p className="text-[11px] text-muted-foreground bg-muted/50 p-2 rounded-md mt-2 leading-relaxed">
+                  <span className="font-semibold text-primary">Privacidad (Ley 21.719):</span> Para proteger la identidad de los menores de edad, sugerimos usar solo el nombre de pila y la inicial del apellido. PROFEA no requiere los apellidos completos para generar informes de alta calidad.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="notes">Notas Iniciales (Opcional)</Label>
+                <Input id="notes" name="notes" placeholder="Ej: Dificultad para mantener atención" />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="last_name">Inicial del Apellido (Opcional)</Label>
-              <Input id="last_name" name="last_name" placeholder="Ej: L." maxLength={2} />
-              <p className="text-[11px] text-muted-foreground bg-muted/50 p-2 rounded-md mt-2 leading-relaxed">
-                <span className="font-semibold text-primary">Privacidad (Ley 21.719):</span> Para proteger la identidad de los menores de edad, sugerimos usar solo el nombre de pila y la inicial del apellido. PROFEA no requiere los apellidos completos para generar informes de alta calidad.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="notes">Notas Iniciales (Opcional)</Label>
-              <Input id="notes" name="notes" placeholder="Ej: Dificultad para mantener atención" />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? "Guardando..." : "Añadir Alumno"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            <DialogFooter>
+              <Button variant="outline" type="button" onClick={() => setOpen(false)}>Cancelar</Button>
+              <Button type="submit" disabled={loading}>
+                {loading ? "Guardando..." : "Añadir Alumno"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

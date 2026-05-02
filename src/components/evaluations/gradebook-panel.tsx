@@ -19,6 +19,8 @@ import {
   updateSubmission,
   upsertGradebookEntry,
 } from "@/app/actions/gradebook";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface Student {
   id: string;
@@ -122,6 +124,8 @@ export function GradebookPanel({
   synced,
 }: GradebookPanelProps) {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [rowStates, setRowStates] = useState<Record<string, RowState>>(() => {
     const initial: Record<string, RowState> = {};
@@ -143,6 +147,10 @@ export function GradebookPanel({
   }
 
   async function handleSync() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setSyncing(true);
     try {
       const result = await syncEvaluationSubmissions(evaluationId);
@@ -158,6 +166,10 @@ export function GradebookPanel({
   }
 
   async function handleSaveRow(row: GradebookRow) {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     const esId = row.evaluationStudent.id;
     const state = rowStates[esId];
     if (!state || !row.submission || !row.gradebookEntry) {
@@ -209,6 +221,8 @@ export function GradebookPanel({
   }
 
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="registrar notas" />
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
@@ -393,5 +407,6 @@ export function GradebookPanel({
         </div>
       )}
     </div>
+    </>
   );
 }

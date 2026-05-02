@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Plus, Trash2, Save, Loader2 } from "lucide-react";
 import { createRubric } from "@/app/actions/rubrics";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface Criterion {
   name: string;
@@ -16,6 +18,8 @@ interface Criterion {
 }
 
 export function RubricBuilder() {
+  const { isAuthenticated } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [name, setName] = useState("");
   const [criteria, setCriteria] = useState<Criterion[]>([
     { name: "", description: "", maxPoints: 10 },
@@ -38,6 +42,10 @@ export function RubricBuilder() {
   }
 
   async function handleSave() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     if (!name.trim()) {
       toast.error("Ingresa un nombre para la rúbrica.");
       return;
@@ -68,13 +76,18 @@ export function RubricBuilder() {
 
   if (!showForm) {
     return (
-      <Button variant="outline" onClick={() => setShowForm(true)} className="gap-2">
+      <>
+        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="crear rúbricas" />
+      <Button variant="outline" onClick={() => { if (!isAuthenticated) { setAuthDialogOpen(true); return; } setShowForm(true); }} className="gap-2">
         <Plus className="w-4 h-4" /> Crear Nueva Rúbrica
       </Button>
+      </>
     );
   }
 
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="crear rúbricas" />
     <Card className="shadow-sm">
       <CardHeader>
         <CardTitle>Crear Nueva Rúbrica</CardTitle>
@@ -145,5 +158,6 @@ export function RubricBuilder() {
         </Button>
       </CardFooter>
     </Card>
+    </>
   );
 }
