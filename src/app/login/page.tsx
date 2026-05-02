@@ -1,17 +1,29 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState, useTransition } from "react";
 import { login } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
-  const [state, formAction, pending] = useActionState(async (prevState: { error?: string } | null, formData: FormData) => {
-    return await login(formData);
-  }, null);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const result = await login(formData);
+      if (!result) return; // redirect happened
+      if (result.error) setError(result.error);
+    });
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4 bg-gradient-to-br from-blue-50 via-indigo-50 to-violet-50 dark:from-slate-950 dark:via-indigo-950/20 dark:to-slate-900">
@@ -26,19 +38,22 @@ export default function LoginPage() {
         </div>
 
         <Card className="shadow-lg border-0 bg-card/80 backdrop-blur-sm">
-          <form action={formAction}>
+          <form onSubmit={handleSubmit}>
             <CardHeader className="pb-4">
               <CardTitle className="text-xl">Iniciar Sesión</CardTitle>
               <CardDescription>
                 Ingresa tus credenciales para acceder.
               </CardDescription>
             </CardHeader>
+
             <CardContent className="space-y-4">
-              {state?.error && (
+              {error && (
                 <div className="text-sm font-medium text-destructive bg-destructive/10 p-3 rounded-lg">
-                  {state.error}
+                  {error}
                 </div>
               )}
+
+              {/* Email */}
               <div className="space-y-2">
                 <label htmlFor="email" className="text-sm font-medium leading-none">
                   Correo Electrónico
@@ -49,25 +64,40 @@ export default function LoginPage() {
                   type="email"
                   placeholder="profe@ejemplo.cl"
                   required
+                  autoComplete="email"
                   className="bg-card"
                 />
               </div>
+
+              {/* Password con ojo */}
               <div className="space-y-2">
                 <label htmlFor="password" className="text-sm font-medium leading-none">
                   Contraseña
                 </label>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  required
-                  className="bg-card"
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    autoComplete="current-password"
+                    className="bg-card pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
             </CardContent>
+
             <CardFooter className="flex flex-col space-y-4">
-              <Button className="w-full" type="submit" disabled={pending}>
-                {pending ? "Iniciando sesión..." : "Iniciar Sesión"}
+              <Button className="w-full" type="submit" disabled={isPending}>
+                {isPending ? "Iniciando sesión..." : "Iniciar Sesión"}
               </Button>
               <div className="text-sm text-center text-muted-foreground w-full">
                 ¿No tienes una cuenta?{" "}
