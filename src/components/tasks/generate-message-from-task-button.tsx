@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MessageCircle, Loader2 } from "lucide-react";
 import { generateMessageFromTask } from "@/app/actions/messages";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface GenerateMessageFromTaskButtonProps {
   taskId: string;
@@ -13,9 +15,15 @@ interface GenerateMessageFromTaskButtonProps {
 
 export function GenerateMessageFromTaskButton({ taskId }: GenerateMessageFromTaskButtonProps) {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
   async function handleGenerate() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setLoading(true);
     try {
       const result = await generateMessageFromTask(taskId);
@@ -33,19 +41,26 @@ export function GenerateMessageFromTaskButton({ taskId }: GenerateMessageFromTas
   }
 
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      className="h-7 px-2 text-xs gap-1 text-blue-700 border-blue-300 hover:bg-blue-50"
-      disabled={loading}
-      onClick={handleGenerate}
-    >
-      {loading ? (
-        <Loader2 className="w-3 h-3 animate-spin" />
-      ) : (
-        <MessageCircle className="w-3 h-3" />
-      )}
-      {loading ? "Generando..." : "Redactar comunicación"}
-    </Button>
+    <>
+      <AuthRequiredDialog
+        open={authDialogOpen}
+        onOpenChange={setAuthDialogOpen}
+        featureName="redacción con IA"
+      />
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-7 px-2 text-xs gap-1 text-blue-700 border-blue-300 hover:bg-blue-50"
+        disabled={loading}
+        onClick={handleGenerate}
+      >
+        {loading ? (
+          <Loader2 className="w-3 h-3 animate-spin" />
+        ) : (
+          <MessageCircle className="w-3 h-3" />
+        )}
+        {loading ? "Generando..." : "Redactar comunicación"}
+      </Button>
+    </>
   );
 }

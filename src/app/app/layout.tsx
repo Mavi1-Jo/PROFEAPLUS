@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard, ClipboardList, Bell, ListTodo, BarChart3 } from "lucide-react";
+import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard, ClipboardList, Bell, ListTodo, BarChart3, Sparkles } from "lucide-react";
 import { LogoutButton, MobileLogoutButton } from "@/components/auth/logout-button";
 
 const navigation = [
@@ -82,6 +82,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="border-t border-border pt-3 space-y-1">
+            <Link
+              href="/"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              <Sparkles className="w-5 h-5 text-primary/60" />
+              <span className="text-primary/80 font-medium">Conoce PROFEA</span>
+            </Link>
             <Link
               href="/app/billing"
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
