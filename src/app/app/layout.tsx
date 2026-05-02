@@ -83,7 +83,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
           <div className="border-t border-border pt-3 space-y-1">
             <Link
-              href="/"
+              href="/conoce-profea"
               className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <Sparkles className="w-5 h-5 text-primary/60" />
