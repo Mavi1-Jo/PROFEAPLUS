@@ -4,8 +4,23 @@ import { ReportWizard } from "@/components/reports/report-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, Clock } from "lucide-react";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function InformesPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Genera informes con tu estilo personal"
+        description="PROFEA redacta informes de notas, conducta y evolución adaptados exactamente a tu forma de escribir."
+        featureList={["Informes con tu voz y estilo", "Múltiples tipos de informe", "Revisión antes de guardar"]}
+      />
+    );
+  }
+
   const [courses, documents] = await Promise.all([getCourses(), getDocuments()]);
 
   return (

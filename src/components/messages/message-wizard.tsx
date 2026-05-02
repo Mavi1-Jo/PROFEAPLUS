@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2, Sparkles, Save, Copy, MessageCircle } from "lucide-react";
 import { saveMessage, generateMessage } from "@/app/actions/messages";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface Course {
   id: string;
@@ -53,6 +55,8 @@ export function MessageWizard({ courses }: MessageWizardProps) {
   const [generatedMessage, setGeneratedMessage] = useState("");
   const [editedMessage, setEditedMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const { isAuthenticated } = useAuth();
 
   useEffect(() => {
     if (!courseId) {
@@ -76,6 +80,10 @@ export function MessageWizard({ courses }: MessageWizardProps) {
   }, [courseId]);
 
   async function handleGenerate() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     if (!messageType || !tone) {
       toast.error("Selecciona un motivo y tono para el mensaje.");
       return;
@@ -303,7 +311,9 @@ export function MessageWizard({ courses }: MessageWizardProps) {
 
   // --- STEP 3: View, edit, copy, save ---
   return (
-    <Card className="shadow-sm border-green-200">
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="generación de mensajes con IA" />
+      <Card className="shadow-sm border-green-200">
       <CardHeader className="bg-green-50/50 dark:bg-green-950/30 rounded-t-xl border-b border-green-100 dark:border-green-900">
         <CardTitle className="text-green-700 dark:text-green-400 flex items-center gap-2">
           <Sparkles className="w-5 h-5" /> Mensaje Generado
@@ -338,6 +348,7 @@ export function MessageWizard({ courses }: MessageWizardProps) {
           </Button>
         </div>
       </CardFooter>
-    </Card>
+      </Card>
+    </>
   );
 }

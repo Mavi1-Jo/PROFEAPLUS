@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { Loader2, Sparkles, AlertCircle, CheckCircle } from "lucide-react";
 import { saveStyleProfile, generateStyleProfile } from "@/app/actions/style";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface StyleProfileWizardProps {
   onPlanLimitReached?: () => void;
@@ -15,13 +17,19 @@ interface StyleProfileWizardProps {
 
 export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardProps) {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
   const [samples, setSamples] = useState("");
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [analyzedProfile, setAnalyzedProfile] = useState<any>(null);
 
   async function handleAnalyze() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     if (samples.length < 100) {
       toast.error("Por favor ingresa más texto para poder analizar tu estilo correctamente (mínimo recomendado: 1 párrafo).");
       return;
@@ -133,9 +141,11 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
   }
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader>
-        <CardTitle>Aprende mi estilo de redacción</CardTitle>
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="análisis de estilo con IA" />
+      <Card className="shadow-sm">
+        <CardHeader>
+          <CardTitle>Aprende mi estilo de redacción</CardTitle>
         <CardDescription>
           Pega aquí fragmentos de informes, correos o retroalimentaciones que hayas escrito antes a tus alumnos o apoderados. Cuanto más texto pegues, mejor entenderá la IA cómo te expresas.
         </CardDescription>
@@ -174,7 +184,8 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
             </>
           )}
         </Button>
-      </CardFooter>
-    </Card>
+        </CardFooter>
+      </Card>
+    </>
   );
 }

@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { Loader2, Sparkles, Save, ThumbsUp, AlertTriangle, MessageCircle, CheckCircle, Bot, UserCheck, Send } from "lucide-react";
 import { saveAssessment } from "@/app/actions/assessments";
 import { runGradingAgent } from "@/app/actions/grading";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface Course {
   id: string;
@@ -57,6 +59,8 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   const [suggestion, setSuggestion] = useState<AISuggestion | null>(null);
   const [finalGrade, setFinalGrade] = useState("");
   const [saving, setSaving] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const { isAuthenticated } = useAuth();
 
   // Multiagent state
   const [agentStep, setAgentStep] = useState("");
@@ -117,6 +121,10 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
 
   // --- MULTIAGENT EVALUATION ---
   async function handleEvaluate() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     if ((!inputText || inputText.length < 10) && selectedFiles.length === 0) {
       toast.error("Escribe la respuesta del alumno o adjunta un archivo.");
       return;
@@ -311,6 +319,8 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   // --- STEP 2: Student Input ---
   if (step === 2) {
     return (
+      <>
+        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="evaluación con IA" />
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Paso 2: Respuesta del Alumno</CardTitle>
@@ -367,6 +377,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
           </Button>
         </CardFooter>
       </Card>
+      </>
     );
   }
 

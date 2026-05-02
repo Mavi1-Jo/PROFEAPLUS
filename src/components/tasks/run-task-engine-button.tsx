@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ListTodo, Loader2 } from "lucide-react";
 import { runTaskEngineFromAlerts } from "@/app/actions/tasks";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface RunTaskEngineButtonProps {
   evaluationId?: string;
@@ -19,9 +21,15 @@ export function RunTaskEngineButton({
   label = "Generar pendientes",
 }: RunTaskEngineButtonProps) {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
   const [running, setRunning] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
   async function handleRun() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setRunning(true);
     try {
       const result = await runTaskEngineFromAlerts(
@@ -39,19 +47,26 @@ export function RunTaskEngineButton({
   }
 
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      className="gap-1.5 text-xs"
-      disabled={running}
-      onClick={handleRun}
-    >
-      {running ? (
-        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-      ) : (
-        <ListTodo className="w-3.5 h-3.5" />
-      )}
-      {running ? "Generando..." : label}
-    </Button>
+    <>
+      <AuthRequiredDialog
+        open={authDialogOpen}
+        onOpenChange={setAuthDialogOpen}
+        featureName="generación de pendientes con IA"
+      />
+      <Button
+        size="sm"
+        variant="outline"
+        className="gap-1.5 text-xs"
+        disabled={running}
+        onClick={handleRun}
+      >
+        {running ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        ) : (
+          <ListTodo className="w-3.5 h-3.5" />
+        )}
+        {running ? "Generando..." : label}
+      </Button>
+    </>
   );
 }

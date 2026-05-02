@@ -5,11 +5,26 @@ import { RubricBuilder } from "@/components/grading/rubric-builder";
 import { AssessmentWizard } from "@/components/grading/assessment-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle, Clock, BookOpen } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 // Extender límite de ejecución al máximo del plan Hobby de Vercel (60s)
 export const maxDuration = 60;
 
 export default async function EvaluarPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Evalúa trabajos con IA"
+        description="Crea rúbricas, sube trabajos de estudiantes y deja que PROFEA sugiera notas y retroalimentación detallada."
+        featureList={["Corrección asistida por IA", "Rúbricas personalizadas", "Historial de evaluaciones por alumno"]}
+      />
+    );
+  }
+
   const [courses, rubrics, assessments] = await Promise.all([
     getCourses(),
     getRubrics(),

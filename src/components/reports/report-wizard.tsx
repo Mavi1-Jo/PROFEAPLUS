@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { Loader2, Sparkles, Save, FileDown, Copy, Bot, CheckCircle } from "lucide-react";
 import { saveDocument } from "@/app/actions/documents";
 import { runReportAgent } from "@/app/actions/report";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 interface Course {
   id: string;
@@ -46,6 +48,8 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   const [generatedReport, setGeneratedReport] = useState("");
   const [editedReport, setEditedReport] = useState("");
   const [saving, setSaving] = useState(false);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const { isAuthenticated } = useAuth();
 
   // Multi-agent state
   const [threadId, setThreadId] = useState("");
@@ -76,6 +80,10 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   }, [courseId]);
 
   async function handleGenerate() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     if (!courseId || !docType) {
       toast.error("Selecciona un curso y tipo de informe.");
       return;
@@ -308,6 +316,8 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   // --- STEP 2: Add context and generate ---
   if (step === 2) {
     return (
+      <>
+        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="generación de informes con IA" />
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Paso 2: Contexto Adicional</CardTitle>
@@ -334,6 +344,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           </Button>
         </CardFooter>
       </Card>
+      </>
     );
   }
 
