@@ -15,6 +15,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { updateTeacherTaskStatus } from "@/app/actions/tasks";
+import { GenerateMessageFromTaskButton } from "@/components/tasks/generate-message-from-task-button";
 
 const TASK_TYPE_LABELS: Record<string, string> = {
   contact_guardian: "Contactar apoderado",
@@ -220,6 +221,12 @@ export function TasksList({ tasks, compact = false }: TasksListProps) {
                     <p className="text-xs text-muted-foreground italic">
                       Siguiente paso: {task.recommended_next_step}
                     </p>
+                  )}
+
+                  {!compact && task.student_id && isActive && (
+                    <div className="mt-2">
+                      <GenerateMessageFromTaskButton taskId={task.id} />
+                    </div>
                   )}
                 </div>
               </div>

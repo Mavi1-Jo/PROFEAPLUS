@@ -74,6 +74,40 @@ Este caso ilustra el sistema conectado de punta a punta.
 
 ---
 
+## Qué existe hoy (post Fase G)
+
+Fase G implementa el resumen semanal conectado, determinístico en datos y con narrativa IA bajo demanda:
+
+- **`weekly_summaries`** — tabla con UNIQUE(user_id, week_start, week_end). Almacena conteos determinísticos de alertas, tareas, evaluaciones y mensajes de la semana. Estados: `draft`, `reviewed`, `archived`.
+- **`generateWeeklySummary(weekStart?, weekEnd?)`** — recopila datos de la semana actual (o semana indicada) desde `alerts`, `teacher_tasks`, `evaluations` y `messages`. Hace upsert idempotente. Sin IA.
+- **`generateWeeklySummaryNarrative(summaryId)`** — narrativa IA bajo demanda (solo cuando el docente pulsa el botón). Usa gemini-2.5-flash, tono del estilo docente, máximo 300 palabras. Guarda en `narrative_text`. Gasta 1 crédito de plan.
+- **`getWeeklySummaries()`** — lista los últimos 12 resúmenes del docente.
+- **`updateWeeklySummaryStatus(summaryId, status)`** — gestiona estados `draft → reviewed → archived`.
+- **UI `/app/resumen-semanal`** — semana actual expandida por defecto, semanas anteriores colapsadas. Stats grid (alertas, tareas, evaluaciones, comunicaciones). Botón "Generar narrativa con IA" visible solo si no hay narrativa. Acciones de estado (Marcar revisado / Archivar).
+- **Navegación** — ítem "Resumen" con ícono `BarChart3` agregado al sidebar desktop, entre Pendientes y Comunicaciones.
+- **Guardrails** — narrativa solo bajo demanda explícita. Datos determinísticos siempre disponibles sin IA. El docente puede archivar o marcar revisado, pero no comparte automáticamente.
+- **Fase H pendiente** — Banco de preguntas + recursos, no implementado todavía.
+
+---
+
+## Qué existe hoy (post Fase F)
+
+Fase F implementa comunicaciones al apoderado desde alertas y tareas docentes, bajo demanda:
+
+- **Columnas nuevas en `messages`** — `alert_id`, `teacher_task_id`, `source_type` (`manual`/`alert`/`task`), `draft_status` (`draft`/`edited`/`approved`/`copied`/`discarded`), `edited_text`, `approved_at`, `updated_at`.
+- **`generateMessageFromTask(taskId)`** — IA bajo demanda (solo cuando el docente presiona el botón). Busca tarea con joins a course/student/evaluation/alert, construye contexto pedagógico, llama a gemini-2.5-flash con reglas estrictas de tono empático, guarda en `messages` con `source_type='task'` y `draft_status='draft'`. Dedupe: si ya existe borrador no descartado para esa tarea, lo retorna en vez de crear otro.
+- **`generateMessageFromAlert(alertId)`** — Igual pero desde alerta. Solo si la alerta tiene `student_id`.
+- **`updateMessageDraftStatus`** — Gestiona estados del borrador con `approved_at` y `edited_text`.
+- **`getMessagesFromTasksOrAlerts`** — Lista mensajes conectados a tareas o alertas.
+- **Guardrails** — No se ofrece botón si la alerta/tarea no tiene `student_id`. No se envía nada automáticamente. No se cambia estado de alerta ni tarea al generar mensaje.
+- **UI `/app/pendientes`** — Tareas con `student_id` activas muestran botón "Redactar comunicación".
+- **UI `/app/alertas`** — Alertas con alumno específico muestran botón "Redactar comunicación".
+- **UI `/app/comunicaciones`** — Historial muestra badges de origen (Manual/Alerta/Pendiente) y estado de borrador (Borrador/Editado/Aprobado/Copiado/Descartado). Muestra `edited_text` si existe, si no `output_text`.
+- **Prompts documentados** — `prompts/v1/message-from-task.md` y `prompts/v1/message-from-alert.md`. Implementación inline en `messages.ts` (consistente con el módulo existente).
+- **Fase G pendiente** — Resumen semanal conectado, no implementado todavía.
+
+---
+
 ## Qué existe hoy (post Fase E)
 
 Fase E implementa el motor de tareas docentes generadas desde alertas:
