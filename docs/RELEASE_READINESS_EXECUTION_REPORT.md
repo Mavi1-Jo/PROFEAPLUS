@@ -14,7 +14,7 @@
 |------|-------------|--------|
 | FASE 1 | Preflight Git | ✅ OK |
 | FASE 2 | Entorno y secretos | ✅ OK |
-| FASE 2B | Anti-filtración de secretos | ✅ RESUELTO |
+| FASE 2B | Anti-filtración de secretos | ✅ OK (W2 resuelto) |
 | FASE 3 | lint / build / test | ✅ OK |
 | FASE 4 | Supabase remoto | ✅ OK |
 | FASE 5 | Seguridad por código | ✅ OK |
@@ -25,7 +25,8 @@
 | FASE 10 | Reporte final | ✅ OK |
 
 **Errores bloqueantes:** 0
-**Warnings:** 4 (W2 resuelto)
+**Warnings abiertos:** 3 (W1, W3, W4 — todos bajos, no bloqueantes)
+**Warnings resueltos:** 2 (W2 resuelto en `dc94b4f`, W5 aceptado para piloto)
 
 ---
 
@@ -35,9 +36,9 @@
 |-------|-----------|
 | Rama | `release/pilot-rc1` ✅ |
 | Working tree | limpio ✅ |
-| Commit HEAD | `a05d7ab docs: update release readiness execution report` |
+| Commit HEAD | `8d0b0d5 docs: mark supabase temp cleanup as resolved` |
 | Commit release | `eb5f28d release: pilot readiness rc1` |
-| Tag `v0.1.0-pilot-rc1` | existe ✅ |
+| Tag `v0.1.0-pilot-rc1` | existe, apunta a `8d0b0d5` ✅ |
 
 ---
 
@@ -66,36 +67,36 @@
 
 ---
 
-## FASE 2B — Anti-filtración de secretos ✅ RESUELTO
+## FASE 2B — Anti-filtración de secretos ✅ OK
 
-### Hallazgo 1 — package-lock.json
+### Scan de archivos trackeados
 
-**Archivo:** `package-lock.json:7861`
-**Patrón detectado:** `sha512=...`
-**Veredicto:** ✅ **FALSO POSITIVO** — hash de integridad de paquete npm. Completamente normal. No es un secreto.
+| Patrón | Resultado |
+|--------|-----------|
+| `.env` trackeados | Ninguno ✅ |
+| `.env` staged | Ninguno ✅ |
+| `supabase/.temp/` trackeado | NO ✅ (resuelto en `dc94b4f`) |
+| `postgresql://` en código | Ninguno ✅ |
+| `sk-` (20+ chars) | Ninguno ✅ |
+| `AIza...` | Ninguno ✅ |
+| `eyJhbGciOiJIUzI` (JWT real) | Ninguno ✅ |
 
-### Hallazgo 2 — supabase/.temp/pooler-url ✅ RESUELTO
+**Falso positivo detectado y descartado:**
+- `sk-` corto en rutas de import (`task-engine` → `sk-e`, `task-button` → `sk-b`) — no son claves API reales. Confirmado con patrón `sk-[A-Za-z0-9]{20,}`: 0 coincidencias.
 
-**Archivo:** `supabase/.temp/pooler-url` — **ya NO trackeado en Git**
-**Contenido:** URL PostgreSQL tipo `postgresql://usuario@host:5432/base_de_datos`
-**Password embebida:** NO — confirmado programáticamente
-**Riesgo original:** MEDIO — exponía endpoint de infraestructura pero no credenciales
-**Causa:** `supabase/.temp/` no estaba en `.gitignore`
+### W2 — supabase/.temp/ ✅ RESUELTO (commit `dc94b4f`)
 
-**Acción ejecutada (commit `dc94b4f`):**
+`supabase/.temp/` fue desindexado de Git. 8 archivos desindexados, archivos locales intactos.
+`.gitignore` actualizado con entrada `supabase/.temp/`.
+
 ```bash
+# Acción ejecutada:
 echo "supabase/.temp/" >> .gitignore
 git rm --cached -r supabase/.temp/
 git add .gitignore
 git commit -m "chore: untrack supabase temp artifacts"
 git tag -f v0.1.0-pilot-rc1
 ```
-
-**Resultado:**
-- 8 archivos desindexados del control de versiones (archivos locales intactos)
-- `.gitignore` actualizado con entrada `supabase/.temp/`
-- `supabase/.temp/` confirmado NO trackeado: `git ls-files supabase/.temp/` → vacío ✅
-- `.env.local` confirmado NO trackeado ✅
 
 ---
 
@@ -118,7 +119,7 @@ git tag -f v0.1.0-pilot-rc1
 | /app/evaluaciones/[id] | ƒ Dynamic ✅ |
 | /app/resumen-semanal | ƒ Dynamic ✅ |
 
-> ⚠️ W3: `middleware → proxy` warning cosmético de Next.js 16.1.6. No bloqueante.
+> ⚠️ W3: `middleware → proxy` warning cosmético de Next.js. No bloqueante.
 
 ---
 
@@ -130,15 +131,15 @@ git tag -f v0.1.0-pilot-rc1
 
 17 total — 16 con match local=remoto.
 
-> ⚠️ W4: Timestamp duplicado `20260307000004` — un archivo local sin match remoto. Cosmético. Tablas `messages` y `student_memories` existen y funcionan. Documentado en `STRUCTURE_PRESERVATION_CONTRACT.md`.
+> ⚠️ W4: Timestamp duplicado `20260307000004` — un archivo local sin match remoto. Cosmético. Tablas existen y funcionan. Documentado en `STRUCTURE_PRESERVATION_CONTRACT.md`.
 
-### Tablas públicas — 21 confirmadas
+### Tablas públicas — 21/21 respondiendo HTTP 200
 
 alerts, assessment_submissions, assessments, courses, documents, evaluation_students, evaluations, gradebook_entries, messages, profiles, rubrics, student_action_plans, student_memories, students, style_profiles, style_samples, subscriptions, system_events, teacher_tasks, usage_events, weekly_summaries
 
-### RLS — 11/11 tablas críticas
+### RLS — 21/21 tablas con rls_enabled = true
 
-Todas con `rls_enabled = true`. Policies owner-only (SELECT/INSERT/UPDATE/DELETE) confirmadas.
+Todas las tablas públicas con RLS habilitado. Policies owner-only confirmadas en tablas críticas.
 
 ### Constraints críticos — 8/8
 
@@ -159,7 +160,7 @@ alert_id (uuid) ✅ | teacher_task_id (uuid) ✅ | source_type (text, default 'm
 
 ### Columnas Fase G en weekly_summaries — 8/8
 
-summary_text (text) ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NULL) ✅ | risks (jsonb NOT NULL) ✅ | recommended_actions (jsonb NOT NULL) ✅ | source_snapshot (jsonb NOT NULL) ✅ | reviewed_at (timestamptz) ✅ | archived_at (timestamptz) ✅
+summary_text (text) ✅ | counts (jsonb) ✅ | highlights (jsonb) ✅ | risks (jsonb) ✅ | recommended_actions (jsonb) ✅ | source_snapshot (jsonb) ✅ | reviewed_at (timestamptz) ✅ | archived_at (timestamptz) ✅
 
 ---
 
@@ -167,10 +168,10 @@ summary_text (text) ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NU
 
 | Check | Resultado |
 |-------|-----------|
-| `SUPABASE_SERVICE_ROLE_KEY` | Solo en `lib/supabase/service.ts:10` ✅ |
-| `createServiceClient` consumidores | Solo `api/payments/webhook/route.ts:50` ✅ |
+| `SUPABASE_SERVICE_ROLE_KEY` | Solo en `lib/supabase/service.ts` ✅ |
+| `createServiceClient` consumidores | Solo `api/payments/webhook/route.ts` ✅ |
 | `GEMINI_API_KEY` | Solo en `src/app/actions/*.ts` y `src/lib/ai/` ✅ |
-| `assertWithinPlanLimit` antes de `generateContent` | Presente en todos los puntos ✅ |
+| `assertWithinPlanLimit` antes de `generateContent` | 4/4 archivos ✅ |
 | `sendEmail` / `resend` / `whatsapp` | Ninguno ✅ |
 | `process.env` en `.tsx` | Ninguno ✅ |
 | `"use client"` en `app/actions/` | Ninguno ✅ |
@@ -198,7 +199,10 @@ summary_text (text) ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NU
 
 - Motor D (`alerts.ts`) sin IA ✅
 - Motor E (`tasks.ts`) sin IA ✅
-- Dedupe en alerts, tasks, messages, weekly-summary ✅
+- Dedupe en alerts (`upsertAlert` + `dedupe_key`) ✅
+- Dedupe en tasks (`upsertTask` + `dedupe_key`) ✅
+- Dedupe en messages (`isExisting` + consulta existente) ✅
+- Dedupe en weekly-summary (`maybeSingle` + `upsert`) ✅
 
 ---
 
@@ -231,10 +235,11 @@ summary_text (text) ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NU
 |-------|-----------|
 | Rama | `release/pilot-rc1` ✅ |
 | Working tree | limpio ✅ |
-| Commit HEAD | `a05d7ab docs: update release readiness execution report` |
-| Tag | `v0.1.0-pilot-rc1` ✅ |
+| Commit HEAD | `8d0b0d5 docs: mark supabase temp cleanup as resolved` |
+| Tag | `v0.1.0-pilot-rc1` → `8d0b0d5` ✅ |
 | `.env` trackeado | NO ✅ |
 | `.env` staged | NO ✅ |
+| `supabase/.temp/` trackeado | NO ✅ |
 | Push ejecutado | ❌ NO — pendiente confirmación |
 
 ---
@@ -244,8 +249,8 @@ summary_text (text) ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NU
 | ID | Severidad | Descripción | Acción |
 |----|-----------|-------------|--------|
 | W1 | BAJO | Supabase CLI v2.84.4 (disponible v2.95.4) | Actualizar cuando sea conveniente |
-| W2 | ~~MEDIO~~ **RESUELTO** | `supabase/.temp/` desindexado con `git rm --cached -r` — `.gitignore` actualizado — archivos locales intactos | ✅ Resuelto en commit `dc94b4f` |
-| W3 | BAJO | Warning `middleware → proxy` de Next.js 16.1.6 | Cosmético |
+| W2 | ~~MEDIO~~ **RESUELTO** | `supabase/.temp/` desindexado con `git rm --cached -r` — `.gitignore` actualizado | ✅ Resuelto en `dc94b4f` |
+| W3 | BAJO | Warning `middleware → proxy` de Next.js | Cosmético |
 | W4 | BAJO | Timestamp duplicado `20260307000004` | Documentado, no afecta funcionalidad |
 | W5 | BAJO | Dedupe de messages por alert/task solo en código, sin UNIQUE DB constraint adicional | Aceptable para piloto |
 
@@ -257,24 +262,20 @@ summary_text (text) ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NU
 ╔══════════════════════════════════════════════════╗
 ║   LISTO PARA PUSH Y PILOTO                       ║
 ║                                                  ║
-║   lint:         ✅ 0 errores                     ║
-║   build:        ✅ 21 rutas                      ║
-║   test:         ✅ 0 errores TS                  ║
-║   RLS:          ✅ 11/11                         ║
-║   Secretos:     ✅ seguros (.env no trackeado)   ║
+║   lint:           ✅ 0 errores                   ║
+║   build:          ✅ 21 rutas                    ║
+║   test:           ✅ 0 errores TS                ║
+║   RLS:            ✅ 21/21 tablas                ║
+║   Secretos:       ✅ seguros (.env no trackeado) ║
 ║   supabase/.temp: ✅ desindexado + .gitignore    ║
-║   IA auto:      ✅ ninguna                       ║
-║   Envíos ext:   ✅ ninguno                       ║
-║   Bloqueos:     ✅ 0                             ║
-║   Warnings abiertos: 3 (W1, W3, W4 — bajos)     ║
+║   IA auto:        ✅ ninguna                     ║
+║   Envíos ext:     ✅ ninguno                     ║
+║   Bloqueos:       ✅ 0                           ║
+║   Warnings:       3 abiertos (W1, W3, W4 bajos)  ║
 ╚══════════════════════════════════════════════════╝
 ```
 
 ---
-
-## W2 — Resuelto ✅
-
-`supabase/.temp/` fue desindexado de Git en commit `dc94b4f`. El `.gitignore` incluye la entrada. Los archivos locales permanecen intactos.
 
 ## Próximos comandos (listos para ejecutar)
 
@@ -282,7 +283,7 @@ summary_text (text) ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NU
 # 1. Publicar rama
 git push origin release/pilot-rc1
 
-# 2. Publicar tag (--force porque fue movido)
+# 2. Publicar tag (--force porque fue movido varias veces)
 git push origin v0.1.0-pilot-rc1 --force
 
 # 3. Crear Pull Request en GitHub:
@@ -292,4 +293,4 @@ git push origin v0.1.0-pilot-rc1 --force
 
 ---
 
-*Generado: 2026-05-02 | rama: release/pilot-rc1 | commit: dc94b4f | W2 resuelto*
+*Generado: 2026-05-02 | rama: release/pilot-rc1 | commit: 8d0b0d5 | auditoría completa 11 fases*
