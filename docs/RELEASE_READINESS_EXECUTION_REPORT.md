@@ -14,7 +14,7 @@
 |------|-------------|--------|
 | FASE 1 | Preflight Git | ✅ OK |
 | FASE 2 | Entorno y secretos | ✅ OK |
-| FASE 2B | Anti-filtración de secretos | ⚠️ WARNING-MEDIO |
+| FASE 2B | Anti-filtración de secretos | ✅ RESUELTO |
 | FASE 3 | lint / build / test | ✅ OK |
 | FASE 4 | Supabase remoto | ✅ OK |
 | FASE 5 | Seguridad por código | ✅ OK |
@@ -25,7 +25,7 @@
 | FASE 10 | Reporte final | ✅ OK |
 
 **Errores bloqueantes:** 0
-**Warnings:** 5
+**Warnings:** 4 (W2 resuelto)
 
 ---
 
@@ -66,7 +66,7 @@
 
 ---
 
-## FASE 2B — Anti-filtración de secretos
+## FASE 2B — Anti-filtración de secretos ✅ RESUELTO
 
 ### Hallazgo 1 — package-lock.json
 
@@ -74,29 +74,28 @@
 **Patrón detectado:** `sha512=...`
 **Veredicto:** ✅ **FALSO POSITIVO** — hash de integridad de paquete npm. Completamente normal. No es un secreto.
 
-### Hallazgo 2 — supabase/.temp/pooler-url
+### Hallazgo 2 — supabase/.temp/pooler-url ✅ RESUELTO
 
-**Archivo:** `supabase/.temp/pooler-url` — **trackeado en Git**
+**Archivo:** `supabase/.temp/pooler-url` — **ya NO trackeado en Git**
 **Contenido:** URL PostgreSQL tipo `postgresql://usuario@host:5432/base_de_datos`
 **Password embebida:** NO — confirmado programáticamente
-**Riesgo:** MEDIO — expone endpoint de infraestructura pero no credenciales
-**Causa:** `supabase/.temp/` no está en `.gitignore`
+**Riesgo original:** MEDIO — exponía endpoint de infraestructura pero no credenciales
+**Causa:** `supabase/.temp/` no estaba en `.gitignore`
 
-> ⚠️ **W2 (MEDIO):** `supabase/.temp/` trackeado en Git. Contiene artefactos del CLI:
-> `cli-latest`, `gotrue-version`, `pooler-url` (sin password), `postgres-version`,
-> `project-ref`, `rest-version`, `storage-migration`, `storage-version`.
->
-> **Acción recomendada antes del push público:**
-> ```bash
-> echo "supabase/.temp/" >> .gitignore
-> git rm --cached supabase/.temp/ -r
-> git add .gitignore
-> git commit -m "chore: untrack supabase/.temp artifacts"
-> git tag -f v0.1.0-pilot-rc1
-> ```
->
-> Esto NO borra los archivos localmente. Solo los desindexará de Git.
-> Si el repositorio es privado, el riesgo es bajo. Si será público, corregir primero.
+**Acción ejecutada (commit `dc94b4f`):**
+```bash
+echo "supabase/.temp/" >> .gitignore
+git rm --cached -r supabase/.temp/
+git add .gitignore
+git commit -m "chore: untrack supabase temp artifacts"
+git tag -f v0.1.0-pilot-rc1
+```
+
+**Resultado:**
+- 8 archivos desindexados del control de versiones (archivos locales intactos)
+- `.gitignore` actualizado con entrada `supabase/.temp/`
+- `supabase/.temp/` confirmado NO trackeado: `git ls-files supabase/.temp/` → vacío ✅
+- `.env.local` confirmado NO trackeado ✅
 
 ---
 
@@ -245,7 +244,7 @@ summary_text (text) ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NU
 | ID | Severidad | Descripción | Acción |
 |----|-----------|-------------|--------|
 | W1 | BAJO | Supabase CLI v2.84.4 (disponible v2.95.4) | Actualizar cuando sea conveniente |
-| W2 | **MEDIO** | `supabase/.temp/` trackeado en Git — contiene pooler URL (sin password) y project-ref | Corregir con `git rm --cached` + `.gitignore` antes de push público |
+| W2 | ~~MEDIO~~ **RESUELTO** | `supabase/.temp/` desindexado con `git rm --cached -r` — `.gitignore` actualizado — archivos locales intactos | ✅ Resuelto en commit `dc94b4f` |
 | W3 | BAJO | Warning `middleware → proxy` de Next.js 16.1.6 | Cosmético |
 | W4 | BAJO | Timestamp duplicado `20260307000004` | Documentado, no afecta funcionalidad |
 | W5 | BAJO | Dedupe de messages por alert/task solo en código, sin UNIQUE DB constraint adicional | Aceptable para piloto |
@@ -256,40 +255,28 @@ summary_text (text) ✅ | counts (jsonb NOT NULL) ✅ | highlights (jsonb NOT NU
 
 ```
 ╔══════════════════════════════════════════════════╗
-║   LISTO PARA PILOTO CON OBSERVACIONES            ║
+║   LISTO PARA PUSH Y PILOTO                       ║
 ║                                                  ║
 ║   lint:         ✅ 0 errores                     ║
 ║   build:        ✅ 21 rutas                      ║
 ║   test:         ✅ 0 errores TS                  ║
 ║   RLS:          ✅ 11/11                         ║
 ║   Secretos:     ✅ seguros (.env no trackeado)   ║
+║   supabase/.temp: ✅ desindexado + .gitignore    ║
 ║   IA auto:      ✅ ninguna                       ║
 ║   Envíos ext:   ✅ ninguno                       ║
 ║   Bloqueos:     ✅ 0                             ║
-║                                                  ║
-║   ⚠ W2: supabase/.temp/ trackeado (sin          ║
-║     password, pero corregir antes de push        ║
-║     si el repo será público)                     ║
+║   Warnings abiertos: 3 (W1, W3, W4 — bajos)     ║
 ╚══════════════════════════════════════════════════╝
 ```
 
 ---
 
-## Acción recomendada antes del push (W2)
+## W2 — Resuelto ✅
 
-Si el repositorio será público o quieres higiene de seguridad máxima:
+`supabase/.temp/` fue desindexado de Git en commit `dc94b4f`. El `.gitignore` incluye la entrada. Los archivos locales permanecen intactos.
 
-```bash
-echo "supabase/.temp/" >> .gitignore
-git rm --cached supabase/.temp/ -r
-git add .gitignore
-git commit -m "chore: untrack supabase/.temp artifacts"
-git tag -f v0.1.0-pilot-rc1
-```
-
-Si el repositorio es privado y confías en los colaboradores, puedes omitir este paso.
-
-## Próximos comandos manuales (después de resolver W2 o aceptarlo)
+## Próximos comandos (listos para ejecutar)
 
 ```bash
 # 1. Publicar rama
@@ -305,4 +292,4 @@ git push origin v0.1.0-pilot-rc1 --force
 
 ---
 
-*Generado: 2026-05-02 | rama: release/pilot-rc1 | commit: a05d7ab*
+*Generado: 2026-05-02 | rama: release/pilot-rc1 | commit: dc94b4f | W2 resuelto*
