@@ -46,13 +46,7 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Protect /app/* — redirect to login if no session
-  if (!user && pathname.startsWith("/app")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
-  }
-
+  // /app/* is publicly accessible — data protection happens inside server components
   // Redirect authenticated users away from auth pages
   if (user && isPublicPath(pathname) && pathname !== "/terminos" && pathname !== "/privacidad") {
     const url = request.nextUrl.clone();

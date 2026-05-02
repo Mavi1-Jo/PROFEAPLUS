@@ -3,8 +3,23 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { NewCourseModal } from "@/components/courses/new-course-modal";
 import Link from "next/link";
 import { FileText, Users, ArrowRight } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function CursosPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Gestiona tus cursos con PROFEA"
+        description="Crea y organiza tus cursos, agrega alumnos y lleva un seguimiento completo con apoyo de IA."
+        featureList={["Cursos y alumnos organizados", "Seguimiento por estudiante", "Interacción con IA por alumno"]}
+      />
+    );
+  }
+
   const courses = await getCourses();
 
   return (

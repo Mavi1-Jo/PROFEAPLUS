@@ -4,8 +4,23 @@ import type { AlertRow } from "@/components/alerts/alerts-list";
 import { RunTaskEngineButton } from "@/components/tasks/run-task-engine-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle, Bell, CheckCircle, Info } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function AlertasPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Detecta alertas académicas con IA"
+        description="PROFEA analiza ausencias, notas y pendientes para generarte alertas accionables automáticamente."
+        featureList={["Detección automática de riesgo", "Alertas críticas y preventivas", "Historial de seguimiento"]}
+      />
+    );
+  }
+
   const [allAlerts, summary] = await Promise.all([
     getAlerts().catch(() => []),
     getAlertSummary().catch(() => ({ open: 0, critical: 0, warning: 0, byType: {} })),

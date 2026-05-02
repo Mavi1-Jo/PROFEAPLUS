@@ -3,6 +3,8 @@ import { getMessages } from "@/app/actions/messages";
 import { MessageWizard } from "@/components/messages/message-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageCircle, Clock } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 import Link from "next/link";
 
 const MESSAGE_TYPE_LABELS: Record<string, string> = {
@@ -64,6 +66,19 @@ type MessageRow = {
 };
 
 export default async function ComunicacionesPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Redacta mensajes profesionales con IA"
+        description="PROFEA genera comunicaciones para apoderados adaptadas a tu estilo de redacción y al contexto del alumno."
+        featureList={["Mensajes a apoderados con IA", "Distintos tonos y motivos", "Borradores listos para revisar"]}
+      />
+    );
+  }
+
   const [courses, rawMessages] = await Promise.all([getCourses(), getMessages()]);
   const messages = (rawMessages ?? []) as unknown as MessageRow[];
 

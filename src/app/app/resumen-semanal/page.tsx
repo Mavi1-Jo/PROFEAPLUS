@@ -4,8 +4,23 @@ import { GenerateWeeklySummaryButton } from "@/components/weekly-summary/generat
 import { WeeklySummaryCard } from "@/components/weekly-summary/weekly-summary-card";
 import { BarChart3, Info } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { createClient } from "@/lib/supabase/server";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function ResumenSemanalPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Tu resumen semanal con narrativa IA"
+        description="Cada semana PROFEA genera un análisis narrativo conectado: alertas, evaluaciones, pendientes y comunicaciones en un solo resumen."
+        featureList={["Resumen narrativo generado con IA", "Conecta datos de toda la semana", "Histórico de resúmenes anteriores"]}
+      />
+    );
+  }
+
   const summaries = await getWeeklySummaries();
   const { weekStart, weekEnd } = getCurrentWeekRange();
 

@@ -1,5 +1,7 @@
 import { getCourses } from "@/app/actions/courses";
 import { getEvaluations } from "@/app/actions/evaluations";
+import { createClient } from "@/lib/supabase/server";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 import { EvaluationForm } from "@/components/evaluations/evaluation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -42,6 +44,19 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 export default async function EvaluacionesPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Gestiona evaluaciones con IA"
+        description="Crea evaluaciones, asigna rúbricas y deja que PROFEA te ayude a corregir y llevar el registro de calificaciones."
+        featureList={["Evaluaciones por curso", "Rúbricas con corrección IA", "Registro de notas centralizado"]}
+      />
+    );
+  }
+
   const [courses, evaluations] = await Promise.all([
     getCourses(),
     getEvaluations(),

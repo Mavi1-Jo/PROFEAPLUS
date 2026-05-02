@@ -5,10 +5,27 @@ import { getMonthlyUsage } from "@/lib/usage";
 import { getPlanLimits, PlanType } from "@/lib/plans";
 import Link from "next/link";
 import { FileText, CheckSquare, MessageSquare, Users, PenTool, Sparkles } from "lucide-react";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function AppDashboard() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Bienvenido a PROFEA"
+        description="Tu asistente pedagógico con IA. Crea una cuenta gratis para gestionar cursos, evaluaciones, alertas y generar informes con inteligencia artificial."
+        featureList={[
+          "Gestiona cursos y alumnos",
+          "Genera informes con tu estilo personal",
+          "Detecta alertas y genera pendientes",
+          "Redacta mensajes a apoderados con IA",
+          "Resumen semanal narrativo automático",
+        ]}
+      />
+    );
+  }
 
   // Fetch stats in parallel
   const [
@@ -24,7 +41,7 @@ export default async function AppDashboard() {
     supabase.from("documents").select("*", { count: "exact", head: true }),
     supabase.from("assessments").select("*", { count: "exact", head: true }),
     supabase.from("messages").select("*", { count: "exact", head: true }),
-    supabase.from("profiles").select("plan, display_name").eq("user_id", user!.id).single(),
+    supabase.from("profiles").select("plan, display_name").eq("user_id", user.id).single(),
   ]);
 
   const plan = (profile?.plan || "free") as PlanType;

@@ -2,8 +2,23 @@ import { getActiveStyleProfile } from "@/app/actions/style";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StyleProfileWizard } from "@/components/style/style-profile-wizard";
 import { Sparkles } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function EstiloPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Enseña a la IA tu estilo de redacción"
+        description="Sube muestras de tus textos y PROFEA aprenderá tu voz para que todos los informes y mensajes suenen como tú."
+        featureList={["Análisis de estilo con IA", "Informes con tu voz personal", "Perfil actualizable en cualquier momento"]}
+      />
+    );
+  }
+
   const profile = await getActiveStyleProfile();
 
   return (

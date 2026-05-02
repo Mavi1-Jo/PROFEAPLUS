@@ -4,8 +4,23 @@ import type { TaskRow } from "@/components/tasks/tasks-list";
 import { RunTaskEngineButton } from "@/components/tasks/run-task-engine-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle, CheckCircle, ListTodo, Clock } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function PendientesPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return (
+      <PublicAppEmptyState
+        title="Gestiona tus pendientes docentes"
+        description="PROFEA genera automáticamente tareas accionables desde alertas y evaluaciones para que no se te escape nada."
+        featureList={["Pendientes generados con IA", "Clasificación por urgencia", "Historial de tareas resueltas"]}
+      />
+    );
+  }
+
   const [allTasks, summary] = await Promise.all([
     getTeacherTasks().catch(() => []),
     getTaskSummary().catch(() => ({
