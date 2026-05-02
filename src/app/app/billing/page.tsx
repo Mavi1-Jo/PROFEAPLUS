@@ -6,6 +6,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Progress } from "@/components/ui/progress";
 import { PLANS, PlanType, getPlanLimits } from "@/lib/plans";
 import { Loader2, CreditCard, Sparkles, Crown } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 
 // Para desarrollo, definimos los datos directamente aquí antes de conectar DB
 const mockCurrentPlan: PlanType = "free";
@@ -13,10 +15,16 @@ const mockUsage = 2; // de 10
 
 export default function BillingPage() {
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const { isAuthenticated } = useAuth();
 
   const planInfo = getPlanLimits(mockCurrentPlan);
 
   const handleUpgrade = async (plan: "pro" | "premium") => {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setLoadingPlan(plan);
     try {
       const res = await fetch("/api/payments/checkout", {
@@ -46,6 +54,8 @@ export default function BillingPage() {
   };
 
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="suscripción a PROFEA" />
     <div className="space-y-6 max-w-4xl mx-auto">
       <h1 className="text-3xl font-bold tracking-tight">Suscripción y Uso</h1>
       
@@ -140,5 +150,6 @@ export default function BillingPage() {
         Los pagos son procesados de forma segura por MercadoPago. Puedes cancelar en cualquier momento.
       </p>
     </div>
+    </>
   );
 }

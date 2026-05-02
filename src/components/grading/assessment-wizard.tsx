@@ -194,6 +194,10 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
 
   // --- RESUME AFTER HUMAN REVIEW ---
   async function handleResumeWithFeedback(feedback: string) {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setIsResuming(true);
     setAgentStep("Procesando tu feedback...");
     setAgentLogs(prev => [...prev, `👨‍🏫 Profesor: "${feedback || 'Aprobado sin cambios'}"`]);
@@ -243,6 +247,10 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   }
 
   async function handleSave() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     if (!suggestion) return;
     setSaving(true);
     try {
@@ -384,6 +392,8 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   // --- STEP 3: HITL Review (Human-in-the-Loop) ---
   if (step === 3) {
     return (
+      <>
+        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="evaluación asistida con IA" />
       <div className="space-y-4">
         {/* Agent Progress Card */}
         <Card className="shadow-sm border-indigo-200 dark:border-indigo-800">
@@ -509,6 +519,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
           </Card>
         )}
       </div>
+      </>
     );
   }
 
@@ -516,6 +527,8 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   if (!suggestion) return null;
 
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="evaluación asistida con IA" />
     <Card className="shadow-sm border-blue-200 dark:border-blue-800">
       <CardHeader className="bg-blue-50/50 dark:bg-blue-950/30 rounded-t-xl border-b border-blue-100 dark:border-blue-900">
         <CardTitle className="text-blue-700 dark:text-blue-400 flex items-center gap-2">
@@ -590,5 +603,6 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
         </Button>
       </CardFooter>
     </Card>
+    </>
   );
 }

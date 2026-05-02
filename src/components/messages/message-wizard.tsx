@@ -112,6 +112,10 @@ export function MessageWizard({ courses }: MessageWizardProps) {
   }
 
   async function handleSave() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setSaving(true);
     try {
       await saveMessage({
@@ -312,7 +316,7 @@ export function MessageWizard({ courses }: MessageWizardProps) {
   // --- STEP 3: View, edit, copy, save ---
   return (
     <>
-      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="generación de mensajes con IA" />
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="redacción de comunicaciones con IA" />
       <Card className="shadow-sm border-green-200">
       <CardHeader className="bg-green-50/50 dark:bg-green-950/30 rounded-t-xl border-b border-green-100 dark:border-green-900">
         <CardTitle className="text-green-700 dark:text-green-400 flex items-center gap-2">

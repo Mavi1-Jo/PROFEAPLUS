@@ -54,6 +54,10 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
   }
 
   async function handleSave() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     if (!analyzedProfile) return;
     
     setLoading(true);
@@ -71,6 +75,8 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
 
   if (analyzedProfile) {
     return (
+      <>
+        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="perfil de estilo docente con IA" />
       <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
         <Card className="border-green-200 shadow-sm">
           <CardHeader className="bg-green-50/50 dark:bg-green-950/30 rounded-t-xl border-b border-green-100 dark:border-green-900 pb-4">
@@ -137,12 +143,13 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
           </CardFooter>
         </Card>
       </div>
+      </>
     );
   }
 
   return (
     <>
-      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="análisis de estilo con IA" />
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="perfil de estilo docente con IA" />
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Aprende mi estilo de redacción</CardTitle>

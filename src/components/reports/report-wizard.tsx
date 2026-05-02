@@ -140,6 +140,10 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   }
 
   async function handleSubmitFeedback(approve: boolean) {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setLoading(true);
     setAwaitingApproval(false);
     setAgentLogs((prev) => [...prev, approve ? "✅ Profesor aprobó el borrador." : "⚙️ Enviando correcciones..."]);
@@ -174,6 +178,10 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   }
 
   async function handleSave() {
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return;
+    }
     setSaving(true);
     try {
       await saveDocument({
@@ -351,6 +359,8 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   // --- STEP 3: Multi-agent progress ---
   if (step === 3) {
     return (
+      <>
+        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="generador de informes con IA" />
       <Card className="shadow-sm border-blue-200">
         <CardHeader className="bg-blue-50/50 dark:bg-blue-950/30 rounded-t-xl border-b border-blue-100 dark:border-blue-900">
           <CardTitle className="text-blue-700 dark:text-blue-400 flex items-center gap-2">
@@ -418,11 +428,14 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           )}
         </CardContent>
       </Card>
+      </>
     );
   }
 
   // --- STEP 5: View, edit, save, export (final) ---
   return (
+    <>
+      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="generador de informes con IA" />
     <Card className="shadow-sm border-green-200">
       <CardHeader className="bg-green-50/50 dark:bg-green-950/30 rounded-t-xl border-b border-green-100 dark:border-green-900">
         <CardTitle className="text-green-700 dark:text-green-400 flex items-center gap-2">
@@ -462,5 +475,6 @@ export function ReportWizard({ courses }: ReportWizardProps) {
         </div>
       </CardFooter>
     </Card>
+    </>
   );
 }
