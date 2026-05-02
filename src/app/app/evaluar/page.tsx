@@ -4,9 +4,9 @@ import { getAssessments } from "@/app/actions/assessments";
 import { RubricBuilder } from "@/components/grading/rubric-builder";
 import { AssessmentWizard } from "@/components/grading/assessment-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle, Clock, BookOpen } from "lucide-react";
+import { CheckCircle, Clock, BookOpen, Info } from "lucide-react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 // Extender límite de ejecución al máximo del plan Hobby de Vercel (60s)
 export const maxDuration = 60;
@@ -15,21 +15,9 @@ export default async function EvaluarPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Evalúa trabajos con IA"
-        description="Crea rúbricas, sube trabajos de estudiantes y deja que PROFEA sugiera notas y retroalimentación detallada."
-        featureList={["Corrección asistida por IA", "Rúbricas personalizadas", "Historial de evaluaciones por alumno"]}
-      />
-    );
-  }
-
-  const [courses, rubrics, assessments] = await Promise.all([
-    getCourses(),
-    getRubrics(),
-    getAssessments(),
-  ]);
+  const courses = user ? await getCourses() : [];
+  const rubrics = user ? await getRubrics() : [];
+  const assessments = user ? await getAssessments() : [];
 
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
@@ -39,6 +27,17 @@ export default async function EvaluarPage() {
           Crea rúbricas y evalúa respuestas de tus alumnos con sugerencias de IA. La nota final siempre la decides tú.
         </p>
       </div>
+
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Explora la evaluación asistida con IA.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            {" "}para evaluar trabajos reales y guardar rúbricas.
+          </p>
+        </div>
+      )}
 
       {/* Rubric Section */}
       <div className="space-y-4">

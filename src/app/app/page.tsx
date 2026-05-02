@@ -4,55 +4,55 @@ import { Progress } from "@/components/ui/progress";
 import { getMonthlyUsage } from "@/lib/usage";
 import { getPlanLimits, PlanType } from "@/lib/plans";
 import Link from "next/link";
-import { FileText, CheckSquare, MessageSquare, Users, PenTool, Sparkles } from "lucide-react";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
+import { FileText, CheckSquare, MessageSquare, Users, PenTool, Sparkles, Info } from "lucide-react";
 
 export default async function AppDashboard() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Bienvenido a PROFEA"
-        description="Tu asistente pedagógico con IA. Crea una cuenta gratis para gestionar cursos, evaluaciones, alertas y generar informes con inteligencia artificial."
-        featureList={[
-          "Gestiona cursos y alumnos",
-          "Genera informes con tu estilo personal",
-          "Detecta alertas y genera pendientes",
-          "Redacta mensajes a apoderados con IA",
-          "Resumen semanal narrativo automático",
-        ]}
-      />
-    );
+  let coursesCount = 0;
+  let studentsCount = 0;
+  let documentsCount = 0;
+  let assessmentsCount = 0;
+  let messagesCount = 0;
+  let plan: PlanType = "free";
+  let planName = "Free";
+  let used = 0;
+  let usagePercent = 0;
+  let displayName = "Profe";
+
+  if (user) {
+    const [
+      { count: cc },
+      { count: sc },
+      { count: dc },
+      { count: ac },
+      { count: mc },
+      { data: profile },
+    ] = await Promise.all([
+      supabase.from("courses").select("*", { count: "exact", head: true }),
+      supabase.from("students").select("*", { count: "exact", head: true }),
+      supabase.from("documents").select("*", { count: "exact", head: true }),
+      supabase.from("assessments").select("*", { count: "exact", head: true }),
+      supabase.from("messages").select("*", { count: "exact", head: true }),
+      supabase.from("profiles").select("plan, display_name").eq("user_id", user.id).single(),
+    ]);
+
+    coursesCount = cc ?? 0;
+    studentsCount = sc ?? 0;
+    documentsCount = dc ?? 0;
+    assessmentsCount = ac ?? 0;
+    messagesCount = mc ?? 0;
+    plan = (profile?.plan || "free") as PlanType;
+    const limits = getPlanLimits(plan);
+    planName = limits.name;
+    used = await getMonthlyUsage(user.id);
+    usagePercent = Math.min((used / limits.limit) * 100, 100);
+    displayName = profile?.display_name || "Profe";
   }
 
-  // Fetch stats in parallel
-  const [
-    { count: coursesCount },
-    { count: studentsCount },
-    { count: documentsCount },
-    { count: assessmentsCount },
-    { count: messagesCount },
-    { data: profile },
-  ] = await Promise.all([
-    supabase.from("courses").select("*", { count: "exact", head: true }),
-    supabase.from("students").select("*", { count: "exact", head: true }),
-    supabase.from("documents").select("*", { count: "exact", head: true }),
-    supabase.from("assessments").select("*", { count: "exact", head: true }),
-    supabase.from("messages").select("*", { count: "exact", head: true }),
-    supabase.from("profiles").select("plan, display_name").eq("user_id", user.id).single(),
-  ]);
-
-  const plan = (profile?.plan || "free") as PlanType;
-  const { limit, name: planName } = getPlanLimits(plan);
-  const used = user ? await getMonthlyUsage(user.id) : 0;
-  const usagePercent = Math.min((used / limit) * 100, 100);
-
-  // Greeting based on time of day
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Buenos días" : hour < 18 ? "Buenas tardes" : "Buenas noches";
-  const displayName = profile?.display_name || "Profe";
 
   const quickAccess = [
     {
@@ -61,7 +61,7 @@ export default async function AppDashboard() {
       href: "/app/informes",
       icon: FileText,
       color: "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800",
-      stat: `${documentsCount ?? 0} generados`,
+      stat: `${documentsCount} generados`,
     },
     {
       name: "Evaluar Trabajo",
@@ -69,7 +69,7 @@ export default async function AppDashboard() {
       href: "/app/evaluar",
       icon: CheckSquare,
       color: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800",
-      stat: `${assessmentsCount ?? 0} evaluaciones`,
+      stat: `${assessmentsCount} evaluaciones`,
     },
     {
       name: "Mensaje a Apoderado",
@@ -77,7 +77,7 @@ export default async function AppDashboard() {
       href: "/app/comunicaciones",
       icon: MessageSquare,
       color: "bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 border-violet-200 dark:border-violet-800",
-      stat: `${messagesCount ?? 0} enviados`,
+      stat: `${messagesCount} enviados`,
     },
     {
       name: "Gestionar Cursos",
@@ -85,12 +85,23 @@ export default async function AppDashboard() {
       href: "/app/cursos",
       icon: Users,
       color: "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800",
-      stat: `${coursesCount ?? 0} cursos · ${studentsCount ?? 0} alumnos`,
+      stat: `${coursesCount} cursos · ${studentsCount} alumnos`,
     },
   ];
 
   return (
     <div className="space-y-8 max-w-5xl mx-auto animate-fade-in">
+      {/* Demo banner for unauthenticated users */}
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Explora PROFEA sin necesidad de cuenta. Al usar cualquier función, te pediremos que{" "}
+            <Link href="/signup" className="text-primary underline font-medium">crees tu cuenta gratis</Link>.
+          </p>
+        </div>
+      )}
+
       {/* Greeting */}
       <div>
         <h1 className="text-3xl font-bold tracking-tight">
@@ -102,30 +113,32 @@ export default async function AppDashboard() {
       </div>
 
       {/* Usage bar */}
-      <Card className="border-primary/20">
-        <CardContent className="pt-5 pb-4">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
-              <span className="text-sm font-medium">
-                Uso mensual — Plan {planName}
+      {user && (
+        <Card className="border-primary/20">
+          <CardContent className="pt-5 pb-4">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-primary" />
+                <span className="text-sm font-medium">
+                  Uso mensual — Plan {planName}
+                </span>
+              </div>
+              <span className="text-sm text-muted-foreground">
+                {used} / {getPlanLimits(plan).limit} acciones
               </span>
             </div>
-            <span className="text-sm text-muted-foreground">
-              {used} / {limit} acciones
-            </span>
-          </div>
-          <Progress value={usagePercent} className="h-2" />
-          {usagePercent >= 80 && (
-            <p className="text-xs text-amber-600 mt-2">
-              ⚠️ Te queda poco uso este mes.{" "}
-              <Link href="/app/billing" className="underline font-medium">
-                Mejorar plan
-              </Link>
-            </p>
-          )}
-        </CardContent>
-      </Card>
+            <Progress value={usagePercent} className="h-2" />
+            {usagePercent >= 80 && (
+              <p className="text-xs text-amber-600 mt-2">
+                ⚠️ Te queda poco uso este mes.{" "}
+                <Link href="/app/billing" className="underline font-medium">
+                  Mejorar plan
+                </Link>
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Quick Access */}
       <div>

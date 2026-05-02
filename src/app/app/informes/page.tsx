@@ -2,26 +2,16 @@ import { getCourses } from "@/app/actions/courses";
 import { getDocuments } from "@/app/actions/documents";
 import { ReportWizard } from "@/components/reports/report-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, Clock } from "lucide-react";
+import { FileText, Clock, Info } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function InformesPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Genera informes con tu estilo personal"
-        description="PROFEA redacta informes de notas, conducta y evolución adaptados exactamente a tu forma de escribir."
-        featureList={["Informes con tu voz y estilo", "Múltiples tipos de informe", "Revisión antes de guardar"]}
-      />
-    );
-  }
-
-  const [courses, documents] = await Promise.all([getCourses(), getDocuments()]);
+  const courses = user ? await getCourses() : [];
+  const documents = user ? await getDocuments() : [];
 
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
@@ -32,8 +22,19 @@ export default async function InformesPage() {
         </p>
       </div>
 
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Explora el generador de informes.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            {" "}para generar informes reales con tu estilo personal.
+          </p>
+        </div>
+      )}
+
       {/* Wizard */}
-      {courses.length === 0 ? (
+      {courses.length === 0 && user ? (
         <Card className="border-amber-200 bg-amber-50/50">
           <CardContent className="pt-6 text-center space-y-3">
             <FileText className="w-10 h-10 text-amber-400 mx-auto" />

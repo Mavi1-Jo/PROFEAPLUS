@@ -3,34 +3,22 @@ import { TasksList } from "@/components/tasks/tasks-list";
 import type { TaskRow } from "@/components/tasks/tasks-list";
 import { RunTaskEngineButton } from "@/components/tasks/run-task-engine-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AlertCircle, CheckCircle, ListTodo, Clock } from "lucide-react";
+import { AlertCircle, CheckCircle, ListTodo, Clock, Info } from "lucide-react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function PendientesPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Gestiona tus pendientes docentes"
-        description="PROFEA genera automáticamente tareas accionables desde alertas y evaluaciones para que no se te escape nada."
-        featureList={["Pendientes generados con IA", "Clasificación por urgencia", "Historial de tareas resueltas"]}
-      />
-    );
-  }
+  const emptySummary = { open: 0, inProgress: 0, urgent: 0, high: 0, byType: {} };
 
-  const [allTasks, summary] = await Promise.all([
-    getTeacherTasks().catch(() => []),
-    getTaskSummary().catch(() => ({
-      open: 0,
-      inProgress: 0,
-      urgent: 0,
-      high: 0,
-      byType: {},
-    })),
-  ]);
+  const [allTasks, summary] = user
+    ? await Promise.all([
+        getTeacherTasks().catch(() => []),
+        getTaskSummary().catch(() => emptySummary),
+      ])
+    : [[], emptySummary];
 
   const rows = allTasks as unknown as TaskRow[];
   const activeTasks = rows.filter((t) => t.status === "open" || t.status === "in_progress");
@@ -55,6 +43,17 @@ export default async function PendientesPage() {
         </h1>
         <RunTaskEngineButton label="Generar pendientes desde alertas" />
       </div>
+
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Aquí verás las tareas generadas automáticamente desde alertas.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            {" "}para gestionar tus pendientes docentes con IA.
+          </p>
+        </div>
+      )}
 
       {/* Resumen */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

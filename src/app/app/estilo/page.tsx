@@ -1,25 +1,15 @@
 import { getActiveStyleProfile } from "@/app/actions/style";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StyleProfileWizard } from "@/components/style/style-profile-wizard";
-import { Sparkles } from "lucide-react";
+import { Info, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
+import Link from "next/link";
 
 export default async function EstiloPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Enseña a la IA tu estilo de redacción"
-        description="Sube muestras de tus textos y PROFEA aprenderá tu voz para que todos los informes y mensajes suenen como tú."
-        featureList={["Análisis de estilo con IA", "Informes con tu voz personal", "Perfil actualizable en cualquier momento"]}
-      />
-    );
-  }
-
-  const profile = await getActiveStyleProfile();
+  const profile = user ? await getActiveStyleProfile() : null;
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
@@ -29,6 +19,17 @@ export default async function EstiloPage() {
           Enseña a PROFEA cómo escribes para que tus informes y comunicaciones suenen como tú.
         </p>
       </div>
+
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Aquí configurarás tu perfil de estilo para que la IA redacte con tu voz.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            {" "}para analizar tus textos y personalizar PROFEA.
+          </p>
+        </div>
+      )}
 
       {profile ? (
         <div className="space-y-6">

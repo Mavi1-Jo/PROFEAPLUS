@@ -4,24 +4,14 @@ import { GenerateWeeklySummaryButton } from "@/components/weekly-summary/generat
 import { WeeklySummaryCard } from "@/components/weekly-summary/weekly-summary-card";
 import { BarChart3, Info } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function ResumenSemanalPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Tu resumen semanal con narrativa IA"
-        description="Cada semana PROFEA genera un análisis narrativo conectado: alertas, evaluaciones, pendientes y comunicaciones en un solo resumen."
-        featureList={["Resumen narrativo generado con IA", "Conecta datos de toda la semana", "Histórico de resúmenes anteriores"]}
-      />
-    );
-  }
-
-  const summaries = await getWeeklySummaries();
+  const summaries = user ? await getWeeklySummaries() : [];
   const { weekStart, weekEnd } = getCurrentWeekRange();
 
   const currentWeekSummary = summaries.find(
@@ -45,6 +35,17 @@ export default async function ResumenSemanalPage() {
         </div>
         <GenerateWeeklySummaryButton weekStart={weekStart} weekEnd={weekEnd} />
       </div>
+
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Aquí verás el análisis narrativo semanal generado por IA.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            {" "}para generar tu primer resumen semanal.
+          </p>
+        </div>
+      )}
 
       {/* Current week */}
       <section className="space-y-3">

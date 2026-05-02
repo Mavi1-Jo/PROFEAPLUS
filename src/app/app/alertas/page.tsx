@@ -4,27 +4,21 @@ import type { AlertRow } from "@/components/alerts/alerts-list";
 import { RunTaskEngineButton } from "@/components/tasks/run-task-engine-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle, Bell, CheckCircle, Info } from "lucide-react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function AlertasPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Detecta alertas académicas con IA"
-        description="PROFEA analiza ausencias, notas y pendientes para generarte alertas accionables automáticamente."
-        featureList={["Detección automática de riesgo", "Alertas críticas y preventivas", "Historial de seguimiento"]}
-      />
-    );
-  }
+  const emptySummary = { open: 0, critical: 0, warning: 0, byType: {} };
 
-  const [allAlerts, summary] = await Promise.all([
-    getAlerts().catch(() => []),
-    getAlertSummary().catch(() => ({ open: 0, critical: 0, warning: 0, byType: {} })),
-  ]);
+  const [allAlerts, summary] = user
+    ? await Promise.all([
+        getAlerts().catch(() => []),
+        getAlertSummary().catch(() => emptySummary),
+      ])
+    : [[], emptySummary];
 
   const rows = allAlerts as unknown as AlertRow[];
   const openAlerts = rows.filter((a) => a.status === "open");
@@ -41,6 +35,17 @@ export default async function AlertasPage() {
         </h1>
         <RunTaskEngineButton label="Generar pendientes desde alertas" />
       </div>
+
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Aquí verás alertas académicas detectadas con IA.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            {" "}para detectar alertas reales de ausencias, notas y pendientes.
+          </p>
+        </div>
+      )}
 
       {/* Resumen */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -73,30 +78,6 @@ export default async function AlertasPage() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Por tipo */}
-      {Object.keys(summary.byType).length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Info className="w-4 h-4" />
-              Por tipo (abiertas)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <div className="flex flex-wrap gap-2">
-              {Object.entries(summary.byType).map(([type, count]) => (
-                <span
-                  key={type}
-                  className="text-xs px-2 py-1 bg-muted rounded-md font-medium"
-                >
-                  {type}: {count}
-                </span>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Alertas abiertas */}
       <Card>

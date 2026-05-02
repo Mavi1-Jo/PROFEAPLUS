@@ -2,25 +2,14 @@ import { getCourses } from "@/app/actions/courses";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { NewCourseModal } from "@/components/courses/new-course-modal";
 import Link from "next/link";
-import { FileText, Users, ArrowRight } from "lucide-react";
+import { FileText, Users, ArrowRight, Info } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 
 export default async function CursosPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Gestiona tus cursos con PROFEA"
-        description="Crea y organiza tus cursos, agrega alumnos y lleva un seguimiento completo con apoyo de IA."
-        featureList={["Cursos y alumnos organizados", "Seguimiento por estudiante", "Interacción con IA por alumno"]}
-      />
-    );
-  }
-
-  const courses = await getCourses();
+  const courses = user ? await getCourses() : [];
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -33,6 +22,17 @@ export default async function CursosPage() {
         </div>
         <NewCourseModal />
       </div>
+
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Aquí organizarás tus cursos y alumnos.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            {" "}para añadir cursos y alumnos reales.
+          </p>
+        </div>
+      )}
 
       {courses.length === 0 ? (
         <div className="bg-card p-12 text-center rounded-lg border shadow-sm flex flex-col items-center">

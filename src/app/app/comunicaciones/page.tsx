@@ -2,9 +2,8 @@ import { getCourses } from "@/app/actions/courses";
 import { getMessages } from "@/app/actions/messages";
 import { MessageWizard } from "@/components/messages/message-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MessageCircle, Clock } from "lucide-react";
+import { MessageCircle, Clock, Info } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 import Link from "next/link";
 
 const MESSAGE_TYPE_LABELS: Record<string, string> = {
@@ -69,17 +68,8 @@ export default async function ComunicacionesPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Redacta mensajes profesionales con IA"
-        description="PROFEA genera comunicaciones para apoderados adaptadas a tu estilo de redacción y al contexto del alumno."
-        featureList={["Mensajes a apoderados con IA", "Distintos tonos y motivos", "Borradores listos para revisar"]}
-      />
-    );
-  }
-
-  const [courses, rawMessages] = await Promise.all([getCourses(), getMessages()]);
+  const courses = user ? await getCourses() : [];
+  const rawMessages = user ? await getMessages() : [];
   const messages = (rawMessages ?? []) as unknown as MessageRow[];
 
   return (
@@ -93,8 +83,19 @@ export default async function ComunicacionesPage() {
         </p>
       </div>
 
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Explora el redactor de mensajes con IA.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            {" "}para redactar mensajes reales adaptados a tu estilo de escritura.
+          </p>
+        </div>
+      )}
+
       {/* Wizard */}
-      {courses.length === 0 ? (
+      {courses.length === 0 && user ? (
         <Card className="border-amber-200 bg-amber-50/50">
           <CardContent className="pt-6 text-center space-y-3">
             <MessageCircle className="w-10 h-10 text-amber-400 mx-auto" />

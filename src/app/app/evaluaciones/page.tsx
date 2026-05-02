@@ -1,7 +1,6 @@
 import { getCourses } from "@/app/actions/courses";
 import { getEvaluations } from "@/app/actions/evaluations";
 import { createClient } from "@/lib/supabase/server";
-import { PublicAppEmptyState } from "@/components/auth/public-app-empty-state";
 import { EvaluationForm } from "@/components/evaluations/evaluation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -9,6 +8,7 @@ import {
   CheckCircle,
   ClipboardList,
   Clock,
+  Info,
   Users,
   XCircle,
 } from "lucide-react";
@@ -47,20 +47,8 @@ export default async function EvaluacionesPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <PublicAppEmptyState
-        title="Gestiona evaluaciones con IA"
-        description="Crea evaluaciones, asigna rúbricas y deja que PROFEA te ayude a corregir y llevar el registro de calificaciones."
-        featureList={["Evaluaciones por curso", "Rúbricas con corrección IA", "Registro de notas centralizado"]}
-      />
-    );
-  }
-
-  const [courses, evaluations] = await Promise.all([
-    getCourses(),
-    getEvaluations(),
-  ]);
+  const courses = user ? await getCourses() : [];
+  const evaluations = user ? await getEvaluations() : [];
 
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
@@ -74,7 +62,18 @@ export default async function EvaluacionesPage() {
         </p>
       </div>
 
-      {courses.length === 0 ? (
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Explora el gestor de evaluaciones.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            {" "}para crear evaluaciones reales con libro de notas integrado.
+          </p>
+        </div>
+      )}
+
+      {courses.length === 0 && user ? (
         <Card className="border-amber-200 bg-amber-50/50">
           <CardContent className="pt-6 text-center space-y-3">
             <ClipboardList className="w-10 h-10 text-amber-400 mx-auto" />
