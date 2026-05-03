@@ -17,6 +17,7 @@ const navigation = [
   { name: "Reforzamiento", href: "/app/reforzamiento", icon: Target },
   { name: "Revisión", href: "/app/revision-pedagogica", icon: ShieldCheck },
   { name: "Resumen", href: "/app/resumen-semanal", icon: BarChart3 },
+  { name: "Documentos", href: "/app/documentos-institucionales", icon: FileText },
   { name: "Comunicaciones", href: "/app/comunicaciones", icon: MessageSquare },
   { name: "Cursos", href: "/app/cursos", icon: Users },
 ];
