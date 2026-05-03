@@ -9,11 +9,9 @@
 
 ## Resumen ejecutivo
 
-PROFEA está en estado **piloto funcional A→I**. El flujo completo desde crear curso hasta generar resumen semanal está implementado (Fases A→G). La Fase H (banco de preguntas + biblioteca de recursos) y la Fase I (reforzamiento automático) están implementadas con generación IA bajo demanda.
+PROFEA está en estado **release candidate interno**. Todas las Fases A→K están **implementadas**. El flujo completo desde crear curso hasta la generación avanzada de documentos institucionales está 100% operativo y cuenta con la respectiva aprobación de la auditoría global.
 
-La Fase J (quality checker pedagógico) está **implementada**. La Fase K (documentos institucionales avanzados) está **implementada**.
-
-El sistema permite **exploración pública sin sesión**. Las acciones reales requieren autenticación y abren `AuthRequiredDialog`. Los usuarios autenticados pueden ejecutar todas las acciones del plan A→G.
+El sistema permite **exploración pública sin sesión**. Las acciones reales requieren autenticación y abren `AuthRequiredDialog`. Los usuarios autenticados pueden ejecutar todas las acciones.
 
 ---
 
@@ -158,9 +156,10 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 
 ## Pendientes principales
 
-1. **Feedback real de docentes** — Primera ronda con usuarios piloto
-2. **Versión v0.1.1-pilot** — Publicación formal post-piloto
-3. Integrar revisión pedagógica con comunicaciones guardadas en UI si se requiere una experiencia más directa
+1. **Migraciones remotas** — Aplicar cambios estructurados en Supabase de producción.
+2. **Feedback real de docentes** — Primera ronda con usuarios piloto en entorno desplegado.
+3. **Versión v0.1.1-pilot** — Publicación formal post-piloto.
+4. Integrar revisión pedagógica con comunicaciones guardadas en UI si se requiere una experiencia más directa.
 
 ---
 
@@ -178,4 +177,9 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 
 ---
 
-Antes de publicar v0.1.1, recopilar feedback de la primera ronda con usuarios piloto y refinar prompts de Gemini según hallazgos.
+## Próximo paso recomendado
+
+Fase A→K aprobadas como release candidate interno. Siguiente: **PROMPT 7 — aplicar migraciones remotas controladas + deploy checklist.**
+
+> [!WARNING]
+> No hacer deploy sin backup previo de la base de datos de producción y sin confirmar que todas las variables de entorno estén presentes en Vercel/hosting.
