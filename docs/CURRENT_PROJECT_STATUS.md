@@ -121,7 +121,7 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 | `20260307000002_documents.sql` | Documentos institucionales básicos | ✅ |
 | `20260307000003_rubrics_assessments.sql` | Rúbricas + evaluaciones básicas | ✅ |
 | `20260307000004_memories.sql` | Memoria pedagógica por alumno | ✅ |
-| `20260307000004_messages.sql` | Comunicaciones / mensajes | ✅ |
+| `20260307000006_messages.sql` | Comunicaciones / mensajes (renombrada desde 20260307000004, timestamp duplicado reparado) | ✅ |
 | `20260307000005_remote_only.sql` | Config remota | ✅ |
 | `20260314000000_fix_usage_insert_and_search_path.sql` | Fix usage events | ✅ |
 | `20260426020946_remote_only.sql` | Config remota | ✅ |
@@ -156,7 +156,7 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 
 ## Pendientes principales
 
-1. **Migraciones remotas** — Aplicar cambios estructurados en Supabase de producción.
+1. **Migraciones remotas H/I/J/K** — Historial remoto reparado (messages → 20260307000006). Falta backup (Docker) + autorización para `db push`.
 2. **Feedback real de docentes** — Primera ronda con usuarios piloto en entorno desplegado.
 3. **Versión v0.1.1-pilot** — Publicación formal post-piloto.
 4. Integrar revisión pedagógica con comunicaciones guardadas en UI si se requiere una experiencia más directa.

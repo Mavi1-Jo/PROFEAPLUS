@@ -1,11 +1,12 @@
 # PROFEA — Deploy Checklist
 
 ## 1. Estado antes del deploy
-- Git commit: `b9321f9`
-- Migraciones remotas: PENDING (Fallo controlado en push)
-- Backup: PENDING (Fallo por falta de Docker Desktop local)
+- Git commit: `f42f58c` (docs: prepare controlled deploy checklist)
+- Historial remoto: REPARADO — `20260307000004_messages.sql` renombrada a `20260307000006_messages.sql`, registrada via `migration repair`
+- Migraciones remotas H/I/J/K: READY_FOR_PUSH — pendiente backup válido + autorización `AUTORIZO DB PUSH H-I-J-K`
+- Backup: PENDING — Docker Desktop no activo (backup anterior 0 bytes)
 - Build local: OK
-- RLS: OK localmente, pendiente remoto.
+- RLS: OK localmente, pendiente verificación remota post-push.
 - Seguridad: OK
 
 ## 2. Variables requeridas
@@ -20,10 +21,11 @@
 | NEXT_PUBLIC_APP_URL | Sí | Hosting | PENDING |
 
 ## 3. Supabase
-- Migraciones aplicadas: NO (Error `20260307000004_messages.sql`)
-- RLS verificado: NO (Pendientes de migraciones remotas)
-- Políticas verificadas: NO
-- Backup generado: NO
+- Historial remoto: REPARADO — `20260307000004_messages.sql` → `20260307000006_messages.sql`, `migration repair` OK
+- Migraciones H/I/J/K: READY_FOR_PUSH (pendiente backup + autorización)
+- RLS verificado: PENDING (post-push)
+- Políticas verificadas: PENDING (post-push)
+- Backup generado: NO — Docker Desktop no activo
 - Storage/buckets si aplica: N/A
 - Edge functions si aplica: N/A
 
@@ -54,6 +56,6 @@
 | Logout | OK | PENDING |
 
 ## 6. Rollback
-- Último backup: N/A
-- Último commit estable: `b9321f9`
-- Procedimiento: En caso de error remoto, insertar el registro faltante de migración `20260307000004_messages` en `supabase_migrations.schema_migrations` para continuar con el push controlado.
+- Último backup: PENDING (Docker Desktop no activo — ejecutar antes de db push)
+- Último commit estable: `f42f58c`
+- Procedimiento: En caso de error remoto, el repair de `20260307000006` ya está aplicado. Si falla el push de H/I/J/K, no hacer reset — diagnosticar el error específico y aplicar fix idempotente.
