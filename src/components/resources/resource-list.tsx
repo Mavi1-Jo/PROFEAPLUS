@@ -10,6 +10,7 @@ import type { TeachingResource } from "@/app/actions/resources";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { QualityCheckInlineButton } from "@/components/quality-checks/quality-check-inline-button";
 
 const TYPE_LABELS: Record<string, string> = {
   activity: "Actividad",
@@ -119,6 +120,7 @@ export function ResourceList({ resources }: ResourceListProps) {
                   </div>
                 </div>
                 <div className="flex gap-1 shrink-0">
+                  <QualityCheckInlineButton sourceType="resource" sourceId={resource.id} label="Revisar" />
                   <Button
                     type="button"
                     size="sm"

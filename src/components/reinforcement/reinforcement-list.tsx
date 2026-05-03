@@ -14,6 +14,7 @@ import type { ReinforcementSuggestion } from "@/app/actions/reinforcement";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { QualityCheckInlineButton } from "@/components/quality-checks/quality-check-inline-button";
 
 const STATUS_LABELS: Record<string, string> = {
   draft: "Borrador",
@@ -181,31 +182,34 @@ export function ReinforcementList({ suggestions }: ReinforcementListProps) {
                 )}
               </div>
 
-              {/* Status actions */}
-              {s.status === "draft" && (
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-xs gap-1"
-                    disabled={loadingId === s.id}
-                    onClick={() => handleStatusChange(s.id, "reviewed")}
-                  >
-                    <CheckCircle className="w-3 h-3" /> Marcar revisado
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-xs gap-1"
-                    disabled={loadingId === s.id}
-                    onClick={() => handleStatusChange(s.id, "applied")}
-                  >
-                    <CheckCircle className="w-3 h-3 text-green-600" /> Marcar aplicado
-                  </Button>
-                </div>
-              )}
+              {/* Status actions + quality check */}
+              <div className="flex flex-wrap gap-2">
+                {s.status === "draft" && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs gap-1"
+                      disabled={loadingId === s.id}
+                      onClick={() => handleStatusChange(s.id, "reviewed")}
+                    >
+                      <CheckCircle className="w-3 h-3" /> Marcar revisado
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs gap-1"
+                      disabled={loadingId === s.id}
+                      onClick={() => handleStatusChange(s.id, "applied")}
+                    >
+                      <CheckCircle className="w-3 h-3 text-green-600" /> Marcar aplicado
+                    </Button>
+                  </>
+                )}
+                <QualityCheckInlineButton sourceType="reinforcement" sourceId={s.id} label="Revisar calidad" />
+              </div>
               {s.status === "reviewed" && (
                 <Button
                   type="button"

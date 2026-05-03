@@ -1,0 +1,503 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+import { GoogleGenAI, Type } from "@google/genai";
+import { assertWithinPlanLimit } from "@/lib/usage";
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+export type QualityCheckFinding = {
+  category: string;
+  severity: "low" | "medium" | "high";
+  issue: string;
+  recommendation: string;
+};
+
+export type QualityCheckSuggestion = {
+  action: string;
+  reason: string;
+};
+
+export type QualityCheckItem = {
+  passed: boolean;
+  note: string;
+};
+
+export type QualityCheck = {
+  id: string;
+  user_id: string;
+  source_type: string;
+  source_id: string | null;
+  course_id: string | null;
+  student_id: string | null;
+  title: string;
+  original_text: string;
+  improved_text: string | null;
+  context_text: string | null;
+  overall_score: number | null;
+  risk_level: "low" | "medium" | "high";
+  status: "draft" | "reviewed" | "applied" | "archived";
+  findings: QualityCheckFinding[];
+  suggestions: QualityCheckSuggestion[];
+  checklist: Record<string, QualityCheckItem>;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+  courses?: { id: string; name: string } | null;
+  students?: { id: string; first_name: string; last_name: string | null } | null;
+};
+
+const VALID_STATUS = ["draft", "reviewed", "applied", "archived"] as const;
+
+// ─── getQualityChecks ─────────────────────────────────────────────────────────
+
+export async function getQualityChecks(filters?: {
+  sourceType?: string;
+  courseId?: string;
+  studentId?: string;
+  riskLevel?: string;
+  status?: string;
+}): Promise<QualityCheck[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  let query = supabase
+    .from("quality_checks")
+    .select("*, courses(id, name), students(id, first_name, last_name)")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (filters?.sourceType) query = query.eq("source_type", filters.sourceType);
+  if (filters?.courseId) query = query.eq("course_id", filters.courseId);
+  if (filters?.studentId) query = query.eq("student_id", filters.studentId);
+  if (filters?.riskLevel) query = query.eq("risk_level", filters.riskLevel);
+  if (filters?.status) query = query.eq("status", filters.status);
+  else query = query.neq("status", "archived");
+
+  const { data } = await query;
+  return (data ?? []) as unknown as QualityCheck[];
+}
+
+// ─── runQualityCheck ──────────────────────────────────────────────────────────
+
+export async function runQualityCheck(input: {
+  title: string;
+  originalText: string;
+  contextText?: string | null;
+  sourceType?: string;
+  sourceId?: string | null;
+  courseId?: string | null;
+  studentId?: string | null;
+}) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
+
+  if (!input.title?.trim()) throw new Error("El título es obligatorio");
+  if (!input.originalText?.trim() || input.originalText.trim().length < 20) {
+    throw new Error("El texto debe tener al menos 20 caracteres");
+  }
+
+  await assertWithinPlanLimit(user.id, "run_quality_check", 1);
+
+  const prompt = `Eres un revisor pedagógico experto de PROFEA. Tu tarea es analizar un texto educativo producido por un docente chileno y entregar una revisión constructiva, sin reemplazar el criterio docente.
+
+TEXTO A REVISAR:
+"""
+${input.originalText}
+"""
+${input.contextText ? `\nCONTEXTO ADICIONAL:\n${input.contextText}` : ""}
+
+Evalúa el texto según estos criterios PROFEA:
+1. CLARIDAD: ¿El mensaje es comprensible y directo?
+2. EMPATÍA: ¿El tono es cálido y considera el contexto familiar/escolar?
+3. TONO PROFESIONAL: ¿Es apropiado para comunicación escolar?
+4. PRIVACIDAD: ¿Evita exponer datos sensibles o identificadores de estudiantes?
+5. INCLUSIÓN: ¿Evita estigmatizar, excluir o generalizar negativamente?
+6. NO DIAGNÓSTICO: ¿Evita diagnósticos clínicos, psicológicos o médicos?
+7. COHERENCIA PEDAGÓGICA: ¿Tiene sentido en el contexto educativo?
+8. ACCIONES CONCRETAS: ¿Propone pasos claros y realizables?
+
+REGLAS ESTRICTAS:
+- No reemplaces el criterio del docente.
+- No inventes información que no esté en el texto.
+- No diagnostiques estudiantes.
+- No uses lenguaje condescendiente.
+- La versión mejorada debe ser editable y cercana al original.
+- overall_score entre 1.0 y 5.0 (5.0 = excelente).
+- risk_level: "low" si score ≥ 4.0, "medium" si ≥ 2.5, "high" si < 2.5.
+- Lenguaje pedagógico chileno.
+
+Responde con JSON válido según el esquema exacto.`;
+
+  const result = await ai.models.generateContent({
+    model: "gemini-2.5-flash",
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          overall_score: { type: Type.NUMBER },
+          risk_level: { type: Type.STRING },
+          findings: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                category: { type: Type.STRING },
+                severity: { type: Type.STRING },
+                issue: { type: Type.STRING },
+                recommendation: { type: Type.STRING },
+              },
+              required: ["category", "severity", "issue", "recommendation"],
+            },
+          },
+          suggestions: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                action: { type: Type.STRING },
+                reason: { type: Type.STRING },
+              },
+              required: ["action", "reason"],
+            },
+          },
+          checklist: {
+            type: Type.OBJECT,
+            properties: {
+              clarity: {
+                type: Type.OBJECT,
+                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                required: ["passed", "note"],
+              },
+              empathy: {
+                type: Type.OBJECT,
+                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                required: ["passed", "note"],
+              },
+              privacy: {
+                type: Type.OBJECT,
+                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                required: ["passed", "note"],
+              },
+              inclusion: {
+                type: Type.OBJECT,
+                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                required: ["passed", "note"],
+              },
+              non_diagnostic: {
+                type: Type.OBJECT,
+                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                required: ["passed", "note"],
+              },
+              pedagogical_alignment: {
+                type: Type.OBJECT,
+                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                required: ["passed", "note"],
+              },
+              actionable: {
+                type: Type.OBJECT,
+                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                required: ["passed", "note"],
+              },
+            },
+            required: [
+              "clarity",
+              "empathy",
+              "privacy",
+              "inclusion",
+              "non_diagnostic",
+              "pedagogical_alignment",
+              "actionable",
+            ],
+          },
+          improved_text: { type: Type.STRING },
+        },
+        required: [
+          "overall_score",
+          "risk_level",
+          "findings",
+          "suggestions",
+          "checklist",
+          "improved_text",
+        ],
+      },
+    },
+  });
+
+  const parsed = JSON.parse(result.text ?? "{}") as {
+    overall_score: number;
+    risk_level: string;
+    findings: QualityCheckFinding[];
+    suggestions: QualityCheckSuggestion[];
+    checklist: Record<string, QualityCheckItem>;
+    improved_text: string;
+  };
+
+  const validRiskLevels = ["low", "medium", "high"];
+  const riskLevel = validRiskLevels.includes(parsed.risk_level) ? parsed.risk_level : "medium";
+
+  const { data: inserted, error } = await supabase
+    .from("quality_checks")
+    .insert({
+      user_id: user.id,
+      source_type: input.sourceType ?? "custom",
+      source_id: input.sourceId ?? null,
+      course_id: input.courseId ?? null,
+      student_id: input.studentId ?? null,
+      title: input.title,
+      original_text: input.originalText,
+      context_text: input.contextText ?? null,
+      improved_text: parsed.improved_text,
+      overall_score: parsed.overall_score,
+      risk_level: riskLevel,
+      findings: parsed.findings ?? [],
+      suggestions: parsed.suggestions ?? [],
+      checklist: parsed.checklist ?? {},
+      status: "draft",
+    })
+    .select("id, title, overall_score, risk_level")
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  await supabase.from("usage_events").insert({
+    user_id: user.id,
+    event_type: "run_quality_check",
+    count: 1,
+  });
+
+  revalidatePath("/app/revision-pedagogica");
+
+  return { check: inserted };
+}
+
+// ─── createManualQualityCheck ─────────────────────────────────────────────────
+
+export async function createManualQualityCheck(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
+
+  return runQualityCheck({
+    title: formData.get("title") as string,
+    originalText: formData.get("original_text") as string,
+    contextText: (formData.get("context_text") as string) || null,
+    sourceType: (formData.get("source_type") as string) || "custom",
+    sourceId: null,
+    courseId: (formData.get("course_id") as string) || null,
+    studentId: null,
+  });
+}
+
+// ─── updateQualityCheckStatus ─────────────────────────────────────────────────
+
+export async function updateQualityCheckStatus(id: string, status: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
+
+  if (!(VALID_STATUS as readonly string[]).includes(status)) {
+    throw new Error("Estado inválido");
+  }
+
+  const { error } = await supabase
+    .from("quality_checks")
+    .update({ status })
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/app/revision-pedagogica");
+}
+
+// ─── deleteQualityCheck ───────────────────────────────────────────────────────
+
+export async function deleteQualityCheck(id: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
+
+  const { error } = await supabase
+    .from("quality_checks")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/app/revision-pedagogica");
+}
+
+// ─── runQualityCheckForSource ─────────────────────────────────────────────────
+
+export async function runQualityCheckForSource(input: {
+  sourceType: "message" | "reinforcement" | "resource" | "question" | "report" | "weekly_summary";
+  sourceId: string;
+}) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
+
+  let title = "";
+  let originalText = "";
+  let contextText = "";
+
+  switch (input.sourceType) {
+    case "reinforcement": {
+      const { data, error } = await supabase
+        .from("reinforcement_suggestions")
+        .select("title, summary, ai_narrative, subject, level, learning_objective")
+        .eq("id", input.sourceId)
+        .eq("user_id", user.id)
+        .single();
+      if (error || !data) throw new Error("Sugerencia de reforzamiento no encontrada");
+      const r = data as {
+        title: string;
+        summary: string;
+        ai_narrative: string | null;
+        subject: string | null;
+        level: string | null;
+        learning_objective: string | null;
+      };
+      title = `Revisión: ${r.title}`;
+      originalText = [r.summary, r.ai_narrative].filter(Boolean).join("\n\n");
+      contextText = [
+        r.subject ? `Asignatura: ${r.subject}` : null,
+        r.level ? `Nivel: ${r.level}` : null,
+        r.learning_objective ? `OA: ${r.learning_objective}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      break;
+    }
+
+    case "resource": {
+      const { data, error } = await supabase
+        .from("teaching_resources")
+        .select("title, description, content_text, subject, level, learning_objective")
+        .eq("id", input.sourceId)
+        .eq("user_id", user.id)
+        .single();
+      if (error || !data) throw new Error("Recurso pedagógico no encontrado");
+      const r = data as {
+        title: string;
+        description: string | null;
+        content_text: string | null;
+        subject: string | null;
+        level: string | null;
+        learning_objective: string | null;
+      };
+      title = `Revisión: ${r.title}`;
+      originalText = [r.description, r.content_text].filter(Boolean).join("\n\n");
+      if (!originalText.trim()) throw new Error("El recurso no tiene contenido suficiente para revisar");
+      contextText = [
+        r.subject ? `Asignatura: ${r.subject}` : null,
+        r.level ? `Nivel: ${r.level}` : null,
+        r.learning_objective ? `OA: ${r.learning_objective}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      break;
+    }
+
+    case "question": {
+      const { data, error } = await supabase
+        .from("question_bank_items")
+        .select("question_text, answer_key, explanation, subject, level, learning_objective")
+        .eq("id", input.sourceId)
+        .eq("user_id", user.id)
+        .single();
+      if (error || !data) throw new Error("Pregunta no encontrada");
+      const q = data as {
+        question_text: string;
+        answer_key: string | null;
+        explanation: string | null;
+        subject: string | null;
+        level: string | null;
+        learning_objective: string | null;
+      };
+      title = `Revisión pregunta`;
+      originalText = [
+        q.question_text,
+        q.answer_key ? `Pauta: ${q.answer_key}` : null,
+        q.explanation ? `Explicación: ${q.explanation}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      contextText = [
+        q.subject ? `Asignatura: ${q.subject}` : null,
+        q.level ? `Nivel: ${q.level}` : null,
+        q.learning_objective ? `OA: ${q.learning_objective}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      break;
+    }
+
+    case "message": {
+      const { data, error } = await supabase
+        .from("messages")
+        .select("output_text, message_type, tone")
+        .eq("id", input.sourceId)
+        .eq("user_id", user.id)
+        .single();
+      if (error || !data) throw new Error("Mensaje no encontrado");
+      const m = data as { output_text: string; message_type: string; tone: string };
+      title = `Revisión comunicación`;
+      originalText = m.output_text;
+      contextText = `Tipo: ${m.message_type} · Tono: ${m.tone}`;
+      break;
+    }
+
+    case "weekly_summary": {
+      const { data, error } = await supabase
+        .from("weekly_summaries")
+        .select("summary_text, narrative_text")
+        .eq("id", input.sourceId)
+        .eq("user_id", user.id)
+        .single();
+      if (error || !data) throw new Error("Resumen semanal no encontrado");
+      const ws = data as { summary_text: string | null; narrative_text: string | null };
+      title = `Revisión resumen semanal`;
+      originalText = [ws.summary_text, ws.narrative_text].filter(Boolean).join("\n\n");
+      if (!originalText.trim()) throw new Error("El resumen no tiene contenido suficiente para revisar");
+      break;
+    }
+
+    case "report":
+      throw new Error("La revisión de informes aún no está soportada en esta versión");
+
+    default:
+      throw new Error("Tipo de fuente no soportado");
+  }
+
+  if (!originalText.trim() || originalText.trim().length < 20) {
+    throw new Error("El texto es demasiado corto para revisar");
+  }
+
+  return runQualityCheck({
+    title,
+    originalText,
+    contextText: contextText || null,
+    sourceType: input.sourceType,
+    sourceId: input.sourceId,
+  });
+}

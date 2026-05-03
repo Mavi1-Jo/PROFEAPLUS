@@ -10,6 +10,7 @@ import type { QuestionBankItem } from "@/app/actions/question-bank";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { QualityCheckInlineButton } from "@/components/quality-checks/quality-check-inline-button";
 
 const DIFFICULTY_LABELS: Record<string, string> = {
   easy: "Fácil",
@@ -128,6 +129,7 @@ export function QuestionBankList({ items }: QuestionBankListProps) {
                   </div>
                 </div>
                 <div className="flex gap-1 shrink-0">
+                  <QualityCheckInlineButton sourceType="question" sourceId={item.id} label="Revisar" />
                   <Button
                     type="button"
                     size="sm"

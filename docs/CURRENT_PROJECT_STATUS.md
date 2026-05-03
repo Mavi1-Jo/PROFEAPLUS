@@ -3,7 +3,7 @@
 **Fecha de revisión:** 2026-05-04  
 **Rama:** `main`  
 **Último commit:** `feat: implement reinforcement suggestions`  
-**Build:** ✅ Compilación exitosa (31 páginas) | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
+**Build:** ✅ Compilación exitosa (32 páginas) | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
 
 ---
 
@@ -11,7 +11,7 @@
 
 PROFEA está en estado **piloto funcional A→I**. El flujo completo desde crear curso hasta generar resumen semanal está implementado (Fases A→G). La Fase H (banco de preguntas + biblioteca de recursos) y la Fase I (reforzamiento automático) están implementadas con generación IA bajo demanda.
 
-Las fases J→K (quality checker pedagógico, documentos institucionales avanzados) están **pendientes de implementación**.
+La Fase J (quality checker pedagógico) está **implementada**. La fase K (documentos institucionales avanzados) está **pendiente de implementación**.
 
 El sistema permite **exploración pública sin sesión**. Las acciones reales requieren autenticación y abren `AuthRequiredDialog`. Los usuarios autenticados pueden ejecutar todas las acciones del plan A→G.
 
@@ -30,7 +30,7 @@ El sistema permite **exploración pública sin sesión**. Las acciones reales re
 | G | Resumen semanal conectado | ✅ Implementado | Tabla `weekly_summaries`. Página `/app/resumen-semanal`. Datos reales + narrativa IA bajo demanda |
 | H | Banco de preguntas + biblioteca de recursos | ✅ Implementado | Tablas `question_bank_items` + `teaching_resources`. Páginas `/app/banco-preguntas` y `/app/recursos`. CRUD protegido, generación IA bajo demanda, RLS owner-only, exploración pública |
 | I | Reforzamiento automático | ✅ Implementado | Tabla `reinforcement_suggestions`. Página `/app/reforzamiento`. CRUD protegido, generación IA con evidencia real (alertas+tareas+gradebook), preguntas y recursos recomendados desde banco real, estados (draft/reviewed/applied/archived), notas editables inline, RLS owner-only, exploración pública |
-| J | Quality checker pedagógico | ⏳ Pendiente | No iniciado |
+| J | Quality checker pedagógico | ✅ Implementado | Tabla quality_checks, /app/revision-pedagogica, revisión IA bajo demanda, score, riesgo, hallazgos, sugerencias, checklist, versión mejorada editable |
 | K | Documentos institucionales avanzados | ⏳ Pendiente | No iniciado |
 
 ---
@@ -53,6 +53,7 @@ El flujo completo de trabajo de un docente en PROFEA es:
 12. **Evaluar con IA** → `/app/evaluar` → Wizard de evaluación con feedback IA
 13. **Generar resumen semanal** → `/app/resumen-semanal` → Datos reales + narrativa opcional IA
 14. **Configurar estilo docente** → `/app/estilo` → Análisis de estilo de redacción propio
+15. **Revisar calidad pedagógica** → `/app/revision-pedagogica` → pegar texto o revisar desde reforzamiento/recursos/banco de preguntas → IA entrega score, riesgo, hallazgos, sugerencias, checklist y versión mejorada editable
 
 ---
 
@@ -134,9 +135,9 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 | `20260501231000_weekly_summaries_alignment.sql` | Fix alineación resumen semanal | ✅ (Fase G) |
 | `20260503000000_question_bank_resources.sql` | `question_bank_items` + `teaching_resources` | ✅ (Fase H) |
 | `20260504000000_reinforcement_suggestions.sql` | `reinforcement_suggestions` | ✅ (Fase I) |
+| `20260505000000_quality_checks.sql` | Quality checker pedagógico | ✅ (Fase J) |
 
-**Tablas pendientes (Fases J→K):**
-- `quality_checker` (Fase J)
+**Tablas pendientes (Fase K):**
 - Documentos institucionales avanzados (Fase K)
 
 ---
@@ -156,10 +157,10 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 
 ## Pendientes principales
 
-1. **Fase J** — Quality checker pedagógico (revisar textos antes de enviar)
-2. **Fase K** — Documentos institucionales avanzados conectados a datos reales
-3. **Feedback real de docentes** — Primera ronda con usuarios piloto
-4. **Versión v0.1.1-pilot** — Publicación formal post-piloto
+1. **Fase K** — Documentos institucionales avanzados conectados a datos reales
+2. **Feedback real de docentes** — Primera ronda con usuarios piloto
+3. **Versión v0.1.1-pilot** — Publicación formal post-piloto
+4. Integrar revisión pedagógica con comunicaciones guardadas en UI si se requiere una experiencia más directa
 
 ---
 
@@ -181,4 +182,4 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 
 Antes de implementar Fase H, ejecutar el checklist piloto A→G completo (ver `docs/PILOT_CHECKLIST_A_TO_G.md`) con datos reales o confirmar que ya fue ejecutado y aprobado.
 
-Si el checklist ya pasó → **Continuar con PROMPT 2 — Fase H: Banco de preguntas + biblioteca de recursos.**
+Si el checklist ya pasó → **Continuar con PROMPT 5 — Fase K: Documentos institucionales avanzados.**
