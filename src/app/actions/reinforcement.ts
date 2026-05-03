@@ -36,6 +36,102 @@ export type ReinforcementSuggestion = {
   evaluations?: { id: string; title: string } | null;
 };
 
+export type ReinforcementEvidence = {
+  alerts: Array<{
+    id: string;
+    alert_type: string;
+    severity: string;
+    status: string;
+    title: string;
+    description?: string | null;
+    created_at: string;
+  }>;
+  tasks: Array<{
+    id: string;
+    title: string;
+    priority: string;
+    status: string;
+    due_date?: string | null;
+    created_at: string;
+  }>;
+  gradebook: Array<{
+    id: string;
+    grade_numeric?: number | null;
+    grade_text?: string | null;
+    status: string;
+    created_at: string;
+    evaluations?: { id: string; title: string } | null;
+  }>;
+  summary: {
+    openAlerts: number;
+    openTasks: number;
+    lowGrades: number;
+    pendingGrades: number;
+    absences: number;
+  };
+};
+
+const EMPTY_EVIDENCE: ReinforcementEvidence = {
+  alerts: [],
+  tasks: [],
+  gradebook: [],
+  summary: { openAlerts: 0, openTasks: 0, lowGrades: 0, pendingGrades: 0, absences: 0 },
+};
+
+// ─── helpers (private) ────────────────────────────────────────────────────────
+
+async function getRelatedQuestionIds(input: {
+  userId: string;
+  courseId?: string | null;
+  subject?: string | null;
+  level?: string | null;
+  learningObjective?: string | null;
+}): Promise<string[]> {
+  const supabase = await createClient();
+
+  let query = supabase
+    .from("question_bank_items")
+    .select("id")
+    .eq("user_id", input.userId)
+    .eq("status", "active")
+    .limit(5);
+
+  if (input.subject) query = query.ilike("subject", `%${input.subject}%`);
+  if (input.level) query = query.ilike("level", `%${input.level}%`);
+  if (input.learningObjective)
+    query = query.ilike("learning_objective", `%${input.learningObjective}%`);
+
+  const { data } = await query;
+  return ((data ?? []) as Array<{ id: string }>).map((r) => r.id);
+}
+
+async function getRelatedResourceIds(input: {
+  userId: string;
+  courseId?: string | null;
+  subject?: string | null;
+  level?: string | null;
+  learningObjective?: string | null;
+}): Promise<string[]> {
+  const supabase = await createClient();
+
+  let query = supabase
+    .from("teaching_resources")
+    .select("id")
+    .eq("user_id", input.userId)
+    .eq("status", "active")
+    .limit(5);
+
+  if (input.subject) query = query.ilike("subject", `%${input.subject}%`);
+  if (input.level) query = query.ilike("level", `%${input.level}%`);
+  if (input.learningObjective)
+    query = query.ilike("learning_objective", `%${input.learningObjective}%`);
+
+  const { data } = await query;
+  return ((data ?? []) as Array<{ id: string }>).map((r) => r.id);
+}
+
+// ─── public actions ───────────────────────────────────────────────────────────
+
 export async function getReinforcementSuggestions(filters?: {
   courseId?: string;
   studentId?: string;
@@ -68,45 +164,83 @@ export async function getReinforcementSuggestions(filters?: {
   return (data ?? []) as ReinforcementSuggestion[];
 }
 
-export async function getReinforcementEvidence(studentId?: string) {
+export async function getReinforcementEvidence(input?: {
+  courseId?: string | null;
+  studentId?: string | null;
+  evaluationId?: string | null;
+}): Promise<ReinforcementEvidence> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { alerts: [], tasks: [], gradebook: [] };
+  if (!user) return EMPTY_EVIDENCE;
 
-  const [alertsRes, tasksRes, gradebookRes] = await Promise.all([
-    supabase
-      .from("alerts")
-      .select("id, alert_type, severity, status, title, description, created_at")
-      .eq("user_id", user.id)
-      .eq("status", "open")
-      .eq(studentId ? "student_id" : "user_id", studentId ?? user.id)
-      .order("created_at", { ascending: false })
-      .limit(10),
-    supabase
-      .from("teacher_tasks")
-      .select("id, title, priority, status, due_date, created_at")
-      .eq("user_id", user.id)
-      .eq("status", "pending")
-      .eq(studentId ? "student_id" : "user_id", studentId ?? user.id)
-      .order("created_at", { ascending: false })
-      .limit(10),
-    supabase
-      .from("gradebook_entries")
-      .select(
-        "id, grade_numeric, grade_text, status, created_at, evaluations:evaluation_id(id, title)"
-      )
-      .eq("user_id", user.id)
-      .eq(studentId ? "student_id" : "user_id", studentId ?? user.id)
-      .order("created_at", { ascending: false })
-      .limit(10),
+  const courseId = input?.courseId ?? null;
+  const studentId = input?.studentId ?? null;
+  const evaluationId = input?.evaluationId ?? null;
+
+  const [alertsRes, tasksRes, gradebookRes] = await Promise.allSettled([
+    (() => {
+      let q = supabase
+        .from("alerts")
+        .select("id, alert_type, severity, status, title, description, created_at")
+        .eq("user_id", user.id)
+        .eq("status", "open")
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (studentId) q = q.eq("student_id", studentId);
+      if (courseId) q = q.eq("course_id", courseId);
+      if (evaluationId) q = q.eq("evaluation_id", evaluationId);
+      return q;
+    })(),
+    (() => {
+      let q = supabase
+        .from("teacher_tasks")
+        .select("id, title, priority, status, due_date, created_at")
+        .eq("user_id", user.id)
+        .in("status", ["open", "in_progress"])
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (studentId) q = q.eq("student_id", studentId);
+      if (courseId) q = q.eq("course_id", courseId);
+      return q;
+    })(),
+    (() => {
+      let q = supabase
+        .from("gradebook_entries")
+        .select("id, grade_numeric, grade_text, status, created_at, evaluations:evaluation_id(id, title)")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (studentId) q = q.eq("student_id", studentId);
+      if (courseId) q = q.eq("course_id", courseId);
+      if (evaluationId) q = q.eq("evaluation_id", evaluationId);
+      return q;
+    })(),
   ]);
 
+  const alerts =
+    alertsRes.status === "fulfilled" ? ((alertsRes.value.data ?? []) as ReinforcementEvidence["alerts"]) : [];
+  const tasks =
+    tasksRes.status === "fulfilled" ? ((tasksRes.value.data ?? []) as ReinforcementEvidence["tasks"]) : [];
+  const gradebook =
+    gradebookRes.status === "fulfilled"
+      ? ((gradebookRes.value.data ?? []) as unknown as ReinforcementEvidence["gradebook"])
+      : [];
+
+  const openAlerts = alerts.length;
+  const openTasks = tasks.length;
+  const lowGrades = gradebook.filter((g) => g.grade_numeric != null && g.grade_numeric < 4).length;
+  const pendingGrades = gradebook.filter(
+    (g) => g.grade_numeric == null && !g.grade_text
+  ).length;
+  const absences = alerts.filter((a) => a.alert_type === "student_absent").length;
+
   return {
-    alerts: alertsRes.data ?? [],
-    tasks: tasksRes.data ?? [],
-    gradebook: gradebookRes.data ?? [],
+    alerts,
+    tasks,
+    gradebook,
+    summary: { openAlerts, openTasks, lowGrades, pendingGrades, absences },
   };
 }
 
@@ -116,6 +250,13 @@ export async function createManualReinforcementSuggestion(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
+
+  const actionsRaw = (formData.get("suggested_actions") as string | null) ?? "";
+  const suggestedActions = actionsRaw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => ({ action: line, description: "" }));
 
   const { error } = await supabase.from("reinforcement_suggestions").insert({
     user_id: user.id,
@@ -128,6 +269,7 @@ export async function createManualReinforcementSuggestion(formData: FormData) {
     level: (formData.get("level") as string) || null,
     learning_objective: (formData.get("learning_objective") as string) || null,
     teacher_notes: (formData.get("teacher_notes") as string) || null,
+    suggested_actions: suggestedActions,
     source_type: "manual",
     status: "draft",
   });
@@ -154,20 +296,72 @@ export async function generateReinforcementSuggestion(input: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  await assertWithinPlanLimit(user.id, "generate_reinforcement", 1);
+  await assertWithinPlanLimit(user.id, "generate_reinforcement_suggestion", 1);
+
+  const [evidence, relatedQuestionIds, relatedResourceIds] = await Promise.all([
+    getReinforcementEvidence({
+      courseId: input.courseId,
+      studentId: input.studentId,
+      evaluationId: input.evaluationId,
+    }),
+    getRelatedQuestionIds({
+      userId: user.id,
+      courseId: input.courseId,
+      subject: input.subject,
+      level: input.level,
+      learningObjective: input.learningObjective,
+    }),
+    getRelatedResourceIds({
+      userId: user.id,
+      courseId: input.courseId,
+      subject: input.subject,
+      level: input.level,
+      learningObjective: input.learningObjective,
+    }),
+  ]);
+
+  const { summary } = evidence;
+
+  const evidenceSummaryText = [
+    summary.openAlerts > 0 ? `- ${summary.openAlerts} alerta(s) abierta(s)` : null,
+    summary.openTasks > 0 ? `- ${summary.openTasks} tarea(s) pedagógica(s) pendiente(s)` : null,
+    summary.lowGrades > 0 ? `- ${summary.lowGrades} nota(s) bajo 4.0` : null,
+    summary.pendingGrades > 0 ? `- ${summary.pendingGrades} nota(s) sin registrar` : null,
+    summary.absences > 0 ? `- ${summary.absences} ausencia(s) detectada(s)` : null,
+    relatedQuestionIds.length > 0 ? `- ${relatedQuestionIds.length} pregunta(s) del banco disponible(s)` : null,
+    relatedResourceIds.length > 0 ? `- ${relatedResourceIds.length} recurso(s) pedagógico(s) disponible(s)` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const alertTitles = evidence.alerts
+    .slice(0, 3)
+    .map((a) => `  • ${a.title}`)
+    .join("\n");
+
+  const taskTitles = evidence.tasks
+    .slice(0, 3)
+    .map((t) => `  • ${t.title}`)
+    .join("\n");
 
   const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es generar una sugerencia de reforzamiento personalizada para un docente chileno.
 
-Contexto del estudiante:
+Contexto pedagógico:
 - Asignatura: ${input.subject ?? "no especificada"}
 - Nivel/curso: ${input.level ?? "no especificado"}
 - Objetivo de aprendizaje (OA): ${input.learningObjective ?? "no especificado"}
-${input.evidenceContext ? `- Evidencia adicional: ${input.evidenceContext}` : ""}
+${input.evidenceContext ? `- Contexto adicional del docente: ${input.evidenceContext}` : ""}
+
+Evidencia del sistema:
+${evidenceSummaryText || "- Sin evidencia específica disponible aún"}
+${alertTitles ? `\nAlertas detectadas:\n${alertTitles}` : ""}
+${taskTitles ? `\nTareas pendientes:\n${taskTitles}` : ""}
 
 Instrucciones:
-- Propón un plan de reforzamiento concreto y realizable.
+- Propón un plan de reforzamiento concreto y realizable, basado en la evidencia disponible.
 - Incluye un título descriptivo y un resumen claro.
 - Propón entre 2 y 4 acciones específicas (qué debe hacer el docente o el estudiante).
+- Si hay banco de preguntas o recursos disponibles, mencionarlo en la narrativa como sugerencia de uso.
 - El lenguaje debe ser apropiado para docentes chilenos de educación básica/media.
 - Sin diagnósticos clínicos ni psicológicos.
 - Sin nombres de estudiantes.
@@ -222,6 +416,9 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
       summary: parsed.summary,
       ai_narrative: parsed.ai_narrative,
       suggested_actions: parsed.suggested_actions ?? [],
+      evidence_json: evidence as unknown as Record<string, unknown>,
+      recommended_question_ids: relatedQuestionIds,
+      recommended_resource_ids: relatedResourceIds,
       subject: input.subject ?? null,
       level: input.level ?? null,
       learning_objective: input.learningObjective ?? null,
@@ -235,7 +432,7 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
 
   await supabase.from("usage_events").insert({
     user_id: user.id,
-    event_type: "generate_reinforcement",
+    event_type: "generate_reinforcement_suggestion",
     count: 1,
   });
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Archive, Trash2, Target, Sparkles, Clock, CheckCircle, FileText } from "lucide-react";
+import { Archive, Trash2, Target, Sparkles, Clock, CheckCircle, FileText, BookOpenCheck, Library } from "lucide-react";
 import {
   updateReinforcementSuggestionStatus,
   updateReinforcementTeacherNotes,
@@ -305,6 +305,24 @@ export function ReinforcementList({ suggestions }: ReinforcementListProps) {
               )}
               {s.teacher_notes && editingNotesId !== s.id && (
                 <p className="text-xs text-muted-foreground bg-muted/50 rounded p-2">{s.teacher_notes}</p>
+              )}
+
+              {/* Recommended items counts */}
+              {(s.recommended_question_ids?.length > 0 || s.recommended_resource_ids?.length > 0) && (
+                <div className="flex gap-3 text-xs text-muted-foreground">
+                  {s.recommended_question_ids?.length > 0 && (
+                    <span className="flex items-center gap-1">
+                      <BookOpenCheck className="w-3 h-3 text-primary/60" />
+                      {s.recommended_question_ids.length} pregunta{s.recommended_question_ids.length !== 1 ? "s" : ""} recomendada{s.recommended_question_ids.length !== 1 ? "s" : ""}
+                    </span>
+                  )}
+                  {s.recommended_resource_ids?.length > 0 && (
+                    <span className="flex items-center gap-1">
+                      <Library className="w-3 h-3 text-primary/60" />
+                      {s.recommended_resource_ids.length} recurso{s.recommended_resource_ids.length !== 1 ? "s" : ""} recomendado{s.recommended_resource_ids.length !== 1 ? "s" : ""}
+                    </span>
+                  )}
+                </div>
               )}
 
               <p className="text-[11px] text-muted-foreground flex items-center gap-1">

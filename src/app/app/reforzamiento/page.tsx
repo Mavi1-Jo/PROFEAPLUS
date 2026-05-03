@@ -1,11 +1,20 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCourses } from "@/app/actions/courses";
-import { getReinforcementSuggestions } from "@/app/actions/reinforcement";
+import { getReinforcementSuggestions, getReinforcementEvidence } from "@/app/actions/reinforcement";
 import { ReinforcementList } from "@/components/reinforcement/reinforcement-list";
 import { ReinforcementForm } from "@/components/reinforcement/reinforcement-form";
 import { GenerateReinforcementButton } from "@/components/reinforcement/generate-reinforcement-button";
+import { ReinforcementEvidenceCard } from "@/components/reinforcement/reinforcement-evidence-card";
 import { Target, Info } from "lucide-react";
 import Link from "next/link";
+import type { ReinforcementEvidence } from "@/app/actions/reinforcement";
+
+const EMPTY_EVIDENCE: ReinforcementEvidence = {
+  alerts: [],
+  tasks: [],
+  gradebook: [],
+  summary: { openAlerts: 0, openTasks: 0, lowGrades: 0, pendingGrades: 0, absences: 0 },
+};
 
 export default async function ReforzamientoPage() {
   const supabase = await createClient();
@@ -13,9 +22,9 @@ export default async function ReforzamientoPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [courses, suggestions] = user
-    ? await Promise.all([getCourses(), getReinforcementSuggestions()])
-    : [[], []];
+  const [courses, suggestions, evidence] = user
+    ? await Promise.all([getCourses(), getReinforcementSuggestions(), getReinforcementEvidence({})])
+    : [[], [], EMPTY_EVIDENCE];
 
   const coursesForUI = (courses ?? []).map((c) => ({ id: c.id, name: c.name }));
 
@@ -41,6 +50,15 @@ export default async function ReforzamientoPage() {
             para comenzar.
           </p>
         </div>
+      )}
+
+      {user && (
+        <ReinforcementEvidenceCard
+          alerts={evidence.alerts}
+          tasks={evidence.tasks}
+          gradebook={evidence.gradebook}
+          summary={evidence.summary}
+        />
       )}
 
       <GenerateReinforcementButton courses={coursesForUI} />

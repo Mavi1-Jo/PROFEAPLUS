@@ -1,9 +1,29 @@
 # PROFEA — Fase I: Reforzamiento automático
 
 **Fecha de implementación:** 2026-05-04  
+**Última actualización:** 2026-05-04 (hardening 3.1)  
 **Rama:** `main`  
-**Commit:** `feat: implement reinforcement suggestions`  
+**Commit inicial:** `feat: implement reinforcement suggestions`  
+**Commit hardening:** `fix: harden reinforcement suggestions with real evidence`  
 **Build:** ✅ 31 páginas | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+## Hardening 3.1 — Correcciones aplicadas
+
+El hardening posterior al commit inicial corrigió las siguientes brechas:
+
+| Brecha | Corrección |
+|---|---|
+| Evidencia real no usada en IA | `generateReinforcementSuggestion` llama `getReinforcementEvidence` automáticamente |
+| Preguntas recomendadas vacías | Nuevo helper `getRelatedQuestionIds` consulta `question_bank_items` activos |
+| Recursos recomendados vacíos | Nuevo helper `getRelatedResourceIds` consulta `teaching_resources` activos |
+| Evento `generate_reinforcement` | Corregido a `generate_reinforcement_suggestion` (assertWithinPlanLimit + usage_events) |
+| Evidence card no montado | `ReinforcementEvidenceCard` ahora se renderiza en `page.tsx` con datos reales |
+| Formulario sin acciones manuales | Campo `suggested_actions` (textarea, una acción por línea) agregado al form |
+| Firma incorrecta en `getReinforcementEvidence` | Ahora acepta `{courseId, studentId, evaluationId}` y retorna `summary` |
+| Estados de tasks incorrectos | Corregido de `pending` a `open/in_progress` (estados reales de `teacher_tasks`) |
+| Evidence card solo con datos | Ahora muestra siempre, con mensaje informativo si está vacío |
 
 ---
 

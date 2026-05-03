@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ListTodo, BookOpen } from "lucide-react";
+import { AlertTriangle, ListTodo, BookOpen, Info } from "lucide-react";
 
 interface Alert {
   id: string;
@@ -29,10 +29,19 @@ interface GradebookEntry {
   evaluations?: { id: string; title: string } | null;
 }
 
+interface EvidenceSummary {
+  openAlerts: number;
+  openTasks: number;
+  lowGrades: number;
+  pendingGrades: number;
+  absences: number;
+}
+
 interface ReinforcementEvidenceCardProps {
   alerts: Alert[];
   tasks: Task[];
   gradebook: GradebookEntry[];
+  summary?: EvidenceSummary;
 }
 
 const SEVERITY_COLORS: Record<string, string> = {
@@ -48,14 +57,52 @@ const PRIORITY_COLORS: Record<string, string> = {
   low: "text-gray-500",
 };
 
-export function ReinforcementEvidenceCard({ alerts, tasks, gradebook }: ReinforcementEvidenceCardProps) {
+export function ReinforcementEvidenceCard({
+  alerts,
+  tasks,
+  gradebook,
+  summary,
+}: ReinforcementEvidenceCardProps) {
   const hasData = alerts.length > 0 || tasks.length > 0 || gradebook.length > 0;
 
-  if (!hasData) return null;
+  const s = summary ?? {
+    openAlerts: alerts.length,
+    openTasks: tasks.length,
+    lowGrades: gradebook.filter((g) => g.grade_numeric != null && g.grade_numeric < 4).length,
+    pendingGrades: gradebook.filter((g) => g.grade_numeric == null && !g.grade_text).length,
+    absences: alerts.filter((a) => a.alert_type === "student_absent").length,
+  };
+
+  if (!hasData) {
+    return (
+      <div className="border rounded-lg bg-card p-4 flex items-start gap-3 text-sm">
+        <Info className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+        <p className="text-muted-foreground text-xs">
+          Aún no hay evidencia suficiente. Puedes generar una sugerencia manual o crear evaluaciones y alertas primero.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="border rounded-lg bg-card p-4 space-y-4">
-      <h3 className="text-sm font-semibold text-foreground">Evidencia disponible</h3>
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-foreground">Evidencia disponible</h3>
+        <div className="flex gap-3 text-xs text-muted-foreground">
+          {s.openAlerts > 0 && (
+            <span className="text-amber-600 font-medium">{s.openAlerts} alerta{s.openAlerts !== 1 ? "s" : ""}</span>
+          )}
+          {s.openTasks > 0 && (
+            <span className="text-blue-600 font-medium">{s.openTasks} pendiente{s.openTasks !== 1 ? "s" : ""}</span>
+          )}
+          {s.lowGrades > 0 && (
+            <span className="text-red-600 font-medium">{s.lowGrades} nota{s.lowGrades !== 1 ? "s" : ""} baja{s.lowGrades !== 1 ? "s" : ""}</span>
+          )}
+          {s.absences > 0 && (
+            <span className="text-orange-600 font-medium">{s.absences} ausencia{s.absences !== 1 ? "s" : ""}</span>
+          )}
+        </div>
+      </div>
 
       {alerts.length > 0 && (
         <div className="space-y-2">
@@ -109,8 +156,11 @@ export function ReinforcementEvidenceCard({ alerts, tasks, gradebook }: Reinforc
                       {g.grade_numeric.toFixed(1)}
                     </span>
                   )}
-                  {g.grade_text && !g.grade_numeric && (
+                  {g.grade_text && g.grade_numeric == null && (
                     <span className="text-muted-foreground">{g.grade_text}</span>
+                  )}
+                  {g.grade_numeric == null && !g.grade_text && (
+                    <span className="text-amber-600 text-[10px]">sin nota</span>
                   )}
                 </li>
               );

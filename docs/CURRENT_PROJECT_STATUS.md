@@ -29,7 +29,7 @@ El sistema permite **exploración pública sin sesión**. Las acciones reales re
 | F | Comunicaciones desde alertas/tareas | ✅ Implementado | Generar borrador desde alerta/tarea con estilo del profesor. Solo borradores editables. Página `/app/comunicaciones` |
 | G | Resumen semanal conectado | ✅ Implementado | Tabla `weekly_summaries`. Página `/app/resumen-semanal`. Datos reales + narrativa IA bajo demanda |
 | H | Banco de preguntas + biblioteca de recursos | ✅ Implementado | Tablas `question_bank_items` + `teaching_resources`. Páginas `/app/banco-preguntas` y `/app/recursos`. CRUD protegido, generación IA bajo demanda, RLS owner-only, exploración pública |
-| I | Reforzamiento automático | ✅ Implementado | Tabla `reinforcement_suggestions`. Página `/app/reforzamiento`. CRUD protegido, generación IA bajo demanda, estados (draft/reviewed/applied/archived), notas del docente, RLS owner-only, exploración pública |
+| I | Reforzamiento automático | ✅ Implementado | Tabla `reinforcement_suggestions`. Página `/app/reforzamiento`. CRUD protegido, generación IA con evidencia real (alertas+tareas+gradebook), preguntas y recursos recomendados desde banco real, estados (draft/reviewed/applied/archived), notas editables inline, RLS owner-only, exploración pública |
 | J | Quality checker pedagógico | ⏳ Pendiente | No iniciado |
 | K | Documentos institucionales avanzados | ⏳ Pendiente | No iniciado |
 
