@@ -1,7 +1,7 @@
 # PROFEA — Remote Migrations Repair Report
 
 **Fecha:** 2026-05-03
-**Ejecutado por:** PROMPT 7.1
+**Ejecutado por:** PROMPT 7.1 + PROMPT 8
 **Rama:** `main`
 
 ---
@@ -30,15 +30,15 @@ Verificación ejecutada via `npx supabase db query --linked`.
 | RLS en `messages` | ROW SECURITY | ✓ | `rowsecurity = true` |
 | `"Users can manage own messages"` | POLICY (ALL) | ✓ | Confirmado en `pg_policies` |
 
-**Estado final:** `MIGRATION_SCHEMA_PRESENT` — todos los objetos existen en remoto.
+**Estado:** `MIGRATION_SCHEMA_PRESENT` — todos los objetos existían en remoto antes del repair.
 
 ---
 
-## 3. Acción tomada
+## 3. Acción tomada (PROMPT 7.1)
 
 ### Rename + idempotencia + migration repair
 
-Dado que `version` es la PK de `schema_migrations` y ya existe una fila para `20260307000004` (memories), se procedió con la estrategia alternativa:
+Dado que `version` es la PK de `schema_migrations` y ya existía una fila para `20260307000004` (memories), se procedió con la estrategia alternativa:
 
 1. **Creado** `supabase/migrations/20260307000006_messages.sql` — versión idempotente:
    - `CREATE TABLE IF NOT EXISTS`
@@ -54,75 +54,93 @@ Repaired migration history: [20260307000006] => applied
 Finished supabase migration repair.
 ```
 
-### Historial post-repair (`migration list`)
-
-| Timestamp | Local | Remoto | Estado |
-|-----------|:---:|:---:|--------|
-| 20260307000004 | ✓ | ✓ | memories — SYNCED |
-| 20260307000006 | ✓ | ✓ | messages — **REPARADO** |
-| 20260503000000 | ✓ | ✗ | H — PENDING |
-| 20260504000000 | ✓ | ✗ | I — PENDING |
-| 20260505000000 | ✓ | ✗ | J — PENDING |
-| 20260506000000 | ✓ | ✗ | K — PENDING |
-
 ---
 
 ## 4. Backup
 
 | Ítem | Estado |
 |------|--------|
-| Docker Desktop activo | ✗ NO — no está corriendo |
-| Backup intento anterior (`backup-before-phase-hijk-20260503.sql`) | ✗ 0 bytes — vacío (falló silenciosamente) |
-| Backup nuevo (`backup-before-hijk-after-repair-20260503.sql`) | ✗ Falló — requiere Docker |
-| Acción requerida | **Iniciar Docker Desktop y re-ejecutar backup antes de db push** |
-
-`supabase db dump --linked` requiere Docker incluso para dumps remotos en la versión CLI v2.84.4.
+| Docker Desktop activo (PROMPT 8) | ✅ SÍ |
+| Backup (`backup-before-hijk-after-repair-20260503.sql`) | ✅ 54116 bytes |
+| Backup anterior (`backup-before-phase-hijk-20260503.sql`) | ✗ 0 bytes (falló en sesión anterior sin Docker) |
 
 ---
 
-## 5. Migraciones H/I/J/K
+## 5. db push H/I/J/K (PROMPT 8)
 
-| Migración | Descripción | Estado remoto |
-|-----------|-------------|:---:|
-| `20260503000000_question_bank_resources.sql` | Banco de preguntas + recursos | PENDING |
-| `20260504000000_reinforcement_suggestions.sql` | Reforzamiento automático | PENDING |
-| `20260505000000_quality_checks.sql` | Quality checker pedagógico | PENDING |
-| `20260506000000_institutional_documents.sql` | Documentos institucionales | PENDING |
+Ejecutado: `npx supabase db push`
 
-**No ejecutadas.** Requieren backup válido + autorización explícita `AUTORIZO DB PUSH H-I-J-K`.
+```
+Applying migration 20260503000000_question_bank_resources.sql...
+Applying migration 20260504000000_reinforcement_suggestions.sql...
+Applying migration 20260505000000_quality_checks.sql...
+Applying migration 20260506000000_institutional_documents.sql...
+Finished supabase db push.
+```
+
+### Historial post-push (`migration list`)
+
+| Timestamp | Local | Remoto | Estado |
+|-----------|:---:|:---:|--------|
+| 20260307000004 | ✓ | ✓ | memories — SYNCED |
+| 20260307000006 | ✓ | ✓ | messages — REPARADO + SYNCED |
+| 20260503000000 | ✓ | ✓ | H — **APLICADA** |
+| 20260504000000 | ✓ | ✓ | I — **APLICADA** |
+| 20260505000000 | ✓ | ✓ | J — **APLICADA** |
+| 20260506000000 | ✓ | ✓ | K — **APLICADA** |
 
 ---
 
-## 6. Verificación SQL remota
-
-Ejecutada pre-repair para confirmar que el schema de messages ya estaba aplicado.
+## 6. Verificación SQL remota post-push
 
 | Tabla | Existe | RLS | Policies |
 |-------|:---:|:---:|---------|
-| `messages` | ✓ | ✓ | `"Users can manage own messages"` (ALL) |
-
-Verificación post-push H/I/J/K: **PENDIENTE**
+| `question_bank_items` | ✓ | ✓ (true) | SELECT / INSERT / UPDATE / DELETE owner-only |
+| `teaching_resources` | ✓ | ✓ (true) | SELECT / INSERT / UPDATE / DELETE owner-only |
+| `reinforcement_suggestions` | ✓ | ✓ (true) | SELECT / INSERT / UPDATE / DELETE owner-only |
+| `quality_checks` | ✓ | ✓ (true) | SELECT / INSERT / UPDATE / DELETE owner-only |
+| `institutional_documents` | ✓ | ✓ (true) | SELECT / INSERT / UPDATE / DELETE owner-only |
 
 ---
 
-## 7. Validaciones finales
+## 7. Validaciones técnicas finales
 
 | Comando | Resultado |
 |---------|-----------|
-| `migration repair --status applied 20260307000006` | ✅ OK — applied |
-| `migration list` | ✅ Historial limpio, sin duplicados |
-| `docker version` | ✗ Docker Desktop no activo |
-| Backup | ✗ No generado (requiere Docker) |
-| `db push H/I/J/K` | ✗ Pendiente de backup + autorización |
+| `npm run lint` | ✅ Sin errores |
+| `npm run build` | ✅ 33 páginas compiladas |
+| `npm test` (tsc --noEmit) | ✅ Sin errores de tipos |
+| `migration list` | ✅ Historial 100% sincronizado |
+| Runtime localhost:3000 | ✅ Todas las rutas H/I/J/K responden 200 |
+
+### Rutas validadas
+
+| Ruta | Estado |
+|------|--------|
+| `/` | 307 → /app |
+| `/app` | 200 |
+| `/app/banco-preguntas` | 200 |
+| `/app/recursos` | 200 |
+| `/app/reforzamiento` | 200 |
+| `/app/revision-pedagogica` | 200 |
+| `/app/documentos-institucionales` | 200 |
+| `/conoce-profea` | 200 |
 
 ---
 
-## 8. Veredicto
+## 8. Seguridad
 
-**Historial remoto reparado. Migraciones H/I/J/K pendientes de backup + autorización.**
+| Verificación | Estado |
+|---|---|
+| `.env.local` trackeado | ✗ NO — correcto |
+| `supabase/.temp/` trackeado | ✗ NO — correcto |
+| Credenciales hardcodeadas en `src/` | ✗ NO — ninguna |
+| Claves via `process.env` únicamente | ✅ Confirmado |
 
-Para continuar:
-1. Iniciar Docker Desktop y esperar a que diga "Docker Desktop is running"
-2. Ejecutar: `npx supabase db dump --linked --file "backup-before-hijk-after-repair-20260503.sql"`
-3. Verificar que el archivo tenga contenido (no 0 bytes)
-4. Responder exactamente: `AUTORIZO DB PUSH H-I-J-K`
+---
+
+## 9. Veredicto
+
+**Migraciones remotas reparadas y H/I/J/K aplicadas. Proyecto listo para configurar deploy hosting.**
+
+Próximo paso: PROMPT 9 — configurar variables de entorno en hosting (Vercel/Railway) y ejecutar deploy controlado.

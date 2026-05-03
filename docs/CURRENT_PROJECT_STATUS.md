@@ -133,11 +133,10 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 | `20260501220000_messages_links.sql` | Links alertas↔tareas↔mensajes | ✅ (Fase F) |
 | `20260501230000_weekly_summaries.sql` | `weekly_summaries` | ✅ (Fase G) |
 | `20260501231000_weekly_summaries_alignment.sql` | Fix alineación resumen semanal | ✅ (Fase G) |
-| `20260503000000_question_bank_resources.sql` | `question_bank_items` + `teaching_resources` | ✅ (Fase H) |
-| `20260504000000_reinforcement_suggestions.sql` | `reinforcement_suggestions` | ✅ (Fase I) |
-| `20260505000000_quality_checks.sql` | Quality checker pedagógico | ✅ (Fase J) |
-
-| `20260506000000_institutional_documents.sql` | Documentos institucionales | ✅ (Fase K) |
+| `20260503000000_question_bank_resources.sql` | `question_bank_items` + `teaching_resources` | ✅ Aplicada remoto (Fase H) |
+| `20260504000000_reinforcement_suggestions.sql` | `reinforcement_suggestions` | ✅ Aplicada remoto (Fase I) |
+| `20260505000000_quality_checks.sql` | Quality checker pedagógico | ✅ Aplicada remoto (Fase J) |
+| `20260506000000_institutional_documents.sql` | Documentos institucionales | ✅ Aplicada remoto (Fase K) |
 
 ---
 
@@ -156,7 +155,7 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 
 ## Pendientes principales
 
-1. **Migraciones remotas H/I/J/K** — Historial remoto reparado (messages → 20260307000006). Falta backup (Docker) + autorización para `db push`.
+1. **Deploy hosting** — Migraciones remotas H/I/J/K aplicadas correctamente. Backup previo creado (54116 bytes). Proyecto listo para configurar variables de entorno en proveedor de hosting (Vercel/Railway) y ejecutar deploy.
 2. **Feedback real de docentes** — Primera ronda con usuarios piloto en entorno desplegado.
 3. **Versión v0.1.1-pilot** — Publicación formal post-piloto.
 4. Integrar revisión pedagógica con comunicaciones guardadas en UI si se requiere una experiencia más directa.
