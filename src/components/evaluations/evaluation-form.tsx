@@ -25,6 +25,7 @@ import { ClipboardList, Loader2 } from "lucide-react";
 import { createEvaluationWithRoster } from "@/app/actions/evaluations";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface Course {
   id: string;
@@ -47,10 +48,22 @@ const ASSESSMENT_TYPES = [
 
 export function EvaluationForm({ courses }: EvaluationFormProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [courseId, setCourseId] = useState("");
+
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return false;
+    }
+    return true;
+  }
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
   const [assessmentNumber, setAssessmentNumber] = useState("");
@@ -59,10 +72,7 @@ export function EvaluationForm({ courses }: EvaluationFormProps) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     if (!courseId || !title.trim()) {
       toast.error("Curso y título son obligatorios");
       return;
@@ -88,6 +98,10 @@ export function EvaluationForm({ courses }: EvaluationFormProps) {
       setCourseId("");
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       const msg = err instanceof Error ? err.message : "Error inesperado";
       toast.error(msg);
     } finally {

@@ -8,6 +8,7 @@ import { BarChart3, Loader2 } from "lucide-react";
 import { generateWeeklySummary } from "@/app/actions/weekly-summary";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface GenerateWeeklySummaryButtonProps {
   weekStart?: string;
@@ -21,21 +22,34 @@ export function GenerateWeeklySummaryButton({
   label = "Generar resumen semanal",
 }: GenerateWeeklySummaryButtonProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
-  async function handleGenerate() {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function handleGenerate() {
+    if (!requireAuth()) return;
     setLoading(true);
     try {
       await generateWeeklySummary(weekStart && weekEnd ? { weekStart, weekEnd } : undefined);
       toast.success("Resumen semanal generado");
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al generar resumen");
     } finally {
       setLoading(false);
@@ -50,6 +64,7 @@ export function GenerateWeeklySummaryButton({
         featureName="resumen semanal con IA"
       />
       <Button
+        type="button"
         variant="outline"
         size="sm"
         onClick={handleGenerate}

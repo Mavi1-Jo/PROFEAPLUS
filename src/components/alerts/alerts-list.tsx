@@ -9,6 +9,7 @@ import { updateAlertStatus } from "@/app/actions/alerts";
 import { GenerateMessageFromAlertButton } from "@/components/alerts/generate-message-from-alert-button";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 const ALERT_TYPE_LABELS: Record<string, string> = {
   student_absent: "Alumno ausente",
@@ -65,21 +66,34 @@ interface AlertsListProps {
 
 export function AlertsList({ alerts }: AlertsListProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
-  async function handleStatus(alertId: string, status: string) {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function handleStatus(alertId: string, status: string) {
+    if (!requireAuth()) return;
     setLoadingId(alertId);
     try {
       await updateAlertStatus(alertId, status);
       toast.success(`Alerta marcada como ${STATUS_LABELS[status] ?? status}`);
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al actualizar alerta");
     } finally {
       setLoadingId(null);
@@ -162,6 +176,7 @@ export function AlertsList({ alerts }: AlertsListProps) {
               {alert.status !== "resolved" && alert.status !== "dismissed" && (
                 <div className="flex gap-2 shrink-0">
                   <Button
+                    type="button"
                     size="sm"
                     variant="outline"
                     className="h-7 px-2 text-xs gap-1"
@@ -172,6 +187,7 @@ export function AlertsList({ alerts }: AlertsListProps) {
                     Resolver
                   </Button>
                   <Button
+                    type="button"
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-xs gap-1 text-muted-foreground"

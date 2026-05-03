@@ -8,6 +8,7 @@ import { ListTodo, Loader2 } from "lucide-react";
 import { runTaskEngineFromAlerts } from "@/app/actions/tasks";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface RunTaskEngineButtonProps {
   evaluationId?: string;
@@ -21,15 +22,24 @@ export function RunTaskEngineButton({
   label = "Generar pendientes",
 }: RunTaskEngineButtonProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [running, setRunning] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
-  async function handleRun() {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function handleRun() {
+    if (!requireAuth()) return;
     setRunning(true);
     try {
       const result = await runTaskEngineFromAlerts(
@@ -40,6 +50,10 @@ export function RunTaskEngineButton({
       );
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al generar pendientes");
     } finally {
       setRunning(false);
@@ -54,6 +68,7 @@ export function RunTaskEngineButton({
         featureName="generación de pendientes con IA"
       />
       <Button
+        type="button"
         size="sm"
         variant="outline"
         className="gap-1.5 text-xs"

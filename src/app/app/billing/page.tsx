@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -16,15 +17,24 @@ const mockUsage = 2; // de 10
 export default function BillingPage() {
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
 
   const planInfo = getPlanLimits(mockCurrentPlan);
 
-  const handleUpgrade = async (plan: "pro" | "premium") => {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  const handleUpgrade = async (plan: "pro" | "premium") => {
+    if (!requireAuth()) return;
     setLoadingPlan(plan);
     try {
       const res = await fetch("/api/payments/checkout", {
@@ -102,8 +112,9 @@ export default function BillingPage() {
             </ul>
           </CardContent>
           <CardFooter>
-            <Button 
-              className="w-full gap-2" 
+            <Button
+              type="button"
+              className="w-full gap-2"
               onClick={() => handleUpgrade("pro")}
               disabled={loadingPlan !== null || mockCurrentPlan === "pro"}
             >
@@ -134,7 +145,8 @@ export default function BillingPage() {
             </ul>
           </CardContent>
           <CardFooter>
-            <Button 
+            <Button
+              type="button"
               className="w-full gap-2"
               variant="default"
               onClick={() => handleUpgrade("premium")}

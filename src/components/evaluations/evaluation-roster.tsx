@@ -13,6 +13,7 @@ import {
 import { updateEvaluationStudentStatus } from "@/app/actions/evaluations";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface RosterStudent {
   id: string;
@@ -69,15 +70,24 @@ const SUBMISSION_LABELS: Record<string, string> = {
 
 export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [updating, setUpdating] = useState<string | null>(null);
 
-  async function handleAttendanceChange(evalStudentId: string, newStatus: string) {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function handleAttendanceChange(evalStudentId: string, newStatus: string) {
+    if (!requireAuth()) return;
     setUpdating(evalStudentId);
     try {
       await updateEvaluationStudentStatus({
@@ -88,6 +98,10 @@ export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps
       toast.success("Estado actualizado");
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       const msg = err instanceof Error ? err.message : "Error al actualizar";
       toast.error(msg);
     } finally {

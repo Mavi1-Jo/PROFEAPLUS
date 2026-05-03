@@ -28,6 +28,7 @@ import {
 } from "@/app/actions/weekly-summary";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 import type { WeeklySummaryRow, WeeklyCounts } from "@/app/actions/weekly-summary";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -65,11 +66,23 @@ export function WeeklySummaryCard({
   defaultExpanded = false,
 }: WeeklySummaryCardProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [generatingNarrative, setGeneratingNarrative] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return false;
+    }
+    return true;
+  }
 
   const counts = hasCounts(summary.counts) ? summary.counts : null;
   const topAlerts = (summary.top_open_alerts as TopAlert[] | null) ?? [];
@@ -79,16 +92,17 @@ export function WeeklySummaryCard({
   const recommendedActions = summary.recommended_actions ?? [];
 
   async function handleGenerateNarrative() {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     setGeneratingNarrative(true);
     try {
       await generateWeeklySummaryNarrative(summary.id);
       toast.success("Narrativa generada con IA");
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al generar narrativa");
     } finally {
       setGeneratingNarrative(false);
@@ -96,16 +110,17 @@ export function WeeklySummaryCard({
   }
 
   async function handleStatus(status: string) {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     setUpdatingStatus(true);
     try {
       await updateWeeklySummaryStatus(summary.id, status);
       toast.success(`Resumen marcado como ${STATUS_LABELS[status] ?? status}`);
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al actualizar estado");
     } finally {
       setUpdatingStatus(false);
@@ -131,6 +146,7 @@ export function WeeklySummaryCard({
             </span>
           </div>
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             className="h-7 px-2 text-xs gap-1"
@@ -323,6 +339,7 @@ export function WeeklySummaryCard({
                 </p>
               ) : (
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   className="gap-2 text-xs"
@@ -344,6 +361,7 @@ export function WeeklySummaryCard({
               <div className="flex gap-2 pt-1">
                 {summary.status === "draft" && (
                   <Button
+                    type="button"
                     variant="outline"
                     size="sm"
                     className="h-7 px-2 text-xs gap-1 text-green-700 border-green-300 hover:bg-green-50"
@@ -355,6 +373,7 @@ export function WeeklySummaryCard({
                   </Button>
                 )}
                 <Button
+                  type="button"
                   variant="ghost"
                   size="sm"
                   className="h-7 px-2 text-xs gap-1 text-muted-foreground"

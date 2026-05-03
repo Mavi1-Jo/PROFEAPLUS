@@ -10,22 +10,32 @@ import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface Props {
   courseId: string;
 }
 
 export function NewStudentModal({ courseId }: Props) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  function handleOpenChange(v: boolean) {
-    if (v && !isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
     }
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return false;
+    }
+    return true;
+  }
+
+  function handleOpenChange(v: boolean) {
+    if (v && !requireAuth()) return;
     setOpen(v);
   }
 
@@ -39,7 +49,11 @@ export function NewStudentModal({ courseId }: Props) {
         toast.success("Alumno añadido exitosamente");
         setOpen(false);
       }
-    } catch {
+    } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error("Error al crear el alumno");
     } finally {
       setLoading(false);

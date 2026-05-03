@@ -24,7 +24,7 @@ export function AuthRequiredDialog({
   open,
   onOpenChange,
   title,
-  description = "Las funciones de PROFEA requieren una cuenta para guardar tus resultados, proteger tus datos y aplicar los límites del plan.",
+  description = "Para usar esta función necesitas iniciar sesión o crear una cuenta gratis. Así PROFEA puede guardar tus resultados, proteger tus datos y aplicar correctamente los límites del plan.",
   featureName,
 }: AuthRequiredDialogProps) {
   const resolvedTitle = featureName
@@ -33,7 +33,7 @@ export function AuthRequiredDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="sm:max-w-sm">
+      <DialogContent showCloseButton className="sm:max-w-sm">
         <DialogHeader>
           <div className="flex items-center gap-3 mb-1">
             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">

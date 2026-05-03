@@ -18,6 +18,7 @@ import { updateTeacherTaskStatus } from "@/app/actions/tasks";
 import { GenerateMessageFromTaskButton } from "@/components/tasks/generate-message-from-task-button";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 const TASK_TYPE_LABELS: Record<string, string> = {
   contact_guardian: "Contactar apoderado",
@@ -95,21 +96,34 @@ interface TasksListProps {
 
 export function TasksList({ tasks, compact = false }: TasksListProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
-  async function handleStatus(taskId: string, status: string) {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function handleStatus(taskId: string, status: string) {
+    if (!requireAuth()) return;
     setLoadingId(taskId);
     try {
       await updateTeacherTaskStatus(taskId, status);
       toast.success(`Tarea marcada como ${STATUS_LABELS[status] ?? status}`);
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al actualizar tarea");
     } finally {
       setLoadingId(null);
@@ -245,6 +259,7 @@ export function TasksList({ tasks, compact = false }: TasksListProps) {
                 <div className="flex flex-col gap-1.5 shrink-0">
                   {task.status === "open" && (
                     <Button
+                      type="button"
                       size="sm"
                       variant="outline"
                       className="h-7 px-2 text-xs gap-1"
@@ -256,6 +271,7 @@ export function TasksList({ tasks, compact = false }: TasksListProps) {
                     </Button>
                   )}
                   <Button
+                    type="button"
                     size="sm"
                     variant="outline"
                     className="h-7 px-2 text-xs gap-1 text-green-700 border-green-300 hover:bg-green-50"
@@ -266,6 +282,7 @@ export function TasksList({ tasks, compact = false }: TasksListProps) {
                     Completar
                   </Button>
                   <Button
+                    type="button"
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-xs gap-1 text-muted-foreground"

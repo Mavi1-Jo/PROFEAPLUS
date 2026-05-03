@@ -8,6 +8,7 @@ import { MessageCircle, Loader2 } from "lucide-react";
 import { generateMessageFromAlert } from "@/app/actions/messages";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface GenerateMessageFromAlertButtonProps {
   alertId: string;
@@ -15,15 +16,24 @@ interface GenerateMessageFromAlertButtonProps {
 
 export function GenerateMessageFromAlertButton({ alertId }: GenerateMessageFromAlertButtonProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
-  async function handleGenerate() {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function handleGenerate() {
+    if (!requireAuth()) return;
     setLoading(true);
     try {
       const result = await generateMessageFromAlert(alertId);
@@ -34,6 +44,10 @@ export function GenerateMessageFromAlertButton({ alertId }: GenerateMessageFromA
       }
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al generar la comunicación");
     } finally {
       setLoading(false);
@@ -48,6 +62,7 @@ export function GenerateMessageFromAlertButton({ alertId }: GenerateMessageFromA
         featureName="redacción con IA"
       />
       <Button
+        type="button"
         size="sm"
         variant="outline"
         className="h-7 px-2 text-xs gap-1 text-blue-700 border-blue-300 hover:bg-blue-50"

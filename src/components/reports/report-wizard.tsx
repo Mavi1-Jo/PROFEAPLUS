@@ -11,6 +11,7 @@ import { saveDocument } from "@/app/actions/documents";
 import { runReportAgent } from "@/app/actions/report";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface Course {
   id: string;
@@ -49,7 +50,19 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   const [editedReport, setEditedReport] = useState("");
   const [saving, setSaving] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return false;
+    }
+    return true;
+  }
 
   // Multi-agent state
   const [threadId, setThreadId] = useState("");
@@ -80,10 +93,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   }, [courseId]);
 
   async function handleGenerate() {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     if (!courseId || !docType) {
       toast.error("Selecciona un curso y tipo de informe.");
       return;
@@ -128,6 +138,11 @@ export function ReportWizard({ courses }: ReportWizardProps) {
         }
       }
     } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        setStep(2);
+        return;
+      }
       const eMsg = e instanceof Error ? e.message : "";
       const msg = eMsg.includes("429")
         ? "Cuota de IA agotada. Intenta en unos minutos."
@@ -140,10 +155,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   }
 
   async function handleSubmitFeedback(approve: boolean) {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     setLoading(true);
     setAwaitingApproval(false);
     setAgentLogs((prev) => [...prev, approve ? "✅ Profesor aprobó el borrador." : "⚙️ Enviando correcciones..."]);
@@ -169,7 +181,11 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           toast.success("¡Informe finalizado!");
         }
       }
-    } catch {
+    } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error("Error al procesar el feedback.");
     } finally {
       setLoading(false);
@@ -178,10 +194,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   }
 
   async function handleSave() {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     setSaving(true);
     try {
       await saveDocument({
@@ -191,7 +204,11 @@ export function ReportWizard({ courses }: ReportWizardProps) {
         outputText: editedReport,
       });
       toast.success("Informe guardado en tu historial.");
-    } catch {
+    } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error("Error al guardar el informe.");
     } finally {
       setSaving(false);
@@ -253,10 +270,20 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     setThreadId("");
   }
 
+  const authDialog = (
+    <AuthRequiredDialog
+      open={authDialogOpen}
+      onOpenChange={setAuthDialogOpen}
+      featureName="generador de informes con IA"
+    />
+  );
+
   // --- STEP 1: Select course, student, type ---
   if (step === 1) {
     return (
-      <Card className="shadow-sm">
+      <>
+        {authDialog}
+        <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Paso 1: Selecciona el Contexto</CardTitle>
           <CardDescription>Elige el curso, alumno (opcional) y tipo de informe para generar.</CardDescription>
@@ -313,11 +340,12 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           </div>
         </CardContent>
         <CardFooter className="flex justify-end">
-          <Button onClick={() => setStep(2)} disabled={!courseId}>
+          <Button type="button" onClick={() => setStep(2)} disabled={!courseId}>
             Siguiente
           </Button>
         </CardFooter>
       </Card>
+      </>
     );
   }
 
@@ -325,7 +353,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   if (step === 2) {
     return (
       <>
-        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="generación de informes con IA" />
+        {authDialog}
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Paso 2: Contexto Adicional</CardTitle>
@@ -342,8 +370,8 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           />
         </CardContent>
         <CardFooter className="flex justify-between">
-          <Button variant="outline" onClick={() => setStep(1)}>Atrás</Button>
-          <Button onClick={handleGenerate} disabled={loading} className="gap-2">
+          <Button type="button" variant="outline" onClick={() => setStep(1)}>Atrás</Button>
+          <Button type="button" onClick={handleGenerate} disabled={loading} className="gap-2">
             {loading ? (
               <><Loader2 className="w-4 h-4 animate-spin" /> Generando...</>
             ) : (
@@ -360,7 +388,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   if (step === 3) {
     return (
       <>
-        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="generador de informes con IA" />
+        {authDialog}
       <Card className="shadow-sm border-blue-200">
         <CardHeader className="bg-blue-50/50 dark:bg-blue-950/30 rounded-t-xl border-b border-blue-100 dark:border-blue-900">
           <CardTitle className="text-blue-700 dark:text-blue-400 flex items-center gap-2">
@@ -435,7 +463,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   // --- STEP 5: View, edit, save, export (final) ---
   return (
     <>
-      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="generador de informes con IA" />
+      {authDialog}
     <Card className="shadow-sm border-green-200">
       <CardHeader className="bg-green-50/50 dark:bg-green-950/30 rounded-t-xl border-b border-green-100 dark:border-green-900">
         <CardTitle className="text-green-700 dark:text-green-400 flex items-center gap-2">
@@ -462,13 +490,13 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           </Button>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={handleCopy} className="gap-2">
+          <Button type="button" variant="outline" onClick={handleCopy} className="gap-2">
             <Copy className="w-4 h-4" /> Copiar
           </Button>
-          <Button variant="outline" onClick={handleExportPDF} className="gap-2">
+          <Button type="button" variant="outline" onClick={handleExportPDF} className="gap-2">
             <FileDown className="w-4 h-4" /> Exportar PDF
           </Button>
-          <Button onClick={handleSave} disabled={saving} className="gap-2">
+          <Button type="button" onClick={handleSave} disabled={saving} className="gap-2">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Guardar
           </Button>

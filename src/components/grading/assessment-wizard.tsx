@@ -12,6 +12,7 @@ import { saveAssessment } from "@/app/actions/assessments";
 import { runGradingAgent } from "@/app/actions/grading";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface Course {
   id: string;
@@ -60,7 +61,19 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   const [finalGrade, setFinalGrade] = useState("");
   const [saving, setSaving] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return false;
+    }
+    return true;
+  }
 
   // Multiagent state
   const [agentStep, setAgentStep] = useState("");
@@ -121,10 +134,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
 
   // --- MULTIAGENT EVALUATION ---
   async function handleEvaluate() {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     if ((!inputText || inputText.length < 10) && selectedFiles.length === 0) {
       toast.error("Escribe la respuesta del alumno o adjunta un archivo.");
       return;
@@ -183,6 +193,11 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
         }
       }
     } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        setStep(2);
+        return;
+      }
       console.error("Grading agent error:", e);
       toast.error("Error en el sistema de evaluación.");
       setStep(2);
@@ -194,10 +209,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
 
   // --- RESUME AFTER HUMAN REVIEW ---
   async function handleResumeWithFeedback(feedback: string) {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     setIsResuming(true);
     setAgentStep("Procesando tu feedback...");
     setAgentLogs(prev => [...prev, `👨‍🏫 Profesor: "${feedback || 'Aprobado sin cambios'}"`]);
@@ -238,6 +250,10 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
         }
       }
     } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       console.error("Resume agent error:", e);
       toast.error("Error al procesar tu feedback.");
     } finally {
@@ -247,10 +263,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   }
 
   async function handleSave() {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     if (!suggestion) return;
     setSaving(true);
     try {
@@ -275,17 +288,31 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
       setAgentLogs([]);
       setAgentStep("");
       setHumanComment("");
-    } catch {
+    } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error("Error al guardar.");
     } finally {
       setSaving(false);
     }
   }
 
+  const authDialog = (
+    <AuthRequiredDialog
+      open={authDialogOpen}
+      onOpenChange={setAuthDialogOpen}
+      featureName="evaluación asistida con IA"
+    />
+  );
+
   // --- STEP 1: Configuration ---
   if (step === 1) {
     return (
-      <Card className="shadow-sm">
+      <>
+        {authDialog}
+        <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Paso 1: Configurar Evaluación</CardTitle>
           <CardDescription>Selecciona curso, alumno (opcional) y rúbrica (opcional).</CardDescription>
@@ -318,9 +345,10 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
           </div>
         </CardContent>
         <CardFooter className="flex justify-end">
-          <Button onClick={() => setStep(2)} disabled={!courseId}>Siguiente</Button>
+          <Button type="button" onClick={() => setStep(2)} disabled={!courseId}>Siguiente</Button>
         </CardFooter>
       </Card>
+      </>
     );
   }
 
@@ -328,7 +356,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   if (step === 2) {
     return (
       <>
-        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="evaluación con IA" />
+        {authDialog}
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Paso 2: Respuesta del Alumno</CardTitle>
@@ -379,8 +407,8 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
 
         </CardContent>
         <CardFooter className="flex justify-between">
-          <Button variant="outline" onClick={() => setStep(1)}>Atrás</Button>
-          <Button onClick={handleEvaluate} disabled={loading} className="gap-2">
+          <Button type="button" variant="outline" onClick={() => setStep(1)}>Atrás</Button>
+          <Button type="button" onClick={handleEvaluate} disabled={loading} className="gap-2">
             {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Evaluando...</> : <><Sparkles className="w-4 h-4" /> Evaluar con IA</>}
           </Button>
         </CardFooter>
@@ -393,7 +421,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   if (step === 3) {
     return (
       <>
-        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="evaluación asistida con IA" />
+        {authDialog}
       <div className="space-y-4">
         {/* Agent Progress Card */}
         <Card className="shadow-sm border-indigo-200 dark:border-indigo-800">
@@ -528,7 +556,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
 
   return (
     <>
-      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="evaluación asistida con IA" />
+      {authDialog}
     <Card className="shadow-sm border-blue-200 dark:border-blue-800">
       <CardHeader className="bg-blue-50/50 dark:bg-blue-950/30 rounded-t-xl border-b border-blue-100 dark:border-blue-900">
         <CardTitle className="text-blue-700 dark:text-blue-400 flex items-center gap-2">
@@ -597,7 +625,7 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
         <Button variant="outline" onClick={() => { setStep(1); setSuggestion(null); setDraftSuggestion(null); setAgentLogs([]); }}>
           Nueva Evaluación
         </Button>
-        <Button onClick={handleSave} disabled={saving} className="gap-2">
+        <Button type="button" onClick={handleSave} disabled={saving} className="gap-2">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Guardar Evaluación
         </Button>

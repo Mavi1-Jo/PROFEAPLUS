@@ -10,6 +10,7 @@ import { Plus, Trash2, Save, Loader2 } from "lucide-react";
 import { createRubric } from "@/app/actions/rubrics";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface Criterion {
   name: string;
@@ -18,7 +19,7 @@ interface Criterion {
 }
 
 export function RubricBuilder() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [name, setName] = useState("");
   const [criteria, setCriteria] = useState<Criterion[]>([
@@ -26,6 +27,18 @@ export function RubricBuilder() {
   ]);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
+
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return false;
+    }
+    return true;
+  }
 
   function addCriterion() {
     setCriteria([...criteria, { name: "", description: "", maxPoints: 10 }]);
@@ -42,10 +55,7 @@ export function RubricBuilder() {
   }
 
   async function handleSave() {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     if (!name.trim()) {
       toast.error("Ingresa un nombre para la rúbrica.");
       return;
@@ -67,7 +77,11 @@ export function RubricBuilder() {
         setCriteria([{ name: "", description: "", maxPoints: 10 }]);
         setShowForm(false);
       }
-    } catch {
+    } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error("Error al guardar la rúbrica.");
     } finally {
       setSaving(false);
@@ -78,7 +92,7 @@ export function RubricBuilder() {
     return (
       <>
         <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="crear rúbricas" />
-      <Button variant="outline" onClick={() => { if (!isAuthenticated) { setAuthDialogOpen(true); return; } setShowForm(true); }} className="gap-2">
+      <Button type="button" variant="outline" onClick={() => { if (!requireAuth()) return; setShowForm(true); }} className="gap-2">
         <Plus className="w-4 h-4" /> Crear Nueva Rúbrica
       </Button>
       </>
@@ -135,6 +149,7 @@ export function RubricBuilder() {
               </div>
               {criteria.length > 1 && (
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
                   onClick={() => removeCriterion(i)}
@@ -145,14 +160,14 @@ export function RubricBuilder() {
               )}
             </div>
           ))}
-          <Button variant="outline" size="sm" onClick={addCriterion} className="gap-1">
+          <Button type="button" variant="outline" size="sm" onClick={addCriterion} className="gap-1">
             <Plus className="w-3 h-3" /> Agregar Criterio
           </Button>
         </div>
       </CardContent>
       <CardFooter className="flex justify-between border-t border-border bg-muted/50 pt-4">
-        <Button variant="outline" onClick={() => setShowForm(false)}>Cancelar</Button>
-        <Button onClick={handleSave} disabled={saving} className="gap-2">
+        <Button type="button" variant="outline" onClick={() => setShowForm(false)}>Cancelar</Button>
+        <Button type="button" onClick={handleSave} disabled={saving} className="gap-2">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           Guardar Rúbrica
         </Button>

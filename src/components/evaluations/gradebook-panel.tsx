@@ -21,6 +21,7 @@ import {
 } from "@/app/actions/gradebook";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface Student {
   id: string;
@@ -124,9 +125,21 @@ export function GradebookPanel({
   synced,
 }: GradebookPanelProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return false;
+    }
+    return true;
+  }
   const [rowStates, setRowStates] = useState<Record<string, RowState>>(() => {
     const initial: Record<string, RowState> = {};
     for (const row of rows) {
@@ -147,10 +160,7 @@ export function GradebookPanel({
   }
 
   async function handleSync() {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     setSyncing(true);
     try {
       const result = await syncEvaluationSubmissions(evaluationId);
@@ -159,6 +169,10 @@ export function GradebookPanel({
       );
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al sincronizar");
     } finally {
       setSyncing(false);
@@ -166,10 +180,7 @@ export function GradebookPanel({
   }
 
   async function handleSaveRow(row: GradebookRow) {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     const esId = row.evaluationStudent.id;
     const state = rowStates[esId];
     if (!state || !row.submission || !row.gradebookEntry) {
@@ -211,6 +222,10 @@ export function GradebookPanel({
       toast.success("Guardado");
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al guardar");
     } finally {
       setRowStates((prev) => ({
@@ -233,6 +248,7 @@ export function GradebookPanel({
           </p>
         </div>
         <Button
+          type="button"
           variant="outline"
           size="sm"
           className="gap-1.5 text-xs"
@@ -384,6 +400,7 @@ export function GradebookPanel({
                     <td className="py-2 px-2">
                       {hasSub && (
                         <Button
+                          type="button"
                           size="sm"
                           variant="ghost"
                           className="h-7 px-2 text-xs gap-1"

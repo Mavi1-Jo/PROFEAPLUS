@@ -8,6 +8,7 @@ import { Bell, Loader2 } from "lucide-react";
 import { runAlertEngineForEvaluation } from "@/app/actions/alerts";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface RunAlertEngineButtonProps {
   evaluationId: string;
@@ -15,15 +16,24 @@ interface RunAlertEngineButtonProps {
 
 export function RunAlertEngineButton({ evaluationId }: RunAlertEngineButtonProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [running, setRunning] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
-  async function handleRun() {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function handleRun() {
+    if (!requireAuth()) return;
     setRunning(true);
     try {
       const result = await runAlertEngineForEvaluation(evaluationId);
@@ -32,6 +42,10 @@ export function RunAlertEngineButton({ evaluationId }: RunAlertEngineButtonProps
       );
       router.refresh();
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error al ejecutar motor de alertas");
     } finally {
       setRunning(false);
@@ -46,6 +60,7 @@ export function RunAlertEngineButton({ evaluationId }: RunAlertEngineButtonProps
         featureName="detección de alertas con IA"
       />
       <Button
+        type="button"
         variant="outline"
         size="sm"
         className="gap-1.5 text-xs"

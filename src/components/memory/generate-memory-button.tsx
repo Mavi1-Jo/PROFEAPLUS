@@ -7,6 +7,7 @@ import { saveStudentMemory, generateStudentMemory } from "@/app/actions/memory";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 export function GenerateMemoryButton({
   studentId,
@@ -19,22 +20,34 @@ export function GenerateMemoryButton({
   history: Record<string, unknown>;
   hasExistingMemory: boolean;
 }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
-  const handleGenerate = async () => {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  const handleGenerate = async () => {
+    if (!requireAuth()) return;
     setLoading(true);
     try {
       const data = await generateStudentMemory(studentId, courseId, history);
-
       await saveStudentMemory(studentId, data);
       toast.success("Memoria Pedagógica guardada");
     } catch (err) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Error desconocido al generar la memoria.");
     } finally {
       setLoading(false);
@@ -49,6 +62,7 @@ export function GenerateMemoryButton({
         featureName="Memoria Pedagógica con IA"
       />
       <Button
+        type="button"
         onClick={handleGenerate}
         disabled={loading}
         variant={hasExistingMemory ? "outline" : "default"}

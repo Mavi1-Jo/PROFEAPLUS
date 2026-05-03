@@ -10,6 +10,7 @@ import { saveStyleProfile, generateStyleProfile } from "@/app/actions/style";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { isAuthError } from "@/lib/auth-errors";
 
 interface StyleProfileWizardProps {
   onPlanLimitReached?: () => void;
@@ -17,7 +18,7 @@ interface StyleProfileWizardProps {
 
 export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [samples, setSamples] = useState("");
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -25,11 +26,20 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [analyzedProfile, setAnalyzedProfile] = useState<any>(null);
 
-  async function handleAnalyze() {
+  function requireAuth(): boolean {
+    if (isLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
     if (!isAuthenticated) {
       setAuthDialogOpen(true);
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function handleAnalyze() {
+    if (!requireAuth()) return;
     if (samples.length < 100) {
       toast.error("Por favor ingresa más texto para poder analizar tu estilo correctamente (mínimo recomendado: 1 párrafo).");
       return;
@@ -42,6 +52,10 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
       setAnalyzedProfile(data);
       toast.success("¡Estilo analizado exitosamente!");
     } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       const eMsg = e instanceof Error ? e.message : "";
       if (eMsg.includes("límite de tu plan") && onPlanLimitReached) {
         onPlanLimitReached();
@@ -54,18 +68,19 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
   }
 
   async function handleSave() {
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return;
-    }
+    if (!requireAuth()) return;
     if (!analyzedProfile) return;
-    
+
     setLoading(true);
     try {
       await saveStyleProfile(analyzedProfile, samples);
       toast.success("Perfil de estilo guardado. ¡Ya puedes generar informes con tu toque!");
-      router.refresh(); // recargar para mostrar la vista guardada
+      router.refresh();
     } catch (err: unknown) {
+      if (isAuthError(err)) {
+        setAuthDialogOpen(true);
+        return;
+      }
       const error = err as Error;
       toast.error(error.message || "Error al guardar el perfil en la base de datos.");
     } finally {
@@ -73,10 +88,14 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
     }
   }
 
+  const authDialog = (
+    <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="perfil de estilo docente con IA" />
+  );
+
   if (analyzedProfile) {
     return (
       <>
-        <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="perfil de estilo docente con IA" />
+        {authDialog}
       <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
         <Card className="border-green-200 shadow-sm">
           <CardHeader className="bg-green-50/50 dark:bg-green-950/30 rounded-t-xl border-b border-green-100 dark:border-green-900 pb-4">
@@ -133,10 +152,10 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
             </div>
           </CardContent>
           <CardFooter className="flex justify-between border-t border-border bg-muted/50 pt-6">
-            <Button variant="outline" onClick={() => setAnalyzedProfile(null)}>
+            <Button type="button" variant="outline" onClick={() => setAnalyzedProfile(null)}>
               Volver Atrás e Intentar de Nuevo
             </Button>
-            <Button onClick={handleSave} disabled={loading} className="gap-2">
+            <Button type="button" onClick={handleSave} disabled={loading} className="gap-2">
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
               Guardar este Estilo
             </Button>
@@ -149,7 +168,7 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
 
   return (
     <>
-      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="perfil de estilo docente con IA" />
+      {authDialog}
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Aprende mi estilo de redacción</CardTitle>
@@ -174,8 +193,9 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
         </div>
       </CardContent>
       <CardFooter className="flex justify-end">
-        <Button 
-          onClick={handleAnalyze} 
+        <Button
+          type="button"
+          onClick={handleAnalyze}
           disabled={analyzing || samples.length < 50}
           className="w-full sm:w-auto gap-2"
         >
