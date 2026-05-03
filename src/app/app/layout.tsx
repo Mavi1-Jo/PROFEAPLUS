@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard, ClipboardList, Bell, ListTodo, BarChart3, Sparkles, BookOpenCheck, Library } from "lucide-react";
+import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard, ClipboardList, Bell, ListTodo, BarChart3, Sparkles, BookOpenCheck, Library, Target } from "lucide-react";
 import { LogoutButton, MobileLogoutButton } from "@/components/auth/logout-button";
 
 const navigation = [
@@ -14,6 +14,7 @@ const navigation = [
   { name: "Pendientes", href: "/app/pendientes", icon: ListTodo },
   { name: "Banco", href: "/app/banco-preguntas", icon: BookOpenCheck },
   { name: "Recursos", href: "/app/recursos", icon: Library },
+  { name: "Reforzamiento", href: "/app/reforzamiento", icon: Target },
   { name: "Resumen", href: "/app/resumen-semanal", icon: BarChart3 },
   { name: "Comunicaciones", href: "/app/comunicaciones", icon: MessageSquare },
   { name: "Cursos", href: "/app/cursos", icon: Users },

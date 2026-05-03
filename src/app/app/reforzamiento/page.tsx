@@ -1,0 +1,62 @@
+import { createClient } from "@/lib/supabase/server";
+import { getCourses } from "@/app/actions/courses";
+import { getReinforcementSuggestions } from "@/app/actions/reinforcement";
+import { ReinforcementList } from "@/components/reinforcement/reinforcement-list";
+import { ReinforcementForm } from "@/components/reinforcement/reinforcement-form";
+import { GenerateReinforcementButton } from "@/components/reinforcement/generate-reinforcement-button";
+import { Target, Info } from "lucide-react";
+import Link from "next/link";
+
+export default async function ReforzamientoPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const [courses, suggestions] = user
+    ? await Promise.all([getCourses(), getReinforcementSuggestions()])
+    : [[], []];
+
+  const coursesForUI = (courses ?? []).map((c) => ({ id: c.id, name: c.name }));
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <Target className="w-8 h-8" /> Reforzamiento
+        </h1>
+        <p className="text-muted-foreground mt-2">
+          Genera y gestiona planes de reforzamiento personalizados para tus estudiantes.
+        </p>
+      </div>
+
+      {!user && (
+        <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <p className="text-foreground">
+            <strong>Vista previa.</strong> Aquí podrás crear y gestionar planes de reforzamiento pedagógico.{" "}
+            <Link href="/signup" className="text-primary underline font-medium">
+              Crea tu cuenta gratis
+            </Link>{" "}
+            para comenzar.
+          </p>
+        </div>
+      )}
+
+      <GenerateReinforcementButton courses={coursesForUI} />
+      <ReinforcementForm courses={coursesForUI} />
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">
+            Mis sugerencias{" "}
+            {suggestions.length > 0 && (
+              <span className="text-sm font-normal text-muted-foreground">({suggestions.length})</span>
+            )}
+          </h2>
+        </div>
+        <ReinforcementList suggestions={suggestions} />
+      </section>
+    </div>
+  );
+}
