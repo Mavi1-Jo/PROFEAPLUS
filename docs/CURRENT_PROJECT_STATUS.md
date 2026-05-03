@@ -1,0 +1,188 @@
+# PROFEA — Estado actual del proyecto
+
+**Fecha de revisión:** 2026-05-03  
+**Rama:** `main`  
+**Último commit:** `78810a2 fix: make auth-gated actions execute or open login modal correctly`  
+**Build:** ✅ Compilación exitosa (28 páginas) | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
+
+---
+
+## Resumen ejecutivo
+
+PROFEA está en estado **piloto funcional A→G**. El flujo completo desde crear curso hasta generar resumen semanal está implementado, incluyendo evaluaciones, notas, alertas, pendientes, comunicaciones y resumen semanal.
+
+Las fases H→K (banco de preguntas, reforzamiento automático, quality checker pedagógico, documentos institucionales avanzados) están **pendientes de implementación**.
+
+El sistema permite **exploración pública sin sesión**. Las acciones reales requieren autenticación y abren `AuthRequiredDialog`. Los usuarios autenticados pueden ejecutar todas las acciones del plan A→G.
+
+---
+
+## Estado por fase
+
+| Fase | Nombre | Estado | Evidencia |
+|------|--------|--------|-----------|
+| A | Base / documentación / guardrails | ✅ Implementado | Auth (Supabase), perfiles, cursos, alumnos, planes, Mercado Pago, límites de uso, Gemini/LangGraph, RLS owner-only |
+| B | Evaluaciones grupales + roster | ✅ Implementado | Tablas `evaluations` + `evaluation_students`. Crear evaluación, roster automático, marcar asistencia |
+| C | Submissions + gradebook | ✅ Implementado | Tablas `assessment_submissions` + `gradebook_entries`. Sincronización, estados, notas con aprobación docente |
+| D | Alert engine | ✅ Implementado | Tabla `alerts` + `system_events`. Motor determinístico, sin duplicados, alertas por ausencia/incompleto/pendiente/bajo rendimiento |
+| E | Pendientes / tareas docentes | ✅ Implementado | Tabla `teacher_tasks`. Página `/app/pendientes`. Crear desde alertas, marcar done/descartada, prioridades |
+| F | Comunicaciones desde alertas/tareas | ✅ Implementado | Generar borrador desde alerta/tarea con estilo del profesor. Solo borradores editables. Página `/app/comunicaciones` |
+| G | Resumen semanal conectado | ✅ Implementado | Tabla `weekly_summaries`. Página `/app/resumen-semanal`. Datos reales + narrativa IA bajo demanda |
+| H | Banco de preguntas + biblioteca de recursos | ⏳ Pendiente | No iniciado |
+| I | Reforzamiento automático | ⏳ Pendiente | No iniciado |
+| J | Quality checker pedagógico | ⏳ Pendiente | No iniciado |
+| K | Documentos institucionales avanzados | ⏳ Pendiente | No iniciado |
+
+---
+
+## Flujo A→G actual
+
+El flujo completo de trabajo de un docente en PROFEA es:
+
+1. **Crear curso** → `/app/cursos` → Botón "Añadir Curso"
+2. **Agregar alumnos** → `/app/cursos/[id]` → Botón "Añadir Alumno"
+3. **Crear evaluación grupal** → `/app/evaluaciones` → Formulario con tipo, título, curso y fecha
+4. **Generar roster automático** → Al crear evaluación, se crea roster con todos los alumnos del curso
+5. **Marcar ausente/sin nota** → `/app/evaluaciones/[id]` → Pestañas Roster y Gradebook
+6. **Sincronizar submissions y notas** → Botón "Sincronizar entregas y notas" en Gradebook
+7. **Ejecutar motor de alertas** → `/app/evaluaciones/[id]` → Botón "Detectar alertas"
+8. **Revisar alertas** → `/app/alertas` → Lista con acciones Resolver / Descartar / Redactar comunicación
+9. **Generar pendientes desde alertas** → Botón "Generar pendientes" → `/app/pendientes`
+10. **Redactar comunicación** → Desde alerta o tarea → borrador editable en `/app/comunicaciones`
+11. **Generar informe IA** → `/app/informes` → Wizard con 5 pasos, IA bajo demanda
+12. **Evaluar con IA** → `/app/evaluar` → Wizard de evaluación con feedback IA
+13. **Generar resumen semanal** → `/app/resumen-semanal` → Datos reales + narrativa opcional IA
+14. **Configurar estilo docente** → `/app/estilo` → Análisis de estilo de redacción propio
+
+---
+
+## Exploración pública
+
+| Comportamiento | Estado |
+|----------------|--------|
+| `/` redirige a `/app` | ✅ `src/app/page.tsx` usa `redirect("/app")` |
+| `/app` accesible sin sesión | ✅ Middleware no bloquea `/app/*` |
+| `/app` muestra banner de demo sin datos | ✅ Datos condicionados a `if (user)`, banner visible para no autenticados |
+| Acciones reales abren `AuthRequiredDialog` | ✅ 20 componentes con `requireAuth()` + `AuthRequiredDialog` |
+| Usuarios autenticados ejecutan acciones | ✅ `useAuth` con `AuthStatus` enum y `getSession()` sin race condition |
+| `/conoce-profea` accesible para todos | ✅ Landing estática sin auth |
+| No bloqueo global tipo `PublicAppEmptyState` | ✅ Eliminado en commit `cea9289` |
+| Error Base UI `nativeButton` eliminado | ✅ Corregido en commit `e787b00` |
+
+### Hook useAuth — patrón actual
+
+```ts
+type AuthStatus = "loading" | "authenticated" | "unauthenticated";
+// Usa getSession() (cacheado) en vez de getUser() (async lento)
+// Evita race condition durante hidratación
+```
+
+### Patrón requireAuth() — aplicado en todos los componentes
+
+```ts
+function requireAuth(): boolean {
+  if (isLoading) { toast.info("Verificando sesión..."); return false; }
+  if (!isAuthenticated) { setAuthDialogOpen(true); return false; }
+  return true;
+}
+```
+
+---
+
+## Seguridad
+
+| Ítem | Estado | Detalle |
+|------|--------|---------|
+| `.env.local` no trackeado | ✅ | `git ls-files .env.local` → sin output |
+| `supabase/.temp/` no trackeado | ✅ | `git ls-files supabase/.temp/` → sin output |
+| `SUPABASE_SERVICE_ROLE_KEY` | ✅ Seguro | Solo en `src/lib/supabase/service.ts` vía `process.env`, server-side |
+| `GEMINI_API_KEY` | ✅ Seguro | Solo en server actions y nodos de grafo vía `process.env`, nunca en cliente |
+| Conexiones Postgres | ✅ Sin hardcode | No hay `postgresql://` ni `postgres://` en `src/` |
+| Claves OpenAI/sk- | ✅ N/A | No se usa OpenAI |
+| Claves Google/AIza | ✅ Sin hardcode | No hay claves hardcodeadas en `src/` |
+| Logs de sesión/passwords | ✅ Sin hallazgos | No hay `console.log` de tokens o passwords |
+| RLS en tablas principales | ✅ | `auth.uid() = user_id` en `courses`, `students`, `profiles`, `usage_events` y demás tablas |
+| Server actions protegidos | ✅ | Todas las acciones de escritura y IA validan `getUser()` antes de ejecutar |
+| Aislamiento de datos por usuario | ✅ | `createClient()` usa cookies autenticadas + RLS; cada usuario solo ve sus datos |
+
+### Nota sobre patrón RLS
+
+Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no filtran explícitamente por `user_id` en el query**, pero esto es correcto: usan `createClient()` que crea un cliente autenticado con las cookies del request, y las políticas RLS de Supabase aplican `auth.uid() = user_id` automáticamente. Este es el patrón recomendado por Supabase para server-side rendering.
+
+---
+
+## Migraciones de base de datos
+
+| Migración | Módulo | Estado |
+|-----------|--------|--------|
+| `20260307000000_init.sql` | Auth, perfiles, cursos, alumnos, planes, RLS base | ✅ |
+| `20260307000001_style_profiles.sql` | Perfiles de estilo docente | ✅ |
+| `20260307000002_documents.sql` | Documentos institucionales básicos | ✅ |
+| `20260307000003_rubrics_assessments.sql` | Rúbricas + evaluaciones básicas | ✅ |
+| `20260307000004_memories.sql` | Memoria pedagógica por alumno | ✅ |
+| `20260307000004_messages.sql` | Comunicaciones / mensajes | ✅ |
+| `20260307000005_remote_only.sql` | Config remota | ✅ |
+| `20260314000000_fix_usage_insert_and_search_path.sql` | Fix usage events | ✅ |
+| `20260426020946_remote_only.sql` | Config remota | ✅ |
+| `20260428000000_pseudonymize_students.sql` | Privacidad alumnos (Ley 21.719) | ✅ |
+| `20260501000000_evaluations_roster.sql` | `evaluations` + `evaluation_students` | ✅ (Fase B) |
+| `20260501120000_submissions_gradebook.sql` | `assessment_submissions` + `gradebook_entries` | ✅ (Fase C) |
+| `20260501180000_alert_engine.sql` | `alerts` + `system_events` | ✅ (Fase D) |
+| `20260501210000_teacher_tasks.sql` | `teacher_tasks` | ✅ (Fase E) |
+| `20260501220000_messages_links.sql` | Links alertas↔tareas↔mensajes | ✅ (Fase F) |
+| `20260501230000_weekly_summaries.sql` | `weekly_summaries` | ✅ (Fase G) |
+| `20260501231000_weekly_summaries_alignment.sql` | Fix alineación resumen semanal | ✅ (Fase G) |
+
+**Tablas pendientes (Fases H→K):**
+- `question_bank_items` (Fase H)
+- `resources` (Fase H)
+- `reinforcement_suggestions` (Fase I)
+- `quality_checker` (Fase J)
+- Documentos institucionales avanzados (Fase K)
+
+---
+
+## Reglas de costo IA
+
+| Regla | Estado |
+|-------|--------|
+| 80% reglas determinísticas, 20% IA bajo demanda | ✅ Alert engine, roster, gradebook son 100% determinísticos |
+| IA solo se llama cuando el docente lo solicita explícitamente | ✅ Todos los botones IA son opt-in |
+| No usar IA para detectar estados simples | ✅ Alertas generadas por motor determinístico |
+| Límites de uso por plan antes de llamar IA | ✅ `assertWithinPlanLimit()` en todas las acciones IA |
+| Modelos costosos solo por gatillo docente | ✅ Gemini 2.0 Flash solo en grading/report/messages/memory/style |
+| Textos generados siempre como borradores editables | ✅ Sin envío automático en ningún flujo |
+
+---
+
+## Pendientes principales
+
+1. **Fase H** — Banco de preguntas + biblioteca de recursos
+2. **Fase I** — Reforzamiento automático por alumno
+3. **Fase J** — Quality checker pedagógico (revisar textos antes de enviar)
+4. **Fase K** — Documentos institucionales avanzados conectados a datos reales
+5. **Piloto manual completo** — Checklist de 19 pasos (ver `docs/PILOT_CHECKLIST_A_TO_G.md`) pendiente de ejecución con datos reales
+6. **Feedback real de docentes** — Primera ronda con usuarios piloto
+7. **Versión v0.1.1-pilot** — Publicación formal post-piloto
+
+---
+
+## Riesgos conocidos
+
+| Riesgo | Mitigación |
+|--------|-----------|
+| Compartir ZIP con `supabase/.temp/` | No incluir en ZIP; ya excluido de `.gitignore` |
+| Subir `.env.local` accidentalmente | Archivo en `.gitignore`; verificado no trackeado |
+| Duplicar tablas ya existentes en Fases H→K | Revisar migraciones antes de crear nuevas |
+| Romper flujo público/sin sesión | No agregar `redirect("/login")` en páginas de `/app/*` |
+| Race condition en `useAuth` | Resuelto con `getSession()` + `AuthStatus` enum |
+| Perder protección server-side al refactorizar | Mantener `getUser()` guard en toda acción de escritura/IA |
+| Docs desactualizadas | Actualizar este archivo al iniciar cada fase nueva |
+
+---
+
+## Próximo paso recomendado
+
+Antes de implementar Fase H, ejecutar el checklist piloto A→G completo (ver `docs/PILOT_CHECKLIST_A_TO_G.md`) con datos reales o confirmar que ya fue ejecutado y aprobado.
+
+Si el checklist ya pasó → **Continuar con PROMPT 2 — Fase H: Banco de preguntas + biblioteca de recursos.**
