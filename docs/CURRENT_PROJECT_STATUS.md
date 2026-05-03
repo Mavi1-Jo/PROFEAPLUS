@@ -2,16 +2,16 @@
 
 **Fecha de revisión:** 2026-05-03  
 **Rama:** `main`  
-**Último commit:** `78810a2 fix: make auth-gated actions execute or open login modal correctly`  
-**Build:** ✅ Compilación exitosa (28 páginas) | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
+**Último commit:** `feat: implement question bank and teaching resources`  
+**Build:** ✅ Compilación exitosa (30 páginas) | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
 
 ---
 
 ## Resumen ejecutivo
 
-PROFEA está en estado **piloto funcional A→G**. El flujo completo desde crear curso hasta generar resumen semanal está implementado, incluyendo evaluaciones, notas, alertas, pendientes, comunicaciones y resumen semanal.
+PROFEA está en estado **piloto funcional A→H**. El flujo completo desde crear curso hasta generar resumen semanal está implementado (Fases A→G). La Fase H (banco de preguntas + biblioteca de recursos) está implementada con generación IA bajo demanda.
 
-Las fases H→K (banco de preguntas, reforzamiento automático, quality checker pedagógico, documentos institucionales avanzados) están **pendientes de implementación**.
+Las fases I→K (reforzamiento automático, quality checker pedagógico, documentos institucionales avanzados) están **pendientes de implementación**.
 
 El sistema permite **exploración pública sin sesión**. Las acciones reales requieren autenticación y abren `AuthRequiredDialog`. Los usuarios autenticados pueden ejecutar todas las acciones del plan A→G.
 
@@ -28,7 +28,7 @@ El sistema permite **exploración pública sin sesión**. Las acciones reales re
 | E | Pendientes / tareas docentes | ✅ Implementado | Tabla `teacher_tasks`. Página `/app/pendientes`. Crear desde alertas, marcar done/descartada, prioridades |
 | F | Comunicaciones desde alertas/tareas | ✅ Implementado | Generar borrador desde alerta/tarea con estilo del profesor. Solo borradores editables. Página `/app/comunicaciones` |
 | G | Resumen semanal conectado | ✅ Implementado | Tabla `weekly_summaries`. Página `/app/resumen-semanal`. Datos reales + narrativa IA bajo demanda |
-| H | Banco de preguntas + biblioteca de recursos | ⏳ Pendiente | No iniciado |
+| H | Banco de preguntas + biblioteca de recursos | ✅ Implementado | Tablas `question_bank_items` + `teaching_resources`. Páginas `/app/banco-preguntas` y `/app/recursos`. CRUD protegido, generación IA bajo demanda, RLS owner-only, exploración pública |
 | I | Reforzamiento automático | ⏳ Pendiente | No iniciado |
 | J | Quality checker pedagógico | ⏳ Pendiente | No iniciado |
 | K | Documentos institucionales avanzados | ⏳ Pendiente | No iniciado |
