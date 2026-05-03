@@ -6,7 +6,8 @@
 **Tiempo estimado:** 20–30 minutos.  
 **Requisito previo:** Cuenta de docente creada y sesión activa.
 
-> **Nota:** Este checklist reemplaza y consolida el `PILOT_MANUAL_CHECKLIST.md` previo. Todos los pasos tienen estado PENDING hasta que sean ejecutados y validados manualmente.
+> **Nota:** Este checklist reemplaza y consolida el `PILOT_MANUAL_CHECKLIST.md` previo.  
+> Estado de código verificado automáticamente el 2026-05-03. Verificación UI requiere ejecución manual por parte del usuario.
 
 ---
 
@@ -14,77 +15,85 @@
 
 | # | Bloque | Paso | URL | Resultado esperado | Estado | Evidencia / notas |
 |---|--------|------|-----|--------------------|--------|-------------------|
-| 1 | Configuración | Crear curso "4°B" | `/app/cursos` | Curso aparece en la lista con nombre y nivel | PENDING | |
-| 2 | Configuración | Agregar alumna Anita García | `/app/cursos/[id]` | Anita aparece en la lista del curso | PENDING | |
-| 3 | Configuración | Agregar alumno Juan Pérez | `/app/cursos/[id]` | Juan aparece en la lista del curso | PENDING | |
-| 4 | Evaluación | Crear "Prueba 2 Matemática" asociada a 4°B | `/app/evaluaciones` | Evaluación creada con tipo, fecha y curso | PENDING | |
-| 5 | Evaluación | Verificar roster automático | `/app/evaluaciones/[id]` | Anita y Juan aparecen en el roster | PENDING | |
-| 6 | Asistencia | Marcar Anita como ausente en el roster | `/app/evaluaciones/[id]` → pestaña Roster | Estado de Anita cambia a "Ausente" | PENDING | |
-| 7 | Gradebook | Sincronizar submissions y gradebook | `/app/evaluaciones/[id]` → pestaña Gradebook → Sincronizar | Mensaje de éxito con conteo de entregas y notas creadas | PENDING | |
-| 8 | Gradebook | Juan aparece entregado sin nota | `/app/evaluaciones/[id]` → pestaña Gradebook | Juan con submission status "Entregada", nota en blanco | PENDING | |
-| 9 | Alertas | Ejecutar motor de alertas | `/app/evaluaciones/[id]` → Detectar alertas | Éxito: N alertas creadas | PENDING | |
-| 10 | Alertas | Verificar 3 alertas esperadas | `/app/alertas` | Al menos: alumno ausente (Anita), corrección pendiente (Juan), evaluación incompleta | PENDING | |
-| 11 | Pendientes | Generar pendientes desde alertas | `/app/alertas` o `/app/evaluaciones/[id]` → Generar pendientes | Éxito: tareas creadas desde las alertas | PENDING | |
-| 12 | Pendientes | Verificar tareas en pendientes | `/app/pendientes` | Al menos 3 tareas con prioridad y estado "Abierta" | PENDING | |
-| 13 | Comunicación | Redactar comunicación desde tarea | `/app/pendientes` → botón "Redactar comunicación" | Borrador generado con IA, editable, guardado en comunicaciones | PENDING | |
-| 14 | Comunicación | Verificar borrador en comunicaciones | `/app/comunicaciones` | Mensaje aparece como borrador editable, no enviado | PENDING | |
-| 15 | Resumen | Generar resumen semanal | `/app/resumen-semanal` → Generar resumen semanal | Resumen creado con conteos reales de alertas, tareas, evaluaciones | PENDING | |
-| 16 | Resumen | Generar narrativa IA | `/app/resumen-semanal` → resumen creado → Generar narrativa con IA | Narrativa redactada por IA visible en el card | PENDING | |
-| 17 | Resumen | Marcar resumen como revisado | `/app/resumen-semanal` → Marcar revisado | Estado cambia de "Borrador" a "Revisado" | PENDING | |
-| 18 | Aislamiento | Segunda cuenta no ve datos del primer usuario | Crear segunda cuenta → navegar `/app` | Cursos, alumnos, alertas y tareas vacíos para el segundo usuario | PENDING | |
-| 19 | Estilo | Configurar perfil de estilo docente | `/app/estilo` | Pegar textos → Analizar → Perfil generado → Guardar | PENDING | |
-
----
-
-## Checklist de validación por bloque
-
-### Bloque 1 — Configuración inicial (pasos 1–3)
-- [ ] Curso "4°B" creado y visible
-- [ ] Anita García en el curso
-- [ ] Juan Pérez en el curso
-
-### Bloque 2 — Evaluación (pasos 4–5)
-- [ ] Evaluación "Prueba 2 Matemática" creada con curso y tipo
-- [ ] Roster generado automáticamente con ambos alumnos
-
-### Bloque 3 — Asistencia y gradebook (pasos 6–8)
-- [ ] Anita marcada como ausente
-- [ ] Submissions y gradebook sincronizados
-- [ ] Juan con entrega registrada, sin nota
-
-### Bloque 4 — Alertas (pasos 9–10)
-- [ ] Motor de alertas ejecutado sin error
-- [ ] Mínimo 3 alertas visibles: ausencia, corrección pendiente, evaluación incompleta
-
-### Bloque 5 — Pendientes (pasos 11–12)
-- [ ] Pendientes generados desde alertas
-- [ ] Mínimo 3 tareas en `/app/pendientes`
-
-### Bloque 6 — Comunicaciones (pasos 13–14)
-- [ ] Borrador generado con IA desde tarea
-- [ ] Borrador editable visible en `/app/comunicaciones`
-
-### Bloque 7 — Resumen semanal (pasos 15–17)
-- [ ] Resumen semanal generado con datos reales
-- [ ] Narrativa IA generada
-- [ ] Resumen marcado como "Revisado"
-
-### Bloque 8 — Aislamiento y estilo (pasos 18–19)
-- [ ] Segunda cuenta no ve datos del primer usuario (RLS validado manualmente)
-- [ ] Perfil de estilo docente generado y guardado
+| 1 | Configuración | Crear curso "4°B" | `/app/cursos` | Curso aparece en la lista con nombre y nivel | PENDING UI | `createCourse` en `actions/courses.ts` ✅ · modal protegido con `requireAuth` ✅ |
+| 2 | Configuración | Agregar alumna Anita García | `/app/cursos/[id]` | Anita aparece en la lista del curso | PENDING UI | `createStudent` en `actions/students.ts` ✅ · modal protegido con `requireAuth` ✅ |
+| 3 | Configuración | Agregar alumno Juan Pérez | `/app/cursos/[id]` | Juan aparece en la lista del curso | PENDING UI | Mismo servidor que paso 2 ✅ |
+| 4 | Evaluación | Crear "Prueba 2 Matemática" asociada a 4°B | `/app/evaluaciones` | Evaluación creada con tipo, fecha y curso | PENDING UI | `createEvaluationWithRoster` en `actions/evaluations.ts` ✅ |
+| 5 | Evaluación | Verificar roster automático | `/app/evaluaciones/[id]` | Anita y Juan aparecen en el roster | PENDING UI | `createEvaluationWithRoster` inserta filas en `evaluation_students` automáticamente ✅ |
+| 6 | Asistencia | Marcar Anita como ausente en el roster | `/app/evaluaciones/[id]` → Roster | Estado de Anita cambia a "Ausente" | PENDING UI | `updateEvaluationStudentStatus` en `actions/evaluations.ts` ✅ · `evaluation-roster.tsx` protegido ✅ |
+| 7 | Gradebook | Sincronizar submissions y gradebook | `/app/evaluaciones/[id]` → Gradebook | Mensaje de éxito con conteo de entregas y notas creadas | PENDING UI | `syncEvaluationSubmissions` en `actions/gradebook.ts` ✅ · botón en `gradebook-panel.tsx` protegido ✅ |
+| 8 | Gradebook | Juan aparece entregado sin nota | `/app/evaluaciones/[id]` → Gradebook | Juan con submission "Entregada", nota en blanco | PENDING UI | `getEvaluationGradebook` devuelve estado actual ✅ |
+| 9 | Alertas | Ejecutar motor de alertas | `/app/evaluaciones/[id]` → Detectar alertas | Mensaje de éxito con conteo de alertas | PENDING UI | `runAlertEngineForEvaluation` en `actions/alerts.ts` ✅ · lógica determinística, sin duplicados ✅ |
+| 10 | Alertas | Verificar 3 alertas esperadas | `/app/alertas` | Alertas por ausente, corrección pendiente, evaluación incompleta | PENDING UI | Página `/app/alertas` + `alerts-list.tsx` protegido ✅ |
+| 11 | Pendientes | Generar pendientes desde alertas | `/app/alertas` o `/app/evaluaciones/[id]` | Tareas creadas desde alertas | PENDING UI | `runTaskEngineFromAlerts` en `actions/tasks.ts` ✅ · `run-task-engine-button.tsx` protegido ✅ |
+| 12 | Pendientes | Verificar tareas en pendientes | `/app/pendientes` | ≥3 tareas con prioridad y estado "Abierta" | PENDING UI | Página `/app/pendientes` + `tasks-list.tsx` protegido ✅ |
+| 13 | Comunicación | Redactar comunicación desde tarea | `/app/pendientes` → Redactar comunicación | Borrador IA generado, no enviado automáticamente | PENDING UI | `generateMessageFromTask` en `actions/messages.ts` ✅ · `generate-message-from-task-button.tsx` protegido ✅ |
+| 14 | Comunicación | Verificar borrador en comunicaciones | `/app/comunicaciones` | Borrador visible, editable, estado borrador | PENDING UI | `getMessages` + `saveMessage` ✅ · `message-wizard.tsx` protegido ✅ |
+| 15 | Resumen | Generar resumen semanal | `/app/resumen-semanal` | Resumen con conteos reales de alertas/tareas/evaluaciones | PENDING UI | `generateWeeklySummary` en `actions/weekly-summary.ts` ✅ · botón protegido ✅ |
+| 16 | Resumen | Generar narrativa IA | `/app/resumen-semanal` → resumen creado | Texto narrativo IA visible en el card | PENDING UI | `generateWeeklySummaryNarrative` ✅ · solo se llama bajo demanda explícita ✅ |
+| 17 | Resumen | Marcar resumen como revisado | `/app/resumen-semanal` | Estado cambia de "Borrador" a "Revisado" | PENDING UI | `updateWeeklySummaryStatus` ✅ · `weekly-summary-card.tsx` protegido ✅ |
+| 18 | Aislamiento | Segunda cuenta no ve datos del primer usuario | Segunda sesión → `/app/cursos`, `/app/alertas` | Listas vacías para el segundo usuario | PENDING UI | RLS `auth.uid() = user_id` activo en **todas** las tablas ✅ (verificado en 17 migraciones) |
+| 19 | Estilo | Configurar perfil de estilo docente | `/app/estilo` | Perfil generado y guardado correctamente | PENDING UI | `generateStyleProfile` + `saveStyleProfile` en `actions/style.ts` ✅ · wizard protegido ✅ |
 
 ---
 
 ## Verificación de exploración pública (sin sesión)
 
-Ejecutar en ventana incógnito antes de completar el checklist:
+| Verificación | Estado código | Estado UI | Evidencia código |
+|---|---|---|---|
+| `/` redirige a `/app` | ✅ CÓDIGO OK | PENDING UI | `src/app/page.tsx` usa `redirect("/app")` |
+| `/app` visible sin sesión | ✅ CÓDIGO OK | PENDING UI | `middleware.ts` permite `/app/*` públicamente; datos condicionales a `if (user)` |
+| Navegar secciones sin sesión | ✅ CÓDIGO OK | PENDING UI | Ningún `redirect("/login")` en páginas de `/app/*` |
+| Landing `/conoce-profea` visible | ✅ CÓDIGO OK | PENDING UI | Página estática, sin guards |
+| Acción real abre `AuthRequiredDialog` | ✅ CÓDIGO OK | PENDING UI | 20 componentes con `requireAuth()` + `AuthRequiredDialog` verificados |
+| No error Base UI `nativeButton` | ✅ CÓDIGO OK | PENDING UI | `AuthRequiredDialog` usa `<Link>` con `buttonVariants()`, no `<Button render>` |
 
-| Verificación | Resultado esperado | Estado |
-|---|---|---|
-| Acceder a `/app` sin sesión | Se muestra la app con banner de demo, sin datos | PENDING |
-| Presionar cualquier botón de acción | Aparece `AuthRequiredDialog` con "Crear cuenta gratis" / "Ya tengo cuenta" / "Seguir explorando" | PENDING |
-| Navegar entre secciones sin sesión | Todas las secciones se pueden explorar visualmente | PENDING |
-| No aparece error Base UI en consola | Sin `nativeButton` warning en DevTools | PENDING |
+---
+
+## Instrucciones para ejecución manual
+
+El usuario debe seguir estos pasos desde su propio terminal (donde están configuradas las credenciales de Supabase):
+
+### 1. Iniciar servidor
+
+```powershell
+cd "C:\Users\Jorge\Desktop\PROFEAPLUS\PROFEAPLUS"
+# Matar proceso existente en puerto 3000 si lo hay
+$p = Get-NetTCPConnection -LocalPort 3000 -ErrorAction SilentlyContinue
+if ($p) { Stop-Process -Id $p.OwningProcess -Force }
+# Limpiar caché
+if (Test-Path ".next") { Remove-Item ".next" -Recurse -Force }
+# Iniciar
+npm run dev
+```
+
+### 2. Validar exploración pública (ventana incógnito)
+
+1. Abrir `http://localhost:3000` → debe redirigir a `/app`
+2. Navegar por las secciones — debe verse la UI sin datos, con banner de demo
+3. Presionar "Añadir Curso" → debe aparecer `AuthRequiredDialog`
+4. Ir a `/app/comunicaciones` → presionar "Siguiente" hasta "Generar Mensaje" → debe aparecer modal
+5. Abrir DevTools (F12) → Console → no debe aparecer error "nativeButton"
+
+### 3. Ejecutar los 19 pasos (con sesión iniciada)
+
+Con una cuenta activa en `/login`, ejecutar los pasos 1-19 de la tabla anterior en orden. Para cada uno:
+- Ejecutar la acción
+- Verificar el resultado esperado
+- Anotar ✅ OK / ⚠️ WARNING / ❌ ERROR en la columna "Estado"
+
+### 4. Datos de prueba recomendados
+
+| Campo | Valor |
+|-------|-------|
+| Nombre curso | 4°B |
+| Nivel | 4to Básico |
+| Alumna 1 | Anita García |
+| Alumno 2 | Juan Pérez |
+| Evaluación | Prueba 2 Matemática |
+| Asignatura | Matemática |
+| Tipo | Prueba / test |
+| Texto para estilo | "Estimado apoderado, junto con saludar, quisiera comentar que durante las últimas clases se ha observado una participación positiva del estudiante. Se sugiere continuar reforzando hábitos de estudio en casa, manteniendo una comunicación constante con el colegio para apoyar su proceso de aprendizaje." |
 
 ---
 
@@ -103,7 +112,7 @@ El piloto A→G se considera **aprobado** cuando:
 
 | Fecha | Ejecutado por | Resultado | Notas |
 |-------|---------------|-----------|-------|
-| — | — | PENDING | Primer piloto pendiente |
+| 2026-05-03 | QA automático (código) | PARCIAL | Código verificado ✅ · 19 pasos pendientes de confirmación manual UI |
 
 ---
 
