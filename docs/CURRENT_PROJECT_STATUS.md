@@ -179,7 +179,7 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 
 ## Próximo paso recomendado
 
-Fase A→K aprobadas como release candidate interno. Siguiente: **PROMPT 7 — aplicar migraciones remotas controladas + deploy checklist.**
+Fase A→K aprobadas como release candidate interno. Siguiente: **Aplicar migraciones remotas con autorización (Resolución de conflicto remoto en `20260307000004_messages.sql`).**
 
 > [!WARNING]
 > No hacer deploy sin backup previo de la base de datos de producción y sin confirmar que todas las variables de entorno estén presentes en Vercel/hosting.
