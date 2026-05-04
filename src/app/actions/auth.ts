@@ -210,6 +210,14 @@ export async function updatePassword(formData: FormData) {
     return { error: mapAuthError(error.message, error.code) };
   }
 
+  // IMPORTANTE:
+  // Supabase deja una sesión temporal activa durante password recovery.
+  // Cerrarla evita que middleware redirija automáticamente a /app.
+  const { error: signOutError } = await supabase.auth.signOut();
+  if (signOutError) {
+    console.error("[AUTH_RESET_SIGNOUT_ERROR]", safeAuthDebug(signOutError));
+  }
+
   redirect("/login?reset=success");
 }
 
