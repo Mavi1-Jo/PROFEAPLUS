@@ -183,6 +183,11 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
 
   } catch (e) {
     console.error("[Report Server Action Error]", e);
-    yield { error: e instanceof Error ? e.message : "Error en el grafo de informes." };
+    const msg = e instanceof Error ? e.message : "Error en el grafo de informes.";
+    if (msg.includes("ENOTFOUND base")) {
+      yield { error: "Error de configuración: hay una URL o variable de entorno apuntando a 'base'. Revisa la configuración del servicio de IA o Base de Datos." };
+    } else {
+      yield { error: msg };
+    }
   }
 }

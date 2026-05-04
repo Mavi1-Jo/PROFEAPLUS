@@ -2,15 +2,20 @@ import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
 import { ReportStateAnnotation } from "./state";
 
+// ValidaciÃ³n de API Key
+if (!process.env.GEMINI_API_KEY) {
+  console.warn("[AI_CONFIG_WARNING] GEMINI_API_KEY is not set. Reports will fail.");
+}
+
 // Modelos a utilizar
 const liteModel = new ChatGoogleGenerativeAI({
-  model: "gemini-2.5-flash-lite",
+  model: "gemini-1.5-flash",
   temperature: 0.7,
   apiKey: process.env.GEMINI_API_KEY,
 });
 
 const flashModel = new ChatGoogleGenerativeAI({
-  model: "gemini-2.5-flash",
+  model: "gemini-1.5-flash",
   temperature: 0.7,
   apiKey: process.env.GEMINI_API_KEY,
 });
