@@ -47,8 +47,8 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // /app/* is publicly accessible — data protection happens inside server components
-  // Redirect authenticated users away from auth pages
-  if (user && isPublicPath(pathname) && pathname !== "/terminos" && pathname !== "/privacidad") {
+  // Redirect authenticated users away from auth pages, EXCEPT /reset-password
+  if (user && isPublicPath(pathname) && pathname !== "/terminos" && pathname !== "/privacidad" && pathname !== "/reset-password") {
     const url = request.nextUrl.clone();
     url.pathname = "/app";
     return NextResponse.redirect(url);
