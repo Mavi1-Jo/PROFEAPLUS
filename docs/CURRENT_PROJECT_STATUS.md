@@ -153,9 +153,25 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 
 ---
 
+## Deploy
+
+| Ítem | Estado |
+|------|--------|
+| Proveedor | Vercel |
+| URL producción | `https://profeaplus.vercel.app` |
+| Commit desplegado | `3a6e99a` |
+| Deploy ID | `dpl_EPb5rcyfsFPzfXZQSY5iFr68fAXi` |
+| Variables de entorno | ✅ 7 variables configuradas en Vercel Production |
+| Rutas validadas | ✅ 10 rutas responden correctamente |
+| GitHub auto-deploy | ⚠️ PENDING — conectar en Vercel Settings → Git |
+
 ## Pendientes principales
 
-1. **Deploy hosting** — Migraciones remotas H/I/J/K aplicadas correctamente. Backup previo creado (54116 bytes). Proyecto listo para configurar variables de entorno en proveedor de hosting (Vercel/Railway) y ejecutar deploy.
+1. **Supabase Auth Redirect URL** — Agregar `https://profeaplus.vercel.app/**` en Supabase → Auth → URL Configuration.
+2. **QA manual en producción** — Login real, CRUD, RLS segunda cuenta.
+3. **GitHub auto-deploy** — Conectar repo GitHub en Vercel para deploys automáticos en push.
+4. **Mercado Pago webhook** — Configurar URL producción en panel MP cuando se active billing.
+5. **Dominio personalizado** — Opcional, configurar en Vercel Settings si se requiere.
 2. **Feedback real de docentes** — Primera ronda con usuarios piloto en entorno desplegado.
 3. **Versión v0.1.1-pilot** — Publicación formal post-piloto.
 4. Integrar revisión pedagógica con comunicaciones guardadas en UI si se requiere una experiencia más directa.

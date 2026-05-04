@@ -1,61 +1,88 @@
 # PROFEA — Deploy Checklist
 
-## 1. Estado antes del deploy
-- Git commit: `035ecb9` (docs: repair remote migration history for duplicate timestamp 20260307000004)
-- Historial remoto: REPARADO — `20260307000004_messages.sql` → `20260307000006_messages.sql`, `migration repair` OK
-- Migraciones remotas H/I/J/K: **APLICADAS** — `db push` OK (2026-05-03)
-- Backup: OK — `backup-before-hijk-after-repair-20260503.sql` (54116 bytes)
-- Build local: OK — 33 páginas
-- RLS: OK — verificado remotamente, todas las tablas H/I/J/K con `rls_enabled = true`
-- Seguridad: OK
+## 1. Estado del deploy
 
-## 2. Variables requeridas
-| Variable | Requerida | Ambiente | Estado |
-|----------|-----------|----------|--------|
-| NEXT_PUBLIC_SUPABASE_URL | Sí | Hosting | PENDING |
-| NEXT_PUBLIC_SUPABASE_ANON_KEY | Sí | Hosting | PENDING |
-| SUPABASE_SERVICE_ROLE_KEY | Sí | Hosting | PENDING |
-| GEMINI_API_KEY | Sí | Hosting | PENDING |
-| MERCADO_PAGO_ACCESS_TOKEN | Sí | Hosting | PENDING |
-| MERCADO_PAGO_WEBHOOK_SECRET | Sí | Hosting | PENDING |
-| NEXT_PUBLIC_APP_URL | Sí | Hosting | PENDING |
+- Git commit desplegado: `3a6e99a` (chore: ignore local database backup files in git)
+- Historial remoto: REPARADO Y SINCRONIZADO
+- Migraciones H/I/J/K: ✅ APLICADAS (2026-05-03)
+- Backup pre-push: ✅ `backup-before-hijk-after-repair-20260503.sql` (54116 bytes)
+- Build local: ✅ 33 páginas
+- RLS: ✅ Verificado remotamente en 5 tablas H/I/J/K
+- Seguridad: ✅ Sin secretos trackeados
+
+## 2. Variables en Vercel
+
+| Variable | En código | Vercel Production | Nota |
+|----------|-----------|-------------------|------|
+| `NEXT_PUBLIC_SUPABASE_URL` | ✅ | ✅ SET | |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | ✅ SET | |
+| `SUPABASE_SERVICE_ROLE_KEY` | ✅ | ✅ SET | Server-only |
+| `GEMINI_API_KEY` | ✅ | ✅ SET | Server-only |
+| `MP_ACCESS_TOKEN` | ✅ | ✅ SET | Nombre real (no MERCADO_PAGO_ACCESS_TOKEN) |
+| `DATABASE_URL` | ✅ | ✅ SET | Server-only |
+| `APP_URL` | ✅ | ✅ SET → `https://profeaplus.vercel.app` | Callback Mercado Pago |
 
 ## 3. Supabase
-- Historial remoto: REPARADO Y SINCRONIZADO — todos los timestamps locales = remotos
-- Migraciones H/I/J/K: **APLICADAS** (2026-05-03)
-- RLS verificado: ✅ — 5 tablas H/I/J/K con `rls_enabled = true`
-- Políticas verificadas: ✅ — SELECT / INSERT / UPDATE / DELETE owner-only en todas
-- Backup generado: ✅ — `backup-before-hijk-after-repair-20260503.sql` (54116 bytes)
-- Storage/buckets si aplica: N/A
-- Edge functions si aplica: N/A
 
-## 4. Hosting / Vercel
-- Proyecto creado: PENDING
-- Variables agregadas: PENDING
+- Historial remoto: ✅ REPARADO Y SINCRONIZADO
+- Migraciones H/I/J/K: ✅ APLICADAS (2026-05-03)
+- RLS verificado: ✅ 5 tablas con `rls_enabled = true`
+- Políticas: ✅ SELECT / INSERT / UPDATE / DELETE owner-only en todas
+- Backup: ✅ `backup-before-hijk-after-repair-20260503.sql` (54116 bytes)
+- **Pendiente:** Agregar `https://profeaplus.vercel.app/**` como Redirect URL en Supabase Auth
+
+## 4. Hosting Vercel
+
+- Proyecto: ✅ `mavi-innovaitions-projects/profeaplus`
+- URL producción: ✅ `https://profeaplus.vercel.app`
 - Build command: `npm run build`
-- Output: `.next`
-- Node version: `20.x`
-- Dominio: PENDING
-- Redirect URLs Supabase Auth: PENDING
-- Mercado Pago webhook URL: PENDING
-- HTTPS: PENDING
+- Variables configuradas: ✅ 7 variables (Production)
+- Primer deploy: ✅ `dpl_EzHHqSjo6nx1c58dahzmf3CmSSqb`
+- Deploy con env vars: ✅ `dpl_EPb5rcyfsFPzfXZQSY5iFr68fAXi`
+- GitHub auto-deploy: ⚠️ PENDING — conexión GitHub falló (posible repo privado/permisos)
+- Dominio personalizado: PENDING
+- HTTPS: ✅ Vercel provee por defecto
 
-## 5. Pruebas post-deploy
+## 5. Validación rutas post-deploy
+
+| Ruta | HTTP | Estado |
+|------|------|--------|
+| `/` | 307 | ✅ Redirect a /app |
+| `/app` | 200 | ✅ |
+| `/conoce-profea` | 200 | ✅ |
+| `/login` | 200 | ✅ |
+| `/signup` | 200 | ✅ |
+| `/app/banco-preguntas` | 200 | ✅ |
+| `/app/recursos` | 200 | ✅ |
+| `/app/reforzamiento` | 200 | ✅ |
+| `/app/revision-pedagogica` | 200 | ✅ |
+| `/app/documentos-institucionales` | 200 | ✅ |
+
+## 6. QA manual
+
 | Prueba | Esperado | Estado |
 |---|---|---|
-| Landing | 200 | PENDING |
-| App pública | 200 | PENDING |
-| Login | OK | PENDING |
+| Landing `/app` sin sesión | Dashboard demo, sin datos reales | PENDING validación manual |
+| Login real | Redirige a /app con datos | PENDING |
 | CRUD cursos | OK | PENDING |
-| Banco preguntas | OK | PENDING |
-| Recursos | OK | PENDING |
-| Reforzamiento | OK | PENDING |
-| Quality checker | OK | PENDING |
-| Documentos institucionales | OK | PENDING |
-| RLS segunda cuenta | OK | PENDING |
-| Logout | OK | PENDING |
+| Banco preguntas H | OK | PENDING |
+| Recursos H | OK | PENDING |
+| Reforzamiento I | OK | PENDING |
+| Quality checker J | OK | PENDING |
+| Documentos institucionales K | OK | PENDING |
+| RLS segunda cuenta | Solo ve sus datos | PENDING |
+| Logout | Funciona | PENDING |
 
-## 6. Rollback
+## 7. Acciones pendientes críticas
+
+1. **Supabase Auth Redirect URL** — Agregar `https://profeaplus.vercel.app/**` en:
+   - Supabase Dashboard → Authentication → URL Configuration → Redirect URLs
+2. **GitHub auto-deploy** — Conectar repo en Vercel Settings → Git (requiere permisos GitHub)
+3. **Mercado Pago webhook** — Configurar `https://profeaplus.vercel.app/api/payments/webhook` en panel MP
+
+## 8. Rollback
+
 - Último backup pre-push: `backup-before-hijk-after-repair-20260503.sql` (54116 bytes)
-- Último commit estable: `035ecb9`
-- Procedimiento: Si hay problemas post-deploy, contactar con Supabase. No hacer reset en producción. Usar backup para referencia de esquema.
+- Último commit estable: `3a6e99a`
+- Rollback Vercel: usar "Instant Rollback" en dashboard al deploy anterior
+- No hacer reset de base de datos en producción
