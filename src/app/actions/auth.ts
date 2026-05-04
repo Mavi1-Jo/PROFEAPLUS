@@ -6,29 +6,70 @@ import { headers } from "next/headers";
 
 async function getOrigin(): Promise<string> {
   const headersList = await headers();
+  const forwardedProto = headersList.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const host = headersList.get("host") ?? "localhost:3000";
-  const proto = headersList.get("x-forwarded-proto") ?? "http";
-  return `${proto}://${host}`;
+  const protocol = forwardedProto ?? (host.includes("localhost") ? "http" : "https");
+  return `${protocol}://${host}`;
 }
 
-function mapAuthError(msg: string): string {
-  if (msg.includes("Invalid login credentials") || msg.includes("invalid_credentials"))
-    return "Email o contraseña incorrectos.";
-  if (msg.includes("Email not confirmed"))
+function safeAuthDebug(error: unknown) {
+  if (!error || typeof error !== "object") {
+    return { message: String(error) };
+  }
+
+  const e = error as {
+    name?: string;
+    message?: string;
+    code?: string;
+    status?: number;
+  };
+
+  return {
+    name: e.name,
+    message: e.message,
+    code: e.code,
+    status: e.status,
+  };
+}
+
+function mapAuthError(msg?: string, code?: string): string {
+  const m = msg?.toLowerCase() || "";
+  const c = code?.toLowerCase() || "";
+
+  if (m.includes("invalid login credentials") || m.includes("invalid_credentials") || c === "invalid_credentials")
+    return "Correo o contraseña incorrectos. Verifica los datos e intenta nuevamente.";
+  
+  if (m.includes("email not confirmed") || m.includes("email_not_confirmed"))
     return "Debes confirmar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada o reenvía el correo de confirmación.";
-  if (msg.includes("User already registered") || msg.includes("already registered"))
+  
+  if (m.includes("user already registered") || m.includes("already registered") || c === "user_already_exists")
     return "Ya existe una cuenta con este correo.";
-  if (msg.includes("Password should be at least") || msg.includes("weak_password"))
+  
+  if (m.includes("password should be at least") || m.includes("weak_password") || c === "weak_password")
     return "La contraseña debe tener al menos 8 caracteres.";
-  if (msg.includes("Unable to validate email address") || msg.includes("invalid email"))
+  
+  if (m.includes("unable to validate email address") || m.includes("invalid email") || c === "invalid_email")
     return "El formato del correo no es válido.";
-  if (msg.includes("over_email_send_rate_limit") || msg.includes("rate limit") || msg.includes("too many"))
-    return "Demasiados intentos. Espera unos minutos. Si ya registraste tu correo, revisa tu bandeja de entrada.";
-  if (msg.includes("Token has expired") || msg.includes("token_expired") || msg.includes("invalid token"))
+  
+  if (m.includes("over_email_send_rate_limit") || m.includes("rate limit") || m.includes("too many requests") || c === "over_email_send_rate_limit" || m.includes("rate_limit"))
+    return "Se alcanzó el límite de intentos o envíos. Espera unos minutos e intenta nuevamente.";
+  
+  if (m.includes("token has expired") || m.includes("token_expired") || m.includes("invalid token") || c === "token_expired")
     return "El enlace expiró o no es válido. Solicita un nuevo enlace.";
-  if (msg.includes("Auth session missing") || msg.includes("session_not_found"))
+  
+  if (m.includes("auth session missing") || m.includes("session_not_found"))
     return "No hay sesión activa. Por favor inicia sesión.";
-  return "Ocurrió un error inesperado. Por favor intenta de nuevo.";
+
+  if (m.includes("signup disabled") || m.includes("provider disabled"))
+    return "El inicio de sesión por correo no está habilitado en Supabase.";
+
+  if (m.includes("invalid api key") || m.includes("project not found"))
+    return "Hay un problema de configuración de autenticación. Revisa las variables de Supabase en Vercel.";
+
+  if (m.includes("failed to fetch") || m.includes("network") || m.includes("fetch failed"))
+    return "No se pudo conectar con el servicio de autenticación. Intenta nuevamente.";
+
+  return `Error de autenticación: ${m.substring(0, 80)}... Revisa Vercel Logs con la etiqueta [AUTH_ERROR].`;
 }
 
 // ─── LOGIN ────────────────────────────────────────────────────────────────────
@@ -45,7 +86,8 @@ export async function login(formData: FormData) {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    return { error: mapAuthError(error.message) };
+    console.error("[AUTH_LOGIN_ERROR]", safeAuthDebug(error));
+    return { error: mapAuthError(error.message, error.code) };
   }
 
   redirect("/app");
@@ -79,7 +121,8 @@ export async function signup(formData: FormData) {
   });
 
   if (error) {
-    return { error: mapAuthError(error.message) };
+    console.error("[AUTH_SIGNUP_ERROR]", safeAuthDebug(error));
+    return { error: mapAuthError(error.message, error.code) };
   }
 
   if (!data.session) {
@@ -100,13 +143,18 @@ export async function resendConfirmation(formData: FormData) {
 
   const origin = await getOrigin();
   const supabase = await createClient();
-  await supabase.auth.resend({
+  const { error } = await supabase.auth.resend({
     type: "signup",
     email,
     options: {
       emailRedirectTo: `${origin}/auth/callback?next=/app`,
     },
   });
+
+  if (error) {
+    console.error("[AUTH_RESEND_ERROR]", safeAuthDebug(error));
+    return { error: mapAuthError(error.message, error.code) };
+  }
 
   return {
     info: "Si el correo está registrado y pendiente de confirmación, enviaremos un nuevo enlace." as const,
@@ -124,9 +172,14 @@ export async function requestPasswordReset(formData: FormData) {
 
   const origin = await getOrigin();
   const supabase = await createClient();
-  await supabase.auth.resetPasswordForEmail(email, {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/callback?next=/reset-password`,
   });
+
+  if (error) {
+    console.error("[AUTH_PASSWORD_RESET_ERROR]", safeAuthDebug(error));
+    return { error: mapAuthError(error.message, error.code) };
+  }
 
   return {
     info: "Si el correo existe en nuestro sistema, enviaremos un enlace para restablecer la contraseña." as const,
@@ -153,7 +206,8 @@ export async function updatePassword(formData: FormData) {
   const { error } = await supabase.auth.updateUser({ password });
 
   if (error) {
-    return { error: mapAuthError(error.message) };
+    console.error("[AUTH_UPDATE_PASSWORD_ERROR]", safeAuthDebug(error));
+    return { error: mapAuthError(error.message, error.code) };
   }
 
   redirect("/login?reset=success");
@@ -166,3 +220,4 @@ export async function signout() {
   await supabase.auth.signOut();
   redirect("/login");
 }
+
