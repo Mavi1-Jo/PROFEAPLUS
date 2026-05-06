@@ -2,21 +2,22 @@ import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { HumanMessage } from "@langchain/core/messages";
 import { z } from "zod";
 import { GradingStateAnnotation, RubricCriteria } from "./state";
+import { GEMINI_GRADING_MODEL } from "@/lib/ai/models";
 
-// ValidaciÃ³n de API Key
+// Validación de API Key
 if (!process.env.GEMINI_API_KEY) {
   console.warn("[AI_CONFIG_WARNING] GEMINI_API_KEY is not set. Grading will fail.");
 }
 
 // Modelos a utilizar
 const liteModel = new ChatGoogleGenerativeAI({
-  model: "gemini-1.5-flash",
+  model: GEMINI_GRADING_MODEL,
   temperature: 0.3,
   apiKey: process.env.GEMINI_API_KEY,
 });
 
 const flashModel = new ChatGoogleGenerativeAI({
-  model: "gemini-1.5-flash",
+  model: GEMINI_GRADING_MODEL,
   temperature: 0.4,
   apiKey: process.env.GEMINI_API_KEY,
 });

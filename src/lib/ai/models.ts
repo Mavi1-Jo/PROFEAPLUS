@@ -1,0 +1,3 @@
+export const GEMINI_FLASH_MODEL = "gemini-2.5-flash";
+export const GEMINI_REPORT_MODEL = GEMINI_FLASH_MODEL;
+export const GEMINI_GRADING_MODEL = GEMINI_FLASH_MODEL;

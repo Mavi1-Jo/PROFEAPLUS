@@ -194,6 +194,18 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
           "Verifica que DATABASE_URL en Vercel apunte al Transaction Pooler de Supabase " +
           "(host: *.pooler.supabase.com, puerto: 6543, usuario: postgres.PROJECT_REF) e intenta nuevamente.",
       };
+    } else if (
+      msg.includes("404") ||
+      msg.includes("Not Found") ||
+      msg.includes("is not found") ||
+      msg.includes("generateContent") ||
+      msg.includes("models/")
+    ) {
+      yield {
+        error:
+          "No se pudo generar el informe porque el modelo de IA configurado no está disponible. " +
+          "Revisa la configuración del modelo Gemini en el servidor.",
+      };
     } else if (msg.includes("GEMINI_API_KEY") || msg.includes("API key") || msg.includes("apiKey")) {
       yield {
         error:

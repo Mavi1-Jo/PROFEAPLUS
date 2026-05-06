@@ -137,7 +137,33 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
     }
 
   } catch (e) {
-    console.error("[Grading Server Action Error]", e);
-    yield { error: e instanceof Error ? e.message : "Error en el grafo de evaluación." };
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("[GRADING_GENERATION_ERROR]", msg);
+
+    if (
+      msg.includes("404") ||
+      msg.includes("Not Found") ||
+      msg.includes("is not found") ||
+      msg.includes("generateContent") ||
+      msg.includes("models/")
+    ) {
+      yield {
+        error:
+          "No se pudo generar la evaluación porque el modelo de IA configurado no está disponible. " +
+          "Revisa la configuración del modelo Gemini en el servidor.",
+      };
+    } else if (msg.includes("GEMINI_API_KEY") || msg.includes("API key") || msg.includes("apiKey")) {
+      yield {
+        error:
+          "No se pudo contactar el servicio de IA. Verifica que GEMINI_API_KEY esté configurada correctamente en Vercel.",
+      };
+    } else if (msg.includes("ENOTFOUND") || msg.includes("connection") || msg.includes("timeout")) {
+      yield {
+        error:
+          "No se pudo generar la evaluación por un problema de conexión con el almacenamiento temporal. Intenta nuevamente.",
+      };
+    } else {
+      yield { error: "Ocurrió un error al generar la evaluación. Por favor intenta nuevamente." };
+    }
   }
 }
