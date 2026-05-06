@@ -31,15 +31,13 @@ function validateDatabaseUrl(raw: string | undefined): {
   return { valid: true };
 }
 
-// ─── Inicialización del checkpointer ──────────────────────────────────────
+// ─── Inicialización ────────────────────────────────────────────────────────
 
 const rawUrl = process.env.DATABASE_URL?.trim();
 const { valid, reason } = validateDatabaseUrl(rawUrl);
 
-type CheckpointerInstance = PostgresSaver | MemorySaver;
-
-let checkpointerInstance: CheckpointerInstance;
-let usingPostgres = false;
+// Mutable — puede degradarse de PostgresSaver a MemorySaver durante ensureSetup()
+let activeInstance: PostgresSaver | MemorySaver;
 
 if (valid && rawUrl) {
   const pool = new pg.Pool({
@@ -47,20 +45,22 @@ if (valid && rawUrl) {
     max: 1,
     idleTimeoutMillis: 0,
   });
-  checkpointerInstance = new PostgresSaver(pool);
-  usingPostgres = true;
+  activeInstance = new PostgresSaver(pool);
 } else {
   console.warn(
-    `[AI_CHECKPOINTER_WARNING] Usando MemorySaver (sin persistencia entre invocaciones). Razón: ${reason}. ` +
+    `[AI_CHECKPOINTER_WARNING] Usando MemorySaver (sin persistencia entre invocaciones). ` +
+      `Razón: ${reason}. ` +
       "Para persistencia completa configura DATABASE_URL con el Transaction Pooler de Supabase " +
       "(host: *.pooler.supabase.com, puerto: 6543, usuario: postgres.PROJECT_REF)."
   );
-  checkpointerInstance = new MemorySaver();
-  usingPostgres = false;
+  activeInstance = new MemorySaver();
 }
 
-export const checkpointer = checkpointerInstance;
-export const isUsingPostgresCheckpointer = usingPostgres;
+// Devuelve la instancia activa (puede cambiar tras ensureSetup si hay fallback).
+// Los workflows deben llamar a getActiveCheckpointer() DESPUÉS de ensureSetup().
+export function getActiveCheckpointer(): PostgresSaver | MemorySaver {
+  return activeInstance;
+}
 
 // ─── Setup ────────────────────────────────────────────────────────────────
 
@@ -69,32 +69,22 @@ let setupDone = false;
 export async function ensureSetup(): Promise<void> {
   if (setupDone) return;
 
-  if (checkpointerInstance instanceof PostgresSaver) {
+  if (activeInstance instanceof PostgresSaver) {
     try {
-      await (checkpointerInstance as PostgresSaver).setup();
+      await activeInstance.setup();
       setupDone = true;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      console.error("[AI_CHECKPOINTER_ERROR] Fallo al configurar PostgresSaver:", msg);
-
-      // Mapear errores técnicos a mensaje accionable sin exponer secretos
-      if (
-        msg.includes("password authentication failed") ||
-        msg.includes("ENOTFOUND") ||
-        msg.includes("ECONNREFUSED") ||
-        msg.includes("timeout") ||
-        msg.includes("connection")
-      ) {
-        throw new Error(
-          "No se pudo conectar al almacenamiento de informes. " +
-            "Verifica que DATABASE_URL en Vercel apunte al Transaction Pooler de Supabase " +
-            "(host: *.pooler.supabase.com, puerto: 6543, usuario: postgres.PROJECT_REF)."
-        );
-      }
-
-      throw new Error(
-        "Error al preparar el almacenamiento de informes. Intenta nuevamente o revisa la configuración."
+      console.error("[AI_CHECKPOINTER_ERROR] PostgresSaver.setup() falló:", msg);
+      console.warn(
+        "[AI_CHECKPOINTER_FALLBACK] Degradando a MemorySaver. " +
+          "Los informes/evaluaciones se generarán sin persistencia entre invocaciones serverless. " +
+          "Configura DATABASE_URL con el Transaction Pooler de Supabase para persistencia real."
       );
+      // Fallback real: cambiar instancia y marcar setup como completo
+      activeInstance = new MemorySaver();
+      setupDone = true;
+      // No relanzar — el grafo usará MemorySaver y la generación continuará
     }
   } else {
     // MemorySaver no requiere setup asíncrono

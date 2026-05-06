@@ -1,7 +1,6 @@
 "use server";
 
-import { gradingGraph } from "@/lib/ai/graph/grading/workflow";
-import { ensureSetup } from "@/lib/ai/graph/grading/workflow";
+import { getGradingGraph } from "@/lib/ai/graph/grading/workflow";
 import { createClient } from "@/lib/supabase/server";
 import { assertWithinPlanLimit } from "@/lib/usage";
 import { z } from "zod";
@@ -39,11 +38,10 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
       return;
     }
 
-    await ensureSetup();
-
     const config = { configurable: { thread_id: threadId } };
+    const graph = await getGradingGraph();
 
-    let stateSnapshot = await gradingGraph.getState(config);
+    let stateSnapshot = await graph.getState(config);
     let isResuming = false;
 
     if (!stateSnapshot.next || stateSnapshot.next.length === 0) {
@@ -60,7 +58,7 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
 
       if (humanFeedback.trim() !== "") {
         yield { status: "streaming", step: "Aplicando correcciones del profesor..." };
-        await gradingGraph.updateState(
+        await graph.updateState(
           config,
           { humanFeedback },
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -73,7 +71,7 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
       yield { status: "streaming", step: "Evaluador Inicial analizando rúbrica..." };
     }
 
-    const events = await gradingGraph.stream(
+    const events = await graph.stream(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       isResuming ? null : initialParams as any,
       { ...config, streamMode: "updates" }
@@ -116,7 +114,7 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
       }
     }
 
-    stateSnapshot = await gradingGraph.getState(config);
+    stateSnapshot = await graph.getState(config);
 
     if (stateSnapshot.next && stateSnapshot.next.includes("finalMaster")) {
        yield {

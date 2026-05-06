@@ -1,7 +1,6 @@
 "use server";
 
-import { reportGraph } from "@/lib/ai/graph/report/workflow";
-import { ensureSetup } from "@/lib/ai/graph/report/workflow";
+import { getReportGraph } from "@/lib/ai/graph/report/workflow";
 import { createClient } from "@/lib/supabase/server";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { z } from "zod";
@@ -36,11 +35,10 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
       return;
     }
 
-    await ensureSetup();
-
     const config = { configurable: { thread_id: threadId } };
+    const graph = await getReportGraph();
 
-    let stateSnapshot = await reportGraph.getState(config);
+    let stateSnapshot = await graph.getState(config);
     let isResuming = false;
 
     if (!stateSnapshot.next || stateSnapshot.next.length === 0) {
@@ -103,7 +101,7 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
 
       if (humanFeedback.trim() !== "") {
         yield { status: "streaming", step: "Aplicando correcciones del profesor..." };
-        await reportGraph.updateState(
+        await graph.updateState(
           config,
           { humanFeedback },
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -116,7 +114,7 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
       yield { status: "streaming", step: "Redactor inicial generando borrador del informe..." };
     }
 
-    const events = await reportGraph.stream(
+    const events = await graph.stream(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       isResuming ? null : initialParams as any,
       { ...config, streamMode: "updates" }
@@ -159,7 +157,7 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
       }
     }
 
-    stateSnapshot = await reportGraph.getState(config);
+    stateSnapshot = await graph.getState(config);
 
     if (stateSnapshot.next && stateSnapshot.next.includes("finalMaster")) {
       yield {

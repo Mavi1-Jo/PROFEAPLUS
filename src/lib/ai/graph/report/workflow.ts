@@ -1,13 +1,13 @@
 import { StateGraph, END, START } from "@langchain/langgraph";
-import { checkpointer, ensureSetup } from "../checkpointer";
+import { getActiveCheckpointer, ensureSetup } from "../checkpointer";
 import { ReportStateAnnotation } from "./state";
 import { redactorNode, reviewerNode, correctorNode, finalMasterNode } from "./nodes";
 
-// Re-exportar para que report action funcione
-export { checkpointer, ensureSetup };
+export { ensureSetup };
 
-// Definición del flujo del Grafo
-const workflow = new StateGraph(ReportStateAnnotation)
+// ─── Definición del grafo ──────────────────────────────────────────────────
+
+const workflowBuilder = new StateGraph(ReportStateAnnotation)
   .addNode("redactor", redactorNode)
   .addNode("reviewer", reviewerNode)
   .addNode("corrector", correctorNode)
@@ -16,7 +16,6 @@ const workflow = new StateGraph(ReportStateAnnotation)
   .addEdge(START, "redactor")
   .addEdge("redactor", "reviewer");
 
-// Enrutamiento condicional post-revisión
 const MAX_AUTO_CORRECTIONS = 2;
 
 function reviewCondition(state: typeof ReportStateAnnotation.State) {
@@ -29,15 +28,29 @@ function reviewCondition(state: typeof ReportStateAnnotation.State) {
   return "finalMaster";
 }
 
-workflow.addConditionalEdges("reviewer", reviewCondition, {
+workflowBuilder.addConditionalEdges("reviewer", reviewCondition, {
   corrector: "corrector",
-  finalMaster: "finalMaster"
+  finalMaster: "finalMaster",
 });
 
-workflow.addEdge("corrector", "reviewer");
-workflow.addEdge("finalMaster", END);
+workflowBuilder.addEdge("corrector", "reviewer");
+workflowBuilder.addEdge("finalMaster", END);
 
-export const reportGraph = workflow.compile({
-  checkpointer,
-  interruptBefore: ["finalMaster"],
-});
+// ─── Compilación lazy ─────────────────────────────────────────────────────
+// El grafo se compila DESPUÉS de ensureSetup() para capturar el checkpointer
+// activo (PostgresSaver si funciona, MemorySaver si hubo fallback).
+
+type ReportGraphInstance = ReturnType<typeof workflowBuilder.compile>;
+
+let _reportGraph: ReportGraphInstance | null = null;
+
+export async function getReportGraph(): Promise<ReportGraphInstance> {
+  if (!_reportGraph) {
+    await ensureSetup();
+    _reportGraph = workflowBuilder.compile({
+      checkpointer: getActiveCheckpointer(),
+      interruptBefore: ["finalMaster"],
+    });
+  }
+  return _reportGraph;
+}
