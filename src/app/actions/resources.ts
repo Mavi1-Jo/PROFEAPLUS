@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { assertWithinPlanLimit } from "@/lib/usage";
+import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -188,7 +188,7 @@ export async function generateTeachingResource(input: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  await assertWithinPlanLimit(user.id, "generate_teaching_resource", 1);
+  await consumeUsageOrThrow(user.id, "generate_teaching_resource", 1);
 
   const resourceType = input.resourceType ?? "activity";
 
@@ -269,11 +269,7 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
 
   if (error) throw new Error(error.message);
 
-  await supabase.from("usage_events").insert({
-    user_id: user.id,
-    event_type: "generate_teaching_resource",
-    count: 1,
-  });
+  await recordUsageEvent(user.id, "generate_teaching_resource");
 
   revalidatePath("/app/recursos");
 

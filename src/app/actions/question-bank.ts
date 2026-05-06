@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { assertWithinPlanLimit } from "@/lib/usage";
+import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -189,7 +189,7 @@ export async function generateQuestionBankItems(input: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  await assertWithinPlanLimit(user.id, "generate_question_bank", 1);
+  await consumeUsageOrThrow(user.id, "generate_question_bank", 1);
 
   const count = Math.min(input.count ?? 3, 10);
   const difficulty = input.difficulty ?? "medium";
@@ -276,11 +276,7 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
 
   if (error) throw new Error(error.message);
 
-  await supabase.from("usage_events").insert({
-    user_id: user.id,
-    event_type: "generate_question_bank",
-    count: 1,
-  });
+  await recordUsageEvent(user.id, "generate_question_bank");
 
   revalidatePath("/app/banco-preguntas");
 

@@ -42,3 +42,32 @@ export async function assertWithinPlanLimit(
 
   return (used + units) <= limit;
 }
+
+// Verifica el límite y lanza si fue superado. Llamar ANTES de invocar la IA.
+export async function consumeUsageOrThrow(
+  userId: string,
+  eventType: string,
+  units = 1
+): Promise<void> {
+  const withinLimit = await assertWithinPlanLimit(userId, eventType, units);
+  if (!withinLimit) {
+    throw new Error(
+      "Has alcanzado el límite de uso de IA de tu plan. Puedes esperar al próximo ciclo o mejorar tu plan."
+    );
+  }
+}
+
+// Registra el consumo real. Llamar solo DESPUÉS de que la generación IA fue exitosa.
+export async function recordUsageEvent(
+  userId: string,
+  eventType: string,
+  units = 1
+): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("usage_events")
+    .insert({ user_id: userId, event_type: eventType, units });
+  if (error) {
+    console.error("[usage] Error registrando evento:", error.message);
+  }
+}

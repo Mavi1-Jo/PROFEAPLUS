@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { assertWithinPlanLimit } from "@/lib/usage";
+import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -104,7 +104,7 @@ export async function runQualityCheck(input: {
     throw new Error("El texto debe tener al menos 20 caracteres");
   }
 
-  await assertWithinPlanLimit(user.id, "run_quality_check", 1);
+  await consumeUsageOrThrow(user.id, "run_quality_check", 1);
 
   const prompt = `Eres un revisor pedagógico experto de PROFEA. Tu tarea es analizar un texto educativo producido por un docente chileno y entregar una revisión constructiva, sin reemplazar el criterio docente.
 
@@ -269,11 +269,7 @@ Responde con JSON válido según el esquema exacto.`;
 
   if (error) throw new Error(error.message);
 
-  await supabase.from("usage_events").insert({
-    user_id: user.id,
-    event_type: "run_quality_check",
-    count: 1,
-  });
+  await recordUsageEvent(user.id, "run_quality_check");
 
   revalidatePath("/app/revision-pedagogica");
 

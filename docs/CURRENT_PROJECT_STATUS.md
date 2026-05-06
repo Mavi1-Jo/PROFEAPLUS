@@ -1,9 +1,9 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-04  
+**Fecha de revisión:** 2026-05-06  
 **Rama:** `main`  
-**Último commit:** `feat: implement reinforcement suggestions`  
-**Build:** ✅ Compilación exitosa (32 páginas) | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
+**Último commit:** `fix: enforce AI usage limits consistently`  
+**Build:** ✅ Compilación exitosa | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
 
 ---
 
@@ -19,7 +19,7 @@ El sistema permite **exploración pública sin sesión**. Las acciones reales re
 
 | Fase | Nombre | Estado | Evidencia |
 |------|--------|--------|-----------|
-| A | Base / documentación / guardrails | ✅ Implementado | Auth (Supabase), perfiles, cursos, alumnos, planes, Mercado Pago, límites de uso, Gemini/LangGraph, RLS owner-only |
+| A | Base / documentación / guardrails | ✅ Implementado + corregido | Auth (Supabase), perfiles, cursos, alumnos, planes, Mercado Pago, límites de uso IA (corregidos 2026-05-06), Gemini/LangGraph, RLS owner-only |
 | B | Evaluaciones grupales + roster | ✅ Implementado | Tablas `evaluations` + `evaluation_students`. Crear evaluación, roster automático, marcar asistencia |
 | C | Submissions + gradebook | ✅ Implementado | Tablas `assessment_submissions` + `gradebook_entries`. Sincronización, estados, notas con aprobación docente |
 | D | Alert engine | ✅ Implementado | Tabla `alerts` + `system_events`. Motor determinístico, sin duplicados, alertas por ausencia/incompleto/pendiente/bajo rendimiento |

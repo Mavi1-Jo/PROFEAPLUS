@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { assertWithinPlanLimit } from "@/lib/usage";
+import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
 import { getCurrentWeekRange } from "@/lib/week-range";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -333,7 +333,7 @@ export async function generateWeeklySummaryNarrative(summaryId: string) {
 
   if (error || !summary) throw new Error("Resumen no encontrado");
 
-  await assertWithinPlanLimit(user.id, "generate_weekly_summary", 1);
+  await consumeUsageOrThrow(user.id, "generate_weekly_summary", 1);
 
   const { data: styleProfile } = await supabase
     .from("style_profiles")
@@ -416,9 +416,7 @@ Reglas:
   const parsed = JSON.parse(result.text ?? "{}") as { narrative: string };
   const narrativeText = parsed.narrative?.trim() ?? "";
 
-  await supabase
-    .from("usage_events")
-    .insert({ user_id: user.id, event_type: "generate_weekly_summary", count: 1 });
+  await recordUsageEvent(user.id, "generate_weekly_summary");
 
   const { error: updateError } = await supabase
     .from("weekly_summaries")
