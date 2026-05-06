@@ -3,7 +3,7 @@
 import { reportGraph } from "@/lib/ai/graph/report/workflow";
 import { ensureSetup } from "@/lib/ai/graph/report/workflow";
 import { createClient } from "@/lib/supabase/server";
-import { assertWithinPlanLimit } from "@/lib/usage";
+import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { z } from "zod";
 
 const inputSchema = z.object({
@@ -168,11 +168,7 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
         draft: stateSnapshot.values.draftReport
       };
     } else {
-      await supabase.from("usage_events").insert({
-        user_id: user.id,
-        event_type: "generate_report",
-        units: 1
-      });
+      await recordUsageEvent(user.id, "generate_report");
 
       yield {
         status: "completed",
@@ -182,12 +178,36 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
     }
 
   } catch (e) {
-    console.error("[Report Server Action Error]", e);
-    const msg = e instanceof Error ? e.message : "Error en el grafo de informes.";
-    if (msg.includes("ENOTFOUND base")) {
-      yield { error: "Error de configuración: hay una URL o variable de entorno apuntando a 'base'. Revisa la configuración del servicio de IA o Base de Datos." };
-    } else {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("[REPORT_GENERATION_ERROR]", msg);
+
+    if (
+      msg.includes("ENOTFOUND") ||
+      msg.includes("ECONNREFUSED") ||
+      msg.includes("password authentication failed") ||
+      msg.includes("connection") ||
+      msg.includes("timeout") ||
+      msg.includes("pooler") ||
+      msg.includes("almacenamiento")
+    ) {
+      yield {
+        error:
+          "No se pudo generar el informe por un problema de conexión con el almacenamiento temporal. " +
+          "Verifica que DATABASE_URL en Vercel apunte al Transaction Pooler de Supabase " +
+          "(host: *.pooler.supabase.com, puerto: 6543, usuario: postgres.PROJECT_REF) e intenta nuevamente.",
+      };
+    } else if (msg.includes("GEMINI_API_KEY") || msg.includes("API key") || msg.includes("apiKey")) {
+      yield {
+        error:
+          "No se pudo contactar el servicio de IA. Verifica que GEMINI_API_KEY esté configurada correctamente en Vercel.",
+      };
+    } else if (msg.includes("límite") || msg.includes("plan")) {
       yield { error: msg };
+    } else {
+      yield {
+        error:
+          "Ocurrió un error al generar el informe. Por favor intenta nuevamente. Si el problema persiste, revisa la configuración del servicio.",
+      };
     }
   }
 }

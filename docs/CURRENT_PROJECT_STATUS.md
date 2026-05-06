@@ -2,7 +2,7 @@
 
 **Fecha de revisión:** 2026-05-06  
 **Rama:** `main`  
-**Último commit:** `fix: enforce AI usage limits consistently`  
+**Último commit:** `fix: stabilize report generation storage fallback`  
 **Build:** ✅ Compilación exitosa | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
 
 ---
