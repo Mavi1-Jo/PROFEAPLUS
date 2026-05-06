@@ -2,57 +2,52 @@ import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 import { MemorySaver } from "@langchain/langgraph";
 import pg from "pg";
 
-// ─── Validación de DATABASE_URL ────────────────────────────────────────────
+// ─── Validación segura de DATABASE_URL ────────────────────────────────────
+// No imprime la URL ni credenciales. Devuelve null si no es utilizable.
 
-function validateDatabaseUrl(raw: string | undefined): {
-  valid: boolean;
-  reason?: string;
-} {
-  if (!raw?.trim()) return { valid: false, reason: "DATABASE_URL no está definida" };
+function getSafeDatabaseUrl(): string | null {
+  const raw = process.env.DATABASE_URL?.trim();
 
-  let parsed: URL;
+  if (!raw) {
+    console.warn("[AI_CHECKPOINTER_FALLBACK] DATABASE_URL no configurada. Usando MemorySaver.");
+    return null;
+  }
+
   try {
-    parsed = new URL(raw.trim());
+    const parsed = new URL(raw);
+
+    if (!["postgresql:", "postgres:"].includes(parsed.protocol)) {
+      console.warn("[AI_CHECKPOINTER_FALLBACK] DATABASE_URL no usa protocolo Postgres. Usando MemorySaver.");
+      return null;
+    }
+
+    if (!parsed.hostname) {
+      console.warn("[AI_CHECKPOINTER_FALLBACK] DATABASE_URL sin hostname válido. Usando MemorySaver.");
+      return null;
+    }
+
+    return raw;
   } catch {
-    return { valid: false, reason: "DATABASE_URL no es una URL válida" };
+    console.warn("[AI_CHECKPOINTER_FALLBACK] DATABASE_URL mal formada. Usando MemorySaver.");
+    return null;
   }
-
-  if (!parsed.hostname || parsed.hostname === "base" || parsed.hostname === "localhost") {
-    return {
-      valid: false,
-      reason: `DATABASE_URL tiene un host inválido: "${parsed.hostname}"`,
-    };
-  }
-
-  if (!parsed.password) {
-    return { valid: false, reason: "DATABASE_URL no contiene contraseña" };
-  }
-
-  return { valid: true };
 }
 
 // ─── Inicialización ────────────────────────────────────────────────────────
 
-const rawUrl = process.env.DATABASE_URL?.trim();
-const { valid, reason } = validateDatabaseUrl(rawUrl);
+const safeUrl = getSafeDatabaseUrl();
 
 // Mutable — puede degradarse de PostgresSaver a MemorySaver durante ensureSetup()
 let activeInstance: PostgresSaver | MemorySaver;
 
-if (valid && rawUrl) {
+if (safeUrl) {
   const pool = new pg.Pool({
-    connectionString: rawUrl,
+    connectionString: safeUrl,
     max: 1,
     idleTimeoutMillis: 0,
   });
   activeInstance = new PostgresSaver(pool);
 } else {
-  console.warn(
-    `[AI_CHECKPOINTER_WARNING] Usando MemorySaver (sin persistencia entre invocaciones). ` +
-      `Razón: ${reason}. ` +
-      "Para persistencia completa configura DATABASE_URL con el Transaction Pooler de Supabase " +
-      "(host: *.pooler.supabase.com, puerto: 6543, usuario: postgres.PROJECT_REF)."
-  );
   activeInstance = new MemorySaver();
 }
 
@@ -74,20 +69,22 @@ export async function ensureSetup(): Promise<void> {
       await activeInstance.setup();
       setupDone = true;
     } catch (e) {
+      // Fallback controlado: PostgresSaver no pudo conectar, se usa MemorySaver.
+      // Se registra como warn (no error) para evitar overlay crítico en Next.js.
       const msg = e instanceof Error ? e.message : String(e);
-      console.error("[AI_CHECKPOINTER_ERROR] PostgresSaver.setup() falló:", msg);
+      console.warn("[AI_CHECKPOINTER_FALLBACK] PostgresSaver.setup() falló. Usando MemorySaver.", {
+        message: msg,
+      });
       console.warn(
-        "[AI_CHECKPOINTER_FALLBACK] Degradando a MemorySaver. " +
-          "Los informes/evaluaciones se generarán sin persistencia entre invocaciones serverless. " +
-          "Configura DATABASE_URL con el Transaction Pooler de Supabase para persistencia real."
+        "[AI_CHECKPOINTER_FALLBACK] Los informes se generarán sin persistencia entre invocaciones serverless. " +
+          "Para persistencia HITL configura DATABASE_URL con el Transaction Pooler de Supabase " +
+          "(host: *.pooler.supabase.com, puerto: 6543)."
       );
-      // Fallback real: cambiar instancia y marcar setup como completo
       activeInstance = new MemorySaver();
       setupDone = true;
       // No relanzar — el grafo usará MemorySaver y la generación continuará
     }
   } else {
-    // MemorySaver no requiere setup asíncrono
     setupDone = true;
   }
 }
