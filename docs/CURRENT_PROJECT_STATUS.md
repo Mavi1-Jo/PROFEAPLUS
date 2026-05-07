@@ -2,7 +2,7 @@
 
 **Fecha de revisión:** 2026-05-06  
 **Rama:** `main`  
-**Último commit:** `fix: add stable simple fallback for report generation`  
+**Último commit:** `feat: add internal system health diagnostics`  
 **Build:** ✅ Compilación exitosa | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
 
 ---
@@ -213,7 +213,22 @@ Ver detalles: `docs/REPORTS_SIMPLE_FALLBACK_REPORT.md`
 
 Fase A→K aprobadas como release candidate interno. Informes estabilizados para piloto.
 
-Siguiente: **PROMPT 7 — Health Check interno de configuración y servicios críticos** (DATABASE_URL, GEMINI_API_KEY, checkpointer activo, Supabase).
+## Health Check interno (2026-05-06)
+
+| Ítem | Estado |
+|------|--------|
+| Ruta | `/app/diagnostico` |
+| Server action | `src/app/actions/system-health.ts` |
+| Checks implementados | 10 (Supabase, Auth, DB, DATABASE_URL, Checkpointer, Gemini, MP, Rutas, Usage) |
+| Secretos expuestos | 0 — solo longitud, host redactado, prefijos no sensibles |
+| Protección | Auth requerida (redirect a /login si no hay sesión) |
+| Acceso sidebar | ✅ Entrada "Diagnóstico" con icono Activity |
+
+Ver detalles: `docs/SYSTEM_HEALTH_CHECK_REPORT.md`
+
+---
+
+Siguiente: **PROMPT 8 — Demo mode y onboarding piloto para docentes**.
 
 > [!WARNING]
 > No hacer deploy sin backup previo de la base de datos de producción y sin confirmar que todas las variables de entorno estén presentes en Vercel/hosting.

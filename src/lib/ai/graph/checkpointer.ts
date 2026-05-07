@@ -57,6 +57,25 @@ export function getActiveCheckpointer(): PostgresSaver | MemorySaver {
   return activeInstance;
 }
 
+// Diagnóstico seguro del modo activo — sin exponer credenciales.
+export function getCheckpointerModeHint(): {
+  mode: "postgres" | "memory";
+  reason: string;
+} {
+  if (activeInstance instanceof PostgresSaver) {
+    return {
+      mode: "postgres",
+      reason:
+        "DATABASE_URL válida detectada. PostgresSaver instanciado. Estado real confirmado tras primer uso del grafo.",
+    };
+  }
+  return {
+    mode: "memory",
+    reason:
+      "MemorySaver activo. DATABASE_URL no configurada, inválida, o PostgresSaver falló durante setup(). HITL puede perder estado entre requests en Vercel.",
+  };
+}
+
 // ─── Setup ────────────────────────────────────────────────────────────────
 
 let setupDone = false;

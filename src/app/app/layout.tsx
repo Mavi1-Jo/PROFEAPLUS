@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard, ClipboardList, Bell, ListTodo, BarChart3, Sparkles, BookOpenCheck, Library, Target, ShieldCheck } from "lucide-react";
+import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard, ClipboardList, Bell, ListTodo, BarChart3, Sparkles, BookOpenCheck, Library, Target, ShieldCheck, Activity } from "lucide-react";
 import { LogoutButton, MobileLogoutButton } from "@/components/auth/logout-button";
 
 const navigation = [
@@ -93,6 +93,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             >
               <Sparkles className="w-5 h-5 text-primary/60" />
               <span className="text-primary/80 font-medium">Conoce PROFEA</span>
+            </Link>
+            <Link
+              href="/app/diagnostico"
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
+                isActive("/app/diagnostico")
+                  ? "bg-primary/10 text-primary font-semibold"
+                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              }`}
+            >
+              <Activity className={`w-5 h-5 ${isActive("/app/diagnostico") ? "text-primary" : ""}`} />
+              <span>Diagnóstico</span>
             </Link>
             <Link
               href="/app/billing"
