@@ -80,3 +80,7 @@ npx tsc --noEmit  # Verificación de tipos TypeScript
 | [docs/DEPLOY_ENV_CHECKLIST.md](docs/DEPLOY_ENV_CHECKLIST.md) | Checklist de deploy local y producción |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Runbook de operaciones |
 | [docs/COST_GUARDRAILS.md](docs/COST_GUARDRAILS.md) | Reglas de costo IA |
+| [docs/PILOT_DEMO_SCRIPT.md](docs/PILOT_DEMO_SCRIPT.md) | Guion de demo piloto 5–7 minutos |
+| [docs/PILOT_FEEDBACK_FORM.md](docs/PILOT_FEEDBACK_FORM.md) | Formulario de feedback docente (Google Forms-ready) |
+| [docs/PILOT_OBSERVATION_CHECKLIST.md](docs/PILOT_OBSERVATION_CHECKLIST.md) | Checklist de observación para demos |
+| [docs/PILOT_EXECUTION_PLAN.md](docs/PILOT_EXECUTION_PLAN.md) | Plan de ejecución del piloto controlado |

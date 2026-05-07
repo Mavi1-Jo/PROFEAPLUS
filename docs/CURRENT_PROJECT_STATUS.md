@@ -205,15 +205,26 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 ---
 
+## Materiales de piloto
+
+| Material | Archivo |
+|----------|---------|
+| Guion de demo 5–7 min | `docs/PILOT_DEMO_SCRIPT.md` |
+| Formulario de feedback (Google Forms-ready) | `docs/PILOT_FEEDBACK_FORM.md` |
+| Checklist de observación de demos | `docs/PILOT_OBSERVATION_CHECKLIST.md` |
+| Plan de ejecución del piloto | `docs/PILOT_EXECUTION_PLAN.md` |
+
+---
+
 ## Pendientes antes de piloto real
 
-1. **Push a GitHub** — commits `6fa28ed` → `b815b38` (piloto features + DOCX).
-2. **Redeploy en Vercel** — para activar todas las mejoras.
-3. **Supabase Redirect URLs** — agregar `https://profeaplus.vercel.app/**`.
+1. ~~Push a GitHub~~ ✅ Ejecutado — commit `c1e3fe5` en `origin/main`.
+2. ~~Redeploy en Vercel~~ ✅ URLs públicas responden 200 en producción.
+3. **Supabase Redirect URLs** — verificar `https://profeaplus.vercel.app/**` en Auth → URL Configuration.
 4. **Test reset password en prod** — verificar flujo completo.
 5. **Test RLS segunda cuenta** — confirmar aislamiento de datos.
-6. **Invitar docente(s) piloto** — con guion de demo y canal de soporte.
-7. **Preparar formulario de feedback** — para recopilar feedback estructurado.
+6. **Ejecutar piloto** — usar guion `docs/PILOT_DEMO_SCRIPT.md` y formulario `docs/PILOT_FEEDBACK_FORM.md`.
+7. **Post-piloto** — priorizar mejoras con datos reales → PROMPT 16.
 
 ---
 
