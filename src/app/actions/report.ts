@@ -2,15 +2,13 @@
 
 import { getReportGraph } from "@/lib/ai/graph/report/workflow";
 import { createClient } from "@/lib/supabase/server";
-import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
+import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
-const inputSchema = z.object({
-  courseId: z.string().min(1, "Se requiere un curso"),
-  studentId: z.string().nullable().optional(),
-  docType: z.string().min(1, "Se requiere un tipo de informe"),
-  context: z.string().optional().default(""),
-});
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+const SIMPLE_REPORT_MODEL = "gemini-2.5-flash";
 
 const DOC_TYPES: Record<string, string> = {
   "informe_semestral": "Informe semestral de evaluación del alumno",
@@ -20,31 +18,168 @@ const DOC_TYPES: Record<string, string> = {
   "otro": "Informe general",
 };
 
-export async function* runReportAgent(threadId: string, initialParams: unknown, humanFeedback?: string) {
+const inputSchema = z.object({
+  courseId: z.string().min(1, "Se requiere un curso"),
+  studentId: z.string().nullable().optional(),
+  docType: z.string().min(1, "Se requiere un tipo de informe"),
+  context: z.string().optional().default(""),
+});
+
+// ─── Error helpers ─────────────────────────────────────────────────────────
+
+function safeErrorInfo(error: unknown): { name: string; message: string } {
+  return {
+    name: error instanceof Error ? error.name : "UnknownError",
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
+function isRecoverableReportInfraError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return [
+    "enotfound",
+    "econnrefused",
+    "timeout",
+    "password authentication failed",
+    "database_url",
+    "postgressaver",
+    "checkpointer",
+    "pooler",
+    "pgbouncer",
+    "connection terminated",
+    "connection string",
+    "memorysaver",
+    "thread",
+  ].some((term) => msg.includes(term));
+}
+
+function mapReportUserError(error: unknown): string {
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+
+  if (msg.includes("429") || msg.includes("quota") || msg.includes("too many requests")) {
+    return "Se alcanzó el límite temporal de IA. Intenta nuevamente en unos minutos o revisa la cuota de Gemini.";
+  }
+  if (msg.includes("api key") || msg.includes("gemini_api_key") || msg.includes("apikey")) {
+    return "La clave de IA no está configurada correctamente. Revisa GEMINI_API_KEY.";
+  }
+  if (msg.includes("404") || msg.includes("not found") || msg.includes("models/")) {
+    return "El modelo de IA configurado no está disponible. Revisa la configuración del modelo Gemini.";
+  }
+  if (msg.includes("límite") || msg.includes("alcanzado") || msg.includes("plan")) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return "No se pudo generar el informe en este momento. Intenta nuevamente.";
+}
+
+// ─── Enriched params ───────────────────────────────────────────────────────
+
+interface EnrichedReportParams {
+  docType: string;
+  docTypeLabel: string;
+  courseName: string;
+  courseLevel: string;
+  studentInfo: string;
+  styleInstructions: string;
+  context: string;
+}
+
+// ─── Simple generation (no LangGraph, no checkpointer) ────────────────────
+
+async function generateSimpleStudentReport(params: EnrichedReportParams): Promise<string> {
+  const { docTypeLabel, courseName, courseLevel, studentInfo, styleInstructions, context } = params;
+
+  const contextLines = [
+    `Tipo de informe: ${docTypeLabel}`,
+    `Curso: ${courseName} (${courseLevel})`,
+    studentInfo || "Sin alumno específico (informe general de curso).",
+    context ? `Instrucciones adicionales del profesor: ${context}` : null,
+    styleInstructions,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const prompt = `Eres PROFEA, un asistente pedagógico para docentes chilenos. Genera un borrador de informe individual para revisión del profesor.
+
+Reglas:
+- No diagnostiques ni uses lenguaje clínico.
+- No culpes al estudiante ni a la familia.
+- Usa tono profesional, claro y empático.
+- Este texto es un borrador que el docente debe validar antes de usar.
+- Basa el informe solo en los datos entregados.
+- Si faltan datos, indícalo de forma cuidadosa.
+- Redacta en párrafos fluidos (sin encabezados numerados) que cubran: síntesis general, evidencia observada, fortalezas, aspectos a reforzar, acciones sugeridas y seguimiento recomendado.
+- Extensión: 3-5 párrafos.
+- Escribe en español chileno profesional.
+
+Datos:
+${contextLines}`;
+
+  const response = await ai.models.generateContent({
+    model: SIMPLE_REPORT_MODEL,
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    config: { temperature: 0.7 },
+  });
+
+  const text = response.text;
+  if (!text) throw new Error("Respuesta vacía del modelo de IA.");
+  return text;
+}
+
+// ─── Main agent ────────────────────────────────────────────────────────────
+
+export async function* runReportAgent(
+  threadId: string,
+  initialParams: unknown,
+  humanFeedback?: string
+) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    yield { error: "No autorizado. Inicia sesión para generar informes." };
+    return;
+  }
+
+  // Check usage limit once before any AI call
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      yield { error: "No autorizado. Inicia sesión para generar informes." };
-      return;
-    }
+    await consumeUsageOrThrow(user.id, "generate_report", 1);
+  } catch (e) {
+    yield { error: mapReportUserError(e) };
+    return;
+  }
 
-    const canGenerate = await assertWithinPlanLimit(user.id, "generate_report", 1);
-    if (!canGenerate) {
-      yield { error: "Has alcanzado el límite de informes de tu plan." };
-      return;
-    }
+  let enrichedParams: EnrichedReportParams | null = null;
+  let infraErrorOnNewGen = false;
 
-    const config = { configurable: { thread_id: threadId } };
+  try {
     const graph = await getReportGraph();
+    const config = { configurable: { thread_id: threadId } };
 
     let stateSnapshot = await graph.getState(config);
     let isResuming = false;
 
+    // Detect lost session: resume call but thread state is gone (MemorySaver in serverless)
+    if (
+      humanFeedback !== undefined &&
+      (!stateSnapshot.next || stateSnapshot.next.length === 0)
+    ) {
+      console.warn("[REPORT_SESSION_LOST] Resume attempted but thread state not found.");
+      yield {
+        error:
+          "La sesión de generación expiró (el servidor se reinició). Por favor inicia un nuevo informe desde el paso 1.",
+      };
+      return;
+    }
+
     if (!stateSnapshot.next || stateSnapshot.next.length === 0) {
+      // New generation — parse and enrich params
       const parsedParams = inputSchema.safeParse(initialParams);
       if (!parsedParams.success) {
-        yield { error: "Datos de entrada inválidos. Verifica que el curso y tipo de informe estén seleccionados." };
+        yield {
+          error: "Datos de entrada inválidos. Verifica que el curso y tipo de informe estén seleccionados.",
+        };
         return;
       }
 
@@ -65,7 +200,9 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
           .single();
 
         if (student) {
-          studentInfo = `- Alumno: ${student.first_name} ${student.last_name}\n- Observaciones previas del profesor: ${student.notes || "Sin observaciones registradas."}`;
+          studentInfo = `- Alumno: ${student.first_name} ${student.last_name}\n- Observaciones previas del profesor: ${
+            student.notes || "Sin observaciones registradas."
+          }`;
         }
       }
 
@@ -77,23 +214,26 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
         .single();
 
       const styleInstructions = styleProfile?.style_summary
-        ? `ESTILO DEL PROFESOR (debes imitar este estilo):
-- Tono: ${styleProfile.style_summary.tone}
-- Formalidad: ${styleProfile.style_summary.formality}
-- Frases comunes que usa: ${(styleProfile.style_summary.common_phrases || []).join(", ")}
-- Reglas de estilo (hacer): ${(styleProfile.style_summary.dos || []).join("; ")}
-- Reglas de estilo (evitar): ${(styleProfile.style_summary.donts || []).join("; ")}`
+        ? `ESTILO DEL PROFESOR (debes imitar este estilo):\n- Tono: ${styleProfile.style_summary.tone}\n- Formalidad: ${
+            styleProfile.style_summary.formality
+          }\n- Frases comunes que usa: ${(styleProfile.style_summary.common_phrases || []).join(
+            ", "
+          )}\n- Reglas de estilo (hacer): ${(styleProfile.style_summary.dos || []).join(
+            "; "
+          )}\n- Reglas de estilo (evitar): ${(styleProfile.style_summary.donts || []).join("; ")}`
         : "NOTA: El profesor no ha configurado un perfil de estilo. Usa un tono profesional, cálido y empático propio de un profesor chileno.";
 
-      initialParams = {
+      enrichedParams = {
         docType,
-        context,
         docTypeLabel: DOC_TYPES[docType] || DOC_TYPES["otro"],
         courseName: course?.name || "No especificado",
         courseLevel: course?.level || "Nivel no especificado",
         studentInfo,
         styleInstructions,
+        context,
       };
+
+      initialParams = enrichedParams;
     }
 
     if (stateSnapshot.next?.length > 0 && humanFeedback !== undefined) {
@@ -114,45 +254,42 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
       yield { status: "streaming", step: "Redactor inicial generando borrador del informe..." };
     }
 
-    const events = await graph.stream(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      isResuming ? null : initialParams as any,
-      { ...config, streamMode: "updates" }
-    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const events = await graph.stream(isResuming ? null : (initialParams as any), {
+      ...config,
+      streamMode: "updates",
+    });
 
     for await (const event of events) {
       if (event.redactor) {
         yield {
           status: "streaming",
           step: "Revisor de calidad revisando el borrador...",
-          draft: event.redactor.draftReport
+          draft: event.redactor.draftReport,
         };
-      }
-      else if (event.reviewer) {
+      } else if (event.reviewer) {
         if (event.reviewer.revisorStatus === "MAL") {
           yield {
             status: "streaming",
-            step: `Revisor encontró problema: "${event.reviewer.revisorFeedback}". Corrector procesando...`
+            step: `Revisor encontró problema: "${event.reviewer.revisorFeedback}". Corrector procesando...`,
           };
         } else {
           yield {
             status: "streaming",
-            step: "Revisor aprobó el informe. Preparando validación final..."
+            step: "Revisor aprobó el informe. Preparando validación final...",
           };
         }
-      }
-      else if (event.corrector) {
+      } else if (event.corrector) {
         yield {
           status: "streaming",
           step: "Correcciones aplicadas. Enviando a revisar de nuevo...",
-          draft: event.corrector.draftReport
+          draft: event.corrector.draftReport,
         };
-      }
-      else if (event.finalMaster) {
+      } else if (event.finalMaster) {
         yield {
           status: "streaming",
           step: "Maestro final puliendo redacción del informe...",
-          draft: event.finalMaster.draftReport
+          draft: event.finalMaster.draftReport,
         };
       }
     }
@@ -163,61 +300,55 @@ export async function* runReportAgent(threadId: string, initialParams: unknown, 
       yield {
         status: "requires_human_approval",
         step: "Pausado. Esperando validación del profesor.",
-        draft: stateSnapshot.values.draftReport
+        draft: stateSnapshot.values.draftReport,
       };
     } else {
-      await recordUsageEvent(user.id, "generate_report");
-
+      await recordUsageEvent(user.id, "generate_report", 1, {
+        mode: "advanced",
+        model: SIMPLE_REPORT_MODEL,
+      });
       yield {
         status: "completed",
         step: "Informe terminado.",
-        draft: stateSnapshot.values.draftReport
+        draft: stateSnapshot.values.draftReport,
       };
     }
+
+    return; // Advanced path succeeded
 
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    console.error("[REPORT_GENERATION_ERROR]", msg);
+    const errInfo = safeErrorInfo(e);
 
-    if (
-      msg.includes("ENOTFOUND") ||
-      msg.includes("ECONNREFUSED") ||
-      msg.includes("password authentication failed") ||
-      msg.includes("connection") ||
-      msg.includes("timeout") ||
-      msg.includes("pooler") ||
-      msg.includes("almacenamiento")
-    ) {
-      yield {
-        error:
-          "No se pudo generar el informe por un problema de conexión con el almacenamiento temporal. " +
-          "Verifica que DATABASE_URL en Vercel apunte al Transaction Pooler de Supabase " +
-          "(host: *.pooler.supabase.com, puerto: 6543, usuario: postgres.PROJECT_REF) e intenta nuevamente.",
-      };
-    } else if (
-      msg.includes("404") ||
-      msg.includes("Not Found") ||
-      msg.includes("is not found") ||
-      msg.includes("generateContent") ||
-      msg.includes("models/")
-    ) {
-      yield {
-        error:
-          "No se pudo generar el informe porque el modelo de IA configurado no está disponible. " +
-          "Revisa la configuración del modelo Gemini en el servidor.",
-      };
-    } else if (msg.includes("GEMINI_API_KEY") || msg.includes("API key") || msg.includes("apiKey")) {
-      yield {
-        error:
-          "No se pudo contactar el servicio de IA. Verifica que GEMINI_API_KEY esté configurada correctamente en Vercel.",
-      };
-    } else if (msg.includes("límite") || msg.includes("plan")) {
-      yield { error: msg };
+    if (isRecoverableReportInfraError(e) && humanFeedback === undefined && enrichedParams) {
+      // Infrastructure failure on a NEW generation — fall through to simple mode
+      infraErrorOnNewGen = true;
+      console.warn("[REPORT_ADVANCED_FALLBACK]", errInfo);
+      yield { status: "streaming", step: "Usando modo de generación estable..." };
     } else {
-      yield {
-        error:
-          "Ocurrió un error al generar el informe. Por favor intenta nuevamente. Si el problema persiste, revisa la configuración del servicio.",
-      };
+      console.error("[REPORT_GENERATION_ERROR]", errInfo);
+      yield { error: mapReportUserError(e) };
+      return;
     }
+  }
+
+  // ─── Simple fallback path ─────────────────────────────────────────────────
+  // Only reached when LangGraph failed with a recoverable infra error on a NEW generation.
+
+  if (!infraErrorOnNewGen || !enrichedParams) return;
+
+  try {
+    const text = await generateSimpleStudentReport(enrichedParams);
+    await recordUsageEvent(user.id, "generate_report", 1, {
+      mode: "simple",
+      model: SIMPLE_REPORT_MODEL,
+    });
+    yield {
+      status: "completed",
+      step: "Informe generado en modo estable.",
+      draft: { body: text },
+    };
+  } catch (simpleErr) {
+    console.error("[REPORT_GENERATION_ERROR]", safeErrorInfo(simpleErr));
+    yield { error: mapReportUserError(simpleErr) };
   }
 }

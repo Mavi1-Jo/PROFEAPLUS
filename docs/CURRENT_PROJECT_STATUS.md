@@ -2,7 +2,7 @@
 
 **Fecha de revisión:** 2026-05-06  
 **Rama:** `main`  
-**Último commit:** `fix: stabilize report generation storage fallback`  
+**Último commit:** `fix: add stable simple fallback for report generation`  
 **Build:** ✅ Compilación exitosa | **Lint:** ✅ Sin errores | **Test (tsc):** ✅ Sin errores de tipos
 
 ---
@@ -147,7 +147,7 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 | 80% reglas determinísticas, 20% IA bajo demanda | ✅ Alert engine, roster, gradebook son 100% determinísticos |
 | IA solo se llama cuando el docente lo solicita explícitamente | ✅ Todos los botones IA son opt-in |
 | No usar IA para detectar estados simples | ✅ Alertas generadas por motor determinístico |
-| Límites de uso por plan antes de llamar IA | ✅ `assertWithinPlanLimit()` en todas las acciones IA |
+| Límites de uso por plan antes de llamar IA | ✅ `consumeUsageOrThrow()` / `assertWithinPlanLimit()` en todas las acciones IA |
 | Modelos costosos solo por gatillo docente | ✅ Gemini 2.0 Flash solo en grading/report/messages/memory/style |
 | Textos generados siempre como borradores editables | ✅ Sin envío automático en ningún flujo |
 
@@ -192,9 +192,28 @@ Los server actions de lectura (ej: `getCourses()`, `getStudentsByCourse()`) **no
 
 ---
 
+## Informes IA — Estado de estabilización (2026-05-06)
+
+| Ítem | Estado |
+|------|--------|
+| Modo simple Gemini (sin LangGraph) | ✅ `generateSimpleStudentReport()` en `src/app/actions/report.ts` |
+| LangGraph avanzado con HITL | ✅ Mantenido como camino principal |
+| Fallback automático ante error de infra | ✅ `isRecoverableReportInfraError()` → modo simple |
+| DATABASE_URL no bloquea generación | ✅ Si falla el checkpointer, modo simple continúa |
+| Detección de sesión HITL expirada | ✅ `[REPORT_SESSION_LOST]` con mensaje claro al usuario |
+| Overlay rojo de Next.js | ✅ Eliminado — solo `console.warn` en checkpointer |
+| Registro de uso correcto | ✅ `consumeUsageOrThrow` + `recordUsageEvent(mode)` |
+| Errores Gemini 429/key/modelo | ✅ Mensajes claros mapeados por `mapReportUserError()` |
+
+Ver detalles: `docs/REPORTS_SIMPLE_FALLBACK_REPORT.md`
+
+---
+
 ## Próximo paso recomendado
 
-Fase A→K aprobadas como release candidate interno. Siguiente: **Aplicar migraciones remotas con autorización (Resolución de conflicto remoto en `20260307000004_messages.sql`).**
+Fase A→K aprobadas como release candidate interno. Informes estabilizados para piloto.
+
+Siguiente: **PROMPT 7 — Health Check interno de configuración y servicios críticos** (DATABASE_URL, GEMINI_API_KEY, checkpointer activo, Supabase).
 
 > [!WARNING]
 > No hacer deploy sin backup previo de la base de datos de producción y sin confirmar que todas las variables de entorno estén presentes en Vercel/hosting.
