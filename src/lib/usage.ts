@@ -61,12 +61,13 @@ export async function consumeUsageOrThrow(
 export async function recordUsageEvent(
   userId: string,
   eventType: string,
-  units = 1
+  units = 1,
+  meta?: Record<string, unknown>
 ): Promise<void> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("usage_events")
-    .insert({ user_id: userId, event_type: eventType, units });
+    .insert({ user_id: userId, event_type: eventType, units, ...(meta ? { meta } : {}) });
   if (error) {
     console.error("[usage] Error registrando evento:", error.message);
   }

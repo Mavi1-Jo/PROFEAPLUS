@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { GoogleGenAI, Type } from "@google/genai";
-import { assertWithinPlanLimit } from "@/lib/usage";
+import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -78,12 +78,7 @@ export async function generateStyleProfile(samples: string) {
 
   const resultObject = JSON.parse(responseText);
 
-  await supabase.from("usage_events").insert({
-    user_id: user.id,
-    event_type: "generate_style",
-    units: 1,
-    meta: { model: "gemini-2.5-flash" },
-  });
+  await recordUsageEvent(user.id, "generate_style", 1, { model: "gemini-2.5-flash" });
 
   return resultObject;
 }

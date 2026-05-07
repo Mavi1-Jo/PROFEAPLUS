@@ -2,7 +2,7 @@
 
 import { getGradingGraph } from "@/lib/ai/graph/grading/workflow";
 import { createClient } from "@/lib/supabase/server";
-import { assertWithinPlanLimit } from "@/lib/usage";
+import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { z } from "zod";
 
 const inputSchema = z.object({
@@ -123,11 +123,7 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
          draft: stateSnapshot.values.draftEvaluation
        };
     } else {
-       await supabase.from("usage_events").insert({
-         user_id: user.id,
-         event_type: "generate_grading",
-         units: 1
-       });
+       await recordUsageEvent(user.id, "generate_grading");
 
        yield {
          status: "completed",

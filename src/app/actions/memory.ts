@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { assertWithinPlanLimit } from "@/lib/usage";
+import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -95,12 +95,7 @@ Debes responder usando el esquema JSON proporcionado.`;
 
   const parsedMemory = JSON.parse(memoryText);
 
-  await supabase.from("usage_events").insert({
-    user_id: user.id,
-    event_type: "generate_memory",
-    units: 1,
-    meta: { model: "gemini-2.5-flash", student_id: studentId },
-  });
+  await recordUsageEvent(user.id, "generate_memory", 1, { model: "gemini-2.5-flash", student_id: studentId });
 
   return parsedMemory;
 }

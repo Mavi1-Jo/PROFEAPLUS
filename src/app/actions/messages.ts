@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { assertWithinPlanLimit } from "@/lib/usage";
+import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -161,12 +161,7 @@ Debes responder usando el esquema JSON proporcionado.`;
 
   const messageData = JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
 
-  await supabase.from("usage_events").insert({
-    user_id: user.id,
-    event_type: "generate_message",
-    units: 1,
-    meta: { model: "gemini-2.5-flash", message_type: messageType, tone },
-  });
+  await recordUsageEvent(user.id, "generate_message", 1, { model: "gemini-2.5-flash", message_type: messageType, tone });
 
   return messageData;
 }
@@ -401,12 +396,7 @@ Responde en el esquema JSON indicado.`;
   const messageType = TASK_TYPE_TO_MESSAGE_TYPE[task.task_type] ?? "aviso";
   const tone = SENSITIVE_TASK_TYPES.has(task.task_type) ? "cercano" : "neutral";
 
-  await supabase.from("usage_events").insert({
-    user_id: user.id,
-    event_type: "generate_message",
-    units: 1,
-    meta: { model: "gemini-2.5-flash", source: "task", task_type: task.task_type },
-  });
+  await recordUsageEvent(user.id, "generate_message", 1, { model: "gemini-2.5-flash", source: "task", task_type: task.task_type });
 
   const { data: saved, error: saveError } = await supabase
     .from("messages")
@@ -543,12 +533,7 @@ Responde en el esquema JSON indicado.`;
   const messageType = ALERT_TYPE_TO_MESSAGE_TYPE[alert.alert_type] ?? "aviso";
   const tone = SENSITIVE_ALERT_TYPES.has(alert.alert_type) ? "cercano" : "neutral";
 
-  await supabase.from("usage_events").insert({
-    user_id: user.id,
-    event_type: "generate_message",
-    units: 1,
-    meta: { model: "gemini-2.5-flash", source: "alert", alert_type: alert.alert_type },
-  });
+  await recordUsageEvent(user.id, "generate_message", 1, { model: "gemini-2.5-flash", source: "alert", alert_type: alert.alert_type });
 
   const { data: saved, error: saveError } = await supabase
     .from("messages")
