@@ -2,7 +2,7 @@
 
 Plataforma SaaS EdTech para profesores. Genera informes pedagógicos, evaluaciones asistidas, banco de preguntas, reforzamiento automático, documentos institucionales y más, usando Gemini IA y LangGraph.
 
-**Stack:** Next.js 14 · Supabase · LangGraph · Gemini 2.5 Flash · Mercado Pago · Vercel
+**Stack:** Next.js 16 · Supabase · LangGraph · Gemini 2.5 Flash · Mercado Pago · Vercel
 
 ---
 
@@ -71,8 +71,12 @@ npx tsc --noEmit  # Verificación de tipos TypeScript
 
 | Documento | Descripción |
 |-----------|-------------|
-| [docs/ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md) | Variables de entorno, Supabase Auth URLs, DATABASE_URL, diagnóstico |
+| [docs/CURRENT_PROJECT_STATUS.md](docs/CURRENT_PROJECT_STATUS.md) | Estado actual — módulos, rutas, seguridad, riesgos |
+| [docs/RELEASE_NOTES_v0.1.0_PILOT.md](docs/RELEASE_NOTES_v0.1.0_PILOT.md) | Release notes v0.1.0-pilot |
+| [docs/PILOT_FINAL_CHECKLIST.md](docs/PILOT_FINAL_CHECKLIST.md) | Checklist accionable antes del piloto |
+| [docs/TECHNICAL_HANDOFF_PILOT.md](docs/TECHNICAL_HANDOFF_PILOT.md) | Handoff técnico — stack, comandos, estructura |
+| [docs/PILOT_PRESENTATION_SUMMARY.md](docs/PILOT_PRESENTATION_SUMMARY.md) | Resumen comercial/pedagógico para presentar |
+| [docs/ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md) | Variables de entorno y configuración |
 | [docs/DEPLOY_ENV_CHECKLIST.md](docs/DEPLOY_ENV_CHECKLIST.md) | Checklist de deploy local y producción |
-| [docs/CURRENT_PROJECT_STATUS.md](docs/CURRENT_PROJECT_STATUS.md) | Estado actual del proyecto, fases A→K |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | Runbook de operaciones |
 | [docs/COST_GUARDRAILS.md](docs/COST_GUARDRAILS.md) | Reglas de costo IA |
