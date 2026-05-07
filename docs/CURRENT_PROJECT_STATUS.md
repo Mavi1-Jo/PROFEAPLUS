@@ -207,12 +207,24 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 ## Materiales de piloto
 
+### Ejecución
+
 | Material | Archivo |
 |----------|---------|
 | Guion de demo 5–7 min | `docs/PILOT_DEMO_SCRIPT.md` |
 | Formulario de feedback (Google Forms-ready) | `docs/PILOT_FEEDBACK_FORM.md` |
 | Checklist de observación de demos | `docs/PILOT_OBSERVATION_CHECKLIST.md` |
 | Plan de ejecución del piloto | `docs/PILOT_EXECUTION_PLAN.md` |
+
+### Análisis post-piloto
+
+| Material | Archivo |
+|----------|---------|
+| Tablero de priorización (Google Sheets-ready) | `docs/PILOT_PRIORITIZATION_BOARD.md` |
+| CSV importable para Google Sheets | `docs/pilot_prioritization_board.csv` |
+| Backlog v0.2.0 template | `docs/BACKLOG_v0.2.0_TEMPLATE.md` |
+| Plantilla de reporte de resultados | `docs/PILOT_RESULTS_REPORT_TEMPLATE.md` |
+| Guía de análisis de feedback | `docs/PILOT_FEEDBACK_ANALYSIS_GUIDE.md` |
 
 ---
 

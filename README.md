@@ -84,3 +84,7 @@ npx tsc --noEmit  # Verificación de tipos TypeScript
 | [docs/PILOT_FEEDBACK_FORM.md](docs/PILOT_FEEDBACK_FORM.md) | Formulario de feedback docente (Google Forms-ready) |
 | [docs/PILOT_OBSERVATION_CHECKLIST.md](docs/PILOT_OBSERVATION_CHECKLIST.md) | Checklist de observación para demos |
 | [docs/PILOT_EXECUTION_PLAN.md](docs/PILOT_EXECUTION_PLAN.md) | Plan de ejecución del piloto controlado |
+| [docs/PILOT_PRIORITIZATION_BOARD.md](docs/PILOT_PRIORITIZATION_BOARD.md) | Tablero de priorización post-piloto |
+| [docs/BACKLOG_v0.2.0_TEMPLATE.md](docs/BACKLOG_v0.2.0_TEMPLATE.md) | Backlog template v0.2.0 |
+| [docs/PILOT_RESULTS_REPORT_TEMPLATE.md](docs/PILOT_RESULTS_REPORT_TEMPLATE.md) | Plantilla de reporte de resultados piloto |
+| [docs/PILOT_FEEDBACK_ANALYSIS_GUIDE.md](docs/PILOT_FEEDBACK_ANALYSIS_GUIDE.md) | Guía de análisis de feedback docente |
