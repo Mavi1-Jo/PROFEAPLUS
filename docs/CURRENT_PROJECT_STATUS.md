@@ -213,6 +213,21 @@ Ver detalles: `docs/REPORTS_SIMPLE_FALLBACK_REPORT.md`
 
 Fase A→K aprobadas como release candidate interno. Informes estabilizados para piloto.
 
+## Demo mode y onboarding (2026-05-06)
+
+| Ítem | Estado |
+|------|--------|
+| Ruta | `/app/demo-piloto` (estática, sin sesión requerida) |
+| Datos sintéticos | `src/lib/demo/profea-demo-data.ts` — curso, 4 alumnos, alertas, informe, reforzamiento, revisión, documento |
+| Componentes demo | `DemoBanner`, `DemoKpiCards`, `DemoWorkflowTimeline`, `DemoStudentInsightCard`, `DemoOutputPreview` |
+| Onboarding dashboard | `/app` muestra checklist + link demo cuando `user && coursesCount === 0` |
+| Sidebar | Entrada "Demo piloto" con icono PlayCircle en sección inferior |
+| Build | ✅ 35 rutas (+ /app/demo-piloto como estática `○`) |
+
+Ver detalles: `docs/DEMO_MODE_ONBOARDING_REPORT.md`
+
+---
+
 ## Health Check interno (2026-05-06)
 
 | Ítem | Estado |
@@ -228,7 +243,7 @@ Ver detalles: `docs/SYSTEM_HEALTH_CHECK_REPORT.md`
 
 ---
 
-Siguiente: **PROMPT 8 — Demo mode y onboarding piloto para docentes**.
+Siguiente: **PROMPT 9 — QA manual en producción o landing pública actualizada**.
 
 > [!WARNING]
 > No hacer deploy sin backup previo de la base de datos de producción y sin confirmar que todas las variables de entorno estén presentes en Vercel/hosting.

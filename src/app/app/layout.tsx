@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard, ClipboardList, Bell, ListTodo, BarChart3, Sparkles, BookOpenCheck, Library, Target, ShieldCheck, Activity } from "lucide-react";
+import { FileText, CheckSquare, MessageSquare, Users, PenTool, CreditCard, LayoutDashboard, ClipboardList, Bell, ListTodo, BarChart3, Sparkles, BookOpenCheck, Library, Target, ShieldCheck, Activity, PlayCircle } from "lucide-react";
 import { LogoutButton, MobileLogoutButton } from "@/components/auth/logout-button";
 
 const navigation = [
@@ -87,6 +87,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="border-t border-border pt-3 space-y-1">
+            <Link
+              href="/app/demo-piloto"
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all ${
+                isActive("/app/demo-piloto")
+                  ? "bg-primary/10 text-primary font-semibold"
+                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              }`}
+            >
+              <PlayCircle className={`w-5 h-5 ${isActive("/app/demo-piloto") ? "text-primary" : ""}`} />
+              <span>Demo piloto</span>
+            </Link>
             <Link
               href="/conoce-profea"
               className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all text-muted-foreground hover:bg-accent hover:text-accent-foreground"

@@ -4,7 +4,7 @@ import { Progress } from "@/components/ui/progress";
 import { getMonthlyUsage } from "@/lib/usage";
 import { getPlanLimits, PlanType } from "@/lib/plans";
 import Link from "next/link";
-import { FileText, CheckSquare, MessageSquare, Users, PenTool, Sparkles, Info } from "lucide-react";
+import { FileText, CheckSquare, MessageSquare, Users, PenTool, Sparkles, Info, PlayCircle, ArrowRight, CheckCircle2 } from "lucide-react";
 
 export default async function AppDashboard() {
   const supabase = await createClient();
@@ -136,6 +136,55 @@ export default async function AppDashboard() {
                 </Link>
               </p>
             )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Onboarding for new authenticated users with no courses */}
+      {user && coursesCount === 0 && (
+        <Card className="border-2 border-primary/30 bg-primary/5">
+          <CardContent className="pt-6 pb-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-base font-semibold text-foreground">
+                  ¡Bienvenido a PROFEA! Comienza en 3 pasos.
+                </p>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Aún no tienes cursos. Configura tu espacio de trabajo para empezar.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {[
+                { label: "Crea tu primer curso", href: "/app/cursos", done: false },
+                { label: "Configura tu estilo de redacción", href: "/app/estilo", done: false },
+                { label: "Genera tu primer informe", href: "/app/informes", done: false },
+              ].map((step) => (
+                <Link
+                  key={step.label}
+                  href={step.href}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-4 py-2.5 hover:bg-accent transition-colors group"
+                >
+                  <div className="flex items-center gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-muted-foreground/40 group-hover:text-primary transition-colors" />
+                    <span className="text-sm font-medium text-foreground">{step.label}</span>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                </Link>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 pt-1">
+              <PlayCircle className="w-4 h-4 text-primary shrink-0" />
+              <p className="text-sm text-muted-foreground">
+                ¿Prefieres explorar primero?{" "}
+                <Link href="/app/demo-piloto" className="text-primary font-medium hover:underline">
+                  Ver demo interactivo →
+                </Link>
+              </p>
+            </div>
           </CardContent>
         </Card>
       )}
