@@ -263,6 +263,24 @@ Ver detalles: `docs/SYSTEM_HEALTH_CHECK_REPORT.md`
 
 ---
 
+## Exportación DOCX (2026-05-06)
+
+| Ítem | Estado |
+|------|--------|
+| Librería | `docx` v9.6.1 — pure JS, compatible con Vercel serverless |
+| Ruta informes | `GET /api/exports/report/[id]` → DOCX desde `documents.output_text` |
+| Ruta documentos inst. | `GET /api/exports/institutional-document/[id]` → DOCX desde `institutional_documents.content_md` |
+| Autenticación | ✅ `getUser()` + `eq("user_id", user.id)` en ambas rutas |
+| IA al exportar | ✅ NO — solo `generateDocxBuffer()` |
+| Botón en historial informes | ✅ `DownloadDocxButton` por card |
+| Botón en documentos inst. | ✅ Botón DOCX en CardFooter expandido |
+| Markdown → DOCX | ✅ Headings, bullets, párrafos justificados, nota al pie |
+| Build | ✅ 2 nuevas rutas `ƒ` (api/exports/...) |
+
+Ver detalles: `docs/DOCX_EXPORT_REPORT.md`
+
+---
+
 ## Landing pública para piloto (2026-05-06)
 
 | Ítem | Estado |

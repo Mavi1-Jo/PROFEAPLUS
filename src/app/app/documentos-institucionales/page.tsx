@@ -72,8 +72,9 @@ export default async function InstitutionalDocumentsPage() {
       )}
 
       {user && (
-        <div className="bg-muted/40 border border-border rounded-lg px-4 py-2.5 text-xs text-muted-foreground">
-          {PROFEA_COPY.aiDraftNotice}
+        <div className="bg-muted/40 border border-border rounded-lg px-4 py-2.5 text-xs text-muted-foreground space-y-0.5">
+          <p>{PROFEA_COPY.aiDraftNotice}</p>
+          <p>Los documentos exportados son borradores editables y deben ser revisados antes de su uso formal.</p>
         </div>
       )}
 

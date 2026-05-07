@@ -6,6 +6,7 @@ import { FileText, Clock, Info } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
+import { DownloadDocxButton } from "@/components/export/download-docx-button";
 
 export default async function InformesPage() {
   const supabase = await createClient();
@@ -61,14 +62,19 @@ export default async function InformesPage() {
       {/* Report History */}
       {documents.length > 0 && (
         <div className="space-y-4">
-          <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
-            <Clock className="w-5 h-5" /> Historial de Informes
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
+              <Clock className="w-5 h-5" /> Historial de Informes
+            </h2>
+          </div>
+          <p className="text-xs text-muted-foreground -mt-2">
+            Puedes descargar los informes como DOCX para revisarlos, editarlos y compartirlos según el protocolo de tu establecimiento.
+          </p>
           <div className="grid gap-4">
             {documents.map((doc) => (
               <Card key={doc.id} className="hover:shadow-sm transition-shadow">
                 <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <CardTitle className="text-sm font-medium flex items-center gap-2">
                       <FileText className="w-4 h-4 text-blue-500" />
                       {doc.doc_type === "informe_semestral" ? "Informe Semestral" :
@@ -77,11 +83,16 @@ export default async function InformesPage() {
                        doc.doc_type === "informe_personalidad" ? "Informe de Personalidad" :
                        "Informe"}
                     </CardTitle>
-                    <span className="text-xs text-muted-foreground">
-                      {new Date(doc.created_at).toLocaleDateString("es-CL", {
-                        day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
-                      })}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(doc.created_at).toLocaleDateString("es-CL", {
+                          day: "numeric", month: "short", year: "numeric",
+                        })}
+                      </span>
+                      {doc.output_text && (
+                        <DownloadDocxButton href={`/api/exports/report/${doc.id}`} />
+                      )}
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent>

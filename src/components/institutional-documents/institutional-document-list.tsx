@@ -5,7 +5,7 @@ import { InstitutionalDocument, InstitutionalDocumentStatus, updateInstitutional
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Copy, Edit2, ShieldCheck, Check, Archive, Trash2, Save, FileText, X, Lightbulb } from "lucide-react";
+import { Copy, Edit2, ShieldCheck, Check, Archive, Trash2, Save, FileText, X, Lightbulb, Download } from "lucide-react";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
@@ -238,6 +238,14 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
                   <Button variant="outline" size="sm" onClick={() => handleEditStart(doc)}>
                     <Edit2 className="w-4 h-4 mr-2" /> Editar
                   </Button>
+                  <a
+                    href={`/api/exports/institutional-document/${doc.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 h-8 text-xs font-medium text-foreground hover:bg-accent transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" /> DOCX
+                  </a>
                 </div>
                 
                 <div className="flex-1" />
