@@ -261,7 +261,24 @@ Ver detalles: `docs/SYSTEM_HEALTH_CHECK_REPORT.md`
 
 ---
 
-Siguiente: **PROMPT 10 — Landing pública `/conoce-profea` para captación de piloto**.
+---
+
+## Landing pública para piloto (2026-05-06)
+
+| Ítem | Estado |
+|------|--------|
+| Ruta | `/conoce-profea` (estática `○`, sin auth) |
+| SEO | `export const metadata` con título y descripción |
+| Secciones | Navbar, hero, pain points, flujo A→K, módulos (12), para quién (3 perfiles), IA responsable, demo highlight, captación piloto, FAQ (5), CTA final, footer |
+| CTA primario | `/app/demo-piloto` (indigo) |
+| Captación piloto | `mailto:contacto@profea.cl` con asunto y cuerpo pre-rellenados |
+| Métricas inventadas | ✅ Ninguna — solo afirmaciones cualitativas |
+| Testimonios falsos | ✅ Ninguno |
+| Build | ✅ Sin errores, compilación estática |
+
+Ver detalles: `docs/LANDING_PILOT_CAPTURE_REPORT.md`
+
+---
 
 > [!WARNING]
 > No hacer deploy sin backup previo de la base de datos de producción y sin confirmar que todas las variables de entorno estén presentes en Vercel/hosting.
