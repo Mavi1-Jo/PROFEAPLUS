@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Archive, Trash2, Target, Sparkles, Clock, CheckCircle, FileText, BookOpenCheck, Library } from "lucide-react";
+import { Archive, Trash2, Target, Sparkles, Clock, CheckCircle, FileText, BookOpenCheck, Library, PlayCircle } from "lucide-react";
+import Link from "next/link";
 import {
   updateReinforcementSuggestionStatus,
   updateReinforcementTeacherNotes,
@@ -104,8 +105,20 @@ export function ReinforcementList({ suggestions }: ReinforcementListProps) {
 
   if (suggestions.length === 0) {
     return (
-      <div className="text-center py-12 text-muted-foreground text-sm">
-        No hay sugerencias de reforzamiento. Genera una con IA o agrégala manualmente.
+      <div className="text-center py-12 space-y-3">
+        <Target className="w-10 h-10 text-muted-foreground/40 mx-auto" />
+        <p className="text-sm font-medium text-foreground">Aún no hay planes de reforzamiento</p>
+        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+          Genera un plan con IA a partir de las alertas y notas de tu curso, o créalo manualmente.
+          El resultado es un borrador que puedes revisar y ajustar antes de aplicarlo.
+        </p>
+        <Link
+          href="/app/demo-piloto"
+          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+        >
+          <PlayCircle className="w-3.5 h-3.5" />
+          Ver ejemplo en el demo piloto
+        </Link>
       </div>
     );
   }

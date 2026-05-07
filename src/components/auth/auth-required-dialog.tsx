@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { Sparkles, PlayCircle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 
 interface AuthRequiredDialogProps {
   open: boolean;
@@ -24,12 +25,12 @@ export function AuthRequiredDialog({
   open,
   onOpenChange,
   title,
-  description = "Para usar esta función necesitas iniciar sesión o crear una cuenta gratis. Así PROFEA puede guardar tus resultados, proteger tus datos y aplicar correctamente los límites del plan.",
+  description = PROFEA_COPY.authRequiredDescription,
   featureName,
 }: AuthRequiredDialogProps) {
-  const resolvedTitle = featureName
-    ? `Usa ${featureName} con tu cuenta`
-    : (title ?? "Crea tu cuenta para usar PROFEA");
+  const resolvedTitle = title ?? (featureName
+    ? `Inicia sesión para ${featureName}`
+    : PROFEA_COPY.authRequiredTitle);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -55,15 +56,16 @@ export function AuthRequiredDialog({
             href="/login"
             className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center")}
           >
-            Ya tengo cuenta
+            Iniciar sesión
           </Link>
-          <button
-            type="button"
+          <Link
+            href="/app/demo-piloto"
             onClick={() => onOpenChange(false)}
-            className="text-sm text-muted-foreground hover:text-foreground transition-colors text-center py-1"
+            className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
           >
-            Seguir explorando
-          </button>
+            <PlayCircle className="w-3.5 h-3.5" />
+            Ver demo piloto
+          </Link>
         </div>
       </DialogContent>
     </Dialog>

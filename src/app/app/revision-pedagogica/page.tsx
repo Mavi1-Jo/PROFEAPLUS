@@ -5,6 +5,7 @@ import { QualityCheckForm } from "@/components/quality-checks/quality-check-form
 import { QualityCheckList } from "@/components/quality-checks/quality-check-list";
 import { ShieldCheck, Info } from "lucide-react";
 import Link from "next/link";
+import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 
 export default async function RevisionPedagogicaPage() {
   const supabase = await createClient();
@@ -27,6 +28,9 @@ export default async function RevisionPedagogicaPage() {
         <p className="text-muted-foreground mt-2">
           Revisa borradores antes de usarlos: tono, claridad, privacidad, inclusión y coherencia pedagógica.
         </p>
+        {user && (
+          <p className="text-xs text-muted-foreground mt-1">{PROFEA_COPY.aiDraftNotice}</p>
+        )}
       </div>
 
       {!user && (

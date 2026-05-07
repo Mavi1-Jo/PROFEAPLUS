@@ -8,6 +8,7 @@ import { ReinforcementEvidenceCard } from "@/components/reinforcement/reinforcem
 import { Target, Info } from "lucide-react";
 import Link from "next/link";
 import type { ReinforcementEvidence } from "@/app/actions/reinforcement";
+import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 
 const EMPTY_EVIDENCE: ReinforcementEvidence = {
   alerts: [],
@@ -37,6 +38,11 @@ export default async function ReforzamientoPage() {
         <p className="text-muted-foreground mt-2">
           Genera y gestiona planes de reforzamiento personalizados para tus estudiantes.
         </p>
+        {user && (
+          <p className="text-xs text-muted-foreground mt-1">
+            {PROFEA_COPY.aiDraftNotice} {PROFEA_COPY.noDiagnosisNotice}
+          </p>
+        )}
       </div>
 
       {!user && (

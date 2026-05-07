@@ -213,6 +213,24 @@ Ver detalles: `docs/REPORTS_SIMPLE_FALLBACK_REPORT.md`
 
 Fase A→K aprobadas como release candidate interno. Informes estabilizados para piloto.
 
+## QA UX y pulido piloto (2026-05-06)
+
+| Ítem | Estado |
+|------|--------|
+| Microcopy central | `src/lib/copy/profea-copy.ts` — 7 constantes reutilizables |
+| AuthRequiredDialog | ✅ Mejorado con link a demo y copy más claro |
+| Empty states | ✅ 5 módulos mejorados con icono + descripción + link demo |
+| Avisos IA responsable | ✅ 6 módulos con `aiDraftNotice`, 1 con `noDiagnosisNotice` |
+| Nombres de módulos | ✅ 6 nombres homologados en sidebar |
+| Onboarding dashboard | ✅ Checklist de 5 pasos + CTAs "Demo piloto" y "Ir a Cursos" |
+| Demo piloto | ✅ Copy aclarado sobre guardado de datos + aviso IA |
+| Documentos institucionales | ✅ Reemplazado PublicAppEmptyState por Info banner consistente |
+| Error visible | ✅ "Error inesperado" en evaluation-form corregido |
+
+Ver detalles: `docs/UX_COPY_PILOT_POLISH_REPORT.md`
+
+---
+
 ## Demo mode y onboarding (2026-05-06)
 
 | Ítem | Estado |
@@ -243,7 +261,7 @@ Ver detalles: `docs/SYSTEM_HEALTH_CHECK_REPORT.md`
 
 ---
 
-Siguiente: **PROMPT 9 — QA manual en producción o landing pública actualizada**.
+Siguiente: **PROMPT 10 — Landing pública `/conoce-profea` para captación de piloto**.
 
 > [!WARNING]
 > No hacer deploy sin backup previo de la base de datos de producción y sin confirmar que todas las variables de entorno estén presentes en Vercel/hosting.

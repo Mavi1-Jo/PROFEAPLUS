@@ -115,12 +115,19 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
 
   if (documents.length === 0) {
     return (
-      <div className="text-center p-12 border border-dashed rounded-lg bg-muted/20">
-        <FileText className="mx-auto h-12 w-12 text-muted-foreground/50 mb-4" />
-        <h3 className="text-lg font-medium">No hay documentos</h3>
-        <p className="text-muted-foreground">
-          Genera un nuevo documento institucional usando el botón superior.
+      <div className="text-center py-12 space-y-3">
+        <FileText className="mx-auto h-10 w-10 text-muted-foreground/40" />
+        <p className="text-sm font-medium text-foreground">Aún no hay documentos institucionales</p>
+        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+          Genera tu primer documento con IA (informe UTP, acta, plan de apoyo) usando el botón de arriba.
+          El resultado es un borrador editable que puedes revisar antes de usar oficialmente.
         </p>
+        <a
+          href="/app/demo-piloto"
+          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+        >
+          <span>▷</span> Ver ejemplo en el demo piloto
+        </a>
       </div>
     );
   }

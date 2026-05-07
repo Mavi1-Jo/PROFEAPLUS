@@ -150,18 +150,20 @@ export default async function AppDashboard() {
               </div>
               <div>
                 <p className="text-base font-semibold text-foreground">
-                  ¡Bienvenido a PROFEA! Comienza en 3 pasos.
+                  ¡Bienvenido a PROFEA! Configura tu espacio en 5 pasos.
                 </p>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  Aún no tienes cursos. Configura tu espacio de trabajo para empezar.
+                  Aún no tienes cursos. Sigue estos pasos para comenzar a trabajar.
                 </p>
               </div>
             </div>
             <div className="space-y-2">
               {[
-                { label: "Crea tu primer curso", href: "/app/cursos", done: false },
-                { label: "Configura tu estilo de redacción", href: "/app/estilo", done: false },
-                { label: "Genera tu primer informe", href: "/app/informes", done: false },
+                { label: "Crea tu primer curso", href: "/app/cursos" },
+                { label: "Agrega estudiantes al curso", href: "/app/cursos" },
+                { label: "Crea una evaluación", href: "/app/evaluaciones" },
+                { label: "Genera tu primer informe pedagógico", href: "/app/informes" },
+                { label: "Revisa la calidad antes de usar el contenido", href: "/app/revision-pedagogica" },
               ].map((step) => (
                 <Link
                   key={step.label}
@@ -176,14 +178,21 @@ export default async function AppDashboard() {
                 </Link>
               ))}
             </div>
-            <div className="flex items-center gap-2 pt-1">
-              <PlayCircle className="w-4 h-4 text-primary shrink-0" />
-              <p className="text-sm text-muted-foreground">
-                ¿Prefieres explorar primero?{" "}
-                <Link href="/app/demo-piloto" className="text-primary font-medium hover:underline">
-                  Ver demo interactivo →
-                </Link>
-              </p>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 pt-1">
+              <Link
+                href="/app/demo-piloto"
+                className="flex items-center gap-1.5 text-sm text-primary font-medium hover:underline"
+              >
+                <PlayCircle className="w-4 h-4" />
+                Ver demo piloto
+              </Link>
+              <Link
+                href="/app/cursos"
+                className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+              >
+                <ArrowRight className="w-4 h-4" />
+                Ir a Cursos
+              </Link>
             </div>
           </CardContent>
         </Card>
@@ -217,6 +226,16 @@ export default async function AppDashboard() {
           ))}
         </div>
       </div>
+
+      {/* Subtle demo link for users with courses */}
+      {user && coursesCount > 0 && (
+        <p className="text-xs text-muted-foreground text-right -mt-4">
+          ¿Quieres mostrar PROFEA a alguien?{" "}
+          <Link href="/app/demo-piloto" className="text-primary hover:underline inline-flex items-center gap-1">
+            <PlayCircle className="w-3 h-3" /> Ver demo piloto
+          </Link>
+        </p>
+      )}
 
       {/* Style Profile reminder */}
       <Card className="bg-gradient-to-r from-primary/5 to-primary/10 border-primary/20">

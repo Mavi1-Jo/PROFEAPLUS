@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { PlayCircle, ArrowRight } from "lucide-react";
+import { PlayCircle, ArrowRight, Info } from "lucide-react";
+import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 import { demoCourse, demoKPIs } from "@/lib/demo/profea-demo-data";
 import { DemoBanner } from "@/components/demo/demo-banner";
 import { DemoKpiCards } from "@/components/demo/demo-kpi-cards";
@@ -19,11 +20,15 @@ export default function DemoPilotoPage() {
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Demo piloto PROFEA</h1>
             <p className="text-muted-foreground text-sm mt-0.5">
-              Explora el flujo completo con datos de ejemplo — sin registrarte ni crear nada.
+              Explora el flujo completo con datos de ejemplo. Para guardar tu propio trabajo necesitas una cuenta.
             </p>
           </div>
         </div>
         <DemoBanner />
+        <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
+          <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>{PROFEA_COPY.demoNotice} {PROFEA_COPY.aiDraftNotice}</span>
+        </div>
       </div>
 
       {/* Curso demo */}
@@ -81,9 +86,9 @@ export default function DemoPilotoPage() {
       {/* Outputs */}
       <section className="space-y-4">
         <div>
-          <h2 className="text-xl font-semibold">Ejemplos de documentos generados con IA</h2>
+          <h2 className="text-xl font-semibold">Ejemplos de borradores generados con IA</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Todos los textos son borradores editables — tú siempre tienes el control final.
+            La IA entrega un borrador de apoyo. El docente siempre revisa, edita y aprueba el contenido antes de usarlo.
           </p>
         </div>
         <DemoOutputPreview />

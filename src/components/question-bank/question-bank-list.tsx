@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Archive, Trash2, BookOpenCheck, Sparkles, Clock } from "lucide-react";
+import { Archive, Trash2, BookOpenCheck, Sparkles, Clock, PlayCircle } from "lucide-react";
+import Link from "next/link";
 import { archiveQuestionBankItem, deleteQuestionBankItem } from "@/app/actions/question-bank";
 import type { QuestionBankItem } from "@/app/actions/question-bank";
 import { useAuth } from "@/hooks/use-auth";
@@ -90,8 +91,19 @@ export function QuestionBankList({ items }: QuestionBankListProps) {
 
   if (items.length === 0) {
     return (
-      <div className="text-center py-12 text-muted-foreground text-sm">
-        No hay preguntas en el banco. Agrega una manualmente o genera con IA.
+      <div className="text-center py-12 space-y-3">
+        <BookOpenCheck className="w-10 h-10 text-muted-foreground/40 mx-auto" />
+        <p className="text-sm font-medium text-foreground">Aún no tienes preguntas en el banco</p>
+        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+          Agrega una manualmente con el formulario de arriba o genera preguntas con IA a partir de tus objetivos de aprendizaje.
+        </p>
+        <Link
+          href="/app/demo-piloto"
+          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+        >
+          <PlayCircle className="w-3.5 h-3.5" />
+          Ver ejemplo en el demo piloto
+        </Link>
       </div>
     );
   }

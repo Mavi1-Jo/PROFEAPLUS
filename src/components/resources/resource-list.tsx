@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Archive, Trash2, Library, Sparkles, Clock, ExternalLink } from "lucide-react";
+import { Archive, Trash2, Library, Sparkles, Clock, ExternalLink, PlayCircle } from "lucide-react";
+import Link from "next/link";
 import { archiveTeachingResource, deleteTeachingResource } from "@/app/actions/resources";
 import type { TeachingResource } from "@/app/actions/resources";
 import { useAuth } from "@/hooks/use-auth";
@@ -90,8 +91,19 @@ export function ResourceList({ resources }: ResourceListProps) {
 
   if (resources.length === 0) {
     return (
-      <div className="text-center py-12 text-muted-foreground text-sm">
-        No hay recursos en la biblioteca. Agrega uno manualmente o genera con IA.
+      <div className="text-center py-12 space-y-3">
+        <Library className="w-10 h-10 text-muted-foreground/40 mx-auto" />
+        <p className="text-sm font-medium text-foreground">Aún no tienes recursos en la biblioteca</p>
+        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+          Agrega un recurso manualmente o genera uno con IA según el objetivo y nivel de tu clase.
+        </p>
+        <Link
+          href="/app/demo-piloto"
+          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+        >
+          <PlayCircle className="w-3.5 h-3.5" />
+          Ver ejemplo en el demo piloto
+        </Link>
       </div>
     );
   }

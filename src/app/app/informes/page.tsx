@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, Clock, Info } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 
 export default async function InformesPage() {
   const supabase = await createClient();
@@ -16,10 +17,13 @@ export default async function InformesPage() {
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Generador de Informes</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Informes</h1>
         <p className="text-muted-foreground mt-2">
-          Crea informes personalizados con tu estilo de redacción. Gemini los genera y tú los revisas.
+          Crea informes pedagógicos con tu propio estilo. La IA genera un borrador y tú lo revisas y ajustas.
         </p>
+        {user && (
+          <p className="text-xs text-muted-foreground mt-1">{PROFEA_COPY.aiDraftNotice}</p>
+        )}
       </div>
 
       {!user && (

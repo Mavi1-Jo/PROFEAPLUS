@@ -15,7 +15,9 @@ import {
   CheckCircle,
   ChevronDown,
   ChevronUp,
+  PlayCircle,
 } from "lucide-react";
+import Link from "next/link";
 import { updateQualityCheckStatus, deleteQualityCheck } from "@/app/actions/quality-checks";
 import type { QualityCheck, QualityCheckFinding } from "@/app/actions/quality-checks";
 import { useAuth } from "@/hooks/use-auth";
@@ -144,8 +146,20 @@ export function QualityCheckList({ checks }: QualityCheckListProps) {
 
   if (checks.length === 0) {
     return (
-      <div className="text-center py-12 text-muted-foreground text-sm">
-        No hay revisiones aún. Pega un texto arriba para revisarlo con IA.
+      <div className="text-center py-12 space-y-3">
+        <ShieldCheck className="w-10 h-10 text-muted-foreground/40 mx-auto" />
+        <p className="text-sm font-medium text-foreground">Aún no hay revisiones pedagógicas</p>
+        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+          Pega cualquier texto (guía, mensaje, recurso) en el formulario de arriba y la IA lo revisará
+          por claridad, privacidad, inclusión y coherencia pedagógica.
+        </p>
+        <Link
+          href="/app/demo-piloto"
+          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+        >
+          <PlayCircle className="w-3.5 h-3.5" />
+          Ver ejemplo en el demo piloto
+        </Link>
       </div>
     );
   }

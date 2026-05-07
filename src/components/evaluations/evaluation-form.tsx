@@ -102,7 +102,7 @@ export function EvaluationForm({ courses }: EvaluationFormProps) {
         setAuthDialogOpen(true);
         return;
       }
-      const msg = err instanceof Error ? err.message : "Error inesperado";
+      const msg = err instanceof Error ? err.message : "No se pudo crear la evaluación. Revisa los datos e intenta nuevamente.";
       toast.error(msg);
     } finally {
       setLoading(false);

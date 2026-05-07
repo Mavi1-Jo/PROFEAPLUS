@@ -6,6 +6,7 @@ import { ResourceForm } from "@/components/resources/resource-form";
 import { GenerateResourceButton } from "@/components/resources/generate-resource-button";
 import { Library, Info } from "lucide-react";
 import Link from "next/link";
+import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 
 export default async function RecursosPage() {
   const supabase = await createClient();
@@ -23,11 +24,14 @@ export default async function RecursosPage() {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <Library className="w-8 h-8" /> Biblioteca de Recursos
+          <Library className="w-8 h-8" /> Recursos pedagógicos
         </h1>
         <p className="text-muted-foreground mt-2">
           Crea, organiza y genera recursos pedagógicos para tus clases y estudiantes.
         </p>
+        {user && (
+          <p className="text-xs text-muted-foreground mt-1">{PROFEA_COPY.aiDraftNotice}</p>
+        )}
       </div>
 
       {!user && (

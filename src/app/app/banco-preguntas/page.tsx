@@ -6,6 +6,7 @@ import { QuestionBankForm } from "@/components/question-bank/question-bank-form"
 import { GenerateQuestionsButton } from "@/components/question-bank/generate-questions-button";
 import { BookOpenCheck, Info } from "lucide-react";
 import Link from "next/link";
+import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 
 export default async function BancoPreguntasPage() {
   const supabase = await createClient();
@@ -23,11 +24,14 @@ export default async function BancoPreguntasPage() {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <BookOpenCheck className="w-8 h-8" /> Banco de Preguntas
+          <BookOpenCheck className="w-8 h-8" /> Banco de preguntas
         </h1>
         <p className="text-muted-foreground mt-2">
           Guarda, organiza y genera preguntas de evaluación para reutilizar en tus clases.
         </p>
+        {user && (
+          <p className="text-xs text-muted-foreground mt-1">{PROFEA_COPY.aiDraftNotice}</p>
+        )}
       </div>
 
       {!user && (
