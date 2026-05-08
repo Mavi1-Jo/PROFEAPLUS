@@ -33,8 +33,8 @@ export function mergeWithDefaults(
   const merged = { ...DEFAULT_EXPANDED_GROUPS };
   if (saved) {
     for (const key of Object.keys(saved) as NavigationGroupId[]) {
-      if (key in DEFAULT_EXPANDED_GROUPS) {
-        merged[key] = saved[key]!;
+      if (key in DEFAULT_EXPANDED_GROUPS && typeof saved[key] === "boolean") {
+        merged[key] = saved[key] as boolean;
       }
     }
   }

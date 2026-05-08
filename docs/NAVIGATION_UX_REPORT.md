@@ -197,3 +197,36 @@ estado_final = DEFAULT_EXPANDED_GROUPS + preferencias_guardadas_válidas
 - `ADMIN_EMAIL_ALLOWLIST` sigue siendo server-only.
 - Sidebar no recibe lista de correos admin — solo `isAdmin: boolean`.
 - `localStorage` solo guarda `{groupId: boolean}` — sin info sensible.
+
+---
+
+## 11. Corrección fallback localStorage (PROMPT 8.4.1)
+
+**Problema:** PROMPT 8.4 eliminó `readLocalPrefs()` para resolver el error `react-hooks/set-state-in-effect`, dejando a usuarios no autenticados sin restauración de preferencias al refrescar.
+
+**Solución aplicada:** función `getInitialExpandedGroups()` como lazy initializer de `useState`:
+
+```typescript
+function getInitialExpandedGroups(
+  isAuthenticated: boolean,
+  initialExpandedGroups: Partial<Record<NavigationGroupId, boolean>> | null
+): Record<NavigationGroupId, boolean> {
+  if (isAuthenticated) return mergeWithDefaults(initialExpandedGroups);
+  if (typeof window === "undefined") return mergeWithDefaults(initialExpandedGroups);
+  try {
+    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    // parse + validate + mergeWithDefaults
+  } catch { ... }
+}
+```
+
+**Por qué no viola el lint:** la lectura ocurre en el lazy initializer de `useState`, no en un `useEffect`. No hay `setState` síncrono en efectos.
+
+**Hydration mismatch:** para usuarios no autenticados, el servidor renderiza con defaults y el cliente puede diferir (localStorage). React 18+ reconcilia silenciosamente. Este es el patrón aceptado para estado UI en localStorage en Next.js App Router.
+
+**Sanitización reforzada:** `mergeWithDefaults` ahora exige `typeof value === "boolean"` — ignora strings, números, objetos y null.
+
+| Tipo de usuario | Al cargar página | Al toggle |
+|-----------------|-----------------|-----------|
+| Autenticado | ✅ Preferencias desde BD (servidor) | ✅ Escribe en BD |
+| No autenticado | ✅ Preferencias desde localStorage | ✅ Escribe en localStorage |

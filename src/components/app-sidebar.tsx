@@ -42,6 +42,28 @@ import { mergeWithDefaults } from "@/lib/navigation";
 
 const LOCAL_STORAGE_KEY = "profea.sidebar.expandedGroups.v1";
 
+function getInitialExpandedGroups(
+  isAuthenticated: boolean,
+  initialExpandedGroups: Partial<Record<NavigationGroupId, boolean>> | null
+): Record<NavigationGroupId, boolean> {
+  // Authenticated users: use server-provided preferences
+  if (isAuthenticated) return mergeWithDefaults(initialExpandedGroups);
+  // Server-side (no window): return defaults to match SSR output
+  if (typeof window === "undefined") return mergeWithDefaults(initialExpandedGroups);
+  // Unauthenticated client: restore from localStorage
+  try {
+    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (!raw) return mergeWithDefaults(initialExpandedGroups);
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return mergeWithDefaults(initialExpandedGroups);
+    }
+    return mergeWithDefaults(parsed as Partial<Record<NavigationGroupId, boolean>>);
+  } catch {
+    return mergeWithDefaults(initialExpandedGroups);
+  }
+}
+
 function writeLocalPrefs(groups: Record<NavigationGroupId, boolean>) {
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(groups));
@@ -157,7 +179,7 @@ export function AppSidebar({
 
   const [expandedGroups, setExpandedGroups] = useState<
     Record<NavigationGroupId, boolean>
-  >(() => mergeWithDefaults(initialExpandedGroups));
+  >(() => getInitialExpandedGroups(isAuthenticated, initialExpandedGroups));
 
   function isActive(href: string, exact?: boolean) {
     if (exact) return pathname === href;
