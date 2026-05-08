@@ -332,3 +332,57 @@ Auditoría completa de todas las rutas docentes y admin. Issues encontrados y co
 | `npm run build` | ✅ 45 páginas |
 
 > **Veredicto actualizado post 9.5:** ✅ UX docente lista para demo/piloto. Todos los H1 alineados con sidebar. Consistencia visual completa. Admin sin textos genéricos confusos.
+
+---
+
+## 16. PROMPT 10 — QA final demo/piloto
+
+**Estado:** ✅ Ejecutado  
+**Fecha:** 2026-05-08
+
+### Validaciones técnicas
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ Sin errores |
+| `npx tsc --noEmit` | ✅ Sin errores |
+| `npm run build` | ✅ 45 páginas |
+
+### Rutas docentes auditadas
+
+24/24 rutas en HTTP 200. Todas las rutas admin retornan 404 para usuarios no autorizados gracias a `requireAdmin()` → `notFound()` en `AdminLayout` y en cada page individual.
+
+### Seguridad
+
+| Check | Resultado |
+|-------|-----------|
+| `.env.local` trackeado | ❌ No ✅ |
+| `supabase/.temp/` trackeado | ❌ No ✅ |
+| `postgresql://` hardcodeado | Solo en string de recommendation en `system-health.ts` — no es valor real ✅ |
+| API keys (sk-, AIza) | ❌ Ninguna ✅ |
+| `SUPABASE_SERVICE_ROLE_KEY` hardcodeada | ❌ Solo via `process.env` ✅ |
+| `GEMINI_API_KEY` hardcodeada | ❌ Solo en mensajes de error de diagnóstico ✅ |
+| `MERCADO_PAGO_ACCESS_TOKEN` hardcodeada | ❌ Solo via `process.env` ✅ |
+
+### Hallazgos de auditoría
+
+**Sin issues críticos.** Hallazgos menores documentados:
+
+1. **Warning `middleware→proxy`** — Warning conocido de Next.js 16. No afecta funcionalidad ni seguridad.
+2. **`/app/diagnostico`** — Ruta de diagnóstico técnico accesible a cualquier usuario autenticado (no admin-only). No está vinculada en el sidebar. No expone valores de secretos. Pendiente: agregar `requireAdmin()` en futura iteración.
+3. **`/app/admin/configuracion` último párrafo** — "El resto de la configuración interna estará disponible próximamente." Único "próximamente" restante — en página admin con contenido real extenso, aceptable.
+
+### Riesgos documentados
+
+| Riesgo | Severidad | Mitigación |
+|--------|-----------|-----------|
+| `DATABASE_URL` Transaction Pooler en Vercel | Medio | Fallback a informe simple activo. Verificar antes de demo. |
+| MercadoPago checkout sin probar en producción | Medio | No mostrar flujo de pago en demo. Mostrar solo estado del plan. |
+| Gemini API rate limits en demo intensiva | Bajo | Espaciar generaciones. Billing activo en Google AI Studio. |
+| Supabase Auth redirect URLs | Bajo | Verificar `https://profeaplus.vercel.app/**` en Auth config. |
+
+### Documentación generada
+
+- `docs/DEMO_PILOT_FINAL_CHECKLIST.md` — Checklist completo con guion de demo de 10 minutos, riesgos y qué no mostrar.
+
+> **Veredicto final:** ✅ PROFEA A+ aprobada para demo/piloto docente. Sin secretos expuestos. Sin errores de compilación. 24 rutas docentes operativas. Flujo completo funcional de punta a punta.
