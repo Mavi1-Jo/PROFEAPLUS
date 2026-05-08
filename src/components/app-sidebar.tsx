@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -32,8 +33,22 @@ import {
   Database,
   Rocket,
   Settings2,
+  ChevronDown,
 } from "lucide-react";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { updateNavigationGroupPreference } from "@/app/actions/navigation-preferences";
+import type { NavigationGroupId } from "@/lib/navigation";
+import { mergeWithDefaults } from "@/lib/navigation";
+
+const LOCAL_STORAGE_KEY = "profea.sidebar.expandedGroups.v1";
+
+function writeLocalPrefs(groups: Record<NavigationGroupId, boolean>) {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(groups));
+  } catch {
+    // ignore
+  }
+}
 
 type NavItem = {
   name: string;
@@ -43,12 +58,14 @@ type NavItem = {
 };
 
 type NavGroup = {
+  id: NavigationGroupId;
   title: string;
   items: NavItem[];
 };
 
 const mainGroups: NavGroup[] = [
   {
+    id: "cursos_estudiantes",
     title: "Cursos y estudiantes",
     items: [
       { name: "Mis cursos", href: "/app/cursos", icon: Users },
@@ -56,6 +73,7 @@ const mainGroups: NavGroup[] = [
     ],
   },
   {
+    id: "evaluaciones",
     title: "Evaluaciones",
     items: [
       { name: "Crear evaluaciones", href: "/app/evaluaciones", icon: ClipboardList },
@@ -65,6 +83,7 @@ const mainGroups: NavGroup[] = [
     ],
   },
   {
+    id: "seguimiento",
     title: "Seguimiento",
     items: [
       { name: "Alertas", href: "/app/alertas", icon: Bell },
@@ -74,6 +93,7 @@ const mainGroups: NavGroup[] = [
     ],
   },
   {
+    id: "materiales",
     title: "Materiales",
     items: [
       { name: "Recursos pedagógicos", href: "/app/recursos", icon: Library },
@@ -81,6 +101,7 @@ const mainGroups: NavGroup[] = [
     ],
   },
   {
+    id: "comunicaciones",
     title: "Comunicaciones",
     items: [
       { name: "Mensajes a apoderados", href: "/app/comunicaciones", icon: MessageSquare },
@@ -89,6 +110,7 @@ const mainGroups: NavGroup[] = [
     ],
   },
   {
+    id: "configuracion",
     title: "Configuración",
     items: [
       { name: "Mi estilo de redacción", href: "/app/estilo", icon: PenTool },
@@ -98,6 +120,7 @@ const mainGroups: NavGroup[] = [
 ];
 
 const adminGroup: NavGroup = {
+  id: "administracion",
   title: "Administración",
   items: [
     { name: "Piloto docente", href: "/app/admin/piloto-docente", icon: FlaskConical },
@@ -119,8 +142,22 @@ const mobileNav: NavItem[] = [
   { name: "Mensajes", href: "/app/comunicaciones", icon: MessageSquare },
 ];
 
-export function AppSidebar({ isAdmin }: { isAdmin: boolean }) {
+interface AppSidebarProps {
+  isAdmin: boolean;
+  isAuthenticated: boolean;
+  initialExpandedGroups: Partial<Record<NavigationGroupId, boolean>> | null;
+}
+
+export function AppSidebar({
+  isAdmin,
+  isAuthenticated,
+  initialExpandedGroups,
+}: AppSidebarProps) {
   const pathname = usePathname();
+
+  const [expandedGroups, setExpandedGroups] = useState<
+    Record<NavigationGroupId, boolean>
+  >(() => mergeWithDefaults(initialExpandedGroups));
 
   function isActive(href: string, exact?: boolean) {
     if (exact) return pathname === href;
@@ -129,6 +166,20 @@ export function AppSidebar({ isAdmin }: { isAdmin: boolean }) {
 
   function isGroupActive(group: NavGroup) {
     return group.items.some((item) => isActive(item.href, item.exact));
+  }
+
+  function handleGroupToggle(groupId: NavigationGroupId) {
+    const newValue = !expandedGroups[groupId];
+    const newGroups = { ...expandedGroups, [groupId]: newValue };
+    setExpandedGroups(newGroups);
+
+    if (isAuthenticated) {
+      updateNavigationGroupPreference(groupId, newValue).catch(() => {
+        writeLocalPrefs(newGroups);
+      });
+    } else {
+      writeLocalPrefs(newGroups);
+    }
   }
 
   const allGroups = isAdmin ? [...mainGroups, adminGroup] : mainGroups;
@@ -148,8 +199,8 @@ export function AppSidebar({ isAdmin }: { isAdmin: boolean }) {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-3 flex flex-col">
-          {/* Inicio */}
-          <div className="px-3 mb-1">
+          {/* Inicio — siempre visible, no colapsable */}
+          <div className="px-3 mb-2">
             <Link
               href="/app"
               className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
@@ -163,45 +214,79 @@ export function AppSidebar({ isAdmin }: { isAdmin: boolean }) {
             </Link>
           </div>
 
-          {/* Grupos */}
-          <div className="flex-1 px-3 space-y-4">
+          {/* Grupos colapsables */}
+          <div className="flex-1 px-3 space-y-0.5">
             {allGroups.map((group) => {
+              const isExpanded = expandedGroups[group.id] ?? true;
               const groupActive = isGroupActive(group);
-              const isAdminSection = group.title === "Administración";
+              const isAdminSection = group.id === "administracion";
+
               return (
-                <div key={group.title}>
-                  <p
-                    className={`px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider ${
+                <div key={group.id}>
+                  {/* Header del grupo — botón accesible */}
+                  <button
+                    onClick={() => handleGroupToggle(group.id)}
+                    aria-expanded={isExpanded}
+                    aria-controls={`nav-group-${group.id}`}
+                    className={`w-full flex items-center justify-between px-3 py-1.5 rounded-md transition-all cursor-pointer ${
                       isAdminSection
-                        ? "text-amber-600 dark:text-amber-400"
-                        : groupActive
-                        ? "text-primary/70"
-                        : "text-muted-foreground/60"
+                        ? "hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                        : "hover:bg-accent/40"
                     }`}
                   >
-                    {isAdminSection && (
-                      <Shield className="inline w-3 h-3 mr-1 mb-0.5" />
-                    )}
-                    {group.title}
-                  </p>
-                  <div className="space-y-0.5">
-                    {group.items.map((item) => {
-                      const active = isActive(item.href, item.exact);
-                      return (
-                        <Link
-                          key={`${group.title}-${item.name}`}
-                          href={item.href}
-                          className={`flex items-center gap-2.5 pl-6 pr-3 py-1.5 rounded-md text-sm transition-all ${
-                            active
-                              ? "bg-primary/10 text-primary font-medium"
-                              : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                          }`}
-                        >
-                          <item.icon className="w-3.5 h-3.5 shrink-0" />
-                          <span>{item.name}</span>
-                        </Link>
-                      );
-                    })}
+                    <span
+                      className={`text-[10px] font-semibold uppercase tracking-wider ${
+                        isAdminSection
+                          ? "text-amber-600 dark:text-amber-400"
+                          : groupActive
+                          ? "text-primary/70"
+                          : "text-muted-foreground/60"
+                      }`}
+                    >
+                      {isAdminSection && (
+                        <Shield className="inline w-3 h-3 mr-1 mb-0.5" />
+                      )}
+                      {group.title}
+                    </span>
+                    <ChevronDown
+                      className={`w-3 h-3 shrink-0 transition-transform duration-200 ${
+                        isAdminSection
+                          ? "text-amber-500/60"
+                          : "text-muted-foreground/30"
+                      } ${isExpanded ? "rotate-0" : "-rotate-90"}`}
+                    />
+                  </button>
+
+                  {/* Ítems del grupo — animación CSS grid */}
+                  <div
+                    id={`nav-group-${group.id}`}
+                    style={{
+                      gridTemplateRows: isExpanded ? "1fr" : "0fr",
+                      transition: "grid-template-rows 200ms ease",
+                    }}
+                    className="grid"
+                  >
+                    <div className="overflow-hidden">
+                      <div className="space-y-0.5 pt-0.5 pb-1">
+                        {group.items.map((item) => {
+                          const active = isActive(item.href, item.exact);
+                          return (
+                            <Link
+                              key={`${group.id}-${item.name}`}
+                              href={item.href}
+                              className={`flex items-center gap-2.5 pl-6 pr-3 py-1.5 rounded-md text-sm transition-all ${
+                                active
+                                  ? "bg-primary/10 text-primary font-medium"
+                                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                              }`}
+                            >
+                              <item.icon className="w-3.5 h-3.5 shrink-0" />
+                              <span>{item.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 </div>
               );
@@ -235,7 +320,7 @@ export function AppSidebar({ isAdmin }: { isAdmin: boolean }) {
         </nav>
       </aside>
 
-      {/* ── Mobile Bottom Nav ── */}
+      {/* ── Mobile Bottom Nav — sin cambios ── */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border flex items-center justify-around h-14 z-50">
         {mobileNav.map((item) => {
           const active = isActive(item.href, item.exact);

@@ -1,0 +1,42 @@
+export type NavigationGroupId =
+  | "cursos_estudiantes"
+  | "evaluaciones"
+  | "seguimiento"
+  | "materiales"
+  | "comunicaciones"
+  | "configuracion"
+  | "administracion";
+
+export const NAVIGATION_GROUP_IDS: ReadonlySet<NavigationGroupId> = new Set([
+  "cursos_estudiantes",
+  "evaluaciones",
+  "seguimiento",
+  "materiales",
+  "comunicaciones",
+  "configuracion",
+  "administracion",
+]);
+
+export const DEFAULT_EXPANDED_GROUPS: Record<NavigationGroupId, boolean> = {
+  cursos_estudiantes: true,
+  evaluaciones: true,
+  seguimiento: true,
+  materiales: true,
+  comunicaciones: true,
+  configuracion: true,
+  administracion: true,
+};
+
+export function mergeWithDefaults(
+  saved: Partial<Record<NavigationGroupId, boolean>> | null
+): Record<NavigationGroupId, boolean> {
+  const merged = { ...DEFAULT_EXPANDED_GROUPS };
+  if (saved) {
+    for (const key of Object.keys(saved) as NavigationGroupId[]) {
+      if (key in DEFAULT_EXPANDED_GROUPS) {
+        merged[key] = saved[key]!;
+      }
+    }
+  }
+  return merged;
+}

@@ -1,6 +1,6 @@
 # PROFEA A+ — Reporte UX navegación agrupada
 
-**Versión:** post-PROMPT 8.1  
+**Versión:** post-PROMPT 8.4  
 **Fecha:** 2026-05-07
 
 ---
@@ -140,4 +140,60 @@ Cursos y estudiantes
 |--------|-----------|-----------|
 | Evaluaciones tiene dos ítems apuntando a la misma ruta | Baja | Diseño intencional del spec; la página maneja ambas funciones |
 | `/app/estudiantes` no tiene paginación | Baja | Aceptable para piloto con < 100 estudiantes; agregar en v0.2.0 si escala |
-| Migración `20260507000000_admin_access.sql` no aplicada en remoto | Media | Aplicar con `npx supabase db push` antes del próximo deploy |
+| Migración `20260507000000_admin_access.sql` no aplicada en remoto | ~~Media~~ | ✅ Aplicada via `supabase db query --linked` (PROMPT 8.3) |
+
+---
+
+## 10. Navegación colapsable persistente (PROMPT 8.4)
+
+### Qué se implementó
+
+- Todos los grupos del sidebar se pueden abrir y contraer individualmente.
+- Cada grupo tiene un botón accesible con `aria-expanded` y `aria-controls`.
+- El chevron rota 90° al colapsar para indicar el estado visualmente.
+- Animación suave con CSS grid (`gridTemplateRows: 0fr → 1fr`).
+
+### Persistencia
+
+| Tipo de usuario | Fuente de preferencias | Restauración en refresh |
+|-----------------|----------------------|------------------------|
+| Autenticado | `user_navigation_preferences` (Supabase) | ✅ Siempre |
+| No autenticado | `localStorage` (escritura solo al toggling) | ❌ (get defaults) |
+
+### Arquitectura
+
+- **`src/lib/navigation.ts`** — tipos y constantes compartidas (`NavigationGroupId`, `DEFAULT_EXPANDED_GROUPS`, `mergeWithDefaults`)
+- **`src/app/actions/navigation-preferences.ts`** — server actions: `getNavigationPreferences`, `updateNavigationGroupPreference` (con sanitización de input)
+- **`src/components/app-sidebar.tsx`** — componente cliente actualizado con estado colapsable
+- **`src/app/app/layout.tsx`** — fetch paralelo de `getCurrentAdminAccess` + `getNavigationPreferences`
+- **`supabase/migrations/20260507130000_user_navigation_preferences.sql`** — tabla con RLS owner-only
+
+### Tabla `user_navigation_preferences`
+
+```sql
+CREATE TABLE IF NOT EXISTS public.user_navigation_preferences (
+  user_id         uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  expanded_groups jsonb NOT NULL DEFAULT '{}',
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+```
+
+RLS: SELECT, INSERT, UPDATE, DELETE — solo propietario (`auth.uid() = user_id`).
+
+### Regla de merge con defaults
+
+```
+estado_final = DEFAULT_EXPANDED_GROUPS + preferencias_guardadas_válidas
+```
+
+- Sin preferencias guardadas → todo abierto.
+- Grupo nuevo no guardado → queda abierto por defecto.
+- Keys desconocidas en BD → ignoradas (sanitización server-side).
+
+### Seguridad
+
+- Preferencias no contienen correos, roles ni tokens.
+- `ADMIN_EMAIL_ALLOWLIST` sigue siendo server-only.
+- Sidebar no recibe lista de correos admin — solo `isAdmin: boolean`.
+- `localStorage` solo guarda `{groupId: boolean}` — sin info sensible.

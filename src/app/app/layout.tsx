@@ -1,14 +1,22 @@
 import Link from "next/link";
 import { MobileLogoutButton } from "@/components/auth/logout-button";
 import { AppSidebar } from "@/components/app-sidebar";
-import { isCurrentUserAdmin } from "@/lib/admin-access";
+import { getCurrentAdminAccess } from "@/lib/admin-access";
+import { getNavigationPreferences } from "@/app/actions/navigation-preferences";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const isAdmin = await isCurrentUserAdmin();
+  const [adminAccess, savedPreferences] = await Promise.all([
+    getCurrentAdminAccess(),
+    getNavigationPreferences(),
+  ]);
 
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-background">
-      <AppSidebar isAdmin={isAdmin} />
+      <AppSidebar
+        isAdmin={adminAccess.isAdmin}
+        isAuthenticated={!!adminAccess.email}
+        initialExpandedGroups={savedPreferences}
+      />
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col mb-16 md:mb-0">
