@@ -10,8 +10,11 @@
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
 
-**PROMPT 8 — Navegación agrupada + Administración segura:**
+**PROMPT 8 + 8.1 — Navegación agrupada + Administración segura:**
 - Sidebar reestructurado en 6 grupos temáticos con nombres humanos.
+- Ruta `/app/estudiantes` creada — vista global de estudiantes por usuario.
+- Duplicidad `Mis cursos` / `Estudiantes` corregida — rutas e iconos distintos.
+- Active states correctos e independientes por ítem.
 - Módulo Administración protegido server-side, visible solo para admins.
 - Control admin por tabla `public.admin_users` + fallback server-only `ADMIN_EMAIL_ALLOWLIST`.
 - 8 rutas `/app/admin/*` con `requireAdmin()` en layout y en cada página.

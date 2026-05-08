@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
+  GraduationCap,
   ClipboardList,
   CheckSquare,
   BarChart2,
@@ -51,7 +52,7 @@ const mainGroups: NavGroup[] = [
     title: "Cursos y estudiantes",
     items: [
       { name: "Mis cursos", href: "/app/cursos", icon: Users },
-      { name: "Estudiantes", href: "/app/cursos", icon: Users, exact: false },
+      { name: "Estudiantes", href: "/app/estudiantes", icon: GraduationCap },
     ],
   },
   {
