@@ -54,11 +54,10 @@ export default async function EvaluacionesPage() {
     <div className="space-y-8 max-w-5xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <ClipboardList className="w-8 h-8" /> Evaluaciones Grupales
+          <ClipboardList className="w-8 h-8" /> Crear evaluaciones
         </h1>
         <p className="text-muted-foreground mt-2">
-          Crea evaluaciones para un curso completo. El sistema genera el roster
-          de alumnos automáticamente.
+          Crea evaluaciones y revisa las existentes para gestionar roster, entregas y notas.
         </p>
       </div>
 

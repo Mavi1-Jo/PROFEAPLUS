@@ -319,6 +319,110 @@ export async function upsertGradebookEntry(input: UpsertGradebookInput) {
   return { success: true };
 }
 
+export interface EvaluationResultsOverview {
+  id: string;
+  title: string;
+  course_id: string | null;
+  course_name: string | null;
+  type: string | null;
+  status: string | null;
+  created_at: string;
+  total_students: number;
+  present_students: number;
+  absent_students: number;
+  submitted_count: number;
+  pending_submission_count: number;
+  graded_count: number;
+  pending_grading_count: number;
+  average_grade: number | null;
+}
+
+export async function getEvaluationResultsOverview(): Promise<EvaluationResultsOverview[]> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from("evaluations")
+    .select(`
+      id, title, assessment_type, scheduled_date, status, created_at,
+      courses:course_id (id, name),
+      evaluation_students (id, attendance_status, submission_status, grading_status)
+    `)
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (error || !data) return [];
+
+  const evalIds = (data as { id: string }[]).map((ev) => ev.id);
+  const gradesByEval = new Map<string, number[]>();
+
+  if (evalIds.length > 0) {
+    const { data: grades } = await supabase
+      .from("gradebook_entries")
+      .select("evaluation_id, grade_numeric")
+      .in("evaluation_id", evalIds)
+      .eq("user_id", user.id)
+      .not("grade_numeric", "is", null);
+
+    if (grades) {
+      for (const g of grades as { evaluation_id: string; grade_numeric: number | null }[]) {
+        if (g.grade_numeric != null) {
+          const arr = gradesByEval.get(g.evaluation_id) ?? [];
+          arr.push(Number(g.grade_numeric));
+          gradesByEval.set(g.evaluation_id, arr);
+        }
+      }
+    }
+  }
+
+  return data.map((ev) => {
+    const roster = ((ev.evaluation_students as unknown as {
+      attendance_status: string;
+      submission_status: string;
+      grading_status: string;
+    }[]) ?? []);
+
+    const total = roster.length;
+    const present = roster.filter((r) => r.attendance_status === "present").length;
+    const absent = roster.filter((r) => r.attendance_status === "absent").length;
+    const submitted = roster.filter((r) => r.submission_status === "submitted").length;
+    const pending_submission = roster.filter(
+      (r) => r.submission_status === "pending" && r.attendance_status !== "absent" && r.attendance_status !== "exempted"
+    ).length;
+    const graded = roster.filter((r) => r.grading_status === "graded").length;
+    const pending_grading = roster.filter(
+      (r) => r.grading_status !== "graded" && r.attendance_status !== "absent" && r.attendance_status !== "exempted"
+    ).length;
+
+    const grades = gradesByEval.get(ev.id as string) ?? [];
+    const average_grade =
+      grades.length > 0
+        ? Math.round((grades.reduce((a, b) => a + b, 0) / grades.length) * 10) / 10
+        : null;
+
+    const course = ev.courses as unknown as { id: string; name: string } | null;
+
+    return {
+      id: ev.id as string,
+      title: ev.title as string,
+      course_id: course?.id ?? null,
+      course_name: course?.name ?? null,
+      type: (ev.assessment_type as string) ?? null,
+      status: (ev.status as string) ?? null,
+      created_at: ev.created_at as string,
+      total_students: total,
+      present_students: present,
+      absent_students: absent,
+      submitted_count: submitted,
+      pending_submission_count: pending_submission,
+      graded_count: graded,
+      pending_grading_count: pending_grading,
+      average_grade,
+    };
+  });
+}
+
 export async function publishGradebookEntry(entryId: string, evaluationId: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

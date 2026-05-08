@@ -273,3 +273,24 @@ PROFEA A+ tiene todas las funcionalidades pedagógicas core implementadas correc
 | `npm run lint` | ✅ |
 | `npx tsc --noEmit` | ✅ |
 | `npm run build` | ✅ 44 páginas |
+
+---
+
+## 14. Corrección PROMPT 9.4 — Notas y resultados
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-08
+
+- Nueva ruta `/app/evaluaciones/resultados` — Server Component con datos reales.
+- "Notas y resultados" en el sidebar ahora apunta a esa ruta (antes duplicaba `/app/evaluaciones`).
+- "Crear evaluaciones" usa `exact: true` — no se activa en subrutas como `/resultados`.
+- Vista global con 4 tarjetas de resumen: evaluaciones totales / por corregir / entregas pendientes / ausencias.
+- Lista de evaluaciones con avance de corrección, promedios y link directo al gradebook.
+- Estado vacío con CTA "Crear evaluación".
+- `getEvaluationResultsOverview()` añadida a `src/app/actions/gradebook.ts`.
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ |
+| `npx tsc --noEmit` | ✅ |
+| `npm run build` | ✅ 45 páginas |
