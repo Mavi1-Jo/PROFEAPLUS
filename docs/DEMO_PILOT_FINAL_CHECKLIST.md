@@ -167,7 +167,7 @@ Iniciar sesión con cuenta admin (jorge.vitar.n@gmail.com o superadmin en tabla)
 | AD3 | `/app/admin/configuracion` carga | Documentación admin access + SQL bootstrap |
 | AD4 | Rutas admin no exponen secretos en HTML | Sin keys, passwords ni tokens visibles |
 | AD5 | Páginas admin parciales muestran mensaje profesional | "Panel en preparación..." (no "próximamente") |
-| AD6 | `/app/diagnostico` accesible con sesión | Panel de salud del sistema |
+| AD6 | `/app/diagnostico` accesible solo con sesión admin | 404 para usuarios no admin — protegido con `requireAdmin()` |
 | AD7 | Cuenta sin sesión intenta `/app/admin/piloto-docente` | 404 o redirect a login |
 
 ---
@@ -281,7 +281,7 @@ Perfil estilo:  Pegar 2-3 párrafos propios escritos anteriormente
 | Gemini API quota | Bajo | Si se hacen muchas generaciones IA en demo continua, puede alcanzar rate limits de la API. | Tener cuenta con billing activo en Google AI Studio. Espaciar generaciones durante demo. |
 | MercadoPago en producción | Medio | El flujo de pago requiere `MP_ACCESS_TOKEN` productivo en Vercel y el webhook configurado. No ha sido probado end-to-end en producción. | No mostrar el flujo de pago en demo. Mostrar el plan actual como funcionalidad, no el checkout. |
 | Supabase Auth redirect URLs | Bajo | El reset de contraseña requiere que `https://profeaplus.vercel.app/**` esté en Auth > URL Configuration en Supabase. | Verificar antes de demo si se va a demostrar login/signup desde producción. |
-| `/app/diagnostico` accesible a todos | Bajo | La ruta está disponible para cualquier usuario autenticado (no solo admin). Muestra estado de variables (sin valores). No está en el sidebar. | No vincular desde el sidebar. Considerar agregar `requireAdmin()` en una futura iteración. |
+| `/app/diagnostico` accesible a todos | ~~Bajo~~ | ~~La ruta estaba disponible para cualquier usuario autenticado.~~ | ✅ **Corregido en PROMPT 10.1** — protegida con `requireAdmin()`. |
 | Admin pages parciales | Bajo (admin-only) | 7 de 8 páginas admin muestran "Panel en preparación". Solo visible para admins. | No mostrar en demo docente. Si se muestra admin, explicar que es el panel interno en construcción. |
 
 ---
@@ -293,7 +293,7 @@ Perfil estilo:  Pegar 2-3 párrafos propios escritos anteriormente
 | Sección **Administración** (páginas parciales) | 7 de 8 páginas sin contenido real. Solo mostrar `Configuración interna` si es demo técnica. |
 | **Plan y facturación** → botón "Mejorar a Pro" en flujo completo | El checkout MercadoPago no ha sido probado end-to-end en producción. Mostrar solo el estado del plan. |
 | **Informes de estudiantes** con LangGraph activo | Si hay riesgo de timeout por DATABASE_URL. El fallback genera un informe simple, pero puede ser menos impresionante. Testear antes de demo. |
-| `/app/diagnostico` | Panel técnico interno, no diseñado para docentes. No está vinculado en el sidebar. |
+| `/app/diagnostico` | ~~Panel técnico sin protección admin.~~ ✅ Ahora protegido con `requireAdmin()` — no accesible a docentes. |
 | Reset de contraseña si no está configurada la URL en Supabase Auth | Puede fallar el email de recuperación. |
 
 ---
@@ -316,5 +316,5 @@ Perfil estilo:  Pegar 2-3 párrafos propios escritos anteriormente
 **Pendiente para producción completa (no bloqueantes para demo):**
 - Verificar `DATABASE_URL` Transaction Pooler en Vercel.
 - Probar flujo de pago MercadoPago end-to-end.
-- Agregar `requireAdmin()` a `/app/diagnostico`.
+- ~~Agregar `requireAdmin()` a `/app/diagnostico`.~~ ✅ Corregido en PROMPT 10.1.
 - Implementar módulos admin con datos reales del piloto.

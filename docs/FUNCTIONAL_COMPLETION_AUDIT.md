@@ -369,7 +369,7 @@ Auditoría completa de todas las rutas docentes y admin. Issues encontrados y co
 **Sin issues críticos.** Hallazgos menores documentados:
 
 1. **Warning `middleware→proxy`** — Warning conocido de Next.js 16. No afecta funcionalidad ni seguridad.
-2. **`/app/diagnostico`** — Ruta de diagnóstico técnico accesible a cualquier usuario autenticado (no admin-only). No está vinculada en el sidebar. No expone valores de secretos. Pendiente: agregar `requireAdmin()` en futura iteración.
+2. **`/app/diagnostico`** — ~~Ruta accesible a cualquier usuario autenticado (no admin-only).~~ ✅ **Corregido en PROMPT 10.1** — protegida con `requireAdmin()` → `notFound()`.
 3. **`/app/admin/configuracion` último párrafo** — "El resto de la configuración interna estará disponible próximamente." Único "próximamente" restante — en página admin con contenido real extenso, aceptable.
 
 ### Riesgos documentados
@@ -386,3 +386,34 @@ Auditoría completa de todas las rutas docentes y admin. Issues encontrados y co
 - `docs/DEMO_PILOT_FINAL_CHECKLIST.md` — Checklist completo con guion de demo de 10 minutos, riesgos y qué no mostrar.
 
 > **Veredicto final:** ✅ PROFEA A+ aprobada para demo/piloto docente. Sin secretos expuestos. Sin errores de compilación. 24 rutas docentes operativas. Flujo completo funcional de punta a punta.
+
+---
+
+## 17. PROMPT 10.1 — Protección admin de /app/diagnostico
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-08
+
+### Cambio aplicado
+
+| Archivo | Antes | Después |
+|---------|-------|---------|
+| `src/app/app/diagnostico/page.tsx` | `getUser()` + `redirect("/login")` — accesible a cualquier usuario autenticado | `requireAdmin()` → `notFound()` — solo admin |
+
+**Diff neto:** 2 inserciones, 10 eliminaciones. Se removió la dependencia de `createClient` y `redirect`; se importó `requireAdmin` de `@/lib/admin-access`.
+
+### Comportamiento resultante
+
+| Caso | Antes | Después |
+|------|-------|---------|
+| Sin sesión | Redirect a `/login` | 404 (`notFound()`) |
+| Con sesión, no admin | 200 — acceso completo | 404 (`notFound()`) |
+| Con sesión, admin | 200 — acceso completo | 200 — acceso completo |
+
+### Validaciones
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ Sin errores |
+| `npx tsc --noEmit` | ✅ Sin errores |
+| `npm run build` | ✅ 45 páginas |

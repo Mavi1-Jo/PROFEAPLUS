@@ -1,5 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/admin-access";
 import { getSystemHealth, type HealthStatus, type HealthCheckItem } from "@/app/actions/system-health";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -132,14 +131,7 @@ const SECTIONS = [
 // ─── Page ──────────────────────────────────────────────────────────────────
 
 export default async function DiagnosticoPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
+  await requireAdmin();
 
   let report: Awaited<ReturnType<typeof getSystemHealth>> | null = null;
   let loadError: string | null = null;
