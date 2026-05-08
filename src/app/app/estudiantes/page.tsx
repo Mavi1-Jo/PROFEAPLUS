@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { GraduationCap, Users, Info, ArrowRight, BookOpen } from "lucide-react";
+import { EditStudentModal } from "@/components/courses/edit-student-modal";
+import { DeleteStudentButton } from "@/components/courses/delete-student-button";
 
 type StudentRow = {
   id: string;
@@ -64,7 +66,7 @@ export default async function EstudiantesPage() {
       {user && students.length === 0 && (
         <div className="bg-card p-12 text-center rounded-lg border shadow-sm flex flex-col items-center">
           <GraduationCap className="w-12 h-12 text-muted-foreground/40 mb-4" />
-          <h3 className="text-lg font-medium text-foreground">No hay estudiantes aún</h3>
+          <h3 className="text-lg font-medium text-foreground">Aún no tienes estudiantes registrados</h3>
           <p className="text-muted-foreground mt-1 max-w-sm">
             Para agregar estudiantes, primero crea un curso y luego añade alumnos desde el detalle del curso.
           </p>
@@ -94,17 +96,17 @@ export default async function EstudiantesPage() {
                   key={student.id}
                   className="flex items-center justify-between px-4 py-3 hover:bg-accent/50 transition-colors"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                       <span className="text-xs font-semibold text-primary">
                         {student.first_name.charAt(0).toUpperCase()}
                       </span>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground">{fullName}</p>
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Users className="w-3 h-3" />
-                        <span>{courseName}</span>
+                        <Users className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{courseName}</span>
                         {courseLevel && (
                           <>
                             <span className="text-muted-foreground/40">·</span>
@@ -114,12 +116,16 @@ export default async function EstudiantesPage() {
                       </div>
                     </div>
                   </div>
-                  <Link
-                    href={`/app/cursos/${courseId}/alumno/${student.id}`}
-                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors font-medium"
-                  >
-                    Ver perfil <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+                  <div className="flex items-center gap-1 shrink-0 ml-3">
+                    <EditStudentModal student={student} />
+                    <DeleteStudentButton studentId={student.id} studentName={fullName} />
+                    <Link
+                      href={`/app/cursos/${courseId}/alumno/${student.id}`}
+                      className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors font-medium ml-1"
+                    >
+                      Ver perfil <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
                 </div>
               );
             })}

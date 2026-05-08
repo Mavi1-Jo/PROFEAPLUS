@@ -253,3 +253,23 @@
 > **Veredicto actualizado:** ✅ Listo para demo comercial. Todos los P0 resueltos. Los P1/P2 restantes son mejoras de pulido (edit/delete, admin dashboards) planificadas para v0.2.0.
 
 PROFEA A+ tiene todas las funcionalidades pedagógicas core implementadas correctamente con IA, RLS y persistencia real. La única pieza que falla visiblemente para un docente o potencial cliente en demo es la página de facturación que muestra datos inventados. Corregir los 3 ítems P0 (billing + 2 nombres) toma menos de 2 horas de trabajo y deja la plataforma lista para cualquier demo o piloto real.
+
+---
+
+## 13. Corrección PROMPT 9.2 — Cursos y estudiantes
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-08
+
+- **Cursos:** edición (`updateCourse`) y eliminación segura (`deleteCourse` con `getCourseDeletionImpact`). Bloqueado si hay alumnos, evaluaciones o informes asociados.
+- **Estudiantes:** edición (`updateStudent`) y eliminación segura (`deleteStudent` con `getStudentDeletionImpact`). Bloqueado si hay evaluaciones o informes.
+- **`/app/estudiantes`:** revisado — estado vacío mejorado, acciones inline de editar/eliminar/ver perfil por alumno.
+- **Eliminaciones bloquean** cuando existen dependencias críticas. Mensaje claro al docente sin SQL crudo.
+- **Owner check doble** en todas las acciones de mutación (`.eq("user_id", user.id)` + RLS).
+- **4 componentes nuevos:** `EditCourseModal`, `DeleteCourseButton`, `EditStudentModal`, `DeleteStudentButton`.
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ |
+| `npx tsc --noEmit` | ✅ |
+| `npm run build` | ✅ 44 páginas |

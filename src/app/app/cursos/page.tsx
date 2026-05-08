@@ -1,6 +1,8 @@
 import { getCourses } from "@/app/actions/courses";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { NewCourseModal } from "@/components/courses/new-course-modal";
+import { EditCourseModal } from "@/components/courses/edit-course-modal";
+import { DeleteCourseButton } from "@/components/courses/delete-course-button";
 import Link from "next/link";
 import { FileText, Users, ArrowRight, Info } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -45,26 +47,43 @@ export default async function CursosPage() {
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {courses.map((course) => (
-            <Link key={course.id} href={`/app/cursos/${course.id}`}>
-              <Card className="hover:border-blue-500 hover:shadow-md transition-all h-full cursor-pointer flex flex-col group">
-                <CardHeader>
-                  <CardTitle className="group-hover:text-blue-600 transition-colors">
-                    {course.name}
-                  </CardTitle>
-                  <CardDescription>
-                    {course.level || "Nivel no especificado"} {course.school_name ? `• ${course.school_name}` : ""}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex-1 flex items-end">
-                  <div className="flex items-center justify-between w-full text-sm font-medium text-muted-foreground group-hover:text-blue-600">
-                    <span className="flex items-center gap-2">
-                      <Users className="w-4 h-4" /> Ver Alumnos
-                    </span>
-                    <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
+            <Card key={course.id} className="hover:border-primary/40 hover:shadow-md transition-all h-full flex flex-col">
+              <CardHeader>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <CardTitle>
+                      <Link
+                        href={`/app/cursos/${course.id}`}
+                        className="hover:text-primary transition-colors"
+                      >
+                        {course.name}
+                      </Link>
+                    </CardTitle>
+                    <CardDescription className="mt-1">
+                      {course.level || "Nivel no especificado"}{" "}
+                      {course.school_name ? `• ${course.school_name}` : ""}
+                    </CardDescription>
                   </div>
-                </CardContent>
-              </Card>
-            </Link>
+                  {user && (
+                    <div className="flex gap-0.5 shrink-0 mt-0.5">
+                      <EditCourseModal course={course} />
+                      <DeleteCourseButton courseId={course.id} courseName={course.name} />
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="flex-1 flex items-end">
+                <Link
+                  href={`/app/cursos/${course.id}`}
+                  className="flex items-center justify-between w-full text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Users className="w-4 h-4" /> Ver Alumnos
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </CardContent>
+            </Card>
           ))}
         </div>
       )}

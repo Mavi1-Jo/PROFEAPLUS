@@ -6,6 +6,8 @@ import { ArrowLeft, BookOpen, Clock, Lightbulb, TrendingUp } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { GenerateMemoryButton } from "@/components/memory/generate-memory-button";
 import { Markdown } from "@/components/ui/markdown";
+import { EditStudentModal } from "@/components/courses/edit-student-modal";
+import { DeleteStudentButton } from "@/components/courses/delete-student-button";
 
 export default async function StudentProfilePage({
   params,
@@ -35,20 +37,29 @@ export default async function StudentProfilePage({
         <ArrowLeft className="w-4 h-4 mr-1" /> Volver a {student.courses?.name || "curso"}
       </Link>
 
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            {student.first_name} {student.last_name || ""}
-          </h1>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-3xl font-bold tracking-tight">
+              {student.first_name} {student.last_name || ""}
+            </h1>
+            <div className="flex gap-0.5 mt-1">
+              <EditStudentModal student={student} />
+              <DeleteStudentButton
+                studentId={studentId}
+                studentName={[student.first_name, student.last_name].filter(Boolean).join(" ")}
+              />
+            </div>
+          </div>
           <p className="text-muted-foreground mt-1">
             Notas del profesor: {student.notes || "Sin observaciones iniciales."}
           </p>
         </div>
-        <GenerateMemoryButton 
-          studentId={studentId} 
-          courseId={courseId} 
-          history={history} 
-          hasExistingMemory={!!memory} 
+        <GenerateMemoryButton
+          studentId={studentId}
+          courseId={courseId}
+          history={history}
+          hasExistingMemory={!!memory}
         />
       </div>
 

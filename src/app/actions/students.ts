@@ -41,11 +41,112 @@ export async function createStudent(courseId: string, formData: FormData) {
   return { success: true };
 }
 
-export async function deleteStudent(courseId: string, studentId: string) {
+export async function updateStudent(
+  studentId: string,
+  formData: FormData
+): Promise<{ success?: true; error?: string }> {
+  const first_name = (formData.get("first_name") as string)?.trim();
+  const last_name = (formData.get("last_name") as string)?.trim() || null;
+  const notes = (formData.get("notes") as string)?.trim() || null;
+
+  if (!first_name) return { error: "El nombre del estudiante es obligatorio." };
+
   const supabase = await createClient();
-  const { error } = await supabase.from("students").delete().eq("id", studentId);
-  
-  if (error) throw new Error(error.message);
-  
-  revalidatePath(`/app/cursos/${courseId}`);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "No autenticado." };
+
+  const { data: student, error: fetchError } = await supabase
+    .from("students")
+    .select("course_id")
+    .eq("id", studentId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (fetchError || !student) return { error: "Estudiante no encontrado." };
+
+  const { error } = await supabase
+    .from("students")
+    .update({ first_name, last_name, notes })
+    .eq("id", studentId)
+    .eq("user_id", user.id);
+
+  if (error) return { error: "Error al actualizar el estudiante." };
+
+  revalidatePath(`/app/cursos/${student.course_id}`);
+  revalidatePath(`/app/cursos/${student.course_id}/alumno/${studentId}`);
+  revalidatePath("/app/estudiantes");
+  revalidatePath("/app");
+  return { success: true };
+}
+
+export async function getStudentDeletionImpact(studentId: string): Promise<{
+  evaluations: number;
+  documents: number;
+  alerts: number;
+  tasks: number;
+  canDelete: boolean;
+  reason?: string;
+}> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { evaluations: 0, documents: 0, alerts: 0, tasks: 0, canDelete: false, reason: "No autenticado." };
+  }
+
+  const [evaluationsRes, documentsRes, alertsRes, tasksRes] = await Promise.all([
+    supabase.from("evaluation_students").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("user_id", user.id),
+    supabase.from("documents").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("user_id", user.id),
+    supabase.from("alerts").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("user_id", user.id),
+    supabase.from("teacher_tasks").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("user_id", user.id),
+  ]);
+
+  const evaluations = evaluationsRes.count ?? 0;
+  const documents = documentsRes.count ?? 0;
+  const alerts = alertsRes.count ?? 0;
+  const tasks = tasksRes.count ?? 0;
+
+  const canDelete = evaluations === 0 && documents === 0;
+
+  let reason: string | undefined;
+  if (!canDelete) {
+    const parts: string[] = [];
+    if (evaluations > 0) parts.push(`${evaluations} ${evaluations === 1 ? "evaluación" : "evaluaciones"}`);
+    if (documents > 0) parts.push(`${documents} ${documents === 1 ? "informe" : "informes"}`);
+    reason = `Este estudiante tiene ${parts.join(", ")} asociados. Por seguridad, no se puede eliminar desde aquí.`;
+  }
+
+  return { evaluations, documents, alerts, tasks, canDelete, reason };
+}
+
+export async function deleteStudent(studentId: string): Promise<{ success?: true; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "No autenticado." };
+
+  const { data: student, error: fetchError } = await supabase
+    .from("students")
+    .select("course_id")
+    .eq("id", studentId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (fetchError || !student) return { error: "Estudiante no encontrado." };
+
+  const impact = await getStudentDeletionImpact(studentId);
+  if (!impact.canDelete) {
+    return { error: impact.reason ?? "No se puede eliminar el estudiante." };
+  }
+
+  const { error } = await supabase
+    .from("students")
+    .delete()
+    .eq("id", studentId)
+    .eq("user_id", user.id);
+
+  if (error) return { error: "Error al eliminar el estudiante." };
+
+  revalidatePath(`/app/cursos/${student.course_id}`);
+  revalidatePath("/app/estudiantes");
+  revalidatePath("/app");
+  return { success: true };
 }
