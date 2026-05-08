@@ -1,18 +1,20 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-06  
+**Fecha de revisión:** 2026-05-07  
 **Rama:** `main`  
-**Último commit local:** `b815b38` (feat: add stable docx export...)  
-**Último commit en producción:** `3a6e99a` (base estable — pendiente deploy de piloto)  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
 ## Resumen ejecutivo
 
-PROFEA es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas y validadas localmente. La plataforma se encuentra en estado **piloto controlado**: lista para ser usada con 1–5 docentes reales en entorno productivo existente (`profeaplus.vercel.app`).
+PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
 
-El sistema permite exploración pública sin sesión. Las acciones de IA y guardado requieren autenticación. La exportación DOCX está implementada server-side. No hay despliegue de los últimos commits en producción todavía.
+**PROMPT 8 — Navegación agrupada + Administración segura:**
+- Sidebar reestructurado en 6 grupos temáticos con nombres humanos.
+- Módulo Administración protegido server-side, visible solo para admins.
+- Control admin por tabla `public.admin_users` + fallback server-only `ADMIN_EMAIL_ALLOWLIST`.
+- 8 rutas `/app/admin/*` con `requireAdmin()` en layout y en cada página.
 
 ---
 
