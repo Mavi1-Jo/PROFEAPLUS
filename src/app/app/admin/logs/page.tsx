@@ -14,7 +14,7 @@ export default async function LogsPage() {
         Resumen de errores controlados y eventos críticos del sistema.
       </p>
       <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-        Módulo interno — disponible próximamente.
+        Panel en preparación. El resumen de errores controlados y eventos críticos del sistema se registrará aquí para uso técnico interno.
       </div>
     </div>
   );

@@ -27,7 +27,7 @@ export default async function ResumenSemanalPage() {
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <BarChart3 className="w-8 h-8" /> Resumen Semanal
+            <BarChart3 className="w-8 h-8" /> Resumen semanal
           </h1>
           <p className="text-muted-foreground mt-2">
             Panorama conectado de la semana: alertas, pendientes, evaluaciones y comunicaciones.

@@ -15,7 +15,7 @@ export default async function AdminDiagnosticoPage() {
         No expone valores de variables de entorno.
       </p>
       <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-        Módulo interno — disponible próximamente.
+        Panel en preparación. La revisión de salud de rutas, servicios, variables y estado general del sistema estará disponible aquí para uso técnico exclusivo.
       </div>
     </div>
   );

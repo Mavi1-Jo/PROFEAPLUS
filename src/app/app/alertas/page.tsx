@@ -29,8 +29,8 @@ export default async function AlertasPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-          <Bell className="w-6 h-6" />
+        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <Bell className="w-8 h-8" />
           Alertas
         </h1>
         <RunTaskEngineButton label="Generar pendientes desde alertas" />

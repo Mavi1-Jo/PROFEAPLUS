@@ -14,7 +14,7 @@ export default async function FeedbackPage() {
         Recepción y seguimiento de comentarios del piloto docente.
       </p>
       <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-        Módulo interno — disponible próximamente.
+        Panel en preparación. Los comentarios y valoraciones de los docentes participantes del piloto se consolidarán aquí para análisis y seguimiento.
       </div>
     </div>
   );

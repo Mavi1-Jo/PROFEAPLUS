@@ -1,7 +1,7 @@
 import { getActiveStyleProfile } from "@/app/actions/style";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StyleProfileWizard } from "@/components/style/style-profile-wizard";
-import { Info, Sparkles } from "lucide-react";
+import { Info, PenTool, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 
@@ -14,7 +14,9 @@ export default async function EstiloPage() {
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Mi Estilo de Redacción</h1>
+        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <PenTool className="w-8 h-8" /> Mi estilo de redacción
+        </h1>
         <p className="text-muted-foreground mt-2">
           Enseña a PROFEA cómo escribes para que tus informes y comunicaciones suenen como tú.
         </p>

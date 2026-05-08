@@ -14,7 +14,7 @@ export default async function PilotoDocentePage() {
         Validación de flujos piloto, checklist A→K y evidencias del piloto docente.
       </p>
       <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-        Módulo interno — disponible próximamente.
+        Panel en preparación. Los flujos del piloto docente y el registro del checklist A→K se incorporarán aquí con datos reales del piloto.
       </div>
     </div>
   );

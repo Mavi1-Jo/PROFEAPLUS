@@ -294,3 +294,41 @@ PROFEA A+ tiene todas las funcionalidades pedagógicas core implementadas correc
 | `npm run lint` | ✅ |
 | `npx tsc --noEmit` | ✅ |
 | `npm run build` | ✅ 45 páginas |
+
+---
+
+## 15. Corrección PROMPT 9.5 — Teacher UX Polish
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-08
+
+Auditoría completa de todas las rutas docentes y admin. Issues encontrados y corregidos:
+
+### H1 / tamaño heading
+
+| Página | Antes | Después |
+|--------|-------|---------|
+| `/app/alertas` | `text-2xl`, ícono `w-6` | `text-3xl`, ícono `w-8` |
+| `/app/pendientes` | "Pendientes" `text-2xl w-6` | "Tareas pendientes" `text-3xl w-8` |
+| `/app/resumen-semanal` | "Resumen Semanal" | "Resumen semanal" |
+| `/app/revision-pedagogica` | "Revisión pedagógica" | "Revisor pedagógico" |
+| `/app/evaluar` | "Evaluación Asistida" sin ícono | "Corregir con IA" con `CheckSquare w-8` |
+| `/app/estilo` | "Mi Estilo de Redacción" sin ícono | "Mi estilo de redacción" con `PenTool w-8` |
+
+### Admin — textos "próximamente" → mensajes profesionales
+
+7 páginas admin actualizadas de `"Módulo interno — disponible próximamente."` a mensajes descriptivos del propósito técnico de cada panel (ver `docs/PROMPT_9_5_TEACHER_UX_POLISH_REPORT.md`).
+
+### Hallazgos sin cambios necesarios
+- No hay `href="#"` muertos
+- No hay "próximamente" en páginas docentes
+- Banners demo para usuarios no autenticados: presentes en todas las rutas
+- Empty states con CTA: presentes en todas las rutas relevantes
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ |
+| `npx tsc --noEmit` | ✅ |
+| `npm run build` | ✅ 45 páginas |
+
+> **Veredicto actualizado post 9.5:** ✅ UX docente lista para demo/piloto. Todos los H1 alineados con sidebar. Consistencia visual completa. Admin sin textos genéricos confusos.

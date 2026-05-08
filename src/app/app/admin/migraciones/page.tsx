@@ -14,7 +14,7 @@ export default async function MigracionesPage() {
         Estado documental de migraciones locales y remotas de la base de datos.
       </p>
       <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-        Módulo interno — disponible próximamente.
+        Panel en preparación. El estado documental de migraciones locales y remotas de la base de datos se revisará aquí por el equipo técnico.
       </div>
     </div>
   );

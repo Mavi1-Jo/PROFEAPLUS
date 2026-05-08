@@ -14,7 +14,7 @@ export default async function ChecklistDeployPage() {
         Checklist interno antes de cada despliegue productivo de PROFEA A+.
       </p>
       <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-        Módulo interno — disponible próximamente.
+        Panel en preparación. El checklist de verificación antes de cada despliegue productivo de PROFEA A+ estará disponible aquí para el equipo técnico.
       </div>
     </div>
   );

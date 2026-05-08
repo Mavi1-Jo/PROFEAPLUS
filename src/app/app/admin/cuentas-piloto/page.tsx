@@ -14,7 +14,7 @@ export default async function CuentasPilotoPage() {
         Gestión de cuentas autorizadas para participar en el piloto de PROFEA A+.
       </p>
       <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-        Módulo interno — disponible próximamente.
+        Panel en preparación. La gestión y activación de cuentas docentes autorizadas para el piloto se administrará aquí.
       </div>
     </div>
   );
