@@ -33,7 +33,7 @@ export default async function ReforzamientoPage() {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <Target className="w-8 h-8" /> Reforzamiento
+          <Target className="w-8 h-8" /> Apoyo a estudiantes
         </h1>
         <p className="text-muted-foreground mt-2">
           Genera y gestiona planes de reforzamiento personalizados para tus estudiantes.

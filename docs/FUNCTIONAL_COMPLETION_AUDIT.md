@@ -1,0 +1,255 @@
+# PROFEA A+ — Auditoría de completitud funcional y UX
+
+**Fecha:** 2026-05-08  
+**Auditor:** PROMPT 9 — QA Lead senior  
+**Rama:** `main` · Commit: `de29b1c`  
+**Build:** ✅ · Lint:** ✅ · TypeScript:** ✅
+
+---
+
+## 1. Resumen ejecutivo
+
+| Ítem | Valor |
+|------|-------|
+| Veredicto | **Casi listo: requiere corregir P0** |
+| Secciones auditadas | 26 |
+| Funcionales (100%) | 16 |
+| Parciales | 3 |
+| Próximamente (placeholders) | 7 |
+| Incompletas | 0 |
+| Riesgos críticos | 1 (billing con datos falsos) |
+| Recomendación general | Corregir billing mock data (P0) y nombres inconsistentes (P0/P1) antes de demo comercial |
+
+**Veredicto detallado:** La plataforma es funcional en todas las áreas pedagógicas core. El único bloqueante real para un demo comercial es la página de Billing que muestra un plan y uso hardcodeados (mock). El resto son mejoras de pulido UX y páginas admin planificadas para v0.2.0.
+
+---
+
+## 2. Inventario de módulos
+
+| Grupo | Sección visible (sidebar) | Ruta | Página existe | Server action | UI real | Estado | Qué falta |
+|-------|--------------------------|------|:-------------:|:-------------:|:-------:|--------|-----------|
+| — | Inicio | `/app` | ✅ | ✅ (5 queries reales) | ✅ | ✅ Funcional | — |
+| Cursos y estudiantes | Mis cursos | `/app/cursos` | ✅ | ✅ getCourses, createCourse, deleteCourse | ✅ | ⚠️ Parcial | Sin botón Editar curso en UI |
+| Cursos y estudiantes | Estudiantes | `/app/estudiantes` | ✅ | ✅ (vía cursos) | ✅ | ✅ Funcional | — |
+| Evaluaciones | Crear evaluaciones | `/app/evaluaciones` | ✅ | ✅ createEvaluation, getEvaluations | ✅ | ✅ Funcional | — |
+| Evaluaciones | Corregir con IA | `/app/evaluar` | ✅ | ✅ grading, rubrics | ✅ | ✅ Funcional | — |
+| Evaluaciones | Notas y resultados | `/app/evaluaciones` | ✅ (misma ruta) | ✅ gradebook | ✅ | ✅ Funcional | Mismo href que "Crear evaluaciones" — intencional por diseño |
+| Evaluaciones | Banco de preguntas | `/app/banco-preguntas` | ✅ | ✅ question-bank | ✅ | ✅ Funcional | — |
+| Seguimiento | Alertas | `/app/alertas` | ✅ | ✅ alerts | ✅ | ✅ Funcional | — |
+| Seguimiento | Tareas pendientes | `/app/pendientes` | ✅ | ✅ tasks | ✅ | ✅ Funcional | — |
+| Seguimiento | Apoyo a estudiantes | `/app/reforzamiento` | ✅ | ✅ reinforcement | ✅ | ✅ Funcional | — |
+| Seguimiento | Resumen semanal | `/app/resumen-semanal` | ✅ | ✅ weekly-summary | ✅ | ✅ Funcional | — |
+| Materiales | Recursos pedagógicos | `/app/recursos` | ✅ | ✅ resources (CRUD + IA) | ✅ | ✅ Funcional | — |
+| Materiales | Documentos escolares | `/app/documentos-institucionales` | ✅ | ✅ institutional-documents (IA + export DOCX) | ✅ | ✅ Funcional | — |
+| Comunicaciones | Mensajes a apoderados | `/app/comunicaciones` | ✅ | ✅ messages (IA + historial) | ✅ | ✅ Funcional | — |
+| Comunicaciones | Informes de estudiantes | `/app/informes` | ✅ | ✅ report (LangGraph + fallback) | ✅ | ✅ Funcional | DATABASE_URL risk (ver §3) |
+| Comunicaciones | Revisor pedagógico | `/app/revision-pedagogica` | ✅ | ✅ quality-checks | ✅ | ✅ Funcional | — |
+| Configuración | Mi estilo de redacción | `/app/estilo` | ✅ | ✅ style (IA) | ✅ | ✅ Funcional | — |
+| Configuración | Plan y facturación | `/app/billing` | ✅ | ✅ /api/payments (MP) | ⚠️ Mock | ❌ **CRÍTICO** | Plan y uso hardcodeados (`mockCurrentPlan="free"`, `mockUsage=2`) |
+| Administración | Piloto docente | `/app/admin/piloto-docente` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
+| Administración | Diagnóstico del sistema | `/app/admin/diagnostico` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
+| Administración | Cuentas piloto | `/app/admin/cuentas-piloto` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
+| Administración | Feedback de docentes | `/app/admin/feedback` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
+| Administración | Logs y errores | `/app/admin/logs` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
+| Administración | Migraciones | `/app/admin/migraciones` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
+| Administración | Checklist deploy | `/app/admin/checklist-deploy` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
+| Administración | Configuración interna | `/app/admin/configuracion` | ✅ | — | ⚠️ Parcial | ⚠️ Parcial | Tiene documentación admin access; falta el resto |
+
+---
+
+## 3. Hallazgos "Próximamente" / placeholders
+
+| Archivo | Línea | Hallazgo | Impacto | Acción recomendada |
+|---------|------:|---------|---------|-------------------|
+| `src/app/app/billing/page.tsx` | 14–15 | `mockCurrentPlan = "free"`, `mockUsage = 2` — datos hardcodeados | **Crítico** — todo usuario ve "Free" y "2 acciones" falsos | Conectar a `profiles.plan` y `getMonthlyUsage()` en server component |
+| `src/app/app/admin/piloto-docente/page.tsx` | 17 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
+| `src/app/app/admin/diagnostico/page.tsx` | 18 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
+| `src/app/app/admin/cuentas-piloto/page.tsx` | 17 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
+| `src/app/app/admin/feedback/page.tsx` | 17 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
+| `src/app/app/admin/logs/page.tsx` | 17 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
+| `src/app/app/admin/migraciones/page.tsx` | 17 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
+| `src/app/app/admin/checklist-deploy/page.tsx` | 17 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
+| `src/app/app/admin/configuracion/page.tsx` | 79 | "El resto de la configuración interna estará disponible próximamente." | Bajo (admin-only) | Ampliar en v0.2.0 |
+
+---
+
+## 4. Botones y acciones incompletas
+
+| Módulo | Acción | Archivo | ¿Hace algo real? | Server action | Estado | Qué falta |
+|--------|--------|---------|:----------------:|:-------------:|--------|-----------|
+| Billing | Ver plan real | `billing/page.tsx` | ❌ | `profiles.plan` existe pero no se llama | ❌ Crítico | Convertir a Server Component + leer plan real de BD |
+| Billing | Ver uso real | `billing/page.tsx` | ❌ | `getMonthlyUsage()` existe pero no se llama | ❌ Crítico | Llamar `getMonthlyUsage(user.id)` desde servidor |
+| Billing | Botón "Mejorar a Pro" | `billing/page.tsx` | ✅ | `/api/payments/checkout` | ✅ Funcional | — |
+| Billing | Botón "Mejorar a Premium" | `billing/page.tsx` | ✅ | `/api/payments/checkout` | ✅ Funcional | — |
+| Cursos | Editar nombre de curso | `cursos/page.tsx` | ❌ | No existe `updateCourse` | ❌ Faltante | Crear action + modal de edición |
+| Estudiantes | Editar nombre de estudiante | `cursos/[id]/page.tsx` | ❌ | No existe `updateStudent` | ❌ Faltante | Crear action + formulario de edición |
+| Cursos | Eliminar curso | `cursos/page.tsx` | ❌ UI (acción ✅) | `deleteCourse` existe | ⚠️ Parcial | Agregar botón de eliminación en la lista de cursos |
+| Estudiantes | Eliminar estudiante | `cursos/[id]/page.tsx` | ❌ UI (acción ✅) | `deleteStudent` existe | ⚠️ Parcial | Agregar botón de eliminación en la tabla de alumnos |
+| Recursos | Eliminar recurso | `recursos` page | Pendiente verificar | `deleteTeachingResource` existe | Verificar UI | — |
+| Informes | LangGraph con DATABASE_URL | `informes` page | ⚠️ Riesgo | Fallback simple activo | ⚠️ Riesgo operativo | DATABASE_URL con conexión directa puede causar timeout; fallback mitiga |
+
+---
+
+## 5. Auditoría IA
+
+| Acción IA | Archivo | Modelo | Usa límite (`consumeUsage`/`assertPlanLimit`) | Registra `recordUsageEvent` | Guarda resultado | Maneja errores | Estado |
+|-----------|---------|--------|:---:|:---:|:---:|:---:|--------|
+| `generateStyleProfile` | `style.ts` | gemini-2.5-flash | ✅ `assertWithinPlanLimit` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateMessage` | `messages.ts` | gemini-2.5-flash | ✅ `assertWithinPlanLimit` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateMessageFromTask` | `messages.ts` | gemini-2.5-flash | ✅ `assertWithinPlanLimit` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateMessageFromAlert` | `messages.ts` | gemini-2.5-flash | ✅ `assertWithinPlanLimit` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateReport` | `report.ts` | gemini-2.5-flash + LangGraph | ✅ `consumeUsageOrThrow` | ✅ | ✅ BD | ✅ + fallback | ✅ Completo |
+| `generateTeachingResource` | `resources.ts` | gemini-2.5-flash | ✅ `consumeUsageOrThrow` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateQuestionBankItems` | `question-bank.ts` | gemini-2.5-flash | ✅ `consumeUsageOrThrow` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateReinforcementSuggestion` | `reinforcement.ts` | gemini-2.5-flash | ✅ `consumeUsageOrThrow` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateWeeklySummary` | `weekly-summary.ts` | gemini-2.5-flash | ✅ `consumeUsageOrThrow` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `runQualityCheck` | `quality-checks.ts` | gemini-2.5-flash | ✅ `consumeUsageOrThrow` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateGrading` | `grading.ts` | gemini-2.5-flash | ✅ `assertWithinPlanLimit` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateMemory` | `memory.ts` | gemini-2.5-flash | ✅ `assertWithinPlanLimit` | ✅ | ✅ BD | ✅ | ✅ Completo |
+| `generateInstitutionalDocument` | `institutional-documents.ts` | gemini-2.5-flash | ✅ `consumeUsageOrThrow` | ✅ | ✅ BD | ✅ | ✅ Completo |
+
+**Resultado IA: 13/13 acciones IA completas.** Sin IA en carga de página. Sin llamadas sin límite.
+
+---
+
+## 6. Auditoría Supabase/RLS
+
+| Tabla | Migración | RLS | Políticas owner-only | Usada en UI | Estado |
+|-------|-----------|:---:|:--------------------:|:-----------:|--------|
+| `profiles` | `20260307000000_init.sql` | ✅ | SELECT + UPDATE propios | ✅ Dashboard, billing | ✅ |
+| `courses` | `20260307000000_init.sql` | ✅ | ALL owner (`user_id`) | ✅ | ✅ |
+| `students` | `20260307000000_init.sql` | ✅ | ALL owner (`user_id`) | ✅ | ✅ |
+| `usage_events` | `20260307000000_init.sql` | ✅ | SELECT propios | ✅ | ✅ |
+| `subscriptions` | `20260307000000_init.sql` | ✅ | SELECT propios | ⚠️ No usada en billing UI | ⚠️ Tabla existe pero billing usa mock |
+| `documents` (informes) | `20260307000002_documents.sql` | ✅ | Owner | ✅ | ✅ |
+| `style_profiles` | `20260307000001_style_profiles.sql` | ✅ | Owner | ✅ | ✅ |
+| `rubrics`, `assessments` | `20260307000003_rubrics_assessments.sql` | ✅ | Owner | ✅ | ✅ |
+| `evaluations`, `evaluation_students`, `submissions`, `gradebook` | `20260501*` | ✅ | Owner | ✅ | ✅ |
+| `alerts`, `teacher_tasks` | `20260501180000`, `20260501210000` | ✅ | Owner | ✅ | ✅ |
+| `messages`, `message_links` | `20260501220000`, `20260307000006` | ✅ | Owner | ✅ | ✅ |
+| `weekly_summaries` | `20260501230000` | ✅ | Owner | ✅ | ✅ |
+| `question_bank_items`, `teaching_resources` | `20260503000000` | ✅ | Owner | ✅ | ✅ |
+| `reinforcement_suggestions` | `20260504000000` | ✅ | Owner | ✅ | ✅ |
+| `quality_checks` | `20260505000000` | ✅ | Owner | ✅ | ✅ |
+| `institutional_documents` | `20260506000000` | ✅ | Owner | ✅ | ✅ |
+| `admin_users` | `20260507000000` | ✅ | Admin-only (SECURITY DEFINER) | ✅ sidebar | ✅ |
+| `user_navigation_preferences` | `20260507130000` | ✅ | SELECT/INSERT/UPDATE/DELETE propios | ✅ sidebar | ✅ |
+
+**Seguridad admin:**
+- `AdminLayout` llama `requireAdmin()` en server-side antes de renderizar ✅
+- Cada página admin llama `requireAdmin()` individualmente ✅
+- El sidebar solo oculta visualmente (no es la capa de seguridad real) ✅
+- `ADMIN_EMAIL_ALLOWLIST` solo en `src/lib/admin-access.ts` (server-only) ✅
+- `jorge.vitar.n@gmail.com` insertado como `superadmin` en tabla `admin_users` ✅
+
+---
+
+## 7. Inconsistencias de nombres sidebar ↔ páginas
+
+| Sidebar | H1 en página | Ruta | Impacto |
+|---------|-------------|------|---------|
+| "Mis cursos" | "Cursos y Alumnos" | `/app/cursos` | **Medio** — el docente ve una etiqueta en el menú y otra al entrar |
+| "Apoyo a estudiantes" | "Reforzamiento" | `/app/reforzamiento` | **Medio** — "Reforzamiento" es jerga técnica; "Apoyo" es el lenguaje docente |
+| "Corregir con IA" | "Evaluación Asistida" | `/app/evaluar` | Bajo — ambos son claros |
+| "Notas y resultados" | — (misma pág. que "Crear evaluaciones") | `/app/evaluaciones` | **Medio** — el usuario llega esperando ver notas y ve el formulario de creación primero |
+| "Documentos escolares" | "Documentos Institucionales" | `/app/documentos-institucionales` | Bajo — ambos transmiten la idea |
+
+---
+
+## 8. UX/UI docente
+
+| Módulo | Problema UX | Impacto docente | Mejora recomendada | Prioridad |
+|--------|------------|-----------------|-------------------|-----------|
+| Billing | Plan y uso son falsos (mock) | **Crítico** — el docente no sabe en qué plan está ni cuánto ha usado | Convertir a Server Component, leer `profiles.plan` y `getMonthlyUsage()` | P0 |
+| Mis cursos | H1 dice "Cursos y Alumnos" — menú dice "Mis cursos" | Confusión leve | Cambiar H1 a "Mis cursos" para consistencia | P0 |
+| Apoyo a estudiantes | H1 dice "Reforzamiento" — lenguaje técnico | Barrera de comprensión para docentes | Cambiar H1 a "Apoyo a estudiantes" | P0 |
+| Mis cursos | No hay botón "Editar" ni "Eliminar" en la lista de cursos | El docente no puede corregir un error tipográfico en el nombre del curso | Agregar menú contextual (tres puntos) con Editar/Eliminar | P1 |
+| Detalle de curso | No hay botón "Editar" ni "Eliminar" para estudiantes | El docente no puede corregir el nombre de un alumno | Agregar acciones inline (lápiz/papelera) en la tabla | P1 |
+| Evaluaciones | "Notas y resultados" en menú lleva a la misma página que "Crear evaluaciones" | Desorientación — el docente espera ver notas al llegar | Agregar scroll o tab automático a la sección de gradebook al llegar desde "Notas y resultados" | P1 |
+| Dashboard | Onboarding de 5 pasos queda como tarjetas "completadas" que se acumulan | Para docentes avanzados, el checklist es ruido | Colapsar automáticamente cuando todos los pasos están completos | P2 |
+| Sidebar (colapsable) | Los usuarios no saben que los grupos son clicables sin intentar | Funcionalidad oculta | Agregar tooltip o animación de pulso al primer render | P2 |
+| Billing | Botón "Mejorar a Pro" está disponible aunque el docente ya sea Pro | No aplica en producción porque la lógica usa mock | Se resuelve automáticamente al conectar plan real | P0 (parte del fix billing) |
+| Admin (7 módulos) | 7 de 8 páginas admin muestran "próximamente" | No afecta docentes (admin-only) | Implementar gradualmente en v0.2.0 según prioridad operacional | P2 |
+| Informes | Si DATABASE_URL no es Transaction Pooler, el checkpointer LangGraph puede fallar | Riesgo de timeout en producción | Asegurar que `DATABASE_URL` use el Transaction Pooler en Vercel | P1 |
+
+---
+
+## 9. Backlog para dejar todo 100% funcional
+
+### P0 — Bloqueante antes de demo comercial
+
+- [ ] **Billing: conectar plan y uso reales** — Convertir `billing/page.tsx` a Server Component. Leer `profiles.plan` y `getMonthlyUsage(user.id)` desde servidor. Eliminar `mockCurrentPlan` y `mockUsage`. (Estimado: 1 sesión)
+- [ ] **Consistencia de nombres: Mis cursos** — Cambiar H1 de `/app/cursos` de "Cursos y Alumnos" a "Mis cursos". (Estimado: 5 min)
+- [ ] **Consistencia de nombres: Apoyo a estudiantes** — Cambiar H1 de `/app/reforzamiento` de "Reforzamiento" a "Apoyo a estudiantes". (Estimado: 5 min)
+
+### P1 — Importante antes de demo comercial masivo
+
+- [ ] **Editar y eliminar cursos** — Crear `updateCourse()` server action. Agregar botón de edición (modal o inline). Confirmar eliminación. (Estimado: 1 sesión)
+- [ ] **Editar y eliminar estudiantes** — Crear `updateStudent()` server action. Agregar acciones inline en tabla. (Estimado: 1 sesión)
+- [ ] **Notas y resultados: navegación mejorada** — Al llegar desde menú "Notas y resultados", hacer scroll o activar tab al gradebook automáticamente vía `searchParam`. (Estimado: media sesión)
+- [ ] **DATABASE_URL Transaction Pooler** — Verificar en Vercel que `DATABASE_URL` usa el pooler de Supabase (`?pgbouncer=true`). Sin eso, informes con LangGraph pueden fallar. (Estimado: configuración manual)
+- [ ] **Supabase Redirect URLs** — Confirmar que `https://profeaplus.vercel.app/**` está en Auth → URL Configuration. Afecta reset de contraseña. (Estimado: configuración manual)
+
+### P2 — Mejora posterior (v0.2.0)
+
+- [ ] Implementar módulos admin: Piloto docente, Diagnóstico, Cuentas piloto, Feedback, Logs, Migraciones, Checklist deploy
+- [ ] Colapsar onboarding dashboard cuando todos los pasos están completos
+- [ ] Tooltip o pulso animado en headers colapsables del sidebar al primer uso
+- [ ] Paginación en `/app/estudiantes` para > 100 alumnos
+- [ ] Mensaje de advertencia antes de eliminar curso (puede tener alumnos con historial)
+- [ ] Exportar PDF desde informes vía window.print() con fallback a DOCX
+
+---
+
+## 10. Prompts recomendados siguientes
+
+- **Prompt 9.1:** `fix: connect real plan and usage data in billing page` — Corregir billing con datos reales de BD y eliminar mock. Incluye convertir a Server Component.
+- **Prompt 9.2:** `fix: align page H1 titles with sidebar navigation labels` — Corregir inconsistencias de nombres entre sidebar y H1 de páginas (Mis cursos, Apoyo a estudiantes).
+- **Prompt 9.3:** `feat: add edit/delete for courses and students` — Crear acciones y UI para editar y eliminar cursos y alumnos (flujos con confirmación).
+- **Prompt 9.4:** `feat: implement gradebook navigation anchor from sidebar` — Cuando el usuario llega a evaluaciones desde "Notas y resultados", mostrar el gradebook primero.
+- **Prompt 9.5 (admin):** `feat: implement admin dashboard modules` — Implementar módulos admin con datos reales del piloto.
+
+---
+
+## 11. Veredicto final
+
+> **Casi listo: requiere corregir P0**
+
+---
+
+## 12. Post-audit — Fixes aplicados (PROMPT 9.1)
+
+**Commit:** pendiente  
+**Fecha:** 2026-05-07
+
+### P0 resueltos
+
+| Issue | Resolución |
+|-------|-----------|
+| Billing mock data (`mockCurrentPlan`, `mockUsage`) | ✅ Eliminados. Página convertida a Server Component con datos reales de `profiles.plan` y `usage_events`. |
+| H1 "Cursos y Alumnos" ≠ sidebar "Mis cursos" | ✅ H1 corregido a "Mis cursos". |
+| H1 "Reforzamiento" ≠ sidebar "Apoyo a estudiantes" | ✅ H1 corregido a "Apoyo a estudiantes". |
+
+### Nuevos archivos
+
+- `src/components/billing/upgrade-plan-button.tsx` — Client Component para botón upgrade con `AuthRequiredDialog` y toast feedback.
+
+### Validaciones post-fix
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ Sin errores |
+| `npx tsc --noEmit` | ✅ Sin errores |
+| `npm run build` | ✅ 44 páginas, `/app/billing` como `ƒ` (dynamic) |
+
+### Estado actualizado
+
+| Ítem | Antes PROMPT 9.1 | Después PROMPT 9.1 |
+|------|-----------------|-------------------|
+| Billing datos reales | ❌ Mock hardcoded | ✅ Real por usuario |
+| H1 consistencia | ❌ 2 inconsistencias | ✅ Todas alineadas |
+| Riesgos críticos | 1 (billing mock) | 0 |
+
+> **Veredicto actualizado:** ✅ Listo para demo comercial. Todos los P0 resueltos. Los P1/P2 restantes son mejoras de pulido (edit/delete, admin dashboards) planificadas para v0.2.0.
+
+PROFEA A+ tiene todas las funcionalidades pedagógicas core implementadas correctamente con IA, RLS y persistencia real. La única pieza que falla visiblemente para un docente o potencial cliente en demo es la página de facturación que muestra datos inventados. Corregir los 3 ítems P0 (billing + 2 nombres) toma menos de 2 horas de trabajo y deja la plataforma lista para cualquier demo o piloto real.

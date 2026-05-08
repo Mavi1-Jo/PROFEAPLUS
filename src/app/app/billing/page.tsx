@@ -1,96 +1,63 @@
-"use client";
-
-import { useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { PLANS, PlanType, getPlanLimits } from "@/lib/plans";
-import { Loader2, CreditCard, Sparkles, Crown } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
-import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { PLANS, getPlanLimits } from "@/lib/plans";
+import type { PlanType } from "@/lib/plans";
+import { CreditCard, Sparkles, Crown } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { getMonthlyUsage } from "@/lib/usage";
+import { UpgradePlanButton } from "@/components/billing/upgrade-plan-button";
 
-// Para desarrollo, definimos los datos directamente aquí antes de conectar DB
-const mockCurrentPlan: PlanType = "free";
-const mockUsage = 2; // de 10
+function formatCLP(amount: number): string {
+  return new Intl.NumberFormat("es-CL", {
+    style: "currency",
+    currency: "CLP",
+    minimumFractionDigits: 0,
+  }).format(amount);
+}
 
-export default function BillingPage() {
-  const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
-  const [authDialogOpen, setAuthDialogOpen] = useState(false);
-  const { isAuthenticated, isLoading } = useAuth();
+export default async function BillingPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
 
-  const planInfo = getPlanLimits(mockCurrentPlan);
+  let currentPlan: PlanType = "free";
+  let usage = 0;
 
-  function requireAuth(): boolean {
-    if (isLoading) {
-      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
-      return false;
-    }
-    if (!isAuthenticated) {
-      setAuthDialogOpen(true);
-      return false;
-    }
-    return true;
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("plan")
+      .eq("user_id", user.id)
+      .single();
+    currentPlan = ((profile?.plan as PlanType) || "free");
+    usage = await getMonthlyUsage(user.id);
   }
 
-  const handleUpgrade = async (plan: "pro" | "premium") => {
-    if (!requireAuth()) return;
-    setLoadingPlan(plan);
-    try {
-      const res = await fetch("/api/payments/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan }),
-      });
-      const data = await res.json();
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        alert(data.error || "Algo salió mal.");
-      }
-    } catch {
-      alert("Error iniciando pago.");
-    } finally {
-      setLoadingPlan(null);
-    }
-  };
-
-  const formatCLP = (amount: number) => {
-    return new Intl.NumberFormat("es-CL", {
-      style: "currency",
-      currency: "CLP",
-      minimumFractionDigits: 0,
-    }).format(amount);
-  };
+  const planInfo = getPlanLimits(currentPlan);
+  const isAuthenticated = !!user;
+  const usagePercent = Math.min((usage / planInfo.limit) * 100, 100);
 
   return (
-    <>
-      <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="suscripción a PROFEA" />
     <div className="space-y-6 max-w-4xl mx-auto">
       <h1 className="text-3xl font-bold tracking-tight">Suscripción y Uso</h1>
-      
-      {/* Current Usage Card */}
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <CreditCard className="w-5 h-5" />
             Plan Actual: {planInfo.name}
           </CardTitle>
-          <CardDescription>
-            Uso mensual de la plataforma
-          </CardDescription>
+          <CardDescription>Uso mensual de la plataforma</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex justify-between text-sm">
-            <span>{mockUsage} acciones usadas</span>
+            <span>{usage} acciones usadas</span>
             <span>Límite: {planInfo.limit} acciones</span>
           </div>
-          <Progress value={(mockUsage / planInfo.limit) * 100} className="w-full" />
+          <Progress value={usagePercent} className="w-full" />
         </CardContent>
       </Card>
 
       <div className="grid md:grid-cols-2 gap-6">
-        {/* Pro Plan */}
         <Card className="relative overflow-hidden border-blue-200 hover:shadow-lg transition-shadow">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500" />
           <CardHeader>
@@ -112,18 +79,10 @@ export default function BillingPage() {
             </ul>
           </CardContent>
           <CardFooter>
-            <Button
-              type="button"
-              className="w-full gap-2"
-              onClick={() => handleUpgrade("pro")}
-              disabled={loadingPlan !== null || mockCurrentPlan === "pro"}
-            >
-              {loadingPlan === "pro" ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirigiendo...</> : "Mejorar a Pro"}
-            </Button>
+            <UpgradePlanButton plan="pro" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
           </CardFooter>
         </Card>
 
-        {/* Premium Plan */}
         <Card className="relative overflow-hidden border-purple-200 hover:shadow-lg transition-shadow">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-500 to-pink-500" />
           <CardHeader>
@@ -145,15 +104,7 @@ export default function BillingPage() {
             </ul>
           </CardContent>
           <CardFooter>
-            <Button
-              type="button"
-              className="w-full gap-2"
-              variant="default"
-              onClick={() => handleUpgrade("premium")}
-              disabled={loadingPlan !== null || mockCurrentPlan === "premium"}
-            >
-              {loadingPlan === "premium" ? <><Loader2 className="w-4 h-4 animate-spin" /> Redirigiendo...</> : "Mejorar a Premium"}
-            </Button>
+            <UpgradePlanButton plan="premium" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
           </CardFooter>
         </Card>
       </div>
@@ -162,6 +113,5 @@ export default function BillingPage() {
         Los pagos son procesados de forma segura por MercadoPago. Puedes cancelar en cualquier momento.
       </p>
     </div>
-    </>
   );
 }
