@@ -541,3 +541,28 @@ Motor determinístico sin IA que detecta bajo logro en `gradebook_entries` y cre
 | `npm run lint` | ✅ Sin errores |
 | `npx tsc --noEmit` | ✅ Sin errores |
 | `npm run build` | ✅ 45 páginas |
+
+---
+
+## 22. PROMPT 11.5 — Corrección de encoding en prompts IA y textos técnicos
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### Resumen
+
+Se corrigieron textos con encoding roto/mojibake en prompts IA. Único archivo afectado: `src/lib/ai/graph/grading/nodes.ts` (39 ocurrencias). Resto de `src/`, `prompts/` y `docs/` sin hallazgos.
+
+### Validaciones
+
+| Check | Estado |
+|---|---|
+| `src/` sin mojibake | ✅ |
+| `prompts/` sin mojibake | ✅ |
+| `docs/` sin mojibake | ✅ |
+| prompts IA revisados | ✅ |
+| textos visibles revisados | ✅ |
+| JSON prompts válidos | N/A (sin archivos JSON en prompts/) |
+| `npm run lint` | ✅ |
+| `npx tsc --noEmit` | ✅ |
+| `npm run build` | ✅ 45 páginas |
