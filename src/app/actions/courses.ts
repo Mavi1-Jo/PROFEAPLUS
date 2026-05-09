@@ -82,32 +82,29 @@ export async function getCourseDeletionImpact(courseId: string): Promise<{
     return { students: 0, evaluations: 0, documents: 0, alerts: 0, tasks: 0, canDelete: false, reason: "No autenticado." };
   }
 
-  const [studentsRes, evaluationsRes, documentsRes, alertsRes, tasksRes] = await Promise.all([
+  const [studentsRes, evaluationsRes, alertsRes, tasksRes] = await Promise.all([
     supabase.from("students").select("id", { count: "exact", head: true }).eq("course_id", courseId).eq("user_id", user.id),
     supabase.from("evaluations").select("id", { count: "exact", head: true }).eq("course_id", courseId).eq("user_id", user.id),
-    supabase.from("documents").select("id", { count: "exact", head: true }).eq("course_id", courseId).eq("user_id", user.id),
     supabase.from("alerts").select("id", { count: "exact", head: true }).eq("course_id", courseId).eq("user_id", user.id),
     supabase.from("teacher_tasks").select("id", { count: "exact", head: true }).eq("course_id", courseId).eq("user_id", user.id),
   ]);
 
   const students = studentsRes.count ?? 0;
   const evaluations = evaluationsRes.count ?? 0;
-  const documents = documentsRes.count ?? 0;
   const alerts = alertsRes.count ?? 0;
   const tasks = tasksRes.count ?? 0;
 
-  const canDelete = students === 0 && evaluations === 0 && documents === 0;
+  const canDelete = students === 0 && evaluations === 0;
 
   let reason: string | undefined;
   if (!canDelete) {
     const parts: string[] = [];
     if (students > 0) parts.push(`${students} ${students === 1 ? "alumno" : "alumnos"}`);
     if (evaluations > 0) parts.push(`${evaluations} ${evaluations === 1 ? "evaluación" : "evaluaciones"}`);
-    if (documents > 0) parts.push(`${documents} ${documents === 1 ? "informe" : "informes"}`);
     reason = `Este curso tiene ${parts.join(", ")} asociados. Por seguridad, no se puede eliminar desde aquí.`;
   }
 
-  return { students, evaluations, documents, alerts, tasks, canDelete, reason };
+  return { students, evaluations, documents: 0, alerts, tasks, canDelete, reason };
 }
 
 export async function deleteCourse(courseId: string): Promise<{ success?: true; error?: string }> {

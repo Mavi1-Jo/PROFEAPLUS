@@ -93,29 +93,24 @@ export async function getStudentDeletionImpact(studentId: string): Promise<{
     return { evaluations: 0, documents: 0, alerts: 0, tasks: 0, canDelete: false, reason: "No autenticado." };
   }
 
-  const [evaluationsRes, documentsRes, alertsRes, tasksRes] = await Promise.all([
+  const [evaluationsRes, alertsRes, tasksRes] = await Promise.all([
     supabase.from("evaluation_students").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("user_id", user.id),
-    supabase.from("documents").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("user_id", user.id),
     supabase.from("alerts").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("user_id", user.id),
     supabase.from("teacher_tasks").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("user_id", user.id),
   ]);
 
   const evaluations = evaluationsRes.count ?? 0;
-  const documents = documentsRes.count ?? 0;
   const alerts = alertsRes.count ?? 0;
   const tasks = tasksRes.count ?? 0;
 
-  const canDelete = evaluations === 0 && documents === 0;
+  const canDelete = evaluations === 0;
 
   let reason: string | undefined;
   if (!canDelete) {
-    const parts: string[] = [];
-    if (evaluations > 0) parts.push(`${evaluations} ${evaluations === 1 ? "evaluación" : "evaluaciones"}`);
-    if (documents > 0) parts.push(`${documents} ${documents === 1 ? "informe" : "informes"}`);
-    reason = `Este estudiante tiene ${parts.join(", ")} asociados. Por seguridad, no se puede eliminar desde aquí.`;
+    reason = `Este estudiante tiene ${evaluations} ${evaluations === 1 ? "evaluación" : "evaluaciones"} asociadas. Por seguridad, no se puede eliminar desde aquí.`;
   }
 
-  return { evaluations, documents, alerts, tasks, canDelete, reason };
+  return { evaluations, documents: 0, alerts, tasks, canDelete, reason };
 }
 
 export async function deleteStudent(studentId: string): Promise<{ success?: true; error?: string }> {

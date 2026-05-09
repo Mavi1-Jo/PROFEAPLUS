@@ -112,18 +112,6 @@ export async function saveStyleProfile(
 
   if (profileError) throw new Error(profileError.message);
 
-  // Insert the raw sample
-  const { error: sampleError } = await supabase
-    .from("style_samples")
-    .insert({
-      user_id: user.id,
-      style_profile_id: profile.id,
-      source: "upload",
-      text_excerpt: samplesText.substring(0, 10000), // Protect DB size
-    });
-
-  if (sampleError) throw new Error(sampleError.message);
-
   return profile;
 }
 

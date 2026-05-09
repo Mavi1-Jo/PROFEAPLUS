@@ -12,8 +12,8 @@ export default async function AppDashboard() {
 
   let coursesCount = 0;
   let studentsCount = 0;
-  let documentsCount = 0;
-  let assessmentsCount = 0;
+  const documentsCount = 0;
+  const assessmentsCount = 0;
   let messagesCount = 0;
   let plan: PlanType = "free";
   let planName = "Free";
@@ -25,23 +25,17 @@ export default async function AppDashboard() {
     const [
       { count: cc },
       { count: sc },
-      { count: dc },
-      { count: ac },
       { count: mc },
       { data: profile },
     ] = await Promise.all([
       supabase.from("courses").select("*", { count: "exact", head: true }),
       supabase.from("students").select("*", { count: "exact", head: true }),
-      supabase.from("documents").select("*", { count: "exact", head: true }),
-      supabase.from("assessments").select("*", { count: "exact", head: true }),
       supabase.from("messages").select("*", { count: "exact", head: true }),
       supabase.from("profiles").select("plan, display_name").eq("user_id", user.id).single(),
     ]);
 
     coursesCount = cc ?? 0;
     studentsCount = sc ?? 0;
-    documentsCount = dc ?? 0;
-    assessmentsCount = ac ?? 0;
     messagesCount = mc ?? 0;
     plan = (profile?.plan || "free") as PlanType;
     const limits = getPlanLimits(plan);

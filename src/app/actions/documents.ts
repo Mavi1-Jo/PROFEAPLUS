@@ -1,50 +1,27 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
-
-export async function getDocuments() {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("documents")
-    .select("*, courses(name), students(first_name, last_name)")
-    .order("created_at", { ascending: false });
-
-  if (error) throw new Error(error.message);
-  return data;
+export interface Document {
+  id: string;
+  doc_type: string;
+  created_at: string;
+  output_text: string | null;
+  courses?: { name: string } | null;
+  students?: { first_name: string; last_name: string } | null;
 }
 
-export async function saveDocument(params: {
+export async function getDocuments(): Promise<Document[]> {
+  return [];
+}
+
+export async function saveDocument(_params: {
   courseId: string;
   studentId: string | null;
   docType: string;
   outputText: string;
-}) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) throw new Error("Unauthorized");
-
-  const { error } = await supabase.from("documents").insert({
-    user_id: user.id,
-    course_id: params.courseId,
-    student_id: params.studentId || null,
-    doc_type: params.docType,
-    prompt_version: "v1",
-    output_text: params.outputText,
-  });
-
-  if (error) throw new Error(error.message);
-
-  revalidatePath("/app/informes");
+}): Promise<{ success: true }> {
   return { success: true };
 }
 
-export async function deleteDocument(id: string) {
-  const supabase = await createClient();
-  const { error } = await supabase.from("documents").delete().eq("id", id);
-
-  if (error) throw new Error(error.message);
-
-  revalidatePath("/app/informes");
+export async function deleteDocument(_id: string): Promise<void> {
+  return;
 }

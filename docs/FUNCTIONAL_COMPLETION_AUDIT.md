@@ -596,3 +596,121 @@ Se corrigieron textos con encoding roto/mojibake en prompts IA. Único archivo a
 - Aprobación docente obligatoria en todos los flujos críticos ✅
 
 Ver detalle completo en `docs/PROMPT_11_6_FINAL_100_QA_REPORT.md`.
+
+---
+
+## 24. PROMPT 12.1 — Paquete seguro de auditoría Supabase/Storage
+
+**Estado:** ✅ Ejecutado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- Paquete ZIP generado en `C:\Users\Jorge\Desktop\PROFEA_SUPABASE_STORAGE_AUDIT_PACKAGE.zip` (0.08 MB)
+- **Secretos expuestos:** 0 (57 hits confirmados como falsos positivos — placeholders y nombres de variables)
+- Contenido: 23 migraciones SQL + inventario de código + SQL read-only + docs de contexto
+
+### Inventario generado
+
+| Archivo | Contenido |
+|---------|-----------|
+| `sql/01_supabase_inventory_readonly.sql` | 13 queries SELECT-only para ejecutar en Supabase SQL Editor |
+| `code_inventory/supabase_from_references.txt` | 217 referencias `.from("tabla")` en src/ |
+| `code_inventory/supabase_storage_references.txt` | 0 referencias — proyecto no usa Supabase Storage |
+| `code_inventory/embedding_memory_references.txt` | 65 referencias a embedding/vector/memory |
+| `code_inventory/ai_usage_references.txt` | 110 referencias a llamadas IA |
+| `reports/migration_schema_summary.txt` | Resumen de schema (21 tablas, 104 policies) |
+| `reports/AUDIT_PACKAGE_MANIFEST.md` | Manifiesto completo del paquete |
+
+---
+
+## 25. PROMPT 12.2 — Auditoría exhaustiva Supabase: tablas, storage, embeddings y costos
+
+**Estado:** ✅ Ejecutado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- **Tablas analizadas:** 27 (en 23 migraciones)
+- **Supabase Storage:** CERO uso — imágenes como base64 a Gemini → $0 costo Storage
+- **pgvector:** DESHABILITADO — `CREATE EXTENSION vector` comentado en init.sql
+- **`student_memories`:** JSONB estructurado (NO vector) — 1 fila/estudiante — costo bajo
+- **Tablas legacy confirmadas:** `documents`, `rubrics`, `assessments`, `style_samples`
+- **Tabla de mayor riesgo de crecimiento:** `institutional_documents` (content_md TEXT pesado)
+- **Sin retention policies:** riesgo de crecimiento descontrolado en producción
+
+### Proyección de costos
+
+| Docentes | Tier Supabase | Costo estimado/mes |
+|----------|--------------|-------------------|
+| 10 (piloto) | Free | $0 |
+| 100 | Pro ($25) | ~$30 |
+| 500 | Pro ($25) | ~$50 |
+| 1.000 | Team ($599) | ~$650 |
+| 5.000 | Team ($599) | ~$825 |
+
+### Hallazgos críticos
+
+1. `institutional_documents.content_md` — campo más pesado del sistema, candidato a migrar a Storage en escala
+2. `usage_events` sin TTL — crece ilimitado (~100 filas/docente/mes)
+3. `quality_checks` con 4 GIN indexes — overhead de escritura elevado, verificar uso real
+4. Sin retention policies en ninguna tabla — implementar antes de 100 docentes
+
+### Documentos generados
+
+- `docs/PROMPT_12_2_SUPABASE_STORAGE_COST_AUDIT_REPORT.md` — auditoría completa
+- `docs/SUPABASE_COST_REDUCTION_PLAN.md` — plan de acción por fase de crecimiento
+
+---
+
+## 26. PROMPT 12.3 — Evidencia real Supabase read-only
+
+**Estado:** ✅ Ejecutado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- SQL read-only creado: ✅ `docs/sql/PROMPT_12_3_REAL_SUPABASE_EVIDENCE_READONLY.sql`
+- SQL remoto ejecutado: ✅ psql desde `C:\Program Files\PostgreSQL\18\bin\psql.exe` + PGSSLMODE=require
+- Output remoto generado: ✅ 60.6 KB — `docs/PROMPT_12_3_REAL_SUPABASE_EVIDENCE_OUTPUT.txt`
+- Estado de la DB: **PRE-PILOTO — prácticamente vacía** (1 docente, 1 curso, 1 estudiante, 2 evaluaciones)
+- Tablas legacy con 0 filas: ✅ SÍ — documents, rubrics, assessments, style_samples (0 filas)
+- GIN indexes con idx_scan = 0: ✅ SÍ — todos 13 (tablas también vacías)
+- Storage real usado: ✅ 0 buckets, 0 objetos
+- pgvector real activo: ✅ NO — no aparece en pg_extension
+- Hallazgo inesperado: tablas LangGraph en remoto (`checkpoint_writes` 72 filas, `checkpoint_blobs` 80 filas) + `student_action_plans` de remote-only migrations
+- Próximo prompt recomendado: **PROMPT 12.4A** — DROP seguro de tablas legacy vacías
+
+Ver detalle en `docs/PROMPT_12_3_REAL_SUPABASE_EVIDENCE_REPORT.md`.
+
+---
+
+## 27. PROMPT 12.4A — Drop tablas legacy vacías
+
+**Estado:** ✅ Ejecutado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- **4 tablas eliminadas en producción:** `documents`, `rubrics`, `assessments`, `style_samples` (0 filas verificadas)
+- **10 archivos de código actualizados:** 3 stubs tipados + 4 acciones editadas + page.tsx + API route 410 + migración
+- **FK removida:** `evaluations_rubric_id_fkey` eliminada explícitamente antes del DROP de `rubrics`
+- **Migraciones aplicadas:** `20260507000000`, `20260507130000`, `20260509000000` — todas ✅
+- **Post-drop verificación:** 0 filas en `information_schema.tables` para las 4 tablas → confirmado
+
+### Validaciones técnicas
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ 0 errores |
+| `npx tsc --noEmit` | ✅ 0 errores |
+| `npm run build` | ✅ 45 páginas |
+
+### Fixes aplicados durante validación
+
+- `prefer-const` en `page.tsx` (`documentsCount`, `assessmentsCount`)
+- Tipos propios en stubs: `Document`, `Rubric`, `Assessment` interfaces
+- `createRubric` retorno cambiado a `{ success?: true; error?: string }` para compatibilidad con `rubric-builder.tsx`
+- `20260507000000_admin_access.sql` — `DROP POLICY IF EXISTS` añadido para idempotencia
+
+Ver detalle completo en `docs/PROMPT_12_4A_DROP_EMPTY_LEGACY_TABLES_REPORT.md`.

@@ -103,16 +103,15 @@ Debes responder usando el esquema JSON proporcionado.`;
 export async function getStudentHistory(studentId: string) {
   const supabase = await createClient();
 
-  // Fetch all related history items for the student
-  const [docsReq, assessReq, msgsReq] = await Promise.all([
-    supabase.from("documents").select("*").eq("student_id", studentId).order("created_at", { ascending: false }),
-    supabase.from("assessments").select("*").eq("student_id", studentId).order("created_at", { ascending: false }),
-    supabase.from("messages").select("*").eq("student_id", studentId).order("created_at", { ascending: false }),
-  ]);
+  const msgsReq = await supabase
+    .from("messages")
+    .select("*")
+    .eq("student_id", studentId)
+    .order("created_at", { ascending: false });
 
   return {
-    documents: docsReq.data || [],
-    assessments: assessReq.data || [],
+    documents: [],
+    assessments: [],
     messages: msgsReq.data || [],
   };
 }

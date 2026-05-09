@@ -1,0 +1,419 @@
+ schema_name |         table_name          | estimated_rows | total_bytes | table_bytes | index_bytes | total_pretty | table_pretty | index_pretty 
+-------------+-----------------------------+----------------+-------------+-------------+-------------+--------------+--------------+--------------
+ public      | institutional_documents     |             -1 |      131072 |           0 |      122880 | 128 kB       | 0 bytes      | 120 kB
+ public      | quality_checks              |             -1 |      131072 |           0 |      122880 | 128 kB       | 0 bytes      | 120 kB
+ public      | reinforcement_suggestions   |             -1 |      114688 |           0 |      106496 | 112 kB       | 0 bytes      | 104 kB
+ public      | teaching_resources          |             -1 |       98304 |           0 |       90112 | 96 kB        | 0 bytes      | 88 kB
+ public      | admin_users                 |             -1 |       98304 |        8192 |       81920 | 96 kB        | 8192 bytes   | 80 kB
+ public      | checkpoint_writes           |             72 |       90112 |       24576 |       32768 | 88 kB        | 24 kB        | 32 kB
+ public      | question_bank_items         |             -1 |       90112 |           0 |       81920 | 88 kB        | 0 bytes      | 80 kB
+ public      | teacher_tasks               |             -1 |       90112 |           0 |       81920 | 88 kB        | 0 bytes      | 80 kB
+ public      | students                    |             -1 |       81920 |        8192 |       65536 | 80 kB        | 8192 bytes   | 64 kB
+ public      | alerts                      |             -1 |       73728 |           0 |       65536 | 72 kB        | 0 bytes      | 64 kB
+ public      | evaluations                 |             -1 |       65536 |        8192 |       49152 | 64 kB        | 8192 bytes   | 48 kB
+ public      | checkpoints                 |             -1 |       65536 |       16384 |       16384 | 64 kB        | 16 kB        | 16 kB
+ public      | checkpoint_blobs            |             80 |       65536 |       16384 |       16384 | 64 kB        | 16 kB        | 16 kB
+ public      | gradebook_entries           |             -1 |       65536 |           0 |       57344 | 64 kB        | 0 bytes      | 56 kB
+ public      | usage_events                |             -1 |       65536 |        8192 |       49152 | 64 kB        | 8192 bytes   | 48 kB
+ public      | courses                     |             -1 |       65536 |        8192 |       49152 | 64 kB        | 8192 bytes   | 48 kB
+ public      | messages                    |             -1 |       65536 |           0 |       57344 | 64 kB        | 0 bytes      | 56 kB
+ public      | assessment_submissions      |             -1 |       57344 |           0 |       49152 | 56 kB        | 0 bytes      | 48 kB
+ public      | evaluation_students         |             -1 |       57344 |           0 |       49152 | 56 kB        | 0 bytes      | 48 kB
+ public      | system_events               |             -1 |       49152 |           0 |       40960 | 48 kB        | 0 bytes      | 40 kB
+ public      | weekly_summaries            |             -1 |       49152 |           0 |       40960 | 48 kB        | 0 bytes      | 40 kB
+ public      | subscriptions               |             -1 |       40960 |           0 |       32768 | 40 kB        | 0 bytes      | 32 kB
+ public      | student_action_plans        |             -1 |       40960 |           0 |       32768 | 40 kB        | 0 bytes      | 32 kB
+ public      | user_navigation_preferences |              1 |       32768 |        8192 |       16384 | 32 kB        | 8192 bytes   | 16 kB
+ public      | style_samples               |             -1 |       32768 |           0 |       24576 | 32 kB        | 0 bytes      | 24 kB
+ public      | documents                   |             -1 |       32768 |           0 |       24576 | 32 kB        | 0 bytes      | 24 kB
+ public      | assessments                 |             -1 |       32768 |           0 |       24576 | 32 kB        | 0 bytes      | 24 kB
+ public      | student_memories            |             -1 |       32768 |           0 |       24576 | 32 kB        | 0 bytes      | 24 kB
+ public      | profiles                    |             -1 |       32768 |        8192 |       16384 | 32 kB        | 8192 bytes   | 16 kB
+ public      | rubrics                     |             -1 |       24576 |           0 |       16384 | 24 kB        | 0 bytes      | 16 kB
+ public      | style_profiles              |             -1 |       24576 |           0 |       16384 | 24 kB        | 0 bytes      | 16 kB
+ public      | checkpoint_migrations       |             -1 |       24576 |        8192 |       16384 | 24 kB        | 8192 bytes   | 16 kB
+(32 filas)
+
+         table_name          | rows 
+-----------------------------+------
+ evaluations                 |    2
+ usage_events                |    1
+ courses                     |    1
+ students                    |    1
+ profiles                    |    1
+ admin_users                 |    1
+ user_navigation_preferences |    1
+ documents                   |    0
+ rubrics                     |    0
+ assessments                 |    0
+ student_memories            |    0
+ subscriptions               |    0
+ evaluation_students         |    0
+ assessment_submissions      |    0
+ gradebook_entries           |    0
+ system_events               |    0
+ alerts                      |    0
+ teacher_tasks               |    0
+ messages                    |    0
+ weekly_summaries            |    0
+ question_bank_items         |    0
+ teaching_resources          |    0
+ reinforcement_suggestions   |    0
+ quality_checks              |    0
+ institutional_documents     |    0
+ style_profiles              |    0
+ style_samples               |    0
+(27 filas)
+
+     schemaname      |         table_name          |                          index_name                           | idx_scan | idx_tup_read | idx_tup_fetch | index_size | index_bytes 
+---------------------+-----------------------------+---------------------------------------------------------------+----------+--------------+---------------+------------+-------------
+ auth                | one_time_tokens             | one_time_tokens_token_hash_hash_idx                           |        6 |            6 |             0 | 32 kB      |       32768
+ auth                | one_time_tokens             | one_time_tokens_relates_to_hash_idx                           |        0 |            0 |             0 | 32 kB      |       32768
+ public              | checkpoint_writes           | checkpoint_writes_pkey                                        |       81 |            0 |             0 | 32 kB      |       32768
+ public              | quality_checks              | quality_checks_metadata_gin                                   |        0 |            0 |             0 | 16 kB      |       16384
+ realtime            | schema_migrations           | schema_migrations_pkey                                        |        0 |            0 |             0 | 16 kB      |       16384
+ public              | question_bank_items         | idx_qbi_metadata                                              |        0 |            0 |             0 | 16 kB      |       16384
+ public              | usage_events                | idx_usage_user_event_created                                  |        1 |            0 |             0 | 16 kB      |       16384
+ public              | courses                     | courses_pkey                                                  |       84 |           84 |            84 | 16 kB      |       16384
+ public              | courses                     | idx_courses_user_id_created                                   |      136 |          128 |           128 | 16 kB      |       16384
+ public              | courses                     | idx_courses_user_id_name                                      |      128 |          123 |             0 | 16 kB      |       16384
+ public              | students                    | students_pkey                                                 |       19 |           19 |            19 | 16 kB      |       16384
+ public              | students                    | idx_students_user_course                                      |       33 |           23 |            23 | 16 kB      |       16384
+ public              | students                    | idx_students_user_last                                        |      130 |           70 |             0 | 16 kB      |       16384
+ public              | students                    | idx_students_course_last                                      |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | users                       | users_is_anonymous_idx                                        |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | users                       | idx_users_email                                               |        0 |            0 |             0 | 16 kB      |       16384
+ public              | institutional_documents     | institutional_documents_source_context_gin                    |        0 |            0 |             0 | 16 kB      |       16384
+ public              | institutional_documents     | institutional_documents_metadata_gin                          |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | users                       | idx_users_created_at_desc                                     |        1 |            6 |             1 | 16 kB      |       16384
+ auth                | sessions                    | sessions_pkey                                                 |     2655 |         2649 |          2647 | 16 kB      |       16384
+ auth                | sessions                    | user_id_created_at_idx                                        |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | sessions                    | sessions_user_id_idx                                          |        8 |           19 |            13 | 16 kB      |       16384
+ auth                | sessions                    | sessions_not_after_idx                                        |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | sessions                    | sessions_oauth_client_id_idx                                  |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | mfa_amr_claims              | mfa_amr_claims_session_id_authentication_method_pkey          |     2613 |         2597 |             0 | 16 kB      |       16384
+ public              | admin_users                 | admin_users_pkey                                              |        0 |            0 |             0 | 16 kB      |       16384
+ public              | admin_users                 | admin_users_email_key                                         |        1 |            0 |             0 | 16 kB      |       16384
+ public              | admin_users                 | admin_users_email_idx                                         |        0 |            0 |             0 | 16 kB      |       16384
+ public              | admin_users                 | admin_users_active_idx                                        |       86 |           86 |             0 | 16 kB      |       16384
+ public              | admin_users                 | admin_users_role_idx                                          |        0 |            0 |             0 | 16 kB      |       16384
+ public              | evaluations                 | evaluations_pkey                                              |        0 |            0 |             0 | 16 kB      |       16384
+ public              | evaluations                 | idx_evaluations_user_course                                   |        0 |            0 |             0 | 16 kB      |       16384
+ public              | evaluations                 | idx_evaluations_user_status                                   |       34 |           50 |            50 | 16 kB      |       16384
+ auth                | mfa_amr_claims              | amr_id_pk                                                     |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | flow_state                  | flow_state_pkey                                               |        7 |            7 |             7 | 16 kB      |       16384
+ auth                | flow_state                  | idx_auth_code                                                 |        3 |            3 |             3 | 16 kB      |       16384
+ auth                | flow_state                  | idx_user_id_auth_method                                       |        4 |            9 |             5 | 16 kB      |       16384
+ auth                | flow_state                  | flow_state_created_at_idx                                     |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | users                       | idx_users_last_sign_in_at_desc                                |        0 |            0 |             0 | 16 kB      |       16384
+ public              | checkpoints                 | checkpoints_pkey                                              |       36 |            0 |             0 | 16 kB      |       16384
+ auth                | users                       | users_instance_id_idx                                         |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | refresh_tokens              | refresh_tokens_pkey                                           |        9 |            9 |             9 | 16 kB      |       16384
+ auth                | identities                  | identities_user_id_idx                                        |     2615 |         2615 |             0 | 16 kB      |       16384
+ auth                | identities                  | identities_email_idx                                          |        7 |            5 |             0 | 16 kB      |       16384
+ auth                | identities                  | identities_pkey                                               |        2 |            2 |             2 | 16 kB      |       16384
+ public              | checkpoint_migrations       | checkpoint_migrations_pkey                                    |        3 |            3 |             3 | 16 kB      |       16384
+ public              | checkpoint_blobs            | checkpoint_blobs_pkey                                         |       90 |            0 |             0 | 16 kB      |       16384
+ storage             | migrations                  | migrations_pkey                                               |        1 |            1 |             1 | 16 kB      |       16384
+ storage             | migrations                  | migrations_name_key                                           |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | identities                  | identities_provider_id_provider_unique                        |        7 |            4 |             4 | 16 kB      |       16384
+ auth                | one_time_tokens             | one_time_tokens_pkey                                          |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | one_time_tokens             | one_time_tokens_user_id_token_type_key                        |       11 |           13 |             1 | 16 kB      |       16384
+ auth                | refresh_tokens              | refresh_tokens_instance_id_idx                                |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | refresh_tokens              | refresh_tokens_instance_id_user_id_idx                        |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | refresh_tokens              | refresh_tokens_token_unique                                   |       27 |           27 |            27 | 16 kB      |       16384
+ auth                | refresh_tokens              | refresh_tokens_parent_idx                                     |        0 |            0 |             0 | 16 kB      |       16384
+ public              | teaching_resources          | idx_tr_tags                                                   |        0 |            0 |             0 | 16 kB      |       16384
+ public              | teaching_resources          | idx_tr_metadata                                               |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | refresh_tokens              | refresh_tokens_session_id_revoked_idx                         |       12 |           26 |            19 | 16 kB      |       16384
+ auth                | refresh_tokens              | refresh_tokens_updated_at_idx                                 |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | users                       | users_instance_id_email_idx                                   |     2615 |         2638 |          2607 | 16 kB      |       16384
+ auth                | users                       | confirmation_token_idx                                        |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | users                       | recovery_token_idx                                            |        0 |            0 |             0 | 16 kB      |       16384
+ supabase_migrations | schema_migrations           | schema_migrations_pkey                                        |       71 |          828 |           827 | 16 kB      |       16384
+ public              | profiles                    | profiles_pkey                                                 |      103 |          103 |           103 | 16 kB      |       16384
+ public              | reinforcement_suggestions   | reinforcement_suggestions_evidence_json                       |        0 |            0 |             0 | 16 kB      |       16384
+ public              | reinforcement_suggestions   | reinforcement_suggestions_suggested_actions                   |        0 |            0 |             0 | 16 kB      |       16384
+ public              | reinforcement_suggestions   | reinforcement_suggestions_metadata                            |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | schema_migrations           | schema_migrations_pkey                                        |       69 |            0 |             0 | 16 kB      |       16384
+ auth                | users                       | users_pkey                                                    |      153 |          265 |            94 | 16 kB      |       16384
+ auth                | users                       | users_email_partial_key                                       |        0 |            0 |             0 | 16 kB      |       16384
+ auth                | users                       | users_phone_key                                               |        0 |            0 |             0 | 16 kB      |       16384
+ public              | usage_events                | usage_events_pkey                                             |        0 |            0 |             0 | 16 kB      |       16384
+ public              | usage_events                | idx_usage_user_id_created_at                                  |      102 |           83 |            83 | 16 kB      |       16384
+ public              | question_bank_items         | idx_qbi_tags                                                  |        0 |            0 |             0 | 16 kB      |       16384
+ public              | quality_checks              | quality_checks_findings_gin                                   |        0 |            0 |             0 | 16 kB      |       16384
+ public              | user_navigation_preferences | user_navigation_preferences_pkey                              |      163 |          158 |           158 | 16 kB      |       16384
+ public              | quality_checks              | quality_checks_suggestions_gin                                |        0 |            0 |             0 | 16 kB      |       16384
+ public              | quality_checks              | quality_checks_checklist_gin                                  |        0 |            0 |             0 | 16 kB      |       16384
+ public              | question_bank_items         | idx_qbi_difficulty                                            |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | question_bank_items         | idx_qbi_status                                                |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | system_events               | system_events_pkey                                            |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | system_events               | idx_system_events_user_created                                |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | system_events               | idx_system_events_user_type                                   |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | system_events               | idx_system_events_user_eval                                   |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | system_events               | idx_system_events_user_student                                |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | alerts                      | alerts_pkey                                                   |        2 |            0 |             0 | 8192 bytes |        8192
+ public              | alerts                      | alerts_dedupe_unique                                          |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | alerts                      | idx_alerts_user_status                                        |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | alerts                      | idx_alerts_user_type                                          |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | alerts                      | idx_alerts_user_severity                                      |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | alerts                      | idx_alerts_user_created                                       |       16 |            0 |             0 | 8192 bytes |        8192
+ public              | alerts                      | idx_alerts_user_eval                                          |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | alerts                      | idx_alerts_user_student                                       |       18 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_pkey                                            |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_user_id_dedupe_key_key                          |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_user_status_idx                                 |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_user_priority_idx                               |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_user_type_idx                                   |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_user_created_idx                                |        6 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_user_due_date_idx                               |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_user_alert_idx                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_user_evaluation_idx                             |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teacher_tasks               | teacher_tasks_user_student_idx                                |       36 |            0 |             0 | 8192 bytes |        8192
+ public              | messages                    | messages_pkey                                                 |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | messages                    | idx_messages_user_created                                     |       10 |            0 |             0 | 8192 bytes |        8192
+ public              | messages                    | idx_messages_user_type                                        |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | messages                    | idx_messages_user_alert                                       |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | messages                    | idx_messages_user_task                                        |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | messages                    | idx_messages_user_source                                      |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | messages                    | idx_messages_user_draft_status                                |      117 |            0 |             0 | 8192 bytes |        8192
+ public              | teaching_resources          | teaching_resources_pkey                                       |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teaching_resources          | idx_tr_user_created                                           |       18 |            0 |             0 | 8192 bytes |        8192
+ public              | teaching_resources          | idx_tr_course                                                 |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teaching_resources          | idx_tr_student                                                |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | saml_relay_states           | saml_relay_states_pkey                                        |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teaching_resources          | idx_tr_resource_type                                          |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teaching_resources          | idx_tr_status                                                 |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | reinforcement_suggestions   | reinforcement_suggestions_pkey                                |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | reinforcement_suggestions   | reinforcement_suggestions_user_created                        |       13 |            0 |             0 | 8192 bytes |        8192
+ public              | reinforcement_suggestions   | reinforcement_suggestions_course_id                           |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | reinforcement_suggestions   | reinforcement_suggestions_student_id                          |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | reinforcement_suggestions   | reinforcement_suggestions_evaluation_id                       |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | reinforcement_suggestions   | reinforcement_suggestions_status                              |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | reinforcement_suggestions   | reinforcement_suggestions_subject                             |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | quality_checks              | quality_checks_pkey                                           |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | quality_checks              | quality_checks_user_created                                   |       13 |            0 |             0 | 8192 bytes |        8192
+ public              | quality_checks              | quality_checks_source                                         |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | quality_checks              | quality_checks_course                                         |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | quality_checks              | quality_checks_student                                        |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | quality_checks              | quality_checks_status                                         |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | quality_checks              | quality_checks_risk_level                                     |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_pkey                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_user_created                          |        7 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_course                                |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_student                               |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_evaluation                            |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_weekly_summary                        |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_reinforcement                         |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_quality_check                         |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_type                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_status                                |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | institutional_documents     | institutional_documents_risk_level                            |        0 |            0 |             0 | 8192 bytes |        8192
+ realtime            | subscription                | ix_realtime_subscription_entity                               |        0 |            0 |             0 | 8192 bytes |        8192
+ realtime            | subscription                | pk_subscription                                               |        0 |            0 |             0 | 8192 bytes |        8192
+ realtime            | subscription                | subscription_subscription_id_entity_filters_action_filter_key |    12838 |            0 |             0 | 8192 bytes |        8192
+ public              | student_action_plans        | student_action_plans_pkey                                     |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | student_action_plans        | idx_action_plans_user_id                                      |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | student_action_plans        | idx_action_plans_student_id                                   |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | student_action_plans        | idx_action_plans_course_id                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | evaluation_students         | evaluation_students_pkey                                      |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | evaluation_students         | evaluation_students_unique                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | evaluation_students         | idx_eval_students_user_eval                                   |       48 |            0 |             0 | 8192 bytes |        8192
+ public              | evaluation_students         | idx_eval_students_user_student                                |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | evaluation_students         | idx_eval_students_user_attendance                             |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | evaluation_students         | idx_eval_students_user_submission                             |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | weekly_summaries            | weekly_summaries_pkey                                         |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | weekly_summaries            | weekly_summaries_unique_week                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | weekly_summaries            | idx_weekly_summaries_user_week                                |       12 |            0 |             0 | 8192 bytes |        8192
+ public              | weekly_summaries            | idx_weekly_summaries_user_status                              |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | weekly_summaries            | idx_weekly_summaries_user_created                             |        8 |            0 |             0 | 8192 bytes |        8192
+ storage             | buckets                     | buckets_pkey                                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | buckets                     | bname                                                         |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | objects                     | objects_pkey                                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | objects                     | bucketid_objname                                              |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | objects                     | name_prefix_search                                            |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | objects                     | idx_objects_bucket_id_name                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | objects                     | idx_objects_bucket_id_name_lower                              |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | assessment_submissions      | assessment_submissions_pkey                                   |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | assessment_submissions      | assessment_submissions_eval_student_unique                    |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | assessment_submissions      | assessment_submissions_eval_student_pair                      |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | assessment_submissions      | idx_submissions_user_eval                                     |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | assessment_submissions      | idx_submissions_user_student                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | assessment_submissions      | idx_submissions_user_status                                   |        4 |            0 |             0 | 8192 bytes |        8192
+ storage             | buckets_vectors             | buckets_vectors_pkey                                          |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | s3_multipart_uploads_parts  | s3_multipart_uploads_parts_pkey                               |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | gradebook_entries           | gradebook_entries_pkey                                        |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | gradebook_entries           | gradebook_eval_student_unique                                 |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | gradebook_entries           | gradebook_eval_student_id_unique                              |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | gradebook_entries           | idx_gradebook_user_eval                                       |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | gradebook_entries           | idx_gradebook_user_student                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | gradebook_entries           | idx_gradebook_user_status                                     |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | gradebook_entries           | idx_gradebook_user_course                                     |       18 |            0 |             0 | 8192 bytes |        8192
+ storage             | vector_indexes              | vector_indexes_pkey                                           |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | vector_indexes              | vector_indexes_name_bucket_id_idx                             |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | buckets_analytics           | buckets_analytics_pkey                                        |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | buckets_analytics           | buckets_analytics_unique_name_idx                             |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | s3_multipart_uploads        | s3_multipart_uploads_pkey                                     |        0 |            0 |             0 | 8192 bytes |        8192
+ storage             | s3_multipart_uploads        | idx_multipart_uploads_list                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | teaching_resources          | idx_tr_subject                                                |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | saml_relay_states           | saml_relay_states_sso_provider_id_idx                         |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | saml_relay_states           | saml_relay_states_for_email_idx                               |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | saml_relay_states           | saml_relay_states_created_at_idx                              |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | instances                   | instances_pkey                                                |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | users                       | email_change_token_current_idx                                |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | users                       | email_change_token_new_idx                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | users                       | reauthentication_token_idx                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | users                       | idx_users_name                                                |        0 |            0 |             0 | 8192 bytes |        8192
+ vault               | secrets                     | secrets_pkey                                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ vault               | secrets                     | secrets_name_idx                                              |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | audit_log_entries           | audit_log_entries_pkey                                        |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | audit_log_entries           | audit_logs_instance_id_idx                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | subscriptions               | subscriptions_pkey                                            |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | subscriptions               | subscriptions_user_id_key                                     |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | subscriptions               | idx_sub_stripe_customer_id                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | subscriptions               | idx_sub_stripe_subscription_id                                |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | sso_domains                 | sso_domains_pkey                                              |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | sso_domains                 | sso_domains_sso_provider_id_idx                               |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | sso_domains                 | sso_domains_domain_idx                                        |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | saml_providers              | saml_providers_pkey                                           |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | saml_providers              | saml_providers_entity_id_key                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | saml_providers              | saml_providers_sso_provider_id_idx                            |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | mfa_challenges              | mfa_challenges_pkey                                           |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | mfa_challenges              | mfa_challenge_created_at_idx                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | sso_providers               | sso_providers_pkey                                            |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | sso_providers               | sso_providers_resource_id_idx                                 |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | sso_providers               | sso_providers_resource_id_pattern_idx                         |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | style_profiles              | style_profiles_pkey                                           |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | style_profiles              | idx_style_profiles_user_created                               |       21 |            0 |             0 | 8192 bytes |        8192
+ public              | style_samples               | style_samples_pkey                                            |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | style_samples               | idx_style_samples_user_created                                |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | style_samples               | idx_style_samples_profile                                     |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | documents                   | idx_documents_student                                         |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | documents                   | documents_pkey                                                |        2 |            0 |             0 | 8192 bytes |        8192
+ public              | documents                   | idx_documents_user_created                                    |      155 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_consents              | oauth_consents_pkey                                           |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_consents              | oauth_consents_user_client_unique                             |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_consents              | oauth_consents_active_user_client_idx                         |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_consents              | oauth_consents_user_order_idx                                 |        1 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_consents              | oauth_consents_active_client_idx                              |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | mfa_factors                 | mfa_factors_pkey                                              |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | mfa_factors                 | mfa_factors_user_friendly_name_unique                         |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | mfa_factors                 | factor_id_created_at_idx                                      |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | mfa_factors                 | mfa_factors_user_id_idx                                       |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | mfa_factors                 | unique_phone_factor_per_user                                  |     2604 |            0 |             0 | 8192 bytes |        8192
+ auth                | mfa_factors                 | mfa_factors_last_challenged_at_key                            |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_authorizations        | oauth_authorizations_pkey                                     |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_authorizations        | oauth_authorizations_authorization_id_key                     |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_authorizations        | oauth_authorizations_authorization_code_key                   |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_authorizations        | oauth_auth_pending_exp_idx                                    |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_client_states         | oauth_client_states_pkey                                      |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_client_states         | idx_oauth_client_states_created_at                            |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_clients               | oauth_clients_pkey                                            |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | oauth_clients               | oauth_clients_deleted_at_idx                                  |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | custom_oauth_providers      | custom_oauth_providers_pkey                                   |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | custom_oauth_providers      | custom_oauth_providers_identifier_key                         |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | custom_oauth_providers      | custom_oauth_providers_identifier_idx                         |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | custom_oauth_providers      | custom_oauth_providers_provider_type_idx                      |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | custom_oauth_providers      | custom_oauth_providers_enabled_idx                            |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | custom_oauth_providers      | custom_oauth_providers_created_at_idx                         |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | rubrics                     | rubrics_pkey                                                  |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | rubrics                     | idx_rubrics_user_created                                      |       14 |            0 |             0 | 8192 bytes |        8192
+ public              | assessments                 | assessments_pkey                                              |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | assessments                 | idx_assessments_user_course                                   |      130 |            0 |             0 | 8192 bytes |        8192
+ public              | assessments                 | idx_assessments_student                                       |        1 |            0 |             0 | 8192 bytes |        8192
+ auth                | webauthn_credentials        | webauthn_credentials_pkey                                     |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | webauthn_credentials        | webauthn_credentials_credential_id_key                        |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | webauthn_credentials        | webauthn_credentials_user_id_idx                              |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | student_memories            | student_memories_pkey                                         |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | student_memories            | student_memories_student_id_key                               |        1 |            0 |             0 | 8192 bytes |        8192
+ public              | student_memories            | student_memories_user_id_idx                                  |        1 |            0 |             0 | 8192 bytes |        8192
+ auth                | webauthn_challenges         | webauthn_challenges_pkey                                      |        0 |            0 |             0 | 8192 bytes |        8192
+ auth                | webauthn_challenges         | webauthn_challenges_user_id_idx                               |        1 |            0 |             0 | 8192 bytes |        8192
+ auth                | webauthn_challenges         | webauthn_challenges_expires_at_idx                            |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | question_bank_items         | question_bank_items_pkey                                      |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | question_bank_items         | idx_qbi_user_created                                          |       15 |            0 |             0 | 8192 bytes |        8192
+ public              | question_bank_items         | idx_qbi_course                                                |        0 |            0 |             0 | 8192 bytes |        8192
+ public              | question_bank_items         | idx_qbi_subject                                               |        0 |            0 |             0 | 8192 bytes |        8192
+(268 filas)
+
+ schemaname |        table_name         |                 index_name                  | idx_scan | index_size | index_bytes |                                                          indexdef                                                          
+------------+---------------------------+---------------------------------------------+----------+------------+-------------+----------------------------------------------------------------------------------------------------------------------------
+ public     | question_bank_items       | idx_qbi_tags                                |        0 | 16 kB      |       16384 | CREATE INDEX idx_qbi_tags ON public.question_bank_items USING gin (tags)
+ public     | question_bank_items       | idx_qbi_metadata                            |        0 | 16 kB      |       16384 | CREATE INDEX idx_qbi_metadata ON public.question_bank_items USING gin (metadata)
+ public     | teaching_resources        | idx_tr_tags                                 |        0 | 16 kB      |       16384 | CREATE INDEX idx_tr_tags ON public.teaching_resources USING gin (tags)
+ public     | teaching_resources        | idx_tr_metadata                             |        0 | 16 kB      |       16384 | CREATE INDEX idx_tr_metadata ON public.teaching_resources USING gin (metadata)
+ public     | reinforcement_suggestions | reinforcement_suggestions_evidence_json     |        0 | 16 kB      |       16384 | CREATE INDEX reinforcement_suggestions_evidence_json ON public.reinforcement_suggestions USING gin (evidence_json)
+ public     | reinforcement_suggestions | reinforcement_suggestions_suggested_actions |        0 | 16 kB      |       16384 | CREATE INDEX reinforcement_suggestions_suggested_actions ON public.reinforcement_suggestions USING gin (suggested_actions)
+ public     | reinforcement_suggestions | reinforcement_suggestions_metadata          |        0 | 16 kB      |       16384 | CREATE INDEX reinforcement_suggestions_metadata ON public.reinforcement_suggestions USING gin (metadata)
+ public     | quality_checks            | quality_checks_findings_gin                 |        0 | 16 kB      |       16384 | CREATE INDEX quality_checks_findings_gin ON public.quality_checks USING gin (findings)
+ public     | quality_checks            | quality_checks_suggestions_gin              |        0 | 16 kB      |       16384 | CREATE INDEX quality_checks_suggestions_gin ON public.quality_checks USING gin (suggestions)
+ public     | quality_checks            | quality_checks_checklist_gin                |        0 | 16 kB      |       16384 | CREATE INDEX quality_checks_checklist_gin ON public.quality_checks USING gin (checklist)
+ public     | quality_checks            | quality_checks_metadata_gin                 |        0 | 16 kB      |       16384 | CREATE INDEX quality_checks_metadata_gin ON public.quality_checks USING gin (metadata)
+ public     | institutional_documents   | institutional_documents_source_context_gin  |        0 | 16 kB      |       16384 | CREATE INDEX institutional_documents_source_context_gin ON public.institutional_documents USING gin (source_context)
+ public     | institutional_documents   | institutional_documents_metadata_gin        |        0 | 16 kB      |       16384 | CREATE INDEX institutional_documents_metadata_gin ON public.institutional_documents USING gin (metadata)
+(13 filas)
+
+  table_name   | rows 
+---------------+------
+ documents     |    0
+ rubrics       |    0
+ assessments   |    0
+ style_samples |    0
+(4 filas)
+
+ status | risk_level | rows | oldest | newest | avg_content_chars | max_content_chars | avg_improved_chars | max_improved_chars | total_text_chars 
+--------+------------+------+--------+--------+-------------------+-------------------+--------------------+--------------------+------------------
+(0 filas)
+
+ status | risk_level | source_type | rows | oldest | newest | avg_original_chars | max_original_chars | avg_improved_chars | max_improved_chars | total_text_chars 
+--------+------------+-------------+------+--------+--------+--------------------+--------------------+--------------------+--------------------+------------------
+(0 filas)
+
+ month | event_type | severity | rows 
+-------+------------+----------+------
+(0 filas)
+
+ status | severity | alert_type | rows | oldest | newest 
+--------+----------+------------+------+--------+--------
+(0 filas)
+
+ status | priority | task_type | rows | oldest | newest 
+--------+----------+-----------+------+--------+--------
+(0 filas)
+
+ status | rows | oldest_week | newest_week | avg_narrative_chars | max_narrative_chars | total_narrative_chars 
+--------+------+-------------+-------------+---------------------+---------------------+-----------------------
+(0 filas)
+
+ source_type | status | rows | oldest | newest | avg_summary_chars | max_summary_chars | avg_narrative_chars | max_narrative_chars 
+-------------+--------+------+--------+--------+-------------------+-------------------+---------------------+---------------------
+(0 filas)
+
+ rows | oldest | newest_update | avg_json_bytes | max_json_bytes | total_json_bytes | total_json_pretty 
+------+--------+---------------+----------------+----------------+------------------+-------------------
+    0 |        |               |                |                |                  | 
+(1 fila)
+
+ id | name | public | file_size_limit | allowed_mime_types | created_at | updated_at 
+----+------+--------+-----------------+--------------------+------------+------------
+(0 filas)
+
+ bucket_id | object_count | total_bytes | total_pretty | oldest_object | newest_object 
+-----------+--------------+-------------+--------------+---------------+---------------
+(0 filas)
+
+      extname       | extversion 
+--------------------+------------
+ citext             | 1.6
+ pg_stat_statements | 1.11
+ pgcrypto           | 1.3
+ plpgsql            | 1.0
+ supabase_vault     | 0.3.1
+ uuid-ossp          | 1.1
+(6 filas)
+
+ table_schema | table_name | column_name | data_type | udt_name 
+--------------+------------+-------------+-----------+----------
+(0 filas)
+

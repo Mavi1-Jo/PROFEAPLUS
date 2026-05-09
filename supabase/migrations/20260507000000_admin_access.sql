@@ -57,7 +57,12 @@ AS $$
   );
 $$;
 
--- Policies
+-- Policies (DROP first for idempotency)
+DROP POLICY IF EXISTS "admin_users_select_admins"      ON public.admin_users;
+DROP POLICY IF EXISTS "admin_users_insert_superadmins" ON public.admin_users;
+DROP POLICY IF EXISTS "admin_users_update_superadmins" ON public.admin_users;
+DROP POLICY IF EXISTS "admin_users_delete_superadmins" ON public.admin_users;
+
 -- Admins pueden leer la tabla
 CREATE POLICY "admin_users_select_admins"
   ON public.admin_users
