@@ -76,10 +76,10 @@ export default async function ComunicacionesPage() {
     <div className="space-y-8 max-w-4xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <MessageCircle className="w-8 h-8" /> Comunicaciones
+          <MessageCircle className="w-8 h-8" /> Mensajes a apoderados
         </h1>
         <p className="text-muted-foreground mt-2">
-          Redacta mensajes humanizados a apoderados con el tono adecuado. Copia y pega en WhatsApp o correo.
+          Redacta mensajes claros y profesionales para apoderados, usando borradores editables antes de enviarlos.
         </p>
       </div>
 

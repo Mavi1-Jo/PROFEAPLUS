@@ -38,7 +38,14 @@ export default async function BillingPage() {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      <h1 className="text-3xl font-bold tracking-tight">Suscripción y Uso</h1>
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <CreditCard className="w-8 h-8" /> Plan y facturación
+        </h1>
+        <p className="text-muted-foreground mt-2">
+          Revisa tu plan, uso mensual y opciones para ampliar las funciones de Profe A+.
+        </p>
+      </div>
 
       <Card>
         <CardHeader>

@@ -417,3 +417,37 @@ Auditoría completa de todas las rutas docentes y admin. Issues encontrados y co
 | `npm run lint` | ✅ Sin errores |
 | `npx tsc --noEmit` | ✅ Sin errores |
 | `npm run build` | ✅ 45 páginas |
+
+---
+
+## 18. PROMPT 11.1 — Alineación final UX/H1 rutas docentes
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### H1 corregidos
+
+| Ruta | Antes | Después |
+|------|-------|---------|
+| `/app/billing` | "Suscripción y Uso" (sin ícono, sin subtítulo) | "Plan y facturación" con `CreditCard w-8` y subtítulo |
+| `/app/documentos-institucionales` | "Documentos institucionales" | "Documentos escolares" |
+| `/app/comunicaciones` | "Comunicaciones" | "Mensajes a apoderados" |
+| `/app/informes` | "Informes" (sin ícono) | "Informes de estudiantes" con `FileText w-8` |
+
+### Subtítulos y estados vacíos corregidos
+
+- Subtítulos de las 4 rutas actualizados para coincidir con el nuevo nombre de módulo.
+- `InstitutionalDocumentList` empty state: "Aún no hay documentos institucionales" → "Aún no tienes documentos escolares".
+- Metadata `title` y `description` de `documentos-institucionales` actualizados.
+
+### Navegación validada
+
+El sidebar `src/components/app-sidebar.tsx` ya tenía los nombres correctos. Sin cambios requeridos.
+
+### Validaciones técnicas
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ Sin errores |
+| `npx tsc --noEmit` | ✅ Sin errores |
+| `npm run build` | ✅ 45 páginas |

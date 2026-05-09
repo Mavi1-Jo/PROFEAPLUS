@@ -14,8 +14,8 @@ import Link from "next/link";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 
 export const metadata: Metadata = {
-  title: "Documentos Institucionales | PROFEA",
-  description: "Gestión avanzada de documentos formales, actas e informes institucionales.",
+  title: "Documentos escolares | PROFEA",
+  description: "Crea y gestiona documentos escolares para reuniones, UTP, coordinación interna y seguimiento pedagógico.",
 };
 
 const EMPTY_CONTEXT = {
@@ -50,10 +50,10 @@ export default async function InstitutionalDocumentsPage() {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <BookOpen className="w-8 h-8" /> Documentos institucionales
+          <BookOpen className="w-8 h-8" /> Documentos escolares
         </h1>
         <p className="text-muted-foreground mt-2">
-          Genera y gestiona informes formales, actas y planes de apoyo con el respaldo de IA y tus datos reales.
+          Crea y gestiona documentos escolares para reuniones, UTP, coordinación interna y seguimiento pedagógico.
         </p>
       </div>
 

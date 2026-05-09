@@ -18,9 +18,11 @@ export default async function InformesPage() {
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Informes</h1>
+        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <FileText className="w-8 h-8" /> Informes de estudiantes
+        </h1>
         <p className="text-muted-foreground mt-2">
-          Crea informes pedagógicos con tu propio estilo. La IA genera un borrador y tú lo revisas y ajustas.
+          Genera informes de estudiantes con apoyo de IA, siempre revisables y aprobados por el docente.
         </p>
         {user && (
           <p className="text-xs text-muted-foreground mt-1">{PROFEA_COPY.aiDraftNotice}</p>

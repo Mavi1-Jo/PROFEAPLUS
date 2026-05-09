@@ -117,9 +117,9 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
     return (
       <div className="text-center py-12 space-y-3">
         <FileText className="mx-auto h-10 w-10 text-muted-foreground/40" />
-        <p className="text-sm font-medium text-foreground">Aún no hay documentos institucionales</p>
+        <p className="text-sm font-medium text-foreground">Aún no tienes documentos escolares</p>
         <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-          Genera tu primer documento con IA (informe UTP, acta, plan de apoyo) usando el botón de arriba.
+          Genera o guarda documentos para reuniones, coordinación pedagógica o seguimiento interno.
           El resultado es un borrador editable que puedes revisar antes de usar oficialmente.
         </p>
         <a
