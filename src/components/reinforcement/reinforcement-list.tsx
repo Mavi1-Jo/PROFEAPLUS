@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Archive, Trash2, Target, Sparkles, Clock, CheckCircle, FileText, BookOpenCheck, Library, PlayCircle } from "lucide-react";
+import { Archive, Trash2, Target, Sparkles, Clock, CheckCircle, FileText, BookOpenCheck, Library, PlayCircle, Radar } from "lucide-react";
 import Link from "next/link";
 import {
   updateReinforcementSuggestionStatus,
@@ -184,6 +184,16 @@ export function ReinforcementList({ suggestions }: ReinforcementListProps) {
                     <Sparkles className="w-3 h-3" /> IA
                   </span>
                 )}
+                {s.source_type === "deterministic" && (
+                  <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium flex items-center gap-1">
+                    <Radar className="w-3 h-3" /> Regla automática
+                  </span>
+                )}
+                {s.source_type === "manual" && (
+                  <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-medium flex items-center gap-1">
+                    Manual
+                  </span>
+                )}
                 {s.subject && (
                   <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground">{s.subject}</span>
                 )}
@@ -237,7 +247,7 @@ export function ReinforcementList({ suggestions }: ReinforcementListProps) {
               )}
 
               {/* Expand / collapse */}
-              {(s.ai_narrative || actions.length > 0) && (
+              {(s.ai_narrative || actions.length > 0 || s.source_type === "deterministic") && (
                 <div>
                   <button
                     type="button"
@@ -248,6 +258,28 @@ export function ReinforcementList({ suggestions }: ReinforcementListProps) {
                   </button>
                   {expanded && (
                     <div className="mt-2 space-y-2">
+                      {s.source_type === "deterministic" && s.evidence_json && Object.keys(s.evidence_json).length > 0 && (
+                        <div className="p-3 bg-blue-50/60 border border-blue-100 rounded-md text-xs space-y-1">
+                          <p className="font-semibold text-blue-700 flex items-center gap-1 mb-1">
+                            <Radar className="w-3 h-3" /> Evidencia detectada
+                          </p>
+                          {(s.evidence_json as Record<string, unknown>).grade_numeric != null && (
+                            <p className="text-muted-foreground">Nota registrada: <span className="font-medium text-foreground">{String((s.evidence_json as Record<string, unknown>).grade_numeric)}</span></p>
+                          )}
+                          {(s.evidence_json as Record<string, unknown>).average_grade != null && (
+                            <p className="text-muted-foreground">Promedio del curso: <span className="font-medium text-foreground">{String((s.evidence_json as Record<string, unknown>).average_grade)}</span></p>
+                          )}
+                          {(s.evidence_json as Record<string, unknown>).below_threshold_pct != null && (
+                            <p className="text-muted-foreground">Porcentaje bajo 4.0: <span className="font-medium text-foreground">{Math.round(Number((s.evidence_json as Record<string, unknown>).below_threshold_pct) * 100)}%</span></p>
+                          )}
+                          {!!(s.evidence_json as Record<string, unknown>).evaluation_title && (
+                            <p className="text-muted-foreground">Evaluación: <span className="font-medium text-foreground">{String((s.evidence_json as Record<string, unknown>).evaluation_title)}</span></p>
+                          )}
+                          {!!(s.evidence_json as Record<string, unknown>).rule && (
+                            <p className="text-muted-foreground">Regla aplicada: <span className="font-medium text-foreground">{String((s.evidence_json as Record<string, unknown>).rule).replace(/_/g, " ")}</span></p>
+                          )}
+                        </div>
+                      )}
                       {s.ai_narrative && (
                         <div className="p-3 bg-muted/50 rounded-md text-xs text-muted-foreground whitespace-pre-wrap">
                           {s.ai_narrative}

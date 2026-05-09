@@ -5,6 +5,7 @@ import { ReinforcementList } from "@/components/reinforcement/reinforcement-list
 import { ReinforcementForm } from "@/components/reinforcement/reinforcement-form";
 import { GenerateReinforcementButton } from "@/components/reinforcement/generate-reinforcement-button";
 import { ReinforcementEvidenceCard } from "@/components/reinforcement/reinforcement-evidence-card";
+import { RunReinforcementEngineButton } from "@/components/reinforcement/run-reinforcement-engine-button";
 import { Target, Info } from "lucide-react";
 import Link from "next/link";
 import type { ReinforcementEvidence } from "@/app/actions/reinforcement";
@@ -78,6 +79,7 @@ export default async function ReforzamientoPage() {
               <span className="text-sm font-normal text-muted-foreground">({suggestions.length})</span>
             )}
           </h2>
+          {user && <RunReinforcementEngineButton />}
         </div>
         <ReinforcementList suggestions={suggestions} />
       </section>

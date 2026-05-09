@@ -4,6 +4,7 @@ import { getGradingGraph } from "@/lib/ai/graph/grading/workflow";
 import { createClient } from "@/lib/supabase/server";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { revalidatePath } from "next/cache";
+import { runDeterministicReinforcementEngine } from "@/app/actions/reinforcement-engine";
 import { z } from "zod";
 
 const inputSchema = z.object({
@@ -314,6 +315,18 @@ export async function approveAiGradingToGradebook(input: {
   revalidatePath("/app/evaluaciones");
   revalidatePath(`/app/evaluaciones/${input.evaluationId}`);
   revalidatePath("/app/evaluaciones/resultados");
+
+  // Fire deterministic reinforcement engine if grade is below threshold — non-blocking
+  if (input.gradeNumeric !== null && input.gradeNumeric < 4.0) {
+    try {
+      await runDeterministicReinforcementEngine({
+        evaluationId: input.evaluationId,
+        studentId: input.studentId,
+      });
+    } catch (err) {
+      console.error("[REINFORCEMENT_ENGINE_AFTER_GRADING_ERROR]", err instanceof Error ? err.message : String(err));
+    }
+  }
 
   return { success: true };
 }

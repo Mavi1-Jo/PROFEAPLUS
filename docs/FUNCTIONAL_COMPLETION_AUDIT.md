@@ -504,3 +504,40 @@ La corrección IA no registra ninguna nota automáticamente. El docente debe pre
 | `npm run lint` | ✅ Sin errores |
 | `npx tsc --noEmit` | ✅ Sin errores |
 | `npm run build` | ✅ 45 páginas |
+
+---
+
+## 21. PROMPT 11.4 — Motor determinístico de bajo logro
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### Resumen
+
+Motor determinístico sin IA que detecta bajo logro en `gradebook_entries` y crea sugerencias de apoyo en `reinforcement_suggestions` con `source_type = "deterministic"` e idempotencia por fingerprint.
+
+### Criterios implementados
+
+| Criterio | Umbral | Estado |
+|----------|--------|--------|
+| Bajo logro individual | `grade_numeric < 4.0` | ✅ |
+| Bajo logro grupal | `avg < 4.0` OR `≥40% bajo 4.0` (mín. 3 notas) | ✅ |
+| Pendientes sin entrega | Diferido — ya cubierto por alert_engine y teacher_tasks | ✅ |
+
+### Cambios aplicados
+
+| Archivo | Cambio |
+|---------|--------|
+| `src/app/actions/reinforcement-engine.ts` (nuevo) | Motor determinístico completo |
+| `src/app/actions/grading.ts` | Llama motor tras aprobar nota < 4.0 (no bloqueante) |
+| `src/components/reinforcement/run-reinforcement-engine-button.tsx` (nuevo) | Botón manual docente |
+| `src/app/app/reforzamiento/page.tsx` | Incluye botón en sección de sugerencias |
+| `src/components/reinforcement/reinforcement-list.tsx` | Badge "Regla automática" + sección de evidencia |
+
+### Validaciones técnicas
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ Sin errores |
+| `npx tsc --noEmit` | ✅ Sin errores |
+| `npm run build` | ✅ 45 páginas |
