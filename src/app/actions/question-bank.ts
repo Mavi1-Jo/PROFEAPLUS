@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -78,6 +79,9 @@ export async function createQuestionBankItem(formData: FormData) {
     .map((t) => t.trim())
     .filter(Boolean);
 
+  assertTextWithinLimit(formData.get("question_text") as string, DATA_LIMITS.questionText);
+  assertTextWithinLimit((formData.get("explanation") as string) || null, DATA_LIMITS.questionExplanation);
+
   const { error } = await supabase.from("question_bank_items").insert({
     user_id: user.id,
     course_id: (formData.get("course_id") as string) || null,
@@ -112,6 +116,8 @@ export async function updateQuestionBankItem(id: string, formData: FormData) {
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean);
+  assertTextWithinLimit(formData.get("question_text") as string, DATA_LIMITS.questionText);
+  assertTextWithinLimit((formData.get("explanation") as string) || null, DATA_LIMITS.questionExplanation);
 
   const { error } = await supabase
     .from("question_bank_items")

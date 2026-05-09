@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { assertTextWithinLimit, compactArray, limitText, DATA_LIMITS } from "@/lib/data-limits";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
@@ -103,6 +104,8 @@ export async function runQualityCheck(input: {
   if (!input.originalText?.trim() || input.originalText.trim().length < 20) {
     throw new Error("El texto debe tener al menos 20 caracteres");
   }
+  assertTextWithinLimit(input.originalText, DATA_LIMITS.qualityCheckOriginalText);
+  assertTextWithinLimit(input.contextText, DATA_LIMITS.qualityCheckContextText);
 
   await consumeUsageOrThrow(user.id, "run_quality_check", 1);
 
@@ -256,11 +259,11 @@ Responde con JSON válido según el esquema exacto.`;
       title: input.title,
       original_text: input.originalText,
       context_text: input.contextText ?? null,
-      improved_text: parsed.improved_text,
+      improved_text: limitText(parsed.improved_text, DATA_LIMITS.qualityCheckImprovedText),
       overall_score: parsed.overall_score,
       risk_level: riskLevel,
-      findings: parsed.findings ?? [],
-      suggestions: parsed.suggestions ?? [],
+      findings: compactArray(parsed.findings ?? [], DATA_LIMITS.qualityCheckFindingsCount),
+      suggestions: compactArray(parsed.suggestions ?? [], DATA_LIMITS.qualityCheckSuggestionsCount),
       checklist: parsed.checklist ?? {},
       status: "draft",
     })

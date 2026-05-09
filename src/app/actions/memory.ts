@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
+import { DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -138,13 +139,19 @@ export async function saveStudentMemory(studentId: string, contentJson: Record<s
 
   if (!user) throw new Error("Unauthorized");
 
+  const serialized = JSON.stringify(contentJson);
+  const safeContentJson: Record<string, unknown> =
+    serialized.length <= DATA_LIMITS.studentMemoryJson
+      ? contentJson
+      : { _truncated: true, _originalSize: serialized.length };
+
   const { error } = await supabase
     .from("student_memories")
     .upsert(
       {
         user_id: user.id,
         student_id: studentId,
-        content_json: contentJson,
+        content_json: safeContentJson,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "student_id" }

@@ -3,6 +3,7 @@
 import { getGradingGraph } from "@/lib/ai/graph/grading/workflow";
 import { createClient } from "@/lib/supabase/server";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
+import { limitText, DATA_LIMITS } from "@/lib/data-limits";
 import { revalidatePath } from "next/cache";
 import { runDeterministicReinforcementEngine } from "@/app/actions/reinforcement-engine";
 import { z } from "zod";
@@ -232,7 +233,7 @@ export async function approveAiGradingToGradebook(input: {
       .update({
         grade_numeric: input.gradeNumeric,
         grade_text: input.gradeText ?? null,
-        teacher_feedback: input.feedback ?? null,
+        teacher_feedback: input.feedback ? limitText(input.feedback, DATA_LIMITS.gradebookTeacherFeedback) : null,
         submission_status: "submitted",
         submitted_at: now,
         metadata: aiMeta,
@@ -252,7 +253,7 @@ export async function approveAiGradingToGradebook(input: {
         student_id: input.studentId,
         grade_numeric: input.gradeNumeric,
         grade_text: input.gradeText ?? null,
-        teacher_feedback: input.feedback ?? null,
+        teacher_feedback: input.feedback ? limitText(input.feedback, DATA_LIMITS.gradebookTeacherFeedback) : null,
         submission_status: "submitted",
         submitted_at: now,
         metadata: aiMeta,

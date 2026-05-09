@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { assertTextWithinLimit, compactArray, limitText, DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -251,11 +252,15 @@ export async function createManualReinforcementSuggestion(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
+  const summaryRaw = formData.get("summary") as string;
+  assertTextWithinLimit(summaryRaw, DATA_LIMITS.reinforcementSummary);
+
   const actionsRaw = (formData.get("suggested_actions") as string | null) ?? "";
   const suggestedActions = actionsRaw
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean)
+    .slice(0, DATA_LIMITS.reinforcementActionsCount)
     .map((line) => ({ action: line, description: "" }));
 
   const { error } = await supabase.from("reinforcement_suggestions").insert({
@@ -264,7 +269,7 @@ export async function createManualReinforcementSuggestion(formData: FormData) {
     student_id: (formData.get("student_id") as string) || null,
     evaluation_id: (formData.get("evaluation_id") as string) || null,
     title: formData.get("title") as string,
-    summary: formData.get("summary") as string,
+    summary: summaryRaw,
     subject: (formData.get("subject") as string) || null,
     level: (formData.get("level") as string) || null,
     learning_objective: (formData.get("learning_objective") as string) || null,
@@ -413,10 +418,15 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
       evaluation_id: input.evaluationId ?? null,
       alert_id: input.alertId ?? null,
       title: parsed.title,
-      summary: parsed.summary,
-      ai_narrative: parsed.ai_narrative,
-      suggested_actions: parsed.suggested_actions ?? [],
-      evidence_json: evidence as unknown as Record<string, unknown>,
+      summary: limitText(parsed.summary, DATA_LIMITS.reinforcementSummary),
+      ai_narrative: limitText(parsed.ai_narrative, DATA_LIMITS.reinforcementNarrative),
+      suggested_actions: compactArray(parsed.suggested_actions ?? [], DATA_LIMITS.reinforcementActionsCount),
+      evidence_json: {
+        summary: evidence.summary,
+        alert_ids: evidence.alerts.slice(0, 5).map((a) => a.id),
+        task_ids: evidence.tasks.slice(0, 5).map((t) => t.id),
+        gradebook_ids: evidence.gradebook.slice(0, 5).map((g) => g.id),
+      },
       recommended_question_ids: relatedQuestionIds,
       recommended_resource_ids: relatedResourceIds,
       subject: input.subject ?? null,

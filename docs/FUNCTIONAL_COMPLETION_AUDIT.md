@@ -714,3 +714,79 @@ Ver detalle en `docs/PROMPT_12_3_REAL_SUPABASE_EVIDENCE_REPORT.md`.
 - `20260507000000_admin_access.sql` — `DROP POLICY IF EXISTS` añadido para idempotencia
 
 Ver detalle completo en `docs/PROMPT_12_4A_DROP_EMPTY_LEGACY_TABLES_REPORT.md`.
+
+---
+
+## 28. PROMPT 12.5 — Simulación futura de costos y rediseño preventivo
+
+**Estado:** ✅ Ejecutado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- **Riesgo actual de costo:** Bajo — Free tier, DB prácticamente vacía
+- **Riesgo futuro sin optimización a 100 docentes:** Medio — Pro tier necesario, costos controlados
+- **Riesgo futuro sin optimización a 500 docentes:** Alto — crecimiento descontrolado en 2 tablas
+- **Riesgo futuro sin optimización a 1.000+ docentes:** Crítico — `institutional_documents` y `quality_checks` se convierten en cuellos de botella
+- **Tablas con mayor riesgo futuro:** `institutional_documents`, `quality_checks`, `usage_events`, `assessment_submissions`
+- **Campos con mayor riesgo futuro:** `content_md`, `improved_content_md`, `original_text`, `improved_text`, `evidence_json` (como copia de datos)
+- **Storage recomendado ahora:** NO — activar en Fase C (antes de 500 docentes)
+- **Embeddings recomendados ahora:** NO — activar solo con caso de uso probado, solo planes pagados
+- **Próximo prompt recomendado:** PROMPT 12.6 — límites de caracteres en Server Actions IA (P0, sin migración)
+
+### Simulación clave
+
+| Docentes | DB anual estimada (normal) | DB anual estimada (intensivo) | Riesgo |
+|---:|---:|---:|:---:|
+| 10 | ~230 MB | ~590 MB | 🟢 Bajo |
+| 100 | ~2,3 GB | ~5,9 GB | 🟡 Medio |
+| 500 | ~11,5 GB | ~30 GB | 🟠 Alto |
+| 1.000 | ~23 GB | ~59 GB | 🔴 Crítico |
+| 5.000 | ~115 GB | ~294 GB | 🔴 Crítico |
+
+### Documentos generados
+
+- `docs/PROMPT_12_5_FUTURE_DATA_COST_SIMULATION_REPORT.md` — análisis técnico completo
+- `docs/FUTURE_DATA_COST_OPTIMIZATION_ROADMAP.md` — roadmap ejecutivo para Jorge
+
+---
+
+## 29. PROMPT 12.6 — Límites de texto y compactación en Server Actions
+
+**Estado:** ✅ Ejecutado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- **Implementación:** P0 del FUTURE_DATA_COST_OPTIMIZATION_ROADMAP ejecutado completamente
+- **Archivos creados:** 1 (`src/lib/data-limits.ts`)
+- **Archivos modificados:** 10 Server Actions
+- **Campos cubiertos:** 29 campos/arrays en 9 tablas
+- **Sin migraciones SQL:** ✅ Ninguna
+- **Sin cambios de schema:** ✅ Ninguno
+- **Lint:** ✅ 0 errores
+- **TypeScript:** ✅ 0 errores
+- **Build:** ✅ 45 páginas
+
+### Qué se implementó
+
+| Tipo | Detalle |
+|------|---------|
+| Helper central | `src/lib/data-limits.ts` con `DATA_LIMITS`, `limitText()`, `assertTextWithinLimit()`, `compactArray()` |
+| Texto IA → truncamiento silencioso | `improved_text`, `content_md` (AI), `teacher_notes` (AI), `teacher_feedback` (AI grading), `output_text`, `summary`, `ai_narrative`, `narrative_text` |
+| Texto usuario → error claro | `original_text`, `context_text`, `content_md` (manual/edit), `teacher_notes` (manual), `evidence_text`, `teacher_feedback` (manual), `edited_text`, `content_text`, `summary` (manual), `question_text`, `explanation` |
+| Arrays IA → truncamiento | `findings` (5), `suggestions` (5), `suggested_actions` (8) |
+| JSONB → compactación | `evidence_json` compactado a `{summary, alert_ids, task_ids, gradebook_ids}` (~90% menos) |
+| JSONB → compactación | `content_json` en `student_memories` con guard de 2.000 chars |
+
+### Reducción estimada de crecimiento
+
+| Tabla | Antes | Después | Reducción |
+|-------|-------|---------|-----------|
+| `institutional_documents` | ~230 KB/docente/mes | ~130 KB | ~43% |
+| `quality_checks` | ~160 KB/docente/mes | ~60 KB | ~63% |
+| `reinforcement_suggestions` | ~80 KB/docente/mes | ~20 KB | ~75% |
+
+### Documentos generados
+
+- `docs/PROMPT_12_6_TEXT_LIMITS_REPORT.md` — reporte técnico completo

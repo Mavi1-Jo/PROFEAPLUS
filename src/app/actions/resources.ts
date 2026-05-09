@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -78,6 +79,7 @@ export async function createTeachingResource(formData: FormData) {
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean);
+  assertTextWithinLimit((formData.get("content_text") as string) || null, DATA_LIMITS.resourceContentText);
 
   const { error } = await supabase.from("teaching_resources").insert({
     user_id: user.id,
@@ -113,6 +115,7 @@ export async function updateTeachingResource(id: string, formData: FormData) {
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean);
+  assertTextWithinLimit((formData.get("content_text") as string) || null, DATA_LIMITS.resourceContentText);
 
   const { error } = await supabase
     .from("teaching_resources")

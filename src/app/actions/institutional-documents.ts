@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { assertTextWithinLimit, limitText, DATA_LIMITS } from "@/lib/data-limits";
 import { runQualityCheck } from "./quality-checks";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -318,8 +319,8 @@ Devuelve estrictamente un JSON válido con esta estructura:
       title: parsed.title,
       objective: parsed.objective,
       audience: parsed.audience,
-      content_md: parsed.content_md,
-      teacher_notes: parsed.teacher_notes,
+      content_md: limitText(parsed.content_md, DATA_LIMITS.institutionalDocumentContent),
+      teacher_notes: limitText(parsed.teacher_notes ?? "", DATA_LIMITS.institutionalDocumentTeacherNotes),
       risk_level: riskLevel,
       source_context: { summary: context.summary, additional: input.additionalContext },
       status: "draft",
@@ -357,6 +358,8 @@ export async function createManualInstitutionalDocument(formData: FormData) {
   if (!documentType || !title || !contentMd) {
     throw new Error("Faltan campos obligatorios");
   }
+  assertTextWithinLimit(contentMd, DATA_LIMITS.institutionalDocumentContent);
+  assertTextWithinLimit(teacherNotes || null, DATA_LIMITS.institutionalDocumentTeacherNotes);
 
   const { error } = await supabase.from("institutional_documents").insert({
     user_id: user.id,
@@ -415,6 +418,7 @@ export async function updateInstitutionalDocumentContent(id: string, content_md:
   } = await supabase.auth.getUser();
 
   if (!user) throw new Error("Unauthorized");
+  assertTextWithinLimit(content_md, DATA_LIMITS.institutionalDocumentContent);
 
   const { error } = await supabase
     .from("institutional_documents")

@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
 
 export interface UpdateSubmissionInput {
   submissionId: string;
@@ -217,8 +218,14 @@ export async function updateSubmission(input: UpdateSubmissionInput) {
 
   if (input.submissionStatus !== undefined) updates.submission_status = input.submissionStatus;
   if (input.submittedAt !== undefined) updates.submitted_at = input.submittedAt;
-  if (input.evidenceText !== undefined) updates.evidence_text = input.evidenceText;
-  if (input.teacherFeedback !== undefined) updates.teacher_feedback = input.teacherFeedback;
+  if (input.evidenceText !== undefined) {
+    assertTextWithinLimit(input.evidenceText, DATA_LIMITS.gradebookEvidenceText);
+    updates.evidence_text = input.evidenceText;
+  }
+  if (input.teacherFeedback !== undefined) {
+    assertTextWithinLimit(input.teacherFeedback, DATA_LIMITS.gradebookTeacherFeedback);
+    updates.teacher_feedback = input.teacherFeedback;
+  }
   if (input.rawScore !== undefined) updates.raw_score = input.rawScore;
   if (input.maxScore !== undefined) updates.max_score = input.maxScore;
   if (input.gradeNumeric !== undefined) updates.grade_numeric = input.gradeNumeric;
@@ -287,7 +294,10 @@ export async function upsertGradebookEntry(input: UpsertGradebookInput) {
   if (input.gradeNumeric !== undefined) entryData.grade_numeric = input.gradeNumeric;
   if (input.gradeText !== undefined) entryData.grade_text = input.gradeText;
   if (input.weight !== undefined) entryData.weight = input.weight;
-  if (input.teacherFeedback !== undefined) entryData.teacher_feedback = input.teacherFeedback;
+  if (input.teacherFeedback !== undefined) {
+    assertTextWithinLimit(input.teacherFeedback, DATA_LIMITS.gradebookTeacherFeedback);
+    entryData.teacher_feedback = input.teacherFeedback;
+  }
   if (input.metadata !== undefined) entryData.metadata = input.metadata;
 
   if (existing) {
