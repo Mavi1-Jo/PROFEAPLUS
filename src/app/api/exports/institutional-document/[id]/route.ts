@@ -43,7 +43,7 @@ export async function GET(
     const { data: doc, error } = await supabase
       .from("institutional_documents")
       .select(
-        "id, user_id, title, document_type, content_md, created_at"
+        "id, user_id, title, document_type, content_md, status, created_at"
       )
       .eq("id", id)
       .eq("user_id", user.id)
@@ -53,6 +53,13 @@ export async function GET(
       return new NextResponse("No se encontró el documento solicitado.", {
         status: 404,
       });
+    }
+
+    if (doc.status !== "approved") {
+      return new NextResponse(
+        "Debes aprobar este documento antes de exportarlo.",
+        { status: 403 }
+      );
     }
 
     if (!doc.content_md?.trim()) {

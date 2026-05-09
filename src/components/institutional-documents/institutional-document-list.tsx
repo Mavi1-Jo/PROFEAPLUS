@@ -238,16 +238,31 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
                   <Button variant="outline" size="sm" onClick={() => handleEditStart(doc)}>
                     <Edit2 className="w-4 h-4 mr-2" /> Editar
                   </Button>
-                  <a
-                    href={`/api/exports/institutional-document/${doc.id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 h-8 text-xs font-medium text-foreground hover:bg-accent transition-colors"
-                  >
-                    <Download className="w-3.5 h-3.5" /> DOCX
-                  </a>
+                  {doc.status === "approved" ? (
+                    <a
+                      href={`/api/exports/institutional-document/${doc.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 h-8 text-xs font-medium text-foreground hover:bg-accent transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" /> DOCX
+                    </a>
+                  ) : (
+                    <span
+                      title="Debes aprobar este documento antes de exportarlo."
+                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-3 h-8 text-xs font-medium text-muted-foreground cursor-not-allowed"
+                    >
+                      <Download className="w-3.5 h-3.5" /> DOCX
+                    </span>
+                  )}
                 </div>
-                
+
+                {doc.status !== "approved" && (
+                  <p className="w-full text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-1.5">
+                    Aprueba este documento para habilitar la descarga en DOCX.
+                  </p>
+                )}
+
                 <div className="flex-1" />
 
                 <div className="flex flex-wrap gap-2 justify-end">

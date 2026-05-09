@@ -451,3 +451,29 @@ El sidebar `src/components/app-sidebar.tsx` ya tenía los nombres correctos. Sin
 | `npm run lint` | ✅ Sin errores |
 | `npx tsc --noEmit` | ✅ Sin errores |
 | `npm run build` | ✅ 45 páginas |
+
+---
+
+## 19. PROMPT 11.2 — Exportación solo con aprobación docente
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### Regla de negocio implementada
+
+Un documento escolar solo puede exportarse si: pertenece al usuario autenticado, tiene contenido y tiene `status = "approved"`.
+
+### Cambios aplicados
+
+| Archivo | Cambio |
+|---------|--------|
+| `src/app/api/exports/institutional-document/[id]/route.ts` | Agrega `status` al select; HTTP 403 si `status !== "approved"` |
+| `src/components/institutional-documents/institutional-document-list.tsx` | Botón DOCX deshabilitado visualmente + aviso amber si no aprobado; activo solo si `status === "approved"` |
+
+### Validaciones técnicas
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ Sin errores |
+| `npx tsc --noEmit` | ✅ Sin errores |
+| `npm run build` | ✅ 45 páginas |
