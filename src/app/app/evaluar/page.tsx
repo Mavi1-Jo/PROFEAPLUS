@@ -1,6 +1,7 @@
 import { getCourses } from "@/app/actions/courses";
 import { getRubrics } from "@/app/actions/rubrics";
 import { getAssessments } from "@/app/actions/assessments";
+import { getEvaluations } from "@/app/actions/evaluations";
 import { RubricBuilder } from "@/components/grading/rubric-builder";
 import { AssessmentWizard } from "@/components/grading/assessment-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +19,7 @@ export default async function EvaluarPage() {
   const courses = user ? await getCourses() : [];
   const rubrics = user ? await getRubrics() : [];
   const assessments = user ? await getAssessments() : [];
+  const evaluations = user ? await getEvaluations() : [];
 
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
@@ -73,7 +75,7 @@ export default async function EvaluarPage() {
         <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
           <CheckCircle className="w-5 h-5" /> Evaluar
         </h2>
-        <AssessmentWizard courses={courses} rubrics={rubrics} />
+        <AssessmentWizard courses={courses} rubrics={rubrics} evaluations={evaluations} />
       </div>
 
       {/* Assessment History */}

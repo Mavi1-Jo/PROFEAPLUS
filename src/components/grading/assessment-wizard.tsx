@@ -7,12 +7,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, Sparkles, Save, ThumbsUp, AlertTriangle, MessageCircle, CheckCircle, Bot, UserCheck, Send } from "lucide-react";
+import { Loader2, Sparkles, Save, ThumbsUp, AlertTriangle, MessageCircle, CheckCircle, Bot, UserCheck, Send, BookOpen } from "lucide-react";
 import { saveAssessment } from "@/app/actions/assessments";
-import { runGradingAgent } from "@/app/actions/grading";
+import { runGradingAgent, approveAiGradingToGradebook } from "@/app/actions/grading";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import Link from "next/link";
 
 interface Course {
   id: string;
@@ -40,12 +41,20 @@ interface AISuggestion {
   feedback_for_student: string;
 }
 
+interface Evaluation {
+  id: string;
+  title: string;
+  courses: { id: string; name: string } | null;
+  status: string;
+}
+
 interface AssessmentWizardProps {
   courses: Course[];
   rubrics: Rubric[];
+  evaluations: Evaluation[];
 }
 
-export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
+export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWizardProps) {
   // Steps: 1=Config, 2=Student input, 3=HITL Review, 4=Final Result
   const [step, setStep] = useState(1);
   const [courseId, setCourseId] = useState("");
@@ -83,6 +92,11 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
   const [threadId, setThreadId] = useState("");
   const [isResuming, setIsResuming] = useState(false);
   const logsEndRef = useRef<HTMLDivElement>(null);
+
+  // Gradebook registration state
+  const [targetEvaluationId, setTargetEvaluationId] = useState("");
+  const [registering, setRegistering] = useState(false);
+  const [registered, setRegistered] = useState(false);
 
   useEffect(() => {
     if (!courseId) { setStudents([]); setStudentId(""); return; }
@@ -262,6 +276,33 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
     }
   }
 
+  async function handleRegisterInGradebook() {
+    if (!requireAuth()) return;
+    if (!suggestion || !studentId || !targetEvaluationId) return;
+    setRegistering(true);
+    try {
+      const gradeNum = finalGrade ? parseFloat(finalGrade) : null;
+      await approveAiGradingToGradebook({
+        evaluationId: targetEvaluationId,
+        studentId,
+        gradeNumeric: gradeNum && !isNaN(gradeNum) ? gradeNum : null,
+        gradeText: finalGrade || null,
+        feedback: suggestion.feedback_for_student || null,
+        aiSuggestionJson: suggestion,
+      });
+      setRegistered(true);
+      toast.success("Nota registrada en el libro de notas.");
+    } catch (e) {
+      if (isAuthError(e)) {
+        setAuthDialogOpen(true);
+        return;
+      }
+      toast.error(e instanceof Error ? e.message : "Error al registrar la nota.");
+    } finally {
+      setRegistering(false);
+    }
+  }
+
   async function handleSave() {
     if (!requireAuth()) return;
     if (!suggestion) return;
@@ -288,6 +329,8 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
       setAgentLogs([]);
       setAgentStep("");
       setHumanComment("");
+      setTargetEvaluationId("");
+      setRegistered(false);
     } catch (e) {
       if (isAuthError(e)) {
         setAuthDialogOpen(true);
@@ -620,9 +663,66 @@ export function AssessmentWizard({ courses, rubrics }: AssessmentWizardProps) {
           </h4>
           <p className="text-sm text-foreground bg-purple-50/50 dark:bg-purple-950/20 p-4 rounded-md border border-purple-100 dark:border-purple-900 leading-relaxed">{suggestion.feedback_for_student}</p>
         </div>
+
+        {/* Register in Gradebook */}
+        {studentId && (
+          <div className="border-t border-border pt-5 space-y-3">
+            <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+              <BookOpen className="w-4 h-4" /> Registrar en libro de notas
+            </h4>
+            {evaluations.filter(ev => ev.courses?.id === courseId).length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No tienes evaluaciones para este curso.{" "}
+                <Link href="/app/evaluaciones" className="underline hover:text-foreground">Crea una evaluación</Link>{" "}
+                para poder registrar la nota aquí.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Evaluación</Label>
+                  <select
+                    className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card"
+                    value={targetEvaluationId}
+                    onChange={(e) => { setTargetEvaluationId(e.target.value); setRegistered(false); }}
+                    disabled={registering || registered}
+                  >
+                    <option value="">-- Selecciona la evaluación del alumno --</option>
+                    {evaluations
+                      .filter(ev => ev.courses?.id === courseId)
+                      .map(ev => (
+                        <option key={ev.id} value={ev.id}>{ev.title}</option>
+                      ))
+                    }
+                  </select>
+                </div>
+                {registered ? (
+                  <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 border border-green-200 rounded px-3 py-2">
+                    <CheckCircle className="w-4 h-4" />
+                    Nota registrada en el libro de notas.
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={handleRegisterInGradebook}
+                    disabled={!targetEvaluationId || registering}
+                    className="gap-2 bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    {registering ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookOpen className="w-4 h-4" />}
+                    Aprobar y registrar nota
+                  </Button>
+                )}
+                {!targetEvaluationId && !registered && (
+                  <p className="text-xs text-muted-foreground">
+                    Selecciona la evaluación en la que está inscrito el alumno para registrar la nota.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </CardContent>
       <CardFooter className="flex justify-between border-t border-border bg-muted/50 pt-6">
-        <Button variant="outline" onClick={() => { setStep(1); setSuggestion(null); setDraftSuggestion(null); setAgentLogs([]); }}>
+        <Button variant="outline" onClick={() => { setStep(1); setSuggestion(null); setDraftSuggestion(null); setAgentLogs([]); setTargetEvaluationId(""); setRegistered(false); }}>
           Nueva Evaluación
         </Button>
         <Button type="button" onClick={handleSave} disabled={saving} className="gap-2">

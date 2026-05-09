@@ -477,3 +477,30 @@ Un documento escolar solo puede exportarse si: pertenece al usuario autenticado,
 | `npm run lint` | ✅ Sin errores |
 | `npx tsc --noEmit` | ✅ Sin errores |
 | `npm run build` | ✅ 45 páginas |
+
+---
+
+## 20. PROMPT 11.3 — Corrección IA aprobada conectada a gradebook
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### Regla implementada
+
+La corrección IA no registra ninguna nota automáticamente. El docente debe presionar "Aprobar y registrar nota" explícitamente.
+
+### Cambios aplicados
+
+| Archivo | Cambio |
+|---------|--------|
+| `src/app/actions/grading.ts` | Nueva acción `approveAiGradingToGradebook` con validación completa de auth, ownership, evaluación, roster, nota y upsert seguro |
+| `src/app/app/evaluar/page.tsx` | Fetcha evaluaciones y las pasa al `AssessmentWizard` |
+| `src/components/grading/assessment-wizard.tsx` | Step 4 añade sección "Registrar en libro de notas" con selector de evaluación y botón "Aprobar y registrar nota" |
+
+### Validaciones técnicas
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm run lint` | ✅ Sin errores |
+| `npx tsc --noEmit` | ✅ Sin errores |
+| `npm run build` | ✅ 45 páginas |

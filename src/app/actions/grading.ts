@@ -3,6 +3,7 @@
 import { getGradingGraph } from "@/lib/ai/graph/grading/workflow";
 import { createClient } from "@/lib/supabase/server";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 const inputSchema = z.object({
@@ -162,4 +163,157 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
       yield { error: "Ocurrió un error al generar la evaluación. Por favor intenta nuevamente." };
     }
   }
+}
+
+export async function approveAiGradingToGradebook(input: {
+  evaluationId: string;
+  studentId: string;
+  gradeNumeric: number | null;
+  gradeText: string | null;
+  feedback: string | null;
+  aiSuggestionJson: unknown;
+}): Promise<{ success: true }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("No autorizado. Inicia sesión para registrar notas.");
+
+  if (!input.evaluationId || !input.studentId) {
+    throw new Error("Evaluación y alumno son obligatorios.");
+  }
+
+  if (input.gradeNumeric !== null && (isNaN(input.gradeNumeric) || input.gradeNumeric < 1 || input.gradeNumeric > 7)) {
+    throw new Error("La nota debe ser un número entre 1.0 y 7.0.");
+  }
+
+  // Validate evaluation belongs to this teacher
+  const { data: evaluation, error: evalError } = await supabase
+    .from("evaluations")
+    .select("id, course_id")
+    .eq("id", input.evaluationId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (evalError || !evaluation) throw new Error("Evaluación no encontrada o sin acceso.");
+
+  // Validate student is in the evaluation roster (gives us evaluationStudentId)
+  const { data: evalStudent, error: esError } = await supabase
+    .from("evaluation_students")
+    .select("id")
+    .eq("evaluation_id", input.evaluationId)
+    .eq("student_id", input.studentId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (esError || !evalStudent) {
+    throw new Error("El alumno no está en el roster de esta evaluación. Sincroniza el roster primero.");
+  }
+
+  const evaluationStudentId = evalStudent.id as string;
+  const courseId = evaluation.course_id as string;
+  const now = new Date().toISOString();
+  const aiMeta = { source: "ai_grading", approved_by_teacher: true, approved_at: now };
+
+  // Look up existing submission
+  const { data: existingSub } = await supabase
+    .from("assessment_submissions")
+    .select("id")
+    .eq("evaluation_id", input.evaluationId)
+    .eq("student_id", input.studentId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  let submissionId: string | null = null;
+
+  if (existingSub) {
+    submissionId = existingSub.id as string;
+    await supabase
+      .from("assessment_submissions")
+      .update({
+        grade_numeric: input.gradeNumeric,
+        grade_text: input.gradeText ?? null,
+        teacher_feedback: input.feedback ?? null,
+        submission_status: "submitted",
+        submitted_at: now,
+        metadata: aiMeta,
+        updated_at: now,
+      })
+      .eq("id", submissionId)
+      .eq("user_id", user.id);
+  } else {
+    // Create submission row if it doesn't exist yet
+    const { data: newSub, error: subInsertError } = await supabase
+      .from("assessment_submissions")
+      .insert({
+        user_id: user.id,
+        evaluation_id: input.evaluationId,
+        evaluation_student_id: evaluationStudentId,
+        course_id: courseId,
+        student_id: input.studentId,
+        grade_numeric: input.gradeNumeric,
+        grade_text: input.gradeText ?? null,
+        teacher_feedback: input.feedback ?? null,
+        submission_status: "submitted",
+        submitted_at: now,
+        metadata: aiMeta,
+      })
+      .select("id")
+      .single();
+
+    if (!subInsertError && newSub) {
+      submissionId = newSub.id as string;
+    }
+  }
+
+  // Upsert gradebook_entries — source='submission', metadata tracks AI provenance
+  const entryData: Record<string, unknown> = {
+    user_id: user.id,
+    course_id: courseId,
+    student_id: input.studentId,
+    evaluation_id: input.evaluationId,
+    evaluation_student_id: evaluationStudentId,
+    assessment_submission_id: submissionId,
+    grade_numeric: input.gradeNumeric,
+    grade_text: input.gradeText ?? null,
+    teacher_feedback: input.feedback ?? null,
+    status: "published",
+    source: "submission",
+    published_at: now,
+    metadata: { ...aiMeta, ai_suggestion: input.aiSuggestionJson ?? null },
+    updated_at: now,
+  };
+
+  const { data: existingEntry } = await supabase
+    .from("gradebook_entries")
+    .select("id")
+    .eq("evaluation_student_id", evaluationStudentId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (existingEntry) {
+    const { error } = await supabase
+      .from("gradebook_entries")
+      .update(entryData)
+      .eq("id", existingEntry.id as string)
+      .eq("user_id", user.id);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await supabase
+      .from("gradebook_entries")
+      .insert(entryData);
+    if (error) throw new Error(error.message);
+  }
+
+  // Mark student as graded in roster
+  await supabase
+    .from("evaluation_students")
+    .update({ grading_status: "graded", updated_at: now })
+    .eq("id", evaluationStudentId)
+    .eq("user_id", user.id);
+
+  revalidatePath("/app/evaluar");
+  revalidatePath("/app/evaluaciones");
+  revalidatePath(`/app/evaluaciones/${input.evaluationId}`);
+  revalidatePath("/app/evaluaciones/resultados");
+
+  return { success: true };
 }
