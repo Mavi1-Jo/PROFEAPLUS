@@ -832,3 +832,33 @@ Ver detalle completo en `docs/PROMPT_12_4A_DROP_EMPTY_LEGACY_TABLES_REPORT.md`.
 | Mensajes apoderados | `displayText.includes(AI_TRUNCATION_MARKER)` |
 
 Ver detalle en `docs/PROMPT_12_6Q_LIMITS_QA_UX_REPORT.md`.
+
+---
+
+## 31. PROMPT 12.6Q-B — Aviso de truncamiento en UI de corrección IA
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- Aviso visible en corrección IA wizard (step 3 HITL + step 4 resultado final): SÍ
+- Indicador compacto en tabla libro de notas: SÍ
+- Interfaces `Submission` y `GradebookEntry` extendidas con `metadata?: Record<string, unknown> | null`: SÍ
+- Migraciones nuevas: NO
+- DB modificada: NO
+- Build: ✅ 45 páginas · TypeScript: ✅ · Lint: ✅ (0 errores)
+
+### Cobertura final de avisos — 7/7 módulos
+
+| Módulo | Aviso | Mecanismo |
+|--------|-------|-----------|
+| Revisor pedagógico | `ContentLimitNotice` | `hasStorageLimitNotice(metadata)` |
+| Documentos escolares | `ContentLimitNotice` | `hasStorageLimitNotice(metadata)` |
+| Mensajes apoderados | `ContentLimitNotice` | `includes(AI_TRUNCATION_MARKER)` |
+| Reforzamiento | `ContentLimitNotice` | `hasStorageLimitNotice(metadata)` |
+| Resumen semanal | `ContentLimitNotice` | `includes(AI_TRUNCATION_MARKER)` |
+| Corrección IA wizard | `ContentLimitNotice` | `length > limit` OR `includes(marker)` |
+| Libro de notas tabla | texto compacto `⚠ Acortado por IA` | `includes(marker)` OR `hasStorageLimitNotice` |
+
+Ver detalle en `docs/PROMPT_12_6Q_B_GRADING_LIMIT_NOTICE_REPORT.md`.

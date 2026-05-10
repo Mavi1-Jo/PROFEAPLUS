@@ -22,6 +22,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { AI_TRUNCATION_MARKER, hasStorageLimitNotice } from "@/lib/data-limits";
 
 interface Student {
   id: string;
@@ -45,6 +46,7 @@ interface Submission {
   teacher_feedback: string | null;
   grade_numeric: number | null;
   grade_text: string | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 interface GradebookEntry {
@@ -55,6 +57,7 @@ interface GradebookEntry {
   weight: number;
   status: string;
   teacher_feedback: string | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface GradebookRow {
@@ -366,12 +369,19 @@ export function GradebookPanel({
                     </td>
                     <td className="py-2 px-2">
                       {hasSub ? (
-                        <Textarea
-                          className="text-xs w-40 min-h-0 h-7 resize-none py-1"
-                          placeholder="Feedback..."
-                          value={state?.teacherFeedback ?? ""}
-                          onChange={(e) => updateRowField(esId, "teacherFeedback", e.target.value)}
-                        />
+                        <div className="flex flex-col gap-0.5">
+                          <Textarea
+                            className="text-xs w-40 min-h-0 h-7 resize-none py-1"
+                            placeholder="Feedback..."
+                            value={state?.teacherFeedback ?? ""}
+                            onChange={(e) => updateRowField(esId, "teacherFeedback", e.target.value)}
+                          />
+                          {(row.submission?.teacher_feedback?.includes(AI_TRUNCATION_MARKER) ||
+                            hasStorageLimitNotice(row.submission?.metadata) ||
+                            hasStorageLimitNotice(row.gradebookEntry?.metadata)) && (
+                            <span className="text-xs text-amber-600">⚠ Acortado por IA</span>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}

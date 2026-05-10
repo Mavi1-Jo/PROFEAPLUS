@@ -13,6 +13,8 @@ import { runGradingAgent, approveAiGradingToGradebook } from "@/app/actions/grad
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { AI_TRUNCATION_MARKER, DATA_LIMITS } from "@/lib/data-limits";
+import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
 import Link from "next/link";
 
 interface Course {
@@ -544,6 +546,10 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
                 <h4 className="font-semibold text-sm text-purple-600 uppercase tracking-wider mb-2 flex items-center gap-1">
                   <MessageCircle className="w-3.5 h-3.5" /> Retroalimentación para el Alumno
                 </h4>
+                {(draftSuggestion.feedback_for_student.length > DATA_LIMITS.gradebookTeacherFeedback ||
+                  draftSuggestion.feedback_for_student.includes(AI_TRUNCATION_MARKER)) && (
+                  <ContentLimitNotice className="mb-2" />
+                )}
                 <p className="text-sm bg-purple-50/50 dark:bg-purple-950/20 p-3 rounded-md border border-purple-100 dark:border-purple-900 leading-relaxed">
                   {draftSuggestion.feedback_for_student}
                 </p>
@@ -661,6 +667,10 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
           <h4 className="font-semibold text-sm text-purple-600 uppercase tracking-wider mb-2 flex items-center gap-1">
             <MessageCircle className="w-4 h-4" /> Retroalimentación para el Alumno
           </h4>
+          {(suggestion.feedback_for_student.length > DATA_LIMITS.gradebookTeacherFeedback ||
+            suggestion.feedback_for_student.includes(AI_TRUNCATION_MARKER)) && (
+            <ContentLimitNotice className="mb-2" />
+          )}
           <p className="text-sm text-foreground bg-purple-50/50 dark:bg-purple-950/20 p-4 rounded-md border border-purple-100 dark:border-purple-900 leading-relaxed">{suggestion.feedback_for_student}</p>
         </div>
 
