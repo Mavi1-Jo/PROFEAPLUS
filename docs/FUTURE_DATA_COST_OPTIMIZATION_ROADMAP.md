@@ -105,16 +105,17 @@ Estas acciones requieren más trabajo y solo tienen sentido con datos reales:
 | Reducir `source_snapshot` a IDs en weekly_summaries | 1 hora | ⭐⭐⭐ | ✅ (ya era compacto) |
 | Metadata de truncamiento + aviso UX al docente | 2-3 horas | ⭐⭐⭐⭐ | ✅ PROMPT 12.6Q |
 
-### Antes del primer mes de piloto (P1) — ✅ INICIADO (2026-05-09 — PROMPT 12.7)
+### Antes del primer mes de piloto (P1) — ✅ COMPLETADO (2026-05-09 — PROMPT 12.7 + 12.7B)
 
 | Acción | Esfuerzo | Impacto a escala | Estado |
 |--------|:---:|:---:|:---:|
-| TTL para `system_events` (endpoint admin cron) | 3-4 horas | ⭐⭐⭐⭐ | ✅ dry-run listo |
-| TTL para `usage_events` (endpoint admin cron) | 2-3 horas | ⭐⭐⭐⭐⭐ | ✅ dry-run listo |
+| TTL para `system_events` | 3-4 horas | ⭐⭐⭐⭐ | ✅ dry-run listo |
+| TTL para `usage_events` | 2-3 horas | ⭐⭐⭐⭐⭐ | ✅ dry-run listo |
 | Archivar `quality_checks` borradores > 180 días | 2-3 horas | ⭐⭐⭐ | ✅ dry-run + cleanup listo |
-| Agregar `expires_at` a `quality_checks` | 1 hora migración | ⭐⭐⭐ | ✅ migración creada |
+| Agregar `expires_at` a `quality_checks` | 1 hora migración | ⭐⭐⭐ | ✅ migración aplicada al remoto |
 | UI admin dry-run de retención | 1-2 horas | ⭐⭐⭐⭐ | ✅ en /admin/configuracion |
-| Ejecución real de limpieza (UI o cron) | pendiente | ⭐⭐⭐⭐⭐ | ⏳ next step |
+| Hardening dry-run (OR query + fallback) | 1 hora | ⭐⭐⭐ | ✅ PROMPT 12.7B |
+| Ejecución real de limpieza (UI o cron) | pendiente | ⭐⭐⭐⭐⭐ | ⏳ disponible en código, sin UI de disparo |
 
 ### Antes de 100 docentes (P2) — Trabajo de ingeniería
 

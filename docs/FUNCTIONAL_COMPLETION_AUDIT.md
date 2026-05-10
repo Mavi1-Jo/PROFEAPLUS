@@ -896,3 +896,22 @@ Ver detalle en `docs/PROMPT_12_6Q_B_GRADING_LIMIT_NOTICE_REPORT.md`.
 | `quality_checks` draft | 180 días | UPDATE → 'archived' (futuro) |
 
 Ver detalle en `docs/PROMPT_12_7_DATA_RETENTION_TTL_REPORT.md`.
+
+---
+
+## 33. PROMPT 12.7B — Hardening retención dry-run
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- Conteo `quality_checks` corregido (Math.max → OR query): SÍ
+- Fallback si `expires_at` no existe en remote: SÍ
+- UI admin tolera error de dry-run: SÍ (try/catch con log + mensaje claro)
+- Migración `expires_at` aplicada con `db push`: SÍ
+- Limpieza real ejecutada: NO
+- Datos borrados: NO
+- Build: ✅ 45 páginas · TypeScript: ✅ · Lint: ✅ (0 errores)
+
+Ver detalle en `docs/PROMPT_12_7B_RETENTION_HARDENING_REPORT.md`.

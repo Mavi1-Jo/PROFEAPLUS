@@ -10,8 +10,10 @@ export default async function ConfiguracionAdminPage() {
   let retentionError: string | null = null;
   try {
     retentionResults = await getDataRetentionDryRun();
-  } catch {
-    retentionError = "No se pudo calcular la retención. Intenta recargar la página.";
+  } catch (err) {
+    console.error("[ADMIN_RETENTION_UI_ERROR]", err);
+    retentionError =
+      "No fue posible calcular la retención en este momento. Revisa migraciones pendientes o variables de conexión.";
   }
 
   return (

@@ -18,14 +18,14 @@ export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]>
   const sysWarnCutoff = daysAgoIso(DATA_RETENTION_DAYS.systemEventsWarning);
   const sysErrorCutoff = daysAgoIso(DATA_RETENTION_DAYS.systemEventsError);
   const qcDraftCutoff = daysAgoIso(DATA_RETENTION_DAYS.qualityChecksDraft);
+  const nowIso = new Date().toISOString();
 
+  // Non-qc counts run in parallel — no schema dependency risk
   const [
     { count: usageCount },
     { count: sysInfoCount },
     { count: sysWarnCount },
     { count: sysErrorCount },
-    { count: qcDraftByAge },
-    { count: qcDraftByExpiry },
   ] = await Promise.all([
     supabase
       .from("usage_events")
@@ -46,21 +46,32 @@ export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]>
       .select("*", { count: "exact", head: true })
       .eq("severity", "critical")
       .lt("created_at", sysErrorCutoff),
-    supabase
-      .from("quality_checks")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "draft")
-      .lt("created_at", qcDraftCutoff),
-    supabase
-      .from("quality_checks")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "draft")
-      .not("expires_at", "is", null)
-      .lt("expires_at", new Date().toISOString()),
   ]);
 
-  // Union: drafts older than 180 days OR explicitly expired
-  const qcTotal = Math.max(qcDraftByAge ?? 0, qcDraftByExpiry ?? 0);
+  // quality_checks: OR query counts drafts eligible by age OR by explicit expiry.
+  // Falls back to age-only count if expires_at column is not yet in remote schema.
+  let qcDraftCount = 0;
+  const { count: combinedCount, error: qcError } = await supabase
+    .from("quality_checks")
+    .select("*", { count: "exact", head: true })
+    .eq("status", "draft")
+    .or(`created_at.lt.${qcDraftCutoff},expires_at.lt.${nowIso}`);
+
+  if (qcError) {
+    // expires_at likely not migrated yet on this environment
+    console.warn("[DATA_RETENTION_EXPIRES_AT_FALLBACK]", {
+      message: qcError.message,
+      code: qcError.code,
+    });
+    const { count: fallbackCount } = await supabase
+      .from("quality_checks")
+      .select("*", { count: "exact", head: true })
+      .eq("status", "draft")
+      .lt("created_at", qcDraftCutoff);
+    qcDraftCount = fallbackCount ?? 0;
+  } else {
+    qcDraftCount = combinedCount ?? 0;
+  }
 
   return [
     {
@@ -95,7 +106,7 @@ export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]>
       target: "quality_checks_draft",
       policy: RETENTION_POLICIES.quality_checks_draft,
       cutoffDate: qcDraftCutoff,
-      matchingRows: qcTotal,
+      matchingRows: qcDraftCount,
       mode: "dry-run",
     },
   ];
@@ -104,6 +115,7 @@ export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]>
 // Not called automatically. Requires explicit confirmation and admin role.
 // quality_checks drafts are archived (status → 'archived'), not deleted.
 // usage_events and system_events rows are deleted (no personal content stored).
+// expires_at filtering for quality_checks activates automatically via fallback pattern.
 export async function runDataRetentionCleanup(input: {
   confirm: "RUN_RETENTION_CLEANUP";
 }): Promise<RetentionDryRunResult[]> {
@@ -118,13 +130,13 @@ export async function runDataRetentionCleanup(input: {
   const sysWarnCutoff = daysAgoIso(DATA_RETENTION_DAYS.systemEventsWarning);
   const sysErrorCutoff = daysAgoIso(DATA_RETENTION_DAYS.systemEventsError);
   const qcDraftCutoff = daysAgoIso(DATA_RETENTION_DAYS.qualityChecksDraft);
+  const nowIso = new Date().toISOString();
 
   const [
     { count: usageCount },
     { count: sysInfoCount },
     { count: sysWarnCount },
     { count: sysErrorCount },
-    { count: qcArchivedCount },
   ] = await Promise.all([
     supabase
       .from("usage_events")
@@ -145,13 +157,30 @@ export async function runDataRetentionCleanup(input: {
       .delete({ count: "exact" })
       .eq("severity", "critical")
       .lt("created_at", sysErrorCutoff),
-    // Archive drafts instead of deleting — preserves teacher work history
-    supabase
+  ]);
+
+  // Archive drafts: eligible by age OR explicit expiry, with same fallback as dry-run
+  let qcArchivedCount = 0;
+  const { count: combinedArchived, error: qcCleanupError } = await supabase
+    .from("quality_checks")
+    .update({ status: "archived" }, { count: "exact" })
+    .eq("status", "draft")
+    .or(`created_at.lt.${qcDraftCutoff},expires_at.lt.${nowIso}`);
+
+  if (qcCleanupError) {
+    console.warn("[DATA_RETENTION_CLEANUP_EXPIRES_AT_FALLBACK]", {
+      message: qcCleanupError.message,
+      code: qcCleanupError.code,
+    });
+    const { count: fallbackArchived } = await supabase
       .from("quality_checks")
       .update({ status: "archived" }, { count: "exact" })
       .eq("status", "draft")
-      .lt("created_at", qcDraftCutoff),
-  ]);
+      .lt("created_at", qcDraftCutoff);
+    qcArchivedCount = fallbackArchived ?? 0;
+  } else {
+    qcArchivedCount = combinedArchived ?? 0;
+  }
 
   return [
     {
@@ -186,7 +215,7 @@ export async function runDataRetentionCleanup(input: {
       target: "quality_checks_draft",
       policy: RETENTION_POLICIES.quality_checks_draft,
       cutoffDate: qcDraftCutoff,
-      matchingRows: qcArchivedCount ?? 0,
+      matchingRows: qcArchivedCount,
       mode: "execute",
     },
   ];

@@ -70,7 +70,7 @@ create index if not exists idx_quality_checks_status_created_at
 
 - Columnas agregadas: `expires_at` (timestamptz, nullable)
 - Índices agregados: 2 (composite con user_id)
-- `db push` ejecutado: NO — será aplicado en próximo deploy a Supabase
+- `db push` ejecutado: SÍ — aplicado en PROMPT 12.7B (2026-05-09)
 - Datos modificados: NO — solo schema
 
 ---
