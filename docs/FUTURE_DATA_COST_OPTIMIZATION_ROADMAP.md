@@ -105,13 +105,16 @@ Estas acciones requieren más trabajo y solo tienen sentido con datos reales:
 | Reducir `source_snapshot` a IDs en weekly_summaries | 1 hora | ⭐⭐⭐ | ✅ (ya era compacto) |
 | Metadata de truncamiento + aviso UX al docente | 2-3 horas | ⭐⭐⭐⭐ | ✅ PROMPT 12.6Q |
 
-### Antes del primer mes de piloto (P1) — Migración simple
+### Antes del primer mes de piloto (P1) — ✅ INICIADO (2026-05-09 — PROMPT 12.7)
 
-| Acción | Esfuerzo | Impacto a escala |
-|--------|:---:|:---:|
-| TTL para `system_events` (endpoint admin cron) | 3-4 horas | ⭐⭐⭐⭐ |
-| Archivar alertas y tareas resueltas >60 días | 2-3 horas | ⭐⭐⭐ |
-| Agregar `expires_at` a `quality_checks` | 1 hora migración + 2 horas código | ⭐⭐⭐ |
+| Acción | Esfuerzo | Impacto a escala | Estado |
+|--------|:---:|:---:|:---:|
+| TTL para `system_events` (endpoint admin cron) | 3-4 horas | ⭐⭐⭐⭐ | ✅ dry-run listo |
+| TTL para `usage_events` (endpoint admin cron) | 2-3 horas | ⭐⭐⭐⭐⭐ | ✅ dry-run listo |
+| Archivar `quality_checks` borradores > 180 días | 2-3 horas | ⭐⭐⭐ | ✅ dry-run + cleanup listo |
+| Agregar `expires_at` a `quality_checks` | 1 hora migración | ⭐⭐⭐ | ✅ migración creada |
+| UI admin dry-run de retención | 1-2 horas | ⭐⭐⭐⭐ | ✅ en /admin/configuracion |
+| Ejecución real de limpieza (UI o cron) | pendiente | ⭐⭐⭐⭐⭐ | ⏳ next step |
 
 ### Antes de 100 docentes (P2) — Trabajo de ingeniería
 

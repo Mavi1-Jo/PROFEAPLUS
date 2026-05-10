@@ -862,3 +862,37 @@ Ver detalle en `docs/PROMPT_12_6Q_LIMITS_QA_UX_REPORT.md`.
 | Libro de notas tabla | texto compacto `⚠ Acortado por IA` | `includes(marker)` OR `hasStorageLimitNotice` |
 
 Ver detalle en `docs/PROMPT_12_6Q_B_GRADING_LIMIT_NOTICE_REPORT.md`.
+
+---
+
+## 32. PROMPT 12.7 — Retención/TTL de datos temporales
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- Política de retención definida: SÍ
+- Helper `src/lib/data-retention.ts` creado: SÍ
+- Server Action `src/app/actions/data-retention.ts` creada: SÍ
+- Dry-run admin (`getDataRetentionDryRun`) creado: SÍ
+- Cleanup real (`runDataRetentionCleanup`) creado: SÍ (no expuesto en UI)
+- UI admin de revisión en `/app/admin/configuracion`: SÍ
+- Migración `expires_at` en `quality_checks`: SÍ
+- Limpieza real ejecutada: NO
+- Datos borrados: NO
+- Storage activado: NO
+- Embeddings activados: NO
+- Build: ✅ 45 páginas · TypeScript: ✅ · Lint: ✅ (0 errores)
+
+### Política de retención
+
+| Dato | Retención | Acción |
+|------|----------:|--------|
+| `usage_events` | 90 días | DELETE físico (futuro) |
+| `system_events` info | 30 días | DELETE físico (futuro) |
+| `system_events` warning | 90 días | DELETE físico (futuro) |
+| `system_events` critical | 365 días | DELETE físico (futuro) |
+| `quality_checks` draft | 180 días | UPDATE → 'archived' (futuro) |
+
+Ver detalle en `docs/PROMPT_12_7_DATA_RETENTION_TTL_REPORT.md`.

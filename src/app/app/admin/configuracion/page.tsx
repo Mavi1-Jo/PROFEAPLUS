@@ -1,8 +1,18 @@
 import { requireAdmin } from "@/lib/admin-access";
-import { Settings2, Shield, AlertTriangle } from "lucide-react";
+import { getDataRetentionDryRun } from "@/app/actions/data-retention";
+import { formatRetentionCutoff } from "@/lib/data-retention";
+import { Settings2, Shield, AlertTriangle, DatabaseZap, Info } from "lucide-react";
 
 export default async function ConfiguracionAdminPage() {
   await requireAdmin();
+
+  let retentionResults: Awaited<ReturnType<typeof getDataRetentionDryRun>> = [];
+  let retentionError: string | null = null;
+  try {
+    retentionResults = await getDataRetentionDryRun();
+  } catch {
+    retentionError = "No se pudo calcular la retención. Intenta recargar la página.";
+  }
 
   return (
     <div className="max-w-2xl mx-auto py-8 space-y-6">
@@ -75,8 +85,57 @@ ON CONFLICT (email) DO UPDATE
         </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground">
-        El resto de la configuración interna estará disponible próximamente.
+      {/* Retención de datos */}
+      <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <DatabaseZap className="w-5 h-5 text-muted-foreground" />
+          <h2 className="font-semibold">Mantenimiento de datos y retención</h2>
+        </div>
+
+        <div className="flex items-start gap-2 rounded-md border border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30 px-3 py-2 text-xs text-blue-800 dark:text-blue-300">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            Esta revisión no elimina información. Solo estima cuántos registros antiguos
+            podrían limpiarse según la política de retención.
+          </span>
+        </div>
+
+        {retentionError ? (
+          <p className="text-sm text-destructive">{retentionError}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Dato</th>
+                  <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Política</th>
+                  <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Fecha de corte</th>
+                  <th className="text-right py-2 font-medium text-muted-foreground">Filas afectadas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {retentionResults.map((r) => (
+                  <tr key={r.target} className="border-b border-border/50 hover:bg-muted/30">
+                    <td className="py-2 pr-4 font-mono text-muted-foreground">{r.target}</td>
+                    <td className="py-2 pr-4 text-foreground">{r.policy}</td>
+                    <td className="py-2 pr-4 text-muted-foreground">{formatRetentionCutoff(r.cutoffDate)}</td>
+                    <td className={`py-2 text-right font-semibold tabular-nums ${r.matchingRows > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>
+                      {r.matchingRows}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="flex items-start gap-2 pt-1">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-muted-foreground mt-0.5" />
+          <p className="text-xs text-muted-foreground">
+            La ejecución real de limpieza está deshabilitada en esta interfaz. Requiere
+            confirmación manual vía código o endpoint admin dedicado.
+          </p>
+        </div>
       </div>
     </div>
   );
