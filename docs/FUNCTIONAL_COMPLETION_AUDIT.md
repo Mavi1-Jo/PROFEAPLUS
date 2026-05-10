@@ -42,7 +42,7 @@
 | Materiales | Recursos pedagógicos | `/app/recursos` | ✅ | ✅ resources (CRUD + IA) | ✅ | ✅ Funcional | — |
 | Materiales | Documentos escolares | `/app/documentos-institucionales` | ✅ | ✅ institutional-documents (IA + export DOCX) | ✅ | ✅ Funcional | — |
 | Comunicaciones | Mensajes a apoderados | `/app/comunicaciones` | ✅ | ✅ messages (IA + historial) | ✅ | ✅ Funcional | — |
-| Comunicaciones | Informes de estudiantes | `/app/informes` | ✅ | ✅ report (LangGraph + fallback) | ✅ | ✅ Funcional | DATABASE_URL risk (ver §3) |
+| Comunicaciones | Informes de estudiantes | `/app/informes` | ✅ | ✅ report (LangGraph + fallback) | ✅ | ✅ Funcional | DATABASE_URL verificado PROMPT 11.8 — Transaction Pooler OK |
 | Comunicaciones | Revisor pedagógico | `/app/revision-pedagogica` | ✅ | ✅ quality-checks | ✅ | ✅ Funcional | — |
 | Configuración | Mi estilo de redacción | `/app/estilo` | ✅ | ✅ style (IA) | ✅ | ✅ Funcional | — |
 | Configuración | Plan y facturación | `/app/billing` | ✅ | ✅ /api/payments (MP) | ⚠️ Mock | ❌ **CRÍTICO** | Plan y uso hardcodeados (`mockCurrentPlan="free"`, `mockUsage=2`) |

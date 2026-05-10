@@ -43,20 +43,22 @@ Configurar en: Supabase Dashboard → Authentication → URL Configuration
 
 Configurar en: Vercel → Project → Settings → Environment Variables
 
-- [ ] `NEXT_PUBLIC_SUPABASE_URL` — Production (y Preview si aplica)
-- [ ] `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Production (y Preview si aplica)
-- [ ] `SUPABASE_SERVICE_ROLE_KEY` — Production
-- [ ] `DATABASE_URL` — Production — **usar Transaction Pooler**
-- [ ] `GEMINI_API_KEY` — Production
-- [ ] `MP_ACCESS_TOKEN` — Production (credenciales PRODUCCIÓN, no TEST)
-- [ ] `APP_URL` — Production (`https://profeaplus.vercel.app` o dominio)
+- [ ] `NEXT_PUBLIC_SUPABASE_URL` — Production + Preview
+- [ ] `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Production + Preview
+- [ ] `SUPABASE_SERVICE_ROLE_KEY` — Production + Preview
+- [ ] `DATABASE_URL` — Production + Preview — **usar Transaction Pooler**
+- [ ] `GEMINI_API_KEY` — Production + Preview
+- [ ] `MP_ACCESS_TOKEN` — Production + Preview (credenciales PRODUCCIÓN, no TEST)
+- [ ] `APP_URL` — Production + Preview (`https://profeaplus.vercel.app` en Prod; URL de preview en Preview)
 
 ### Verificar formato de DATABASE_URL para Vercel
 - [ ] Host es `*.pooler.supabase.com` (NO `db.*.supabase.co`)
 - [ ] Puerto es `6543` (NO `5432`)
-- [ ] Usuario es `postgres.TU_PROJECT_REF` (con punto, no guión)
+- [ ] Usuario es `postgres.TU_PROJECT_REF` (con punto)
+- [ ] Query string incluye `?pgbouncer=true` (recomendado para consistencia, aunque el driver nativo `pg` lo ignora)
 - [ ] Contraseña URL-encoded si tiene caracteres especiales (`@` → `%40`, `#` → `%23`)
 - [ ] Sin comillas. Sin espacios. Sin saltos de línea.
+- [ ] Monitorear logs Vercel por `[AI_CHECKPOINTER_FALLBACK]` — indica que LangGraph cayó a MemorySaver
 - [ ] Redeploy ejecutado después de cambiar variables
 
 ---

@@ -19,7 +19,7 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | ✅ | ✅ SET | Server-only |
 | `GEMINI_API_KEY` | ✅ | ✅ SET | Server-only |
 | `MP_ACCESS_TOKEN` | ✅ | ✅ SET | Nombre real (no MERCADO_PAGO_ACCESS_TOKEN) |
-| `DATABASE_URL` | ✅ | ✅ SET | Server-only |
+| `DATABASE_URL` | ✅ | ✅ SET (Production + Preview) | Transaction Pooler — verificado PROMPT 11.8 |
 | `APP_URL` | ✅ | ✅ SET → `https://profeaplus.vercel.app` | Callback Mercado Pago |
 
 ## 3. Supabase
@@ -36,7 +36,7 @@
 - Proyecto: ✅ `mavi-innovaitions-projects/profeaplus`
 - URL producción: ✅ `https://profeaplus.vercel.app`
 - Build command: `npm run build`
-- Variables configuradas: ✅ 7 variables (Production)
+- Variables configuradas: ✅ 7 variables (Production + Preview desde PROMPT 11.8A)
 - Primer deploy: ✅ `dpl_EzHHqSjo6nx1c58dahzmf3CmSSqb`
 - Deploy con env vars: ✅ `dpl_EPb5rcyfsFPzfXZQSY5iFr68fAXi`
 - GitHub auto-deploy: ⚠️ PENDING — conexión GitHub falló (posible repo privado/permisos)
