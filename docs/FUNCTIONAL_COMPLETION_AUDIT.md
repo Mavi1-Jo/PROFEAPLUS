@@ -45,7 +45,7 @@
 | Comunicaciones | Informes de estudiantes | `/app/informes` | ✅ | ✅ report (LangGraph + fallback) | ✅ | ✅ Funcional | DATABASE_URL verificado PROMPT 11.8 — Transaction Pooler OK |
 | Comunicaciones | Revisor pedagógico | `/app/revision-pedagogica` | ✅ | ✅ quality-checks | ✅ | ✅ Funcional | — |
 | Configuración | Mi estilo de redacción | `/app/estilo` | ✅ | ✅ style (IA) | ✅ | ✅ Funcional | — |
-| Configuración | Plan y facturación | `/app/billing` | ✅ | ✅ /api/payments (MP) | ⚠️ Mock | ❌ **CRÍTICO** | Plan y uso hardcodeados (`mockCurrentPlan="free"`, `mockUsage=2`) |
+| Configuración | Plan y facturación | `/app/billing` | ✅ | ✅ /api/payments (MP) | ✅ Real | ✅ Funcional | Datos reales de DB — verificado PROMPT 11.7 |
 | Administración | Piloto docente | `/app/admin/piloto-docente` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
 | Administración | Diagnóstico del sistema | `/app/admin/diagnostico` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
 | Administración | Cuentas piloto | `/app/admin/cuentas-piloto` | ✅ | — | 🕓 | 🕓 Próximamente | Sin contenido real |
@@ -61,7 +61,7 @@
 
 | Archivo | Línea | Hallazgo | Impacto | Acción recomendada |
 |---------|------:|---------|---------|-------------------|
-| `src/app/app/billing/page.tsx` | 14–15 | `mockCurrentPlan = "free"`, `mockUsage = 2` — datos hardcodeados | **Crítico** — todo usuario ve "Free" y "2 acciones" falsos | Conectar a `profiles.plan` y `getMonthlyUsage()` en server component |
+| `src/app/app/billing/page.tsx` | — | ~~`mockCurrentPlan`, `mockUsage` hardcodeados~~ — **RESUELTO** en commit previo | Resuelto — usa `profiles.plan` y `getMonthlyUsage()` reales (PROMPT 11.7) | — |
 | `src/app/app/admin/piloto-docente/page.tsx` | 17 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
 | `src/app/app/admin/diagnostico/page.tsx` | 18 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
 | `src/app/app/admin/cuentas-piloto/page.tsx` | 17 | "Módulo interno — disponible próximamente." | Bajo (admin-only) | Implementar en v0.2.0 |
@@ -77,8 +77,8 @@
 
 | Módulo | Acción | Archivo | ¿Hace algo real? | Server action | Estado | Qué falta |
 |--------|--------|---------|:----------------:|:-------------:|--------|-----------|
-| Billing | Ver plan real | `billing/page.tsx` | ❌ | `profiles.plan` existe pero no se llama | ❌ Crítico | Convertir a Server Component + leer plan real de BD |
-| Billing | Ver uso real | `billing/page.tsx` | ❌ | `getMonthlyUsage()` existe pero no se llama | ❌ Crítico | Llamar `getMonthlyUsage(user.id)` desde servidor |
+| Billing | Ver plan real | `billing/page.tsx` | ✅ | `profiles.plan` — Server Component real | ✅ Funcional | Resuelto — PROMPT 11.7 |
+| Billing | Ver uso real | `billing/page.tsx` | ✅ | `getMonthlyUsage(user.id)` | ✅ Funcional | Resuelto — PROMPT 11.7 |
 | Billing | Botón "Mejorar a Pro" | `billing/page.tsx` | ✅ | `/api/payments/checkout` | ✅ Funcional | — |
 | Billing | Botón "Mejorar a Premium" | `billing/page.tsx` | ✅ | `/api/payments/checkout` | ✅ Funcional | — |
 | Cursos | Editar nombre de curso | `cursos/page.tsx` | ❌ | No existe `updateCourse` | ❌ Faltante | Crear action + modal de edición |
@@ -120,7 +120,7 @@
 | `courses` | `20260307000000_init.sql` | ✅ | ALL owner (`user_id`) | ✅ | ✅ |
 | `students` | `20260307000000_init.sql` | ✅ | ALL owner (`user_id`) | ✅ | ✅ |
 | `usage_events` | `20260307000000_init.sql` | ✅ | SELECT propios | ✅ | ✅ |
-| `subscriptions` | `20260307000000_init.sql` | ✅ | SELECT propios | ⚠️ No usada en billing UI | ⚠️ Tabla existe pero billing usa mock |
+| `subscriptions` | `20260307000000_init.sql` | ✅ | SELECT propios | ⚠️ Schema Stripe heredado | ⚠️ Webhook actualiza `profiles.plan` directamente — tabla `subscriptions` sin uso activo en MP |
 | `documents` (informes) | `20260307000002_documents.sql` | ✅ | Owner | ✅ | ✅ |
 | `style_profiles` | `20260307000001_style_profiles.sql` | ✅ | Owner | ✅ | ✅ |
 | `rubrics`, `assessments` | `20260307000003_rubrics_assessments.sql` | ✅ | Owner | ✅ | ✅ |
@@ -969,3 +969,31 @@ Ver detalle en `docs/PROMPT_12_8_MONTHLY_USAGE_SUMMARIES_REPORT.md`.
 3. Considerar agregar `ADMIN_EMAIL_ALLOWLIST` para bootstrap admin
 
 Ver detalle en `docs/PROMPT_11_8A_VERCEL_ENV_AUDIT_REPORT.md`.
+
+---
+
+## 37. PROMPT 11.7 — MercadoPago E2E
+
+**Estado:** ✅ Ejecutado  
+**Fecha:** 2026-05-10
+
+### Resultado
+
+- MP_ACCESS_TOKEN local validado: SÍ (TEST mode, 41 chars)
+- MP_ACCESS_TOKEN Vercel Production + Preview: SÍ
+- APP_URL Vercel Production + Preview: SÍ
+- Checkout auditado: SÍ — fallback inseguro `https://www.tusistema.com` corregido
+- Webhook auditado: SÍ — funcional, sin HMAC (documentado como pendiente)
+- Subscriptions auditadas: SÍ — webhook actualiza `profiles.plan`, tabla `subscriptions` con schema Stripe heredado sin uso activo
+- Gating Free/Pro auditado: SÍ — 9/9 Server Actions IA tienen control de uso
+- Billing page usa datos reales: SÍ (no mock — crítico PROMPT 9 resuelto)
+- Cobro real ejecutado: NO
+- Listo para prueba sandbox/live controlada: SÍ
+
+### Riesgos pendientes para go-live real
+
+1. Webhook sin HMAC (falta `MP_WEBHOOK_SECRET`) — mitigado parcialmente porque el webhook verifica estado consultando a MP
+2. `cancel/route.ts` no verifica propiedad del `preapprovalId` — requiere guardar `mp_preapproval_id` en DB
+3. Token Vercel no verificable desde CLI — verificar manualmente si es LIVE antes de go-live
+
+Ver detalle en `docs/PROMPT_11_7_MERCADOPAGO_E2E_REPORT.md`.

@@ -79,6 +79,8 @@
    - Supabase Dashboard → Authentication → URL Configuration → Redirect URLs
 2. **GitHub auto-deploy** — Conectar repo en Vercel Settings → Git (requiere permisos GitHub)
 3. **Mercado Pago webhook** — Configurar `https://profeaplus.vercel.app/api/payments/webhook` en panel MP
+4. **Verificar MP_ACCESS_TOKEN Vercel** — Confirmar manualmente en Vercel UI si es TEST o LIVE antes de go-live
+5. **HMAC webhook** — Implementar `MP_WEBHOOK_SECRET` antes de go-live con pagos reales (PROMPT 11.7)
 
 ## 8. Rollback
 

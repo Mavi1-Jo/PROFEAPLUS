@@ -23,6 +23,12 @@ export async function POST(req: Request) {
     const planInfo = PLANS[planKey];
     const preapproval = new PreApproval(mpClient);
 
+    const appUrl = process.env.APP_URL;
+    if (!appUrl) {
+      console.error("[MP_CHECKOUT] APP_URL no configurada. No se puede construir back_url.");
+      return NextResponse.json({ error: "Error de configuración del servidor." }, { status: 500 });
+    }
+
     const result = await preapproval.create({
       body: {
         reason: `PROFEA — Plan ${planInfo.name}`,
@@ -32,7 +38,7 @@ export async function POST(req: Request) {
           transaction_amount: planInfo.price,
           currency_id: "CLP",
         },
-        back_url: process.env.APP_URL ? `${process.env.APP_URL}/app/billing?mp_status=returned` : "https://www.tusistema.com/app/billing?mp_status=returned",
+        back_url: `${appUrl}/app/billing?mp_status=returned`,
         external_reference: `${user.id}__${plan}`,
         payer_email: user.email,
       },

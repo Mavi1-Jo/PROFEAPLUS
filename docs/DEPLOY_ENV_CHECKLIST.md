@@ -87,6 +87,11 @@ Configurar en: Vercel → Project → Settings → Environment Variables
 - [ ] Evaluación asistida IA funciona
 - [ ] Resumen semanal IA funciona (opcional)
 - [ ] Billing / checkout Mercado Pago funciona (si activado)
+- [ ] Verificar que `MP_ACCESS_TOKEN` en Vercel es LIVE (no TEST) antes de go-live real
+- [ ] Verificar que `APP_URL` en Vercel apunta a URL de producción real
+- [ ] Monitorear logs Vercel por `[MP_CHECKOUT]` para errores de back_url
+- [ ] Configurar webhook MP: `https://profeaplus.vercel.app/api/payments/webhook` en panel MP
+- [ ] Implementar `MP_WEBHOOK_SECRET` + HMAC antes de go-live con pagos reales
 
 ---
 
