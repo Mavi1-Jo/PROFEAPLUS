@@ -117,13 +117,15 @@ Estas acciones requieren más trabajo y solo tienen sentido con datos reales:
 | Hardening dry-run (OR query + fallback) | 1 hora | ⭐⭐⭐ | ✅ PROMPT 12.7B |
 | Ejecución real de limpieza (UI o cron) | pendiente | ⭐⭐⭐⭐⭐ | ⏳ disponible en código, sin UI de disparo |
 
-### Antes de 100 docentes (P2) — Trabajo de ingeniería
+### Antes de 100 docentes (P2) — ✅ INICIADO (2026-05-09 — PROMPT 12.8)
 
-| Acción | Esfuerzo | Impacto a escala |
-|--------|:---:|:---:|
-| Crear `monthly_usage_summaries` + job de agregación | 1 día | ⭐⭐⭐⭐⭐ |
-| Revisar y eliminar GIN indexes sin uso (post-piloto) | 2-3 horas | ⭐⭐⭐ |
-| Bucket de exportaciones con TTL de 7 días | 2-3 horas | ⭐⭐ |
+| Acción | Esfuerzo | Impacto a escala | Estado |
+|--------|:---:|:---:|:---:|
+| Crear `monthly_usage_summaries` + funciones SQL | 1 día | ⭐⭐⭐⭐⭐ | ✅ PROMPT 12.8 |
+| Server Actions y UI admin de agregación | incluido | ⭐⭐⭐⭐ | ✅ PROMPT 12.8 |
+| Job de agregación real (cron/endpoint admin) | 2-3 horas | ⭐⭐⭐⭐⭐ | ⏳ pendiente |
+| Revisar y eliminar GIN indexes sin uso (post-piloto) | 2-3 horas | ⭐⭐⭐ | ⏳ pendiente |
+| Bucket de exportaciones con TTL de 7 días | 2-3 horas | ⭐⭐ | ⏳ pendiente |
 
 ### Antes de 500 docentes (P3) — Refactor importante
 

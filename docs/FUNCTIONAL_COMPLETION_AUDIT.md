@@ -915,3 +915,28 @@ Ver detalle en `docs/PROMPT_12_7_DATA_RETENTION_TTL_REPORT.md`.
 - Build: ✅ 45 páginas · TypeScript: ✅ · Lint: ✅ (0 errores)
 
 Ver detalle en `docs/PROMPT_12_7B_RETENTION_HARDENING_REPORT.md`.
+
+---
+
+## 34. PROMPT 12.8 — monthly_usage_summaries y agregación de usage_events
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- Tabla `monthly_usage_summaries` creada: SÍ
+- RLS habilitado (SELECT owner-only): SÍ
+- Función preview `preview_monthly_usage_aggregation` creada: SÍ
+- Función agregación `aggregate_monthly_usage_summaries` creada: SÍ
+- Funciones restringidas a service_role (no anon/authenticated): SÍ
+- Server Actions admin-only creadas: SÍ
+- UI admin con preview en `/admin/configuracion`: SÍ
+- `db push` ejecutado: SÍ
+- Agregación real ejecutada: NO
+- `usage_events` borrados: NO
+- Storage activado: NO
+- Embeddings activados: NO
+- Build: ✅ 45 páginas · TypeScript: ✅ · Lint: ✅ (0 errores)
+
+Ver detalle en `docs/PROMPT_12_8_MONTHLY_USAGE_SUMMARIES_REPORT.md`.

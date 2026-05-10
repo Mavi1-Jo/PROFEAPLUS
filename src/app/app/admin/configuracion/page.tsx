@@ -1,7 +1,9 @@
 import { requireAdmin } from "@/lib/admin-access";
 import { getDataRetentionDryRun } from "@/app/actions/data-retention";
+import { previewMonthlyUsageAggregation } from "@/app/actions/monthly-usage-aggregation";
 import { formatRetentionCutoff } from "@/lib/data-retention";
-import { Settings2, Shield, AlertTriangle, DatabaseZap, Info } from "lucide-react";
+import { summarizePreviewRows, formatAggregationMonth, getDefaultAggregationBeforeMonth } from "@/lib/monthly-usage-aggregation";
+import { Settings2, Shield, AlertTriangle, DatabaseZap, Info, BarChart3 } from "lucide-react";
 
 export default async function ConfiguracionAdminPage() {
   await requireAdmin();
@@ -15,6 +17,18 @@ export default async function ConfiguracionAdminPage() {
     retentionError =
       "No fue posible calcular la retención en este momento. Revisa migraciones pendientes o variables de conexión.";
   }
+
+  const beforeMonth = getDefaultAggregationBeforeMonth();
+  let aggregationPreview: Awaited<ReturnType<typeof previewMonthlyUsageAggregation>> = [];
+  let aggregationError: string | null = null;
+  try {
+    aggregationPreview = await previewMonthlyUsageAggregation({ beforeMonth });
+  } catch (err) {
+    console.error("[ADMIN_AGGREGATION_PREVIEW_ERROR]", err);
+    aggregationError =
+      "No fue posible calcular la preview de agregación. Verifica que la migración 20260509110000 esté aplicada.";
+  }
+  const aggSummary = summarizePreviewRows(aggregationPreview);
 
   return (
     <div className="max-w-2xl mx-auto py-8 space-y-6">
@@ -136,6 +150,83 @@ ON CONFLICT (email) DO UPDATE
           <p className="text-xs text-muted-foreground">
             La ejecución real de limpieza está deshabilitada en esta interfaz. Requiere
             confirmación manual vía código o endpoint admin dedicado.
+          </p>
+        </div>
+      </div>
+
+      {/* Agregación mensual de uso */}
+      <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <BarChart3 className="w-5 h-5 text-muted-foreground" />
+          <h2 className="font-semibold">Agregación mensual de uso</h2>
+        </div>
+
+        <div className="flex items-start gap-2 rounded-md border border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30 px-3 py-2 text-xs text-blue-800 dark:text-blue-300">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            Esta acción resume eventos antiguos de uso por mes y tipo. No elimina eventos detallados.
+            Corte: eventos anteriores a <strong>{formatAggregationMonth(beforeMonth)}</strong>.
+          </span>
+        </div>
+
+        {aggregationError ? (
+          <p className="text-sm text-destructive">{aggregationError}</p>
+        ) : aggregationPreview.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No hay eventos de uso anteriores a {formatAggregationMonth(beforeMonth)} para agregar.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-accent/40 rounded-lg p-2.5">
+                <p className="text-xs text-muted-foreground">Eventos totales</p>
+                <p className="text-lg font-bold tabular-nums">{aggSummary.totalEvents}</p>
+              </div>
+              <div className="bg-accent/40 rounded-lg p-2.5">
+                <p className="text-xs text-muted-foreground">Unidades totales</p>
+                <p className="text-lg font-bold tabular-nums">{aggSummary.totalUnits}</p>
+              </div>
+              <div className="bg-accent/40 rounded-lg p-2.5">
+                <p className="text-xs text-muted-foreground">Meses distintos</p>
+                <p className="text-lg font-bold tabular-nums">{aggSummary.distinctMonths}</p>
+              </div>
+              <div className="bg-accent/40 rounded-lg p-2.5">
+                <p className="text-xs text-muted-foreground">Tipos de evento</p>
+                <p className="text-lg font-bold tabular-nums">{aggSummary.distinctEventTypes}</p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Mes</th>
+                    <th className="text-left py-2 pr-4 font-medium text-muted-foreground">Tipo de evento</th>
+                    <th className="text-right py-2 pr-4 font-medium text-muted-foreground">Eventos</th>
+                    <th className="text-right py-2 font-medium text-muted-foreground">Unidades</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aggregationPreview.map((r, i) => (
+                    <tr key={i} className="border-b border-border/50 hover:bg-muted/30">
+                      <td className="py-2 pr-4 text-muted-foreground">{formatAggregationMonth(r.month_start)}</td>
+                      <td className="py-2 pr-4 font-mono text-foreground">{r.event_type}</td>
+                      <td className="py-2 pr-4 text-right tabular-nums">{r.event_count}</td>
+                      <td className="py-2 text-right tabular-nums">{r.total_units}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-start gap-2 pt-1">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-muted-foreground mt-0.5" />
+          <p className="text-xs text-muted-foreground">
+            La ejecución real de agregación está deshabilitada en esta interfaz. Usar
+            <code className="mx-1 bg-muted px-1 rounded">runMonthlyUsageAggregation</code>
+            desde código o endpoint admin dedicado.
           </p>
         </div>
       </div>
