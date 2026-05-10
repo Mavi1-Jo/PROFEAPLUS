@@ -940,3 +940,32 @@ Ver detalle en `docs/PROMPT_12_7B_RETENTION_HARDENING_REPORT.md`.
 - Build: ✅ 45 páginas · TypeScript: ✅ · Lint: ✅ (0 errores)
 
 Ver detalle en `docs/PROMPT_12_8_MONTHLY_USAGE_SUMMARIES_REPORT.md`.
+
+---
+
+## 35. PROMPT 11.8A — Auditoría Vercel Environment Variables
+
+**Estado:** ✅ Ejecutado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- Variables usadas por código auditadas: SÍ (10 variables, 8 configurables)
+- Variables Vercel auditadas: SÍ (7 en Production, 0 en Preview/Development)
+- Variables faltantes detectadas: SÍ
+- Variables sospechosas detectadas: SÍ (`ANON_KEY` reportada, no visible en CLI)
+- `ADMIN_EMAIL_ALLOWLIST` no documentada en `.env.example`: detectado, corregido
+- `GEMINI_MODEL` en .env.local pero sin uso en código: detectado
+- Secretos expuestos: NO
+- Corrección manual requerida en Vercel: SÍ (Preview vacío, posible ANON_KEY)
+
+### Hallazgo crítico
+
+**Preview y Development:** 0 de 7 variables configuradas en Vercel. Cualquier deployment de rama/PR falla sin acceso a DB ni IA.
+
+**Acción requerida (manual en Vercel web):**
+1. Verificar y limpiar `ANON_KEY` si existe con `sk_live_...`
+2. Extender las 7 variables de Production a Preview
+3. Considerar agregar `ADMIN_EMAIL_ALLOWLIST` para bootstrap admin
+
+Ver detalle en `docs/PROMPT_11_8A_VERCEL_ENV_AUDIT_REPORT.md`.
