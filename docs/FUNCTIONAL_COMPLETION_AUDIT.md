@@ -790,3 +790,45 @@ Ver detalle completo en `docs/PROMPT_12_4A_DROP_EMPTY_LEGACY_TABLES_REPORT.md`.
 ### Documentos generados
 
 - `docs/PROMPT_12_6_TEXT_LIMITS_REPORT.md` — reporte técnico completo
+
+---
+
+## 30. PROMPT 12.6Q — QA límites preventivos y UX de contenido IA acortado
+
+**Estado:** ✅ Implementado  
+**Fecha:** 2026-05-09
+
+### Resultado
+
+- QA de límites PROMPT 12.6 ejecutado: SÍ
+- Helper de límites mejorado con metadata: SÍ
+- Metadata `storageLimits` agregada: SÍ (5 tablas con columna metadata)
+- Componente UX de aviso creado: SÍ (`src/components/shared/content-limit-notice.tsx`)
+- Aviso visible en quality checker: SÍ (via `metadata.storageLimits`)
+- Aviso visible en documentos escolares: SÍ (via `metadata.storageLimits`)
+- Aviso visible en mensajes/reforzamiento/resumen: SÍ (metadata + sufijo en texto)
+- Migraciones nuevas: NO
+- Storage activado: NO
+- Embeddings activados: NO
+
+### Funciones nuevas en `data-limits.ts`
+
+| Función | Propósito |
+|---------|-----------|
+| `limitTextWithInfo()` | Trunca con sufijo visible + devuelve metadatos |
+| `buildLimitNoticeMetadata()` | Construye aviso seguro (solo longitudes, sin texto original) |
+| `mergeLimitNotices()` | Combina metadata existente con avisos |
+| `hasStorageLimitNotice()` | Detecta aviso en metadata (usada en UI) |
+| `AI_TRUNCATION_MARKER` | Constante para detectar sufijo en texto (tablas sin metadata) |
+
+### UI actualizada
+
+| Módulo | Mecanismo |
+|--------|-----------|
+| Revisor pedagógico | `hasStorageLimitNotice(check.metadata)` |
+| Documentos escolares | `hasStorageLimitNotice(doc.metadata)` |
+| Reforzamiento | `hasStorageLimitNotice(s.metadata)` |
+| Resumen semanal | `narrative_text.includes(AI_TRUNCATION_MARKER)` |
+| Mensajes apoderados | `displayText.includes(AI_TRUNCATION_MARKER)` |
+
+Ver detalle en `docs/PROMPT_12_6Q_LIMITS_QA_UX_REPORT.md`.

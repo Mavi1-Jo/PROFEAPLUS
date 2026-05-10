@@ -30,6 +30,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
 import type { WeeklySummaryRow, WeeklyCounts } from "@/app/actions/weekly-summary";
+import { AI_TRUNCATION_MARKER } from "@/lib/data-limits";
+import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
 
 const STATUS_LABELS: Record<string, string> = {
   draft: "Borrador",
@@ -334,9 +336,14 @@ export function WeeklySummaryCard({
                 <Sparkles className="w-3 h-3" /> Narrativa IA (opcional)
               </p>
               {summary.narrative_text ? (
-                <p className="text-sm text-foreground whitespace-pre-line leading-relaxed">
-                  {summary.narrative_text}
-                </p>
+                <div className="space-y-2">
+                  {summary.narrative_text.includes(AI_TRUNCATION_MARKER) && (
+                    <ContentLimitNotice />
+                  )}
+                  <p className="text-sm text-foreground whitespace-pre-line leading-relaxed">
+                    {summary.narrative_text}
+                  </p>
+                </div>
               ) : (
                 <Button
                   type="button"

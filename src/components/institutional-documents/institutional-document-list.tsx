@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Copy, Edit2, ShieldCheck, Check, Archive, Trash2, Save, FileText, X, Lightbulb, Download } from "lucide-react";
+import { hasStorageLimitNotice } from "@/lib/data-limits";
+import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
@@ -211,7 +213,10 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
                     </div>
                   </div>
                 ) : (
-                  <div className="prose prose-sm max-w-none dark:prose-invert">
+                  <div className="prose prose-sm max-w-none dark:prose-invert space-y-3">
+                    {hasStorageLimitNotice(doc.metadata) && (
+                      <ContentLimitNotice />
+                    )}
                     <div className="whitespace-pre-wrap font-serif leading-relaxed text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 p-6 rounded-md border shadow-sm">
                       {doc.content_md}
                     </div>

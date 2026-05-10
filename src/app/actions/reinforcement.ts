@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
-import { assertTextWithinLimit, compactArray, limitText, DATA_LIMITS } from "@/lib/data-limits";
+import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -409,6 +409,9 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
     suggested_actions: Array<{ action: string; description: string }>;
   };
 
+  const summaryInfo = limitTextWithInfo(parsed.summary, DATA_LIMITS.reinforcementSummary);
+  const narrativeInfo = limitTextWithInfo(parsed.ai_narrative, DATA_LIMITS.reinforcementNarrative);
+
   const { data: inserted, error } = await supabase
     .from("reinforcement_suggestions")
     .insert({
@@ -418,8 +421,8 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
       evaluation_id: input.evaluationId ?? null,
       alert_id: input.alertId ?? null,
       title: parsed.title,
-      summary: limitText(parsed.summary, DATA_LIMITS.reinforcementSummary),
-      ai_narrative: limitText(parsed.ai_narrative, DATA_LIMITS.reinforcementNarrative),
+      summary: summaryInfo.value,
+      ai_narrative: narrativeInfo.value,
       suggested_actions: compactArray(parsed.suggested_actions ?? [], DATA_LIMITS.reinforcementActionsCount),
       evidence_json: {
         summary: evidence.summary,
@@ -434,6 +437,10 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
       learning_objective: input.learningObjective ?? null,
       source_type: "ai",
       status: "draft",
+      metadata: mergeLimitNotices(null, [
+        buildLimitNoticeMetadata(summaryInfo, "summary"),
+        buildLimitNoticeMetadata(narrativeInfo, "ai_narrative"),
+      ]),
     })
     .select("id, title")
     .single();

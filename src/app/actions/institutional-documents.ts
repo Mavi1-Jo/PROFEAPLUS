@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
-import { assertTextWithinLimit, limitText, DATA_LIMITS } from "@/lib/data-limits";
+import { assertTextWithinLimit, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { runQualityCheck } from "./quality-checks";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -309,6 +309,9 @@ Devuelve estrictamente un JSON válido con esta estructura:
   const validRiskLevels = ["low", "medium", "high"];
   const riskLevel = validRiskLevels.includes(parsed.risk_level) ? parsed.risk_level : "medium";
 
+  const contentInfo = limitTextWithInfo(parsed.content_md, DATA_LIMITS.institutionalDocumentContent);
+  const notesInfo = limitTextWithInfo(parsed.teacher_notes, DATA_LIMITS.institutionalDocumentTeacherNotes);
+
   const { data: inserted, error } = await supabase
     .from("institutional_documents")
     .insert({
@@ -319,10 +322,14 @@ Devuelve estrictamente un JSON válido con esta estructura:
       title: parsed.title,
       objective: parsed.objective,
       audience: parsed.audience,
-      content_md: limitText(parsed.content_md, DATA_LIMITS.institutionalDocumentContent),
-      teacher_notes: limitText(parsed.teacher_notes ?? "", DATA_LIMITS.institutionalDocumentTeacherNotes),
+      content_md: contentInfo.value,
+      teacher_notes: notesInfo.value || null,
       risk_level: riskLevel,
       source_context: { summary: context.summary, additional: input.additionalContext },
+      metadata: mergeLimitNotices(null, [
+        buildLimitNoticeMetadata(contentInfo, "content_md"),
+        buildLimitNoticeMetadata(notesInfo, "teacher_notes"),
+      ]),
       status: "draft",
     })
     .select("id")

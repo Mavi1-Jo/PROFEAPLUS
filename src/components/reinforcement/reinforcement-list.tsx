@@ -16,6 +16,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
 import { QualityCheckInlineButton } from "@/components/quality-checks/quality-check-inline-button";
+import { hasStorageLimitNotice } from "@/lib/data-limits";
+import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
 
 const STATUS_LABELS: Record<string, string> = {
   draft: "Borrador",
@@ -281,8 +283,13 @@ export function ReinforcementList({ suggestions }: ReinforcementListProps) {
                         </div>
                       )}
                       {s.ai_narrative && (
-                        <div className="p-3 bg-muted/50 rounded-md text-xs text-muted-foreground whitespace-pre-wrap">
-                          {s.ai_narrative}
+                        <div className="space-y-2">
+                          {hasStorageLimitNotice(s.metadata) && (
+                            <ContentLimitNotice />
+                          )}
+                          <div className="p-3 bg-muted/50 rounded-md text-xs text-muted-foreground whitespace-pre-wrap">
+                            {s.ai_narrative}
+                          </div>
                         </div>
                       )}
                       {actions.length > 0 && (

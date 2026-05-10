@@ -20,6 +20,8 @@ import {
 import Link from "next/link";
 import { updateQualityCheckStatus, deleteQualityCheck } from "@/app/actions/quality-checks";
 import type { QualityCheck, QualityCheckFinding } from "@/app/actions/quality-checks";
+import { hasStorageLimitNotice } from "@/lib/data-limits";
+import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
@@ -342,6 +344,9 @@ export function QualityCheckList({ checks }: QualityCheckListProps) {
                     {/* Improved text */}
                     {check.improved_text && (
                       <div className="space-y-2">
+                        {hasStorageLimitNotice(check.metadata) && (
+                          <ContentLimitNotice className="mb-1" />
+                        )}
                         <div className="flex items-center justify-between">
                           <p className="text-xs font-medium text-muted-foreground">Versión mejorada (editable)</p>
                           <Button

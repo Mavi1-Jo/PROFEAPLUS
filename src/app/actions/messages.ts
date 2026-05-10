@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
-import { assertTextWithinLimit, limitText, DATA_LIMITS } from "@/lib/data-limits";
+import { assertTextWithinLimit, limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -199,7 +199,7 @@ export async function saveMessage(params: {
     tone: params.tone,
     prompt_version: "v1",
     input_context: params.inputContext || null,
-    output_text: limitText(params.outputText, DATA_LIMITS.messageOutputText),
+    output_text: limitTextWithInfo(params.outputText, DATA_LIMITS.messageOutputText).value,
   });
 
   if (error) throw new Error(error.message);

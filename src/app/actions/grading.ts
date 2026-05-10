@@ -3,7 +3,7 @@
 import { getGradingGraph } from "@/lib/ai/graph/grading/workflow";
 import { createClient } from "@/lib/supabase/server";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
-import { limitText, DATA_LIMITS } from "@/lib/data-limits";
+import { limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { revalidatePath } from "next/cache";
 import { runDeterministicReinforcementEngine } from "@/app/actions/reinforcement-engine";
 import { z } from "zod";
@@ -215,6 +215,12 @@ export async function approveAiGradingToGradebook(input: {
   const now = new Date().toISOString();
   const aiMeta = { source: "ai_grading", approved_by_teacher: true, approved_at: now };
 
+  const feedbackInfo = limitTextWithInfo(input.feedback, DATA_LIMITS.gradebookTeacherFeedback);
+  const feedbackValue = feedbackInfo.value || null;
+  const submissionMeta = mergeLimitNotices(aiMeta as Record<string, unknown>, [
+    buildLimitNoticeMetadata(feedbackInfo, "teacher_feedback"),
+  ]);
+
   // Look up existing submission
   const { data: existingSub } = await supabase
     .from("assessment_submissions")
@@ -233,10 +239,10 @@ export async function approveAiGradingToGradebook(input: {
       .update({
         grade_numeric: input.gradeNumeric,
         grade_text: input.gradeText ?? null,
-        teacher_feedback: input.feedback ? limitText(input.feedback, DATA_LIMITS.gradebookTeacherFeedback) : null,
+        teacher_feedback: feedbackValue,
         submission_status: "submitted",
         submitted_at: now,
-        metadata: aiMeta,
+        metadata: submissionMeta,
         updated_at: now,
       })
       .eq("id", submissionId)
@@ -253,10 +259,10 @@ export async function approveAiGradingToGradebook(input: {
         student_id: input.studentId,
         grade_numeric: input.gradeNumeric,
         grade_text: input.gradeText ?? null,
-        teacher_feedback: input.feedback ? limitText(input.feedback, DATA_LIMITS.gradebookTeacherFeedback) : null,
+        teacher_feedback: feedbackValue,
         submission_status: "submitted",
         submitted_at: now,
-        metadata: aiMeta,
+        metadata: submissionMeta,
       })
       .select("id")
       .single();
@@ -276,11 +282,14 @@ export async function approveAiGradingToGradebook(input: {
     assessment_submission_id: submissionId,
     grade_numeric: input.gradeNumeric,
     grade_text: input.gradeText ?? null,
-    teacher_feedback: input.feedback ?? null,
+    teacher_feedback: feedbackValue,
     status: "published",
     source: "submission",
     published_at: now,
-    metadata: { ...aiMeta, ai_suggestion: input.aiSuggestionJson ?? null },
+    metadata: mergeLimitNotices(
+      { ...aiMeta, ai_suggestion: input.aiSuggestionJson ?? null },
+      [buildLimitNoticeMetadata(feedbackInfo, "teacher_feedback")]
+    ),
     updated_at: now,
   };
 

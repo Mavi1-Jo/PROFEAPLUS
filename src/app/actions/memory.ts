@@ -143,7 +143,11 @@ export async function saveStudentMemory(studentId: string, contentJson: Record<s
   const safeContentJson: Record<string, unknown> =
     serialized.length <= DATA_LIMITS.studentMemoryJson
       ? contentJson
-      : { _truncated: true, _originalSize: serialized.length };
+      : {
+          _truncated: true,
+          _originalSize: serialized.length,
+          storageLimits: { applied: true, reason: "student_memory_json_compacted" },
+        };
 
   const { error } = await supabase
     .from("student_memories")

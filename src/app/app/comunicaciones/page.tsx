@@ -3,6 +3,8 @@ import { getMessages } from "@/app/actions/messages";
 import { MessageWizard } from "@/components/messages/message-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageCircle, Clock, Info } from "lucide-react";
+import { AI_TRUNCATION_MARKER } from "@/lib/data-limits";
+import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 
@@ -169,6 +171,11 @@ export default async function ComunicacionesPage() {
                         ? ` • ${msg.students.first_name} ${msg.students.last_name}`
                         : ""}
                     </p>
+                    {displayText?.includes(AI_TRUNCATION_MARKER) && (
+                      <div className="mb-2">
+                        <ContentLimitNotice />
+                      </div>
+                    )}
                     <p className="text-sm text-foreground line-clamp-3">{displayText}</p>
                   </CardContent>
                 </Card>

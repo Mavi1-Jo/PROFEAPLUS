@@ -100,9 +100,10 @@ Estas acciones requieren más trabajo y solo tienen sentido con datos reales:
 
 | Acción | Esfuerzo | Impacto a escala | Estado |
 |--------|:---:|:---:|:---:|
-| Añadir límites de caracteres en Server Actions IA | 2-4 horas | ⭐⭐⭐⭐⭐ | ✅ |
-| Reducir `evidence_json` a referencias de IDs | 1-2 horas | ⭐⭐⭐ | ✅ |
+| Añadir límites de caracteres en Server Actions IA | 2-4 horas | ⭐⭐⭐⭐⭐ | ✅ PROMPT 12.6 |
+| Reducir `evidence_json` a referencias de IDs | 1-2 horas | ⭐⭐⭐ | ✅ PROMPT 12.6 |
 | Reducir `source_snapshot` a IDs en weekly_summaries | 1 hora | ⭐⭐⭐ | ✅ (ya era compacto) |
+| Metadata de truncamiento + aviso UX al docente | 2-3 horas | ⭐⭐⭐⭐ | ✅ PROMPT 12.6Q |
 
 ### Antes del primer mes de piloto (P1) — Migración simple
 

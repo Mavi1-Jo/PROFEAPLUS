@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { assertTextWithinLimit, compactArray, limitText, DATA_LIMITS } from "@/lib/data-limits";
+import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
@@ -248,6 +248,8 @@ Responde con JSON válido según el esquema exacto.`;
   const validRiskLevels = ["low", "medium", "high"];
   const riskLevel = validRiskLevels.includes(parsed.risk_level) ? parsed.risk_level : "medium";
 
+  const improvedInfo = limitTextWithInfo(parsed.improved_text, DATA_LIMITS.qualityCheckImprovedText);
+
   const { data: inserted, error } = await supabase
     .from("quality_checks")
     .insert({
@@ -259,13 +261,14 @@ Responde con JSON válido según el esquema exacto.`;
       title: input.title,
       original_text: input.originalText,
       context_text: input.contextText ?? null,
-      improved_text: limitText(parsed.improved_text, DATA_LIMITS.qualityCheckImprovedText),
+      improved_text: improvedInfo.value,
       overall_score: parsed.overall_score,
       risk_level: riskLevel,
       findings: compactArray(parsed.findings ?? [], DATA_LIMITS.qualityCheckFindingsCount),
       suggestions: compactArray(parsed.suggestions ?? [], DATA_LIMITS.qualityCheckSuggestionsCount),
       checklist: parsed.checklist ?? {},
       status: "draft",
+      metadata: mergeLimitNotices(null, [buildLimitNoticeMetadata(improvedInfo, "improved_text")]),
     })
     .select("id, title, overall_score, risk_level")
     .single();

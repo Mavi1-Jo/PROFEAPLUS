@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
-import { limitText, DATA_LIMITS } from "@/lib/data-limits";
+import { limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { getCurrentWeekRange } from "@/lib/week-range";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -415,7 +415,7 @@ Reglas:
   });
 
   const parsed = JSON.parse(result.text ?? "{}") as { narrative: string };
-  const narrativeText = limitText(parsed.narrative?.trim() ?? "", DATA_LIMITS.weeklySummaryNarrative);
+  const narrativeText = limitTextWithInfo(parsed.narrative?.trim() ?? "", DATA_LIMITS.weeklySummaryNarrative).value;
 
   await recordUsageEvent(user.id, "generate_weekly_summary");
 
