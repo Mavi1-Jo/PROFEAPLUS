@@ -29,6 +29,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Error de configuración del servidor." }, { status: 500 });
     }
 
+    const externalReference = `${user.id}__${plan}`;
+
     const result = await preapproval.create({
       body: {
         reason: `PROFEA — Plan ${planInfo.name}`,
@@ -39,10 +41,34 @@ export async function POST(req: Request) {
           currency_id: "CLP",
         },
         back_url: `${appUrl}/app/billing?mp_status=returned`,
-        external_reference: `${user.id}__${plan}`,
+        external_reference: externalReference,
         payer_email: user.email,
       },
     });
+
+    if (result.id) {
+      // Guardar tracking de la suscripción iniciada
+      // Usamos upsert por si el usuario reintenta el mismo plan
+      await supabase
+        .from("subscriptions")
+        .upsert({
+          user_id: user.id,
+          provider: "mercadopago",
+          mp_preapproval_id: result.id,
+          mp_status: "pending",
+          mp_plan: plan,
+          mp_external_reference: externalReference,
+          mp_metadata: {
+            created_from: "checkout",
+            init_point: !!result.init_point,
+            timestamp: new Date().toISOString()
+          }
+        }, {
+          onConflict: "mp_preapproval_id"
+        });
+        
+      console.info(`[MP Checkout] tracking preapproval_id guardado: ${result.id} para usuario ${user.id}`);
+    }
 
     return NextResponse.json({ url: result.init_point });
   } catch (error: unknown) {

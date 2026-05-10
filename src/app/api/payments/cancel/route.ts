@@ -18,6 +18,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "ID de suscripción requerido" }, { status: 400 });
     }
 
+    // 1. Verificar propiedad de la suscripción antes de llamar a MercadoPago
+    const { data: subscriptionRow, error: subError } = await supabase
+      .from("subscriptions")
+      .select("user_id, mp_status")
+      .eq("mp_preapproval_id", preapprovalId)
+      .single();
+
+    if (subError || !subscriptionRow) {
+      console.error(`[MP Cancel] Suscripción no encontrada en DB: ${preapprovalId}`);
+      return NextResponse.json({ error: "Suscripción no encontrada." }, { status: 404 });
+    }
+
+    if (subscriptionRow.user_id !== user.id) {
+      console.warn(`[MP Cancel] ⚠️ Intento de cancelación no autorizado: User ${user.id} intentó cancelar ID de User ${subscriptionRow.user_id}`);
+      return NextResponse.json({ error: "No autorizado para esta suscripción." }, { status: 403 });
+    }
+
+    // 2. Ejecutar cancelación en MercadoPago
     const preapproval = new PreApproval(mpClient);
 
     await preapproval.update({
@@ -27,11 +45,22 @@ export async function POST(req: Request) {
       },
     });
 
-    // Revertir plan a free
+    // 3. Actualizar estado local
+    await supabase
+      .from("subscriptions")
+      .update({ 
+        mp_status: "cancelled",
+        mp_last_event_at: new Date().toISOString()
+      })
+      .eq("mp_preapproval_id", preapprovalId);
+
+    // 4. Revertir plan a free (fuente efectiva para gating)
     await supabase
       .from("profiles")
       .update({ plan: "free" })
       .eq("user_id", user.id);
+
+    console.info(`[MP Cancel] ✅ Suscripción ${preapprovalId} cancelada correctamente para usuario ${user.id}`);
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {

@@ -419,7 +419,7 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
       label: "Gemini API Key",
       status: "error",
       summary: "GEMINI_API_KEY no configurada. Todas las funciones IA fallarán.",
-      recommendation: "Configura GEMINI_API_KEY en Vercel y en .env.local (Google AI Studio).",
+      recommendation: "Configura GEMINI_API_KEY en Vercel and en .env.local (Google AI Studio).",
     });
   } else if (geminiKey.length < 20) {
     checks.push({
@@ -443,39 +443,72 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
 
   // ── 8. Mercado Pago ──────────────────────────────────────────────────────
   const mpToken = process.env.MP_ACCESS_TOKEN;
+  const mpWebhookSecret = process.env.MP_WEBHOOK_SECRET;
+  const appUrl = process.env.APP_URL;
+
+  // Check Token
   if (!mpToken) {
     checks.push({
-      id: "mercadopago",
-      label: "Mercado Pago (MP_ACCESS_TOKEN)",
+      id: "mercadopago_token",
+      label: "Mercado Pago (Token)",
       status: "warning",
-      summary: "No configurado. Billing desactivado.",
-      recommendation: "Configura MP_ACCESS_TOKEN cuando se active billing en producción.",
+      summary: "MP_ACCESS_TOKEN no configurado. Billing desactivado.",
+      recommendation: "Configura MP_ACCESS_TOKEN para habilitar pagos.",
     });
   } else if (mpToken.startsWith("TEST-") || mpToken.startsWith("test-")) {
     checks.push({
-      id: "mercadopago",
-      label: "Mercado Pago (MP_ACCESS_TOKEN)",
+      id: "mercadopago_token",
+      label: "Mercado Pago (Token)",
       status: "warning",
-      summary: "Token TEST de Mercado Pago detectado.",
+      summary: "Token TEST detectado.",
       detail: redactLength(mpToken),
-      recommendation: "Reemplaza con credenciales de producción antes del go-live.",
-    });
-  } else if (mpToken.length < 30) {
-    checks.push({
-      id: "mercadopago",
-      label: "Mercado Pago (MP_ACCESS_TOKEN)",
-      status: "warning",
-      summary: "Token presente pero longitud inusual.",
-      detail: redactLength(mpToken),
-      recommendation: "Verifica que sea la credencial correcta de Mercado Pago.",
+      recommendation: "Usar token LIVE para producción real.",
     });
   } else {
     checks.push({
-      id: "mercadopago",
-      label: "Mercado Pago (MP_ACCESS_TOKEN)",
+      id: "mercadopago_token",
+      label: "Mercado Pago (Token)",
       status: "ok",
       summary: "Token configurado.",
       detail: redactLength(mpToken),
+    });
+  }
+
+  // Check Webhook Secret
+  if (!mpWebhookSecret) {
+    checks.push({
+      id: "mercadopago_webhook_secret",
+      label: "Mercado Pago (Webhook Secret)",
+      status: "warning",
+      summary: "MP_WEBHOOK_SECRET no configurada. Webhooks sin firma HMAC.",
+      recommendation: "Configura MP_WEBHOOK_SECRET para go-live real.",
+    });
+  } else {
+    checks.push({
+      id: "mercadopago_webhook_secret",
+      label: "Mercado Pago (Webhook Secret)",
+      status: "ok",
+      summary: "Secret de webhook configurado para HMAC.",
+      detail: redactLength(mpWebhookSecret),
+    });
+  }
+
+  // Check APP_URL
+  if (!appUrl) {
+    checks.push({
+      id: "app_url",
+      label: "APP_URL (Configuración)",
+      status: "error",
+      summary: "APP_URL no configurada.",
+      recommendation: "Requerida para callbacks de Mercado Pago.",
+    });
+  } else {
+    checks.push({
+      id: "app_url",
+      label: "APP_URL (Configuración)",
+      status: "ok",
+      summary: "APP_URL configurada.",
+      detail: appUrl,
     });
   }
 

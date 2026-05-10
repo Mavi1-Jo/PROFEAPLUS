@@ -997,3 +997,23 @@ Ver detalle en `docs/PROMPT_11_8A_VERCEL_ENV_AUDIT_REPORT.md`.
 3. Token Vercel no verificable desde CLI â€” verificar manualmente si es LIVE antes de go-live
 
 Ver detalle en `docs/PROMPT_11_7_MERCADOPAGO_E2E_REPORT.md`.
+
+---
+
+## 38. PROMPT 11.7B — Seguridad MercadoPago
+
+**Estado:** ? Implementado  
+**Fecha:** 2026-05-10
+
+### Resultado
+
+- MP_WEBHOOK_SECRET documentado: ? SÍ
+- HMAC webhook implementado: ? SÍ
+- mp_preapproval_id guardado: ? SÍ
+- Cancelación verifica ownership: ? SÍ
+- Subscriptions MP tracking: ? SÍ
+- Migración aplicada: ? SÍ
+- Cobro real ejecutado: NO
+- Secretos expuestos: NO
+
+Ver detalle en docs/PROMPT_11_7B_MERCADOPAGO_SECURITY_REPORT.md.

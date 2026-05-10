@@ -2,24 +2,52 @@ import { NextResponse } from "next/server";
 import { mpClient } from "@/lib/mercadopago";
 import { PreApproval } from "mercadopago";
 import { createServiceClient } from "@/lib/supabase/service";
+import { verifyMercadoPagoWebhookSignature } from "@/lib/mercadopago-webhook";
 
 /**
  * Webhook IPN de MercadoPago.
- * MercadoPago envía notificaciones POST con:
- *   ?type=preapproval&data.id=<preapproval_id>
  */
 export async function POST(req: Request) {
   try {
+    const signatureHeader = req.headers.get("x-signature");
+    const requestId = req.headers.get("x-request-id");
+    
     const url = new URL(req.url);
     const type = url.searchParams.get("type") || url.searchParams.get("topic");
     const dataId = url.searchParams.get("data.id") || url.searchParams.get("id");
 
-    // También puede venir en el body
+    // 1. Verificar firma HMAC
+    const secret = process.env.MP_WEBHOOK_SECRET;
+    const isProduction = process.env.NODE_ENV === "production";
+
+    if (!secret && isProduction) {
+      console.error("[MP Webhook] ❌ Error: MP_WEBHOOK_SECRET no configurada en producción.");
+      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+
+    if (secret) {
+      const verification = verifyMercadoPagoWebhookSignature({
+        signatureHeader,
+        requestId,
+        dataId,
+        secret,
+      });
+
+      if (!verification.ok) {
+        console.warn(`[MP Webhook] ⚠️ Firma inválida: ${verification.reason}`);
+        return NextResponse.json({ error: "Firma inválida" }, { status: 401 });
+      }
+      console.info("[MP Webhook] ✅ Firma HMAC verificada.");
+    } else {
+      console.warn("[MP Webhook] ⚠️ Saltando verificación HMAC (MP_WEBHOOK_SECRET no configurada en desarrollo).");
+    }
+
+    // 2. Extraer IDs de notificación
     let body: { type?: string; data?: { id?: string } } = {};
     try {
       body = await req.json();
     } catch {
-      // body puede estar vacío en algunos casos
+      // body puede estar vacío
     }
 
     const notificationType = type || body.type;
@@ -35,7 +63,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ received: true });
     }
 
-    // Consultar el estado actual de la suscripción
+    // 3. Consultar el estado real en MercadoPago (No confiar solo en el body)
     const preapproval = new PreApproval(mpClient);
     const subscription = await preapproval.get({ id: preapprovalId });
 
@@ -49,9 +77,28 @@ export async function POST(req: Request) {
 
     const supabase = createServiceClient();
 
+    // 4. Upsert en tabla subscriptions para tracking
+    await supabase
+      .from("subscriptions")
+      .upsert({
+        user_id: userId,
+        provider: "mercadopago",
+        mp_preapproval_id: preapprovalId,
+        mp_status: subscription.status,
+        mp_plan: plan,
+        mp_external_reference: externalRef,
+        mp_last_event_at: new Date().toISOString(),
+        mp_metadata: {
+          last_event_type: notificationType,
+          payer_email: subscription.payer_email,
+        }
+      }, {
+        onConflict: "mp_preapproval_id"
+      });
+
+    // 5. Sincronizar profiles.plan (fuente efectiva para gating)
     switch (subscription.status) {
       case "authorized":
-        // Suscripción activa → actualizar plan
         await supabase
           .from("profiles")
           .update({ plan })
@@ -61,7 +108,6 @@ export async function POST(req: Request) {
 
       case "cancelled":
       case "paused":
-        // Suscripción cancelada o pausada → revertir a free
         await supabase
           .from("profiles")
           .update({ plan: "free" })
