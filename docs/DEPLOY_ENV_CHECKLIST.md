@@ -14,7 +14,7 @@
 - [ ] `GEMINI_API_KEY` configurado y válido
 - [ ] `DATABASE_URL` configurado (directo para local, Pooler para producción)
 - [ ] `MP_ACCESS_TOKEN` configurado si se usa billing (TEST en desarrollo)
-- [ ] `MP_WEBHOOK_SECRET` configurado para probar webhooks con firma HMAC
+- [ ] `MP_WEBHOOK_SECRET � server-only � Production + Preview � requerido para go-live real
 - [ ] `APP_URL=http://localhost:3000` configurado
 - [ ] `npm run lint` — sin errores
 - [ ] `npx tsc --noEmit` — sin errores de tipos
@@ -50,7 +50,7 @@ Configurar en: Vercel → Project → Settings → Environment Variables
 - [ ] `DATABASE_URL` — Production + Preview — **usar Transaction Pooler**
 - [ ] `GEMINI_API_KEY` — Production + Preview
 - [ ] `MP_ACCESS_TOKEN` — Production + Preview (credenciales PRODUCCIÓN, no TEST)
-- [ ] `MP_WEBHOOK_SECRET` — Production + Preview — requerido para go-live real
+- [ ] `MP_WEBHOOK_SECRET � server-only � Production + Preview � requerido para go-live real
 - [ ] `APP_URL` — Production + Preview (`https://profeaplus.vercel.app` en Prod; URL de preview en Preview)
 
 ### Verificar formato de DATABASE_URL para Vercel
@@ -93,7 +93,7 @@ Configurar en: Vercel → Project → Settings → Environment Variables
 - [ ] Verificar que `APP_URL` en Vercel apunta a URL de producción real
 - [ ] Monitorear logs Vercel por `[MP_CHECKOUT]` para errores de back_url
 - [ ] Configurar webhook MP: `https://profeaplus.vercel.app/api/payments/webhook` en panel MP
-- [ ] Configurar `MP_WEBHOOK_SECRET` en Vercel y verificar firma HMAC
+- [ ] Configurar `MP_WEBHOOK_SECRET � server-only � Production + Preview � requerido para go-live real
 
 ---
 

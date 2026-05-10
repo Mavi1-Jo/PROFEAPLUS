@@ -1035,3 +1035,23 @@ Ver detalle en docs/PROMPT_11_7B_MERCADOPAGO_SECURITY_REPORT.md.
 - Tabla \documents\ recreada: NO\
 
 Ver detalle en \docs/FIX_PROD_01_DOCUMENTS_TABLE_REPORT.md\.
+
+---
+
+## 40. PROMPT 11.7C — MP_WEBHOOK_SECRET y sandbox readiness
+
+**Estado:** ? Ejecutado
+**Fecha:** 2026-05-10
+
+### Resultado
+
+- MP_WEBHOOK_SECRET local: SÍ
+- MP_WEBHOOK_SECRET Vercel Production: SÍ
+- MP_WEBHOOK_SECRET Vercel Preview: SÍ
+- MP_ACCESS_TOKEN modo TEST/LIVE: TEST
+- HMAC helper verificado sin secretos reales: SÍ
+- Cobro real ejecutado: NO
+- Webhook real ejecutado: NO
+- Listo para prueba sandbox oficial: SÍ
+
+Ver detalle en \docs/PROMPT_11_7C_MP_WEBHOOK_SECRET_SANDBOX_READY_REPORT.md\.
