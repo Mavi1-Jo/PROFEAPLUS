@@ -1017,3 +1017,21 @@ Ver detalle en `docs/PROMPT_11_7_MERCADOPAGO_E2E_REPORT.md`.
 - Secretos expuestos: NO
 
 Ver detalle en docs/PROMPT_11_7B_MERCADOPAGO_SECURITY_REPORT.md.
+
+---
+
+## 39. FIX PROD 01 — Error public.documents en /app/informes
+
+**Estado:** ? Corregido / ?? Pendiente deploy  
+**Fecha:** 2026-05-10
+
+### Resultado
+
+- Referencias activas a \documents\ en \src\: NO\
+- \/app/informes\ corregido: SÍ (stubbeado)\
+- Build local: SÍ\
+- Requiere push/deploy: SÍ\
+- Migración nueva: NO\
+- Tabla \documents\ recreada: NO\
+
+Ver detalle en \docs/FIX_PROD_01_DOCUMENTS_TABLE_REPORT.md\.
