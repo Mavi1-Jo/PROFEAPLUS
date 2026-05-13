@@ -27,7 +27,11 @@ Se ha integrado el logo en los siguientes puntos clave:
 
 ## 5. Criterios UX/UI aplicados
 - **Consistencia**: El logo mantiene su proporción original mediante `object-contain`.
-- **Adaptabilidad**: Tamaños ajustados para sidebar (max-h-9) y headers (max-h-8/max-h-12).
+- **Visibilidad Mejorada**: Se han incrementado los tamaños para compensar el padding interno de las imágenes originales:
+    - **Sidebar Desktop**: Ajustado a `max-h-14` (dentro de contenedor de 16).
+    - **Header Mobile**: Ajustado a `max-h-12`.
+    - **Páginas de Auth**: Ajustado a `max-h-24` para un impacto visual premium.
+    - **Landing Page**: Navbar ajustado a `max-h-12`.
 - **Accesibilidad**: Se ha incluido `alt="Profe A+"` y soporte para `sr-only` text.
 
 ## 6. Validaciones técnicas
