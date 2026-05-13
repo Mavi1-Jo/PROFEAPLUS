@@ -177,7 +177,7 @@ export default function ConocePROFEAPage() {
           <div className="flex items-center gap-2">
             <BrandLogo
               href="/app"
-              imageClassName="max-h-12 max-w-[180px]"
+              imageClassName="max-h-24 max-w-[220px] -my-6 scale-125 origin-left"
               priority
             />
           </div>
@@ -631,7 +631,7 @@ export default function ConocePROFEAPage() {
           <div className="flex items-center gap-2 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition-all">
             <BrandLogo
               href="/app"
-              imageClassName="max-h-10 max-w-[150px]"
+              imageClassName="max-h-16 max-w-[180px]"
             />
           </div>
           <div className="flex items-center gap-6 text-sm text-slate-400">
