@@ -4,8 +4,8 @@ import type { TaskRow } from "@/components/tasks/tasks-list";
 import { RunTaskEngineButton } from "@/components/tasks/run-task-engine-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle, CheckCircle, ListTodo, Clock, Info } from "lucide-react";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export default async function PendientesPage() {
   const supabase = await createClient();
@@ -49,7 +49,7 @@ export default async function PendientesPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Aquí verás las tareas generadas automáticamente desde alertas.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">Crea tu cuenta gratis</AuthModalTrigger>
             {" "}para gestionar tus pendientes docentes con IA.
           </p>
         </div>

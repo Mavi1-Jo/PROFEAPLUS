@@ -17,8 +17,8 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 
 const STATUS_LABELS: Record<string, string> = {
   draft: "Borrador",

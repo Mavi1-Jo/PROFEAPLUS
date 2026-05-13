@@ -328,7 +328,7 @@ export function AppSidebar({
               className="flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm text-primary/70 hover:bg-accent transition-all"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span className="font-medium">Conoce PROFEA</span>
+              <span className="font-medium">Conoce Profe A+</span>
             </Link>
             <div className="pt-1">
               <LogoutButton />

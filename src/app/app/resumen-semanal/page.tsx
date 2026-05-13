@@ -4,8 +4,8 @@ import { GenerateWeeklySummaryButton } from "@/components/weekly-summary/generat
 import { WeeklySummaryCard } from "@/components/weekly-summary/weekly-summary-card";
 import { BarChart3, Info } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export default async function ResumenSemanalPage() {
   const supabase = await createClient();
@@ -41,7 +41,7 @@ export default async function ResumenSemanalPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Aquí verás el análisis narrativo semanal generado por IA.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">Crea tu cuenta gratis</AuthModalTrigger>
             {" "}para generar tu primer resumen semanal.
           </p>
         </div>

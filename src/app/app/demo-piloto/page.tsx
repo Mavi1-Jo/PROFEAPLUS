@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { PlayCircle, ArrowRight, Info } from "lucide-react";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 import { demoCourse, demoKPIs } from "@/lib/demo/profea-demo-data";
@@ -7,6 +6,7 @@ import { DemoKpiCards } from "@/components/demo/demo-kpi-cards";
 import { DemoWorkflowTimeline } from "@/components/demo/demo-workflow-timeline";
 import { DemoStudentInsightCard } from "@/components/demo/demo-student-insight-card";
 import { DemoOutputPreview } from "@/components/demo/demo-output-preview";
+import Link from "next/link";
 
 export default function DemoPilotoPage() {
   return (

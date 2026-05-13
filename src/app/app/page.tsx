@@ -5,6 +5,7 @@ import { getMonthlyUsage } from "@/lib/usage";
 import { getPlanLimits, PlanType } from "@/lib/plans";
 import Link from "next/link";
 import { FileText, CheckSquare, MessageSquare, Users, PenTool, Sparkles, Info, PlayCircle, ArrowRight, CheckCircle2 } from "lucide-react";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export default async function AppDashboard() {
   const supabase = await createClient();
@@ -90,8 +91,8 @@ export default async function AppDashboard() {
         <div className="bg-primary/5 border border-primary/20 rounded-lg px-4 py-3 flex items-start gap-3 text-sm">
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
-            <strong>Vista previa.</strong> Explora PROFEA sin necesidad de cuenta. Al usar cualquier función, te pediremos que{" "}
-            <Link href="/signup" className="text-primary underline font-medium">crees tu cuenta gratis</Link>.
+            <strong>Vista previa.</strong> Explora Profe A+ sin necesidad de cuenta. Al usar cualquier función, te pediremos que{" "}
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">crees tu cuenta gratis</AuthModalTrigger>.
           </p>
         </div>
       )}
@@ -144,7 +145,7 @@ export default async function AppDashboard() {
               </div>
               <div>
                 <p className="text-base font-semibold text-foreground">
-                  ¡Bienvenido a PROFEA! Configura tu espacio en 5 pasos.
+                  ¡Bienvenido a Profe A+! Configura tu espacio en 5 pasos.
                 </p>
                 <p className="text-sm text-muted-foreground mt-0.5">
                   Aún no tienes cursos. Sigue estos pasos para comenzar a trabajar.
@@ -224,7 +225,7 @@ export default async function AppDashboard() {
       {/* Subtle demo link for users with courses */}
       {user && coursesCount > 0 && (
         <p className="text-xs text-muted-foreground text-right -mt-4">
-          ¿Quieres mostrar PROFEA a alguien?{" "}
+          ¿Quieres mostrar Profe A+ a alguien?{" "}
           <Link href="/app/demo-piloto" className="text-primary hover:underline inline-flex items-center gap-1">
             <PlayCircle className="w-3 h-3" /> Ver demo piloto
           </Link>

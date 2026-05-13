@@ -4,8 +4,8 @@ import { getQualityChecks } from "@/app/actions/quality-checks";
 import { QualityCheckForm } from "@/components/quality-checks/quality-check-form";
 import { QualityCheckList } from "@/components/quality-checks/quality-check-list";
 import { ShieldCheck, Info } from "lucide-react";
-import Link from "next/link";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export default async function RevisionPedagogicaPage() {
   const supabase = await createClient();
@@ -38,9 +38,9 @@ export default async function RevisionPedagogicaPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Aquí podrás revisar mensajes, recursos y sugerencias antes de usarlos.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">
               Crea tu cuenta gratis
-            </Link>{" "}
+            </AuthModalTrigger>{" "}
             para comenzar.
           </p>
         </div>

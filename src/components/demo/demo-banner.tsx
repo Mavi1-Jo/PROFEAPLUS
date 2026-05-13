@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 import { PlayCircle, X } from "lucide-react";
 import { useState } from "react";
 
@@ -25,18 +25,18 @@ export function DemoBanner() {
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        <Link
-          href="/signup"
+        <AuthModalTrigger
+          mode="signup"
           className="inline-flex items-center px-4 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors"
         >
           Crear cuenta gratis
-        </Link>
-        <Link
-          href="/login"
+        </AuthModalTrigger>
+        <AuthModalTrigger
+          mode="login"
           className="inline-flex items-center px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
         >
           Iniciar sesión
-        </Link>
+        </AuthModalTrigger>
         <button
           onClick={() => setDismissed(true)}
           className="ml-1 text-muted-foreground hover:text-foreground transition-colors"

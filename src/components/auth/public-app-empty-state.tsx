@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AuthModalTrigger } from "./auth-modal-trigger";
 import { Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -9,7 +9,7 @@ interface PublicAppEmptyStateProps {
 }
 
 export function PublicAppEmptyState({
-  title = "Crea tu cuenta gratis para usar PROFEA",
+  title = "Crea tu cuenta gratis para usar Profe A+",
   description = "Guarda cursos, evaluaciones, alertas y usa inteligencia artificial para apoyar tu trabajo docente.",
   featureList,
 }: PublicAppEmptyStateProps) {
@@ -38,18 +38,18 @@ export function PublicAppEmptyState({
           )}
 
           <div className="flex flex-col gap-2 w-full">
-            <Link
-              href="/signup"
+            <AuthModalTrigger
+              mode="signup"
               className="w-full inline-flex items-center justify-center h-8 gap-1.5 px-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium transition-all hover:bg-primary/90"
             >
               Crear cuenta gratis
-            </Link>
-            <Link
-              href="/login"
+            </AuthModalTrigger>
+            <AuthModalTrigger
+              mode="login"
               className="w-full inline-flex items-center justify-center h-8 gap-1.5 px-2.5 rounded-lg border border-border bg-background text-sm font-medium transition-all hover:bg-muted"
             >
               Ya tengo cuenta
-            </Link>
+            </AuthModalTrigger>
           </div>
         </CardContent>
       </Card>

@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { StyleProfileWizard } from "@/components/style/style-profile-wizard";
 import { Info, PenTool, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export default async function EstiloPage() {
   const supabase = await createClient();
@@ -27,7 +27,7 @@ export default async function EstiloPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Aquí configurarás tu perfil de estilo para que la IA redacte con tu voz.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">Crea tu cuenta gratis</AuthModalTrigger>
             {" "}para analizar tus textos y personalizar PROFEA.
           </p>
         </div>

@@ -5,8 +5,8 @@ import { QuestionBankList } from "@/components/question-bank/question-bank-list"
 import { QuestionBankForm } from "@/components/question-bank/question-bank-form";
 import { GenerateQuestionsButton } from "@/components/question-bank/generate-questions-button";
 import { BookOpenCheck, Info } from "lucide-react";
-import Link from "next/link";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export default async function BancoPreguntasPage() {
   const supabase = await createClient();
@@ -39,9 +39,9 @@ export default async function BancoPreguntasPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Aquí podrás crear y gestionar tu banco de preguntas personal.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">
               Crea tu cuenta gratis
-            </Link>{" "}
+            </AuthModalTrigger>{" "}
             para comenzar.
           </p>
         </div>

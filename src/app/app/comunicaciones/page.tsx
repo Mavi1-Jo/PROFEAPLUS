@@ -6,6 +6,7 @@ import { MessageCircle, Clock, Info } from "lucide-react";
 import { AI_TRUNCATION_MARKER } from "@/lib/data-limits";
 import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
 import { createClient } from "@/lib/supabase/server";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 import Link from "next/link";
 
 const MESSAGE_TYPE_LABELS: Record<string, string> = {
@@ -90,7 +91,7 @@ export default async function ComunicacionesPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Explora el redactor de mensajes con IA.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">Crea tu cuenta gratis</AuthModalTrigger>
             {" "}para redactar mensajes reales adaptados a tu estilo de escritura.
           </p>
         </div>

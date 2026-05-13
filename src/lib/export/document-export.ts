@@ -167,7 +167,7 @@ export async function generateDocxBuffer(
 
   const footerText =
     input.footerNote ??
-    "Documento generado por PROFEA. Revisar y aprobar antes de utilizar.";
+    "Documento generado por Profe A+. Revisar y aprobar antes de utilizar.";
 
   const footerParagraphs: Paragraph[] = [
     new Paragraph({ spacing: { before: 480 } }),

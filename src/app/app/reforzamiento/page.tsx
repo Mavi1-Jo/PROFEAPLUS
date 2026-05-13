@@ -7,9 +7,9 @@ import { GenerateReinforcementButton } from "@/components/reinforcement/generate
 import { ReinforcementEvidenceCard } from "@/components/reinforcement/reinforcement-evidence-card";
 import { RunReinforcementEngineButton } from "@/components/reinforcement/run-reinforcement-engine-button";
 import { Target, Info } from "lucide-react";
-import Link from "next/link";
 import type { ReinforcementEvidence } from "@/app/actions/reinforcement";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 const EMPTY_EVIDENCE: ReinforcementEvidence = {
   alerts: [],
@@ -51,9 +51,9 @@ export default async function ReforzamientoPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Aquí podrás crear y gestionar planes de reforzamiento pedagógico.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">
               Crea tu cuenta gratis
-            </Link>{" "}
+            </AuthModalTrigger>{" "}
             para comenzar.
           </p>
         </div>

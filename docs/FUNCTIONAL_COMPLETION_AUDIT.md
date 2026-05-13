@@ -1059,3 +1059,12 @@ Ver detalle en \docs/PROMPT_11_7C_MP_WEBHOOK_SECRET_SANDBOX_READY_REPORT.md\.
 ## Actualizacion 2026-05-12
 - Se implemento Auth Modal y actualizacion visual a Profe A+
 - Todas las paginas de autenticacion se convirtieron en componentes reutilizables conservando rutas estaticas de respaldo.
+
+## 19. Correccion global marca/Auth Modal
+
+Estado: ? Implementado
+
+- Se corrigieron apariciones restantes de PROFEA en UI visible.
+- Se extendio Auth Modal a todos los CTAs principales de login/signup.
+- Se mantuvieron paginas fallback.
+- Validaciones tecnicas aprobadas.

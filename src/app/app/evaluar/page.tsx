@@ -6,8 +6,8 @@ import { RubricBuilder } from "@/components/grading/rubric-builder";
 import { AssessmentWizard } from "@/components/grading/assessment-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle, CheckSquare, Clock, BookOpen, Info } from "lucide-react";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 // Extender límite de ejecución al máximo del plan Hobby de Vercel (60s)
 export const maxDuration = 60;
@@ -37,7 +37,7 @@ export default async function EvaluarPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Explora la evaluación asistida con IA.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">Crea tu cuenta gratis</AuthModalTrigger>
             {" "}para evaluar trabajos reales y guardar rúbricas.
           </p>
         </div>

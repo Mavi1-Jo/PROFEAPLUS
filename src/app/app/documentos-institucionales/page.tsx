@@ -10,8 +10,8 @@ import { InstitutionalDocumentForm } from "@/components/institutional-documents/
 import { InstitutionalDocumentList } from "@/components/institutional-documents/institutional-document-list";
 import { InstitutionalDocumentContextCard } from "@/components/institutional-documents/institutional-document-context-card";
 import { BookOpen, Info } from "lucide-react";
-import Link from "next/link";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export const metadata: Metadata = {
   title: "Documentos escolares | PROFEA",
@@ -63,9 +63,9 @@ export default async function InstitutionalDocumentsPage() {
           <p className="text-foreground">
             <strong>Vista previa.</strong> Inicia sesión para generar informes de UTP, actas y planes de apoyo
             con tus datos reales.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">
               Crea tu cuenta gratis
-            </Link>{" "}
+            </AuthModalTrigger>{" "}
             para comenzar.
           </p>
         </div>

@@ -1,8 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
-import Link from "next/link";
 import { GraduationCap, Users, Info, ArrowRight, BookOpen } from "lucide-react";
 import { EditStudentModal } from "@/components/courses/edit-student-modal";
 import { DeleteStudentButton } from "@/components/courses/delete-student-button";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
+import Link from "next/link";
 
 type StudentRow = {
   id: string;
@@ -55,9 +56,9 @@ export default async function EstudiantesPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Aquí verás todos tus estudiantes organizados por curso.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">
               Crea tu cuenta gratis
-            </Link>{" "}
+            </AuthModalTrigger>{" "}
             para agregar cursos y estudiantes reales.
           </p>
         </div>

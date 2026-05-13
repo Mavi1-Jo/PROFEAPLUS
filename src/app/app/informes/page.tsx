@@ -3,10 +3,11 @@ import { getDocuments } from "@/app/actions/documents";
 import { ReportWizard } from "@/components/reports/report-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, Clock, Info } from "lucide-react";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 import { DownloadDocxButton } from "@/components/export/download-docx-button";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
+import Link from "next/link";
 
 export default async function InformesPage() {
   const supabase = await createClient();
@@ -34,7 +35,7 @@ export default async function InformesPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Explora el generador de informes.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">Crea tu cuenta gratis</AuthModalTrigger>
             {" "}para generar informes reales con tu estilo personal.
           </p>
         </div>

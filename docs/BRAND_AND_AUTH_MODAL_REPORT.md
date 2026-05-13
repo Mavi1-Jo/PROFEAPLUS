@@ -51,3 +51,14 @@ Se ejecutaron pruebas de escaneo manuales y automatizadas sobre `src/` confirman
 - Ningún archivo `.env.local` subido a git.
 - Ninguna carpeta `supabase/.temp/` subida a git.
 - **Sin exposición de secretos** (`postgresql://`, `sk-`, `AIza`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`).
+
+## Correccion 2 - Cobertura global
+
+Estado: ? Implementado
+
+- Banner de vista previa actualizado de PROFEA a Profe A+.
+- Marca visible auditada en toda la app.
+- Auth Modal aplicado globalmente.
+- CTAs de login/signup en landing y app preview abren modal.
+- AuthRequiredDialog abre modal y no redirige directo.
+- Rutas fallback auth conservadas.

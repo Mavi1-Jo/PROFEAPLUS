@@ -3,9 +3,10 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { NewCourseModal } from "@/components/courses/new-course-modal";
 import { EditCourseModal } from "@/components/courses/edit-course-modal";
 import { DeleteCourseButton } from "@/components/courses/delete-course-button";
-import Link from "next/link";
 import { FileText, Users, ArrowRight, Info } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
+import Link from "next/link";
 
 export default async function CursosPage() {
   const supabase = await createClient();
@@ -30,7 +31,7 @@ export default async function CursosPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Aquí organizarás tus cursos y alumnos.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">Crea tu cuenta gratis</AuthModalTrigger>
             {" "}para añadir cursos y alumnos reales.
           </p>
         </div>

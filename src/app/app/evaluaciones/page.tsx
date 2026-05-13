@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 const STATUS_LABELS: Record<string, string> = {
   draft: "Borrador",
@@ -66,7 +67,7 @@ export default async function EvaluacionesPage() {
           <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
           <p className="text-foreground">
             <strong>Vista previa.</strong> Explora el gestor de evaluaciones.{" "}
-            <Link href="/signup" className="text-primary underline font-medium">Crea tu cuenta gratis</Link>
+            <AuthModalTrigger mode="signup" className="text-primary underline font-medium">Crea tu cuenta gratis</AuthModalTrigger>
             {" "}para crear evaluaciones reales con libro de notas integrado.
           </p>
         </div>
