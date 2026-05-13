@@ -6,14 +6,14 @@ export default function PrivacidadPage() {
       <div className="max-w-2xl mx-auto space-y-8">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Política de Privacidad</h1>
-          <p className="text-sm text-muted-foreground mt-1">PROFEA — Versión piloto v0.1.x</p>
+          <p className="text-sm text-muted-foreground mt-1">Profe A+ — Versión piloto v0.1.x</p>
         </div>
 
         <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow space-y-6 text-sm text-foreground leading-relaxed">
           <section className="space-y-2">
             <h2 className="font-semibold text-base">1. Responsable del tratamiento</h2>
             <p>
-              PROFEA es operado por su equipo de desarrollo durante el período de piloto. Para consultas sobre
+              Profe A+ es operado por su equipo de desarrollo durante el período de piloto. Para consultas sobre
               privacidad, puedes escribirnos a{" "}
               <a href="mailto:maviinnovaition@gmail.com" className="text-primary underline">
                 maviinnovaition@gmail.com
@@ -50,7 +50,7 @@ export default function PrivacidadPage() {
             <h2 className="font-semibold text-base">4. Datos de estudiantes</h2>
             <p>
               Los datos de estudiantes son ingresados directamente por el docente, quien es responsable de su
-              tratamiento conforme a la normativa vigente. PROFEA actúa como procesador de datos en nombre del docente.
+              tratamiento conforme a la normativa vigente. Profe A+ actúa como procesador de datos en nombre del docente.
             </p>
             <p>
               <strong>No ingreses datos sensibles innecesarios</strong> como diagnósticos médicos, información de salud

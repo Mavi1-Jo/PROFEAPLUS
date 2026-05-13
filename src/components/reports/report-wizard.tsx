@@ -233,7 +233,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     printWindow.document.write(`
       <!DOCTYPE html>
       <html><head>
-        <title>${docLabel} - PROFEA</title>
+        <title>${docLabel} - Profe A+</title>
         <style>
           @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
           body { font-family: 'Inter', sans-serif; max-width: 700px; margin: 40px auto; padding: 20px; color: #1a1a1a; line-height: 1.8; }
@@ -251,7 +251,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           <p>Fecha: ${new Date().toLocaleDateString("es-CL")}</p>
         </div>
         <div class="content">${editedReport}</div>
-        <div class="footer">Generado con PROFEA</div>
+        <div class="footer">Generado con Profe A+</div>
       </body></html>
     `);
     printWindow.document.close();

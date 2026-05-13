@@ -39,7 +39,7 @@ export default function ResendConfirmationPage() {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary shadow-lg shadow-primary/25">
             <BookOpen className="w-7 h-7 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-foreground">PROFEA</h1>
+          <h1 className="text-2xl font-bold text-foreground">Profe A+</h1>
           <p className="text-sm text-muted-foreground">Tu asistente pedagógico con IA</p>
         </div>
 

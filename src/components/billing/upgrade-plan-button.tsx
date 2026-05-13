@@ -49,7 +49,7 @@ export function UpgradePlanButton({ plan, currentPlan, isAuthenticated }: Upgrad
       <AuthRequiredDialog
         open={authDialogOpen}
         onOpenChange={setAuthDialogOpen}
-        featureName="suscripción a PROFEA"
+        featureName="suscripción a Profe A+"
       />
       <Button
         type="button"

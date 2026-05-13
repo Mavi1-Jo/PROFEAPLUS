@@ -77,6 +77,7 @@ function mapAuthError(msg?: string, code?: string): string {
 export async function login(formData: FormData) {
   const email = (formData.get("email") as string)?.trim();
   const password = formData.get("password") as string;
+  const preventRedirect = formData.get("preventRedirect") === "true";
 
   if (!email || !password) {
     return { error: "Email y contraseña son requeridos." };
@@ -90,6 +91,10 @@ export async function login(formData: FormData) {
     return { error: mapAuthError(error.message, error.code) };
   }
 
+  if (preventRedirect) {
+    return { success: true };
+  }
+
   redirect("/app");
 }
 
@@ -99,6 +104,7 @@ export async function signup(formData: FormData) {
   const email = (formData.get("email") as string)?.trim();
   const password = formData.get("password") as string;
   const confirmPassword = formData.get("confirmPassword") as string;
+  const preventRedirect = formData.get("preventRedirect") === "true";
 
   if (!email || !password) {
     return { error: "Email y contraseña son requeridos." };
@@ -127,6 +133,10 @@ export async function signup(formData: FormData) {
 
   if (!data.session) {
     return { info: "confirm_email" as const };
+  }
+
+  if (preventRedirect) {
+    return { success: true };
   }
 
   redirect("/app");

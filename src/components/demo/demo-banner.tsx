@@ -16,10 +16,10 @@ export function DemoBanner() {
         </div>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">
-            Estás viendo el modo demo de PROFEA
+            Estás viendo el modo demo de Profe A+
           </p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Todos los datos son ficticios y de ejemplo. Crea una cuenta gratuita para usar PROFEA
+            Todos los datos son ficticios y de ejemplo. Crea una cuenta gratuita para usar Profe A+
             con tus propios cursos y alumnos.
           </p>
         </div>

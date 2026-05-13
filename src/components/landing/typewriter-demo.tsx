@@ -97,7 +97,7 @@ export function TypewriterDemo() {
       <div className="flex items-center gap-2 mb-4">
         <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
         <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
-          Demo en vivo — así trabaja PROFEA
+          Demo en vivo — así trabaja Profe A+
         </span>
       </div>
 

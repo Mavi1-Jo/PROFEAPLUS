@@ -59,7 +59,7 @@ const FEATURES = [
     color: "amber",
     title: "La IA recuerda a cada alumno",
     description:
-      "PROFEA acumula todo lo que has hecho con cada alumno: informes, evaluaciones, comunicaciones. Luego sintetiza su evolución, detecta patrones y te sugiere un plan de acción pedagógico.",
+      "Profe A+ acumula todo lo que has hecho con cada alumno: informes, evaluaciones, comunicaciones. Luego sintetiza su evolución, detecta patrones y te sugiere un plan de acción pedagógico.",
     preview: [
       "🗂️ Historial completo del alumno centralizado",
       "📈 Evolución detectada automáticamente",
@@ -75,7 +75,7 @@ const FEATURES = [
     color: "rose",
     title: "La IA que escribe como tú",
     description:
-      "Pega un texto que hayas escrito (un informe antiguo, un mail a apoderados) y PROFEA analiza tu nivel de formalidad, tus frases favoritas y tu tono. Desde ese momento, todo lo que genera suena a ti.",
+      "Pega un texto que hayas escrito (un informe antiguo, un mail a apoderados) y Profe A+ analiza tu nivel de formalidad, tus frases favoritas y tu tono. Desde ese momento, todo lo que genera suena a ti.",
     preview: [
       "📝 Pegas un ejemplo de cómo escribes",
       "🔍 La IA detecta tu tono y muletillas",

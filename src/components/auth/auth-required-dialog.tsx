@@ -9,9 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
+import { useAuthModal } from "./auth-modal-provider";
 
 interface AuthRequiredDialogProps {
   open: boolean;
@@ -28,9 +28,15 @@ export function AuthRequiredDialog({
   description = PROFEA_COPY.authRequiredDescription,
   featureName,
 }: AuthRequiredDialogProps) {
+  const { openModal } = useAuthModal();
   const resolvedTitle = title ?? (featureName
     ? `Inicia sesión para ${featureName}`
     : PROFEA_COPY.authRequiredTitle);
+
+  const handleAction = (mode: "login" | "signup") => {
+    onOpenChange(false); // Close this dialog first to avoid double overlays
+    openModal(mode); // Open the auth modal
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -46,18 +52,20 @@ export function AuthRequiredDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-2 mt-1">
-          <Link
-            href="/signup"
-            className={cn(buttonVariants({ variant: "default" }), "w-full justify-center")}
+          <Button
+            variant="default"
+            className="w-full justify-center"
+            onClick={() => handleAction("signup")}
           >
             Crear cuenta gratis
-          </Link>
-          <Link
-            href="/login"
-            className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center")}
+          </Button>
+          <Button
+            variant="outline"
+            className="w-full justify-center"
+            onClick={() => handleAction("login")}
           >
             Iniciar sesión
-          </Link>
+          </Button>
           <Link
             href="/app/demo-piloto"
             onClick={() => onOpenChange(false)}

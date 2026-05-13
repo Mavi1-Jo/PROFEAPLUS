@@ -1055,3 +1055,7 @@ Ver detalle en \docs/FIX_PROD_01_DOCUMENTS_TABLE_REPORT.md\.
 - Listo para prueba sandbox oficial: SÍ
 
 Ver detalle en \docs/PROMPT_11_7C_MP_WEBHOOK_SECRET_SANDBOX_READY_REPORT.md\.
+
+## Actualizacion 2026-05-12
+- Se implemento Auth Modal y actualizacion visual a Profe A+
+- Todas las paginas de autenticacion se convirtieron en componentes reutilizables conservando rutas estaticas de respaldo.

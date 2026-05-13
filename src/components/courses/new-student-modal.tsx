@@ -87,7 +87,7 @@ export function NewStudentModal({ courseId }: Props) {
                 <Label htmlFor="last_name">Inicial del Apellido (Opcional)</Label>
                 <Input id="last_name" name="last_name" placeholder="Ej: L." maxLength={2} />
                 <p className="text-[11px] text-muted-foreground bg-muted/50 p-2 rounded-md mt-2 leading-relaxed">
-                  <span className="font-semibold text-primary">Privacidad (Ley 21.719):</span> Para proteger la identidad de los menores de edad, sugerimos usar solo el nombre de pila y la inicial del apellido. PROFEA no requiere los apellidos completos para generar informes de alta calidad.
+                  <span className="font-semibold text-primary">Privacidad (Ley 21.719):</span> Para proteger la identidad de los menores de edad, sugerimos usar solo el nombre de pila y la inicial del apellido. Profe A+ no requiere los apellidos completos para generar informes de alta calidad.
                 </p>
               </div>
               <div className="space-y-2">

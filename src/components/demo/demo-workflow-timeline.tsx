@@ -69,7 +69,7 @@ const steps = [
   {
     num: 7,
     title: "Planifica reforzamiento",
-    description: "PROFEA sugiere actividades y recursos para estudiantes con necesidades.",
+    description: "Profe A+ sugiere actividades y recursos para estudiantes con necesidades.",
     href: "/app/reforzamiento",
     icon: Target,
     color: "text-green-600",

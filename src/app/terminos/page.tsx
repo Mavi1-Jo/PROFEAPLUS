@@ -6,14 +6,14 @@ export default function TerminosPage() {
       <div className="max-w-2xl mx-auto space-y-8">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Términos de Uso</h1>
-          <p className="text-sm text-muted-foreground mt-1">PROFEA — Versión piloto v0.1.x</p>
+          <p className="text-sm text-muted-foreground mt-1">Profe A+ — Versión piloto v0.1.x</p>
         </div>
 
         <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow space-y-6 text-sm text-foreground leading-relaxed">
           <section className="space-y-2">
-            <h2 className="font-semibold text-base">1. Propósito de PROFEA</h2>
+            <h2 className="font-semibold text-base">1. Propósito de Profe A+</h2>
             <p>
-              PROFEA es una herramienta de apoyo pedagógico con inteligencia artificial diseñada para asistir a docentes en
+              Profe A+ es una herramienta de apoyo pedagógico con inteligencia artificial diseñada para asistir a docentes en
               la gestión de evaluaciones, alertas, comunicaciones y reportes semanales. <strong>No reemplaza</strong> el
               juicio profesional del docente.
             </p>
@@ -44,7 +44,7 @@ export default function TerminosPage() {
             <h2 className="font-semibold text-base">4. Responsabilidad del docente</h2>
             <p>
               Toda comunicación generada por IA debe ser revisada y aprobada por el docente antes de ser enviada o utilizada.
-              PROFEA genera sugerencias; el docente decide qué usar y cómo.
+              Profe A+ genera sugerencias; el docente decide qué usar y cómo.
             </p>
           </section>
 

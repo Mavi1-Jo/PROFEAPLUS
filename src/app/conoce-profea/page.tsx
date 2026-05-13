@@ -24,11 +24,12 @@ import {
 } from "lucide-react";
 import { TypewriterDemo } from "@/components/landing/typewriter-demo";
 import { FeatureShowcase } from "@/components/landing/feature-showcase";
+import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export const metadata: Metadata = {
-  title: "PROFEA | IA pedagógica para docentes",
+  title: "Profe A+ | IA pedagógica para docentes",
   description:
-    "PROFEA ayuda a docentes a planificar, evaluar, generar informes, reforzamientos y documentos institucionales con IA revisable y aprobación docente.",
+    "Profe A+ ayuda a docentes a planificar, evaluar, generar informes, reforzamientos y documentos institucionales con IA revisable y aprobación docente.",
 };
 
 // ─── Data ──────────────────────────────────────────────────────────────────
@@ -144,8 +145,8 @@ const FLOW_STEPS = [
 
 const FAQ = [
   {
-    q: "¿PROFEA reemplaza al profesor?",
-    a: "No. PROFEA es una herramienta de apoyo. La IA genera borradores y sugerencias, pero el docente siempre revisa, edita y aprueba antes de usar cualquier contenido.",
+    q: "¿Profe A+ reemplaza al profesor?",
+    a: "No. Profe A+ es una herramienta de apoyo. La IA genera borradores y sugerencias, pero el docente siempre revisa, edita y aprueba antes de usar cualquier contenido.",
   },
   {
     q: "¿Los documentos quedan listos automáticamente?",
@@ -157,11 +158,11 @@ const FAQ = [
   },
   {
     q: "¿Puedo usarlo gratis?",
-    a: "Sí. PROFEA tiene un plan gratuito con acceso a los módulos principales. Para mayor uso de IA o funciones avanzadas, existen planes de pago.",
+    a: "Sí. Profe A+ tiene un plan gratuito con acceso a los módulos principales. Para mayor uso de IA o funciones avanzadas, existen planes de pago.",
   },
   {
     q: "¿Sirve para equipos UTP o colegios completos?",
-    a: "Sí. PROFEA fue diseñado pensando también en coordinaciones académicas y equipos directivos. Los módulos de documentos institucionales y resumen semanal son especialmente útiles para UTP.",
+    a: "Sí. Profe A+ fue diseñado pensando también en coordinaciones académicas y equipos directivos. Los módulos de documentos institucionales y resumen semanal son especialmente útiles para UTP.",
   },
 ];
 
@@ -188,12 +189,12 @@ export default function ConocePROFEAPage() {
             >
               <PlayCircle className="w-4 h-4" /> Ver demo
             </Link>
-            <Link href="/login" className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors">
+            <AuthModalTrigger mode="login" className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors">
               Iniciar sesión
-            </Link>
-            <Link href="/signup" className="text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg transition-all hover:shadow-lg hover:shadow-indigo-500/25">
+            </AuthModalTrigger>
+            <AuthModalTrigger mode="signup" className="text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg transition-all hover:shadow-lg hover:shadow-indigo-500/25">
               Probar gratis
-            </Link>
+            </AuthModalTrigger>
           </div>
         </div>
       </nav>
@@ -213,7 +214,7 @@ export default function ConocePROFEAPage() {
             </span>
           </h1>
           <p className="mt-8 text-lg md:text-xl text-slate-500 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed animate-in fade-in slide-in-from-bottom-6 duration-1000 delay-200">
-            PROFEA transforma los datos de tu curso en acciones pedagógicas concretas: seguimiento, alertas, informes, reforzamiento, revisión y documentos institucionales. Siempre con tu aprobación.
+            Profe A+ transforma los datos de tu curso en acciones pedagógicas concretas: seguimiento, alertas, informes, reforzamiento, revisión y documentos institucionales. Siempre con tu aprobación.
           </p>
           <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3 animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-400">
             <Link
@@ -224,12 +225,12 @@ export default function ConocePROFEAPage() {
               Ver demo piloto
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>
-            <Link
-              href="/signup"
+            <AuthModalTrigger
+              mode="signup"
               className="group inline-flex items-center gap-3 px-8 py-4 text-base font-bold text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-all duration-200"
             >
               Crear cuenta gratis
-            </Link>
+            </AuthModalTrigger>
           </div>
           <p className="mt-4 text-xs text-slate-400">
             La demo usa datos ficticios. Para guardar tu trabajo necesitas una cuenta.
@@ -445,13 +446,13 @@ export default function ConocePROFEAPage() {
               </h2>
             </div>
             <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
-              Todos los textos, informes y documentos que genera PROFEA son <strong className="text-slate-700 dark:text-slate-300">borradores editables</strong>. El docente revisa, ajusta y aprueba antes de usar cualquier contenido con estudiantes o apoderados.
+              Todos los textos, informes y documentos que genera Profe A+ son <strong className="text-slate-700 dark:text-slate-300">borradores editables</strong>. El docente revisa, ajusta y aprueba antes de usar cualquier contenido con estudiantes o apoderados.
             </p>
             <ul className="space-y-3">
               {[
                 "Los resultados son borradores. Nunca se publican automáticamente.",
                 "El docente revisa y aprueba cada documento antes de entregarlo.",
-                "PROFEA no diagnostica estudiantes ni reemplaza evaluaciones clínicas.",
+                "Profe A+ no diagnostica estudiantes ni reemplaza evaluaciones clínicas.",
                 "No reemplaza el criterio pedagógico ni las decisiones del profesor.",
                 "Ayuda a ordenar información y acelerar tareas administrativas repetitivas.",
               ].map((point) => (
@@ -478,7 +479,7 @@ export default function ConocePROFEAPage() {
                 Demo piloto disponible ahora
               </div>
               <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white">
-                Explora PROFEA antes de registrarte
+                Explora Profe A+ antes de registrarte
               </h2>
               <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-sm">
                 El demo piloto muestra el flujo completo con datos ficticios de ejemplo. No necesitas cuenta para explorarlo. Para guardar tu propio trabajo, crea una cuenta gratis.
@@ -505,7 +506,7 @@ export default function ConocePROFEAPage() {
                 <PlayCircle className="w-8 h-8 text-white" />
               </div>
               <div>
-                <p className="text-lg font-bold text-slate-900 dark:text-white">Demo piloto PROFEA</p>
+                <p className="text-lg font-bold text-slate-900 dark:text-white">Demo piloto Profe A+</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                   Curso 4° Básico B — datos de ejemplo
                 </p>
@@ -517,12 +518,12 @@ export default function ConocePROFEAPage() {
                 <PlayCircle className="w-4 h-4" />
                 Ver demo piloto
               </Link>
-              <Link
-                href="/signup"
+              <AuthModalTrigger
+                mode="signup"
                 className="text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
               >
                 O crear cuenta gratis →
-              </Link>
+              </AuthModalTrigger>
             </div>
           </div>
         </div>
@@ -539,7 +540,7 @@ export default function ConocePROFEAPage() {
             ¿Quieres ser parte del piloto?
           </h2>
           <p className="text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl mx-auto">
-            Estamos preparando pilotos acotados con docentes y equipos educativos. Si te interesa probar PROFEA en tu curso o establecimiento, escríbenos para evaluar juntos cómo comenzar.
+            Estamos preparando pilotos acotados con docentes y equipos educativos. Si te interesa probar Profe A+ en tu curso o establecimiento, escríbenos para evaluar juntos cómo comenzar.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
@@ -549,12 +550,12 @@ export default function ConocePROFEAPage() {
               <Sparkles className="w-4 h-4" />
               Quiero participar en el piloto
             </a>
-            <Link
-              href="/signup"
+            <AuthModalTrigger
+              mode="signup"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               Crear cuenta gratis
-            </Link>
+            </AuthModalTrigger>
           </div>
           <p className="text-xs text-slate-400">
             Sin compromisos. Sin tarjeta de crédito. Piloto acotado y acompañado.
@@ -590,7 +591,7 @@ export default function ConocePROFEAPage() {
             puede ser diferente.
           </h2>
           <p className="text-lg text-slate-400 max-w-xl mx-auto">
-            Deja que PROFEA se encargue de la carga administrativa. Tú enfócate en lo que importa: tus alumnos.
+            Deja que Profe A+ se encargue de la carga administrativa. Tú enfócate en lo que importa: tus alumnos.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
@@ -646,7 +647,7 @@ export default function ConocePROFEAPage() {
             </Link>
           </div>
           <p className="text-sm text-slate-400">
-            © {new Date().getFullYear()} PROFEA · Hecho en Chile para docentes de Chile.
+            © {new Date().getFullYear()} Profe A+ · Hecho en Chile para docentes de Chile.
           </p>
         </div>
       </footer>
