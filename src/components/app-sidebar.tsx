@@ -212,7 +212,7 @@ export function AppSidebar({
       {/* ── Desktop Sidebar ── */}
       <aside className="hidden md:flex flex-col w-64 bg-card border-r border-border">
         <div className="h-16 flex items-center px-6 border-b border-border shrink-0">
-          <BrandLogo priority imageClassName="max-h-9 max-w-[150px]" />
+          <BrandLogo priority imageClassName="max-h-14 max-w-[180px]" />
         </div>
 
         <nav className="flex-1 overflow-y-auto py-3 flex flex-col">

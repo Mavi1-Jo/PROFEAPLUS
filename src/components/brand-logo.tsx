@@ -20,22 +20,22 @@ export function BrandLogo({
       <Image
         src="/brand/profe-a-logo-light.png"
         alt="Profe A+"
-        width={180}
-        height={64}
+        width={300}
+        height={100}
         priority={priority}
         className={cn(
-          "block h-auto w-auto max-h-10 max-w-[160px] object-contain dark:hidden",
+          "block h-auto w-auto max-h-16 max-w-[240px] object-contain dark:hidden",
           imageClassName
         )}
       />
       <Image
         src="/brand/profe-a-logo-dark.png"
         alt="Profe A+"
-        width={180}
-        height={64}
+        width={300}
+        height={100}
         priority={priority}
         className={cn(
-          "hidden h-auto w-auto max-h-10 max-w-[160px] object-contain dark:block",
+          "hidden h-auto w-auto max-h-16 max-w-[240px] object-contain dark:block",
           imageClassName
         )}
       />

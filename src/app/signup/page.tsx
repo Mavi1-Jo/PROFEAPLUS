@@ -94,7 +94,7 @@ export default function SignupPage() {
         <div className="text-center space-y-2">
           <BrandLogo
             href="/app"
-            imageClassName="max-h-12 max-w-[190px] mx-auto"
+            imageClassName="max-h-24 max-w-[280px] mx-auto"
             priority
           />
           <p className="text-sm text-muted-foreground">Tu asistente pedagógico con IA</p>

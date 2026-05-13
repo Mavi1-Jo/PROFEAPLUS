@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Main Content */}
       <main className="flex-1 flex flex-col mb-16 md:mb-0">
         <header className="md:hidden h-14 flex items-center justify-between px-4 bg-card border-b border-border">
-          <BrandLogo imageClassName="max-h-8 max-w-[130px]" />
+          <BrandLogo imageClassName="max-h-12 max-w-[160px]" />
           <MobileLogoutButton />
         </header>
         <div className="flex-1 p-4 md:p-6">
