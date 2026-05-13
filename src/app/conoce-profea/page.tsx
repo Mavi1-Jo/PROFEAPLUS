@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BrandLogo } from "@/components/brand-logo";
 import {
   ArrowRight,
-  BrainCircuit,
   Clock,
   Shield,
   GraduationCap,
@@ -175,8 +175,11 @@ export default function ConocePROFEAPage() {
       <nav className="fixed top-0 w-full z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-lg border-b border-slate-100 dark:border-slate-900">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <BrainCircuit className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-            <span className="font-bold text-lg text-slate-900 dark:text-white tracking-tight">PROFEA</span>
+            <BrandLogo
+              href="/app"
+              imageClassName="max-h-8 max-w-[140px]"
+              priority
+            />
           </div>
           <div className="flex items-center gap-3">
             <Link
@@ -625,9 +628,11 @@ export default function ConocePROFEAPage() {
       {/* ═══ FOOTER ═══ */}
       <footer className="py-8 bg-white dark:bg-slate-950 border-t border-slate-100 dark:border-slate-900">
         <div className="max-w-6xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4">
-          <div className="flex items-center gap-2">
-            <BrainCircuit className="w-5 h-5 text-slate-400" />
-            <span className="font-semibold text-slate-700 dark:text-slate-300">PROFEA</span>
+          <div className="flex items-center gap-2 grayscale opacity-70 hover:grayscale-0 hover:opacity-100 transition-all">
+            <BrandLogo
+              href="/app"
+              imageClassName="max-h-7 max-w-[120px]"
+            />
           </div>
           <div className="flex items-center gap-6 text-sm text-slate-400">
             <Link href="/privacidad" className="hover:text-slate-600 dark:hover:text-slate-200 transition-colors">

@@ -35,6 +35,7 @@ import {
   Settings2,
   ChevronDown,
 } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { updateNavigationGroupPreference } from "@/app/actions/navigation-preferences";
 import type { NavigationGroupId } from "@/lib/navigation";
@@ -210,14 +211,8 @@ export function AppSidebar({
     <>
       {/* ── Desktop Sidebar ── */}
       <aside className="hidden md:flex flex-col w-64 bg-card border-r border-border">
-        {/* Logo */}
         <div className="h-16 flex items-center px-6 border-b border-border shrink-0">
-          <Link href="/app" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-              <span className="text-primary-foreground font-bold text-sm">P</span>
-            </div>
-            <span className="text-xl font-bold text-foreground">PROFEA</span>
-          </Link>
+          <BrandLogo priority imageClassName="max-h-9 max-w-[150px]" />
         </div>
 
         <nav className="flex-1 overflow-y-auto py-3 flex flex-col">

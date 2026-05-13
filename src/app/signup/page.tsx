@@ -12,8 +12,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
-import { BookOpen, Eye, EyeOff, Mail, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, Mail, ShieldCheck } from "lucide-react";
 
 function passwordStrength(pw: string): { label: string; color: string; width: string } {
   if (pw.length === 0) return { label: "", color: "", width: "0%" };
@@ -91,10 +92,11 @@ export default function SignupPage() {
 
         {/* Branding */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary shadow-lg shadow-primary/25">
-            <BookOpen className="w-7 h-7 text-white" />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground">PROFEA</h1>
+          <BrandLogo
+            href="/app"
+            imageClassName="max-h-12 max-w-[190px] mx-auto"
+            priority
+          />
           <p className="text-sm text-muted-foreground">Tu asistente pedagógico con IA</p>
         </div>
 

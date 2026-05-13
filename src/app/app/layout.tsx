@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { MobileLogoutButton } from "@/components/auth/logout-button";
 import { AppSidebar } from "@/components/app-sidebar";
+import { BrandLogo } from "@/components/brand-logo";
 import { getCurrentAdminAccess } from "@/lib/admin-access";
 import { getNavigationPreferences } from "@/app/actions/navigation-preferences";
 
@@ -21,12 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Main Content */}
       <main className="flex-1 flex flex-col mb-16 md:mb-0">
         <header className="md:hidden h-14 flex items-center justify-between px-4 bg-card border-b border-border">
-          <Link href="/app" className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-              <span className="text-primary-foreground font-bold text-xs">P</span>
-            </div>
-            <span className="text-lg font-bold text-foreground">PROFEA</span>
-          </Link>
+          <BrandLogo imageClassName="max-h-8 max-w-[130px]" />
           <MobileLogoutButton />
         </header>
         <div className="flex-1 p-4 md:p-6">

@@ -14,7 +14,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
-import { BookOpen, Eye, EyeOff, CheckCircle } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
+import { Eye, EyeOff, CheckCircle } from "lucide-react";
 import { Suspense } from "react";
 
 function LoginForm() {
@@ -153,10 +154,11 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center p-4 bg-gradient-to-br from-blue-50 via-indigo-50 to-violet-50 dark:from-slate-950 dark:via-indigo-950/20 dark:to-slate-900">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary shadow-lg shadow-primary/25">
-            <BookOpen className="w-7 h-7 text-white" />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground">PROFEA</h1>
+          <BrandLogo
+            href="/app"
+            imageClassName="max-h-12 max-w-[190px] mx-auto"
+            priority
+          />
           <p className="text-sm text-muted-foreground">Tu asistente pedagógico con IA</p>
         </div>
         <Suspense fallback={<div className="h-64 animate-pulse bg-muted rounded-xl" />}>
