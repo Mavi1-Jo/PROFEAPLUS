@@ -1091,3 +1091,17 @@ Estado: ✅ Implementado
 - Manifest mantenido.
 - Logo completo Profe A+ no fue modificado.
 - Validaciones técnicas aprobadas.
+
+## 22. Ícono A+ premium
+
+Estado: ✅ Implementado
+
+- Nuevo ícono A+ aplicado donde corresponde usar solo A+.
+- Se mantuvo fondo blanco interno y A+ púrpura.
+- Se generó fondo exterior transparente para evitar apariencia cuadrada.
+- Se agregó borde circular púrpura elegante y sombra sutil.
+- Favicon dinámico sincronizado con clase `dark` real de la app via `ThemeAwareFavicon`.
+- Se generaron favicons y app icons optimizados con kernel Lanczos3.
+- El logo completo Profe A+ no fue modificado.
+- Script reutilizable en `scripts/generate-a-plus-icons.mjs`.
+- Validaciones técnicas aprobadas.

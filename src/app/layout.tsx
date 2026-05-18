@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ModeToggle } from "@/components/theme-toggle";
 import { AuthModalProvider } from "@/components/auth/auth-modal-provider";
+import { ThemeAwareFavicon } from "@/components/theme-aware-favicon";
 import "./globals.css";
 
 const inter = Inter({
@@ -19,11 +20,7 @@ export const metadata: Metadata = {
   description: "Asistente pedagógico con IA para docentes.",
   keywords: ["profesor", "IA", "informes", "evaluación", "Chile", "educación"],
   icons: {
-    icon: [
-      { url: "/favicon-light.png", type: "image/png", media: "(prefers-color-scheme: light)" },
-      { url: "/favicon-dark.png", type: "image/png", media: "(prefers-color-scheme: dark)" },
-      { url: "/favicon.png", type: "image/png" },
-    ],
+    icon: [{ url: "/favicon-light.png", type: "image/png" }],
     apple: [{ url: "/apple-icon.png", type: "image/png" }],
   },
   manifest: "/manifest.json",
@@ -44,6 +41,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthModalProvider>
+            <ThemeAwareFavicon />
             <div className="absolute top-4 right-4 z-50">
               <ModeToggle />
             </div>
