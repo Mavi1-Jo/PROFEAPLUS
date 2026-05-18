@@ -157,13 +157,6 @@ const adminGroup: NavGroup = {
   ],
 };
 
-const mobileNav: NavItem[] = [
-  { name: "Inicio", href: "/app", icon: LayoutDashboard, exact: true },
-  { name: "Cursos", href: "/app/cursos", icon: Users },
-  { name: "Alertas", href: "/app/alertas", icon: Bell },
-  { name: "Informes", href: "/app/informes", icon: FileText },
-  { name: "Mensajes", href: "/app/comunicaciones", icon: MessageSquare },
-];
 
 interface AppSidebarProps {
   isAdmin: boolean;
@@ -337,24 +330,6 @@ export function AppSidebar({
         </nav>
       </aside>
 
-      {/* ── Mobile Bottom Nav — sin cambios ── */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border flex items-center justify-around h-14 z-50">
-        {mobileNav.map((item) => {
-          const active = isActive(item.href, item.exact);
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              className={`flex flex-col items-center justify-center w-full h-full transition-colors ${
-                active ? "text-primary" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <item.icon className="w-5 h-5" />
-              <span className="text-[10px] mt-0.5 font-medium">{item.name}</span>
-            </Link>
-          );
-        })}
-      </nav>
     </>
   );
 }

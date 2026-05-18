@@ -12,10 +12,17 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Profe A+ — Tu Asistente Pedagógico",
-  description:
-    "Plataforma de IA que ayuda a profesores chilenos a generar informes, evaluar con rúbricas y comunicar a apoderados en su propio estilo de redacción.",
+  title: {
+    default: "Profe A+ | IA docente",
+    template: "%s | Profe A+",
+  },
+  description: "Asistente pedagógico con IA para docentes.",
   keywords: ["profesor", "IA", "informes", "evaluación", "Chile", "educación"],
+  icons: {
+    icon: [{ url: "/favicon.png", type: "image/png" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png" }],
+  },
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({

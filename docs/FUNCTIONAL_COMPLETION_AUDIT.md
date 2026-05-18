@@ -1000,19 +1000,19 @@ Ver detalle en `docs/PROMPT_11_7_MERCADOPAGO_E2E_REPORT.md`.
 
 ---
 
-## 38. PROMPT 11.7B ó Seguridad MercadoPago
+## 38. PROMPT 11.7B ÔøΩ Seguridad MercadoPago
 
 **Estado:** ? Implementado  
 **Fecha:** 2026-05-10
 
 ### Resultado
 
-- MP_WEBHOOK_SECRET documentado: ? SÕ
-- HMAC webhook implementado: ? SÕ
-- mp_preapproval_id guardado: ? SÕ
-- CancelaciÛn verifica ownership: ? SÕ
-- Subscriptions MP tracking: ? SÕ
-- MigraciÛn aplicada: ? SÕ
+- MP_WEBHOOK_SECRET documentado: ? SÔøΩ
+- HMAC webhook implementado: ? SÔøΩ
+- mp_preapproval_id guardado: ? SÔøΩ
+- CancelaciÔøΩn verifica ownership: ? SÔøΩ
+- Subscriptions MP tracking: ? SÔøΩ
+- MigraciÔøΩn aplicada: ? SÔøΩ
 - Cobro real ejecutado: NO
 - Secretos expuestos: NO
 
@@ -1020,7 +1020,7 @@ Ver detalle en docs/PROMPT_11_7B_MERCADOPAGO_SECURITY_REPORT.md.
 
 ---
 
-## 39. FIX PROD 01 ó Error public.documents en /app/informes
+## 39. FIX PROD 01 ÔøΩ Error public.documents en /app/informes
 
 **Estado:** ? Corregido / ?? Pendiente deploy  
 **Fecha:** 2026-05-10
@@ -1028,31 +1028,31 @@ Ver detalle en docs/PROMPT_11_7B_MERCADOPAGO_SECURITY_REPORT.md.
 ### Resultado
 
 - Referencias activas a \documents\ en \src\: NO\
-- \/app/informes\ corregido: SÕ (stubbeado)\
-- Build local: SÕ\
-- Requiere push/deploy: SÕ\
-- MigraciÛn nueva: NO\
+- \/app/informes\ corregido: SÔøΩ (stubbeado)\
+- Build local: SÔøΩ\
+- Requiere push/deploy: SÔøΩ\
+- MigraciÔøΩn nueva: NO\
 - Tabla \documents\ recreada: NO\
 
 Ver detalle en \docs/FIX_PROD_01_DOCUMENTS_TABLE_REPORT.md\.
 
 ---
 
-## 40. PROMPT 11.7C ó MP_WEBHOOK_SECRET y sandbox readiness
+## 40. PROMPT 11.7C ÔøΩ MP_WEBHOOK_SECRET y sandbox readiness
 
 **Estado:** ? Ejecutado
 **Fecha:** 2026-05-10
 
 ### Resultado
 
-- MP_WEBHOOK_SECRET local: SÕ
-- MP_WEBHOOK_SECRET Vercel Production: SÕ
-- MP_WEBHOOK_SECRET Vercel Preview: SÕ
+- MP_WEBHOOK_SECRET local: SÔøΩ
+- MP_WEBHOOK_SECRET Vercel Production: SÔøΩ
+- MP_WEBHOOK_SECRET Vercel Preview: SÔøΩ
 - MP_ACCESS_TOKEN modo TEST/LIVE: TEST
-- HMAC helper verificado sin secretos reales: SÕ
+- HMAC helper verificado sin secretos reales: SÔøΩ
 - Cobro real ejecutado: NO
 - Webhook real ejecutado: NO
-- Listo para prueba sandbox oficial: SÕ
+- Listo para prueba sandbox oficial: SÔøΩ
 
 Ver detalle en \docs/PROMPT_11_7C_MP_WEBHOOK_SECRET_SANDBOX_READY_REPORT.md\.
 
@@ -1067,4 +1067,16 @@ Estado: ? Implementado
 - Se corrigieron apariciones restantes de PROFEA en UI visible.
 - Se extendio Auth Modal a todos los CTAs principales de login/signup.
 - Se mantuvieron paginas fallback.
+
+## 20. √çcono A+, metadata y mobile nav
+
+Estado: ‚úÖ Implementado
+
+- √çcono A+ configurado para favicon/app/tab.
+- T√≠tulo de pesta√±a reducido a `Profe A+ | IA docente`.
+- Metadata global actualizada.
+- Manifest actualizado o creado.
+- Navegaci√≥n mobile muestra m√≥dulos y secciones.
+- Acordeones mobile persistentes.
+- Validaciones t√©cnicas aprobadas.
 - Validaciones tecnicas aprobadas.
