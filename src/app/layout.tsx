@@ -19,7 +19,11 @@ export const metadata: Metadata = {
   description: "Asistente pedagógico con IA para docentes.",
   keywords: ["profesor", "IA", "informes", "evaluación", "Chile", "educación"],
   icons: {
-    icon: [{ url: "/favicon.png", type: "image/png" }],
+    icon: [
+      { url: "/favicon-light.png", type: "image/png", media: "(prefers-color-scheme: light)" },
+      { url: "/favicon-dark.png", type: "image/png", media: "(prefers-color-scheme: dark)" },
+      { url: "/favicon.png", type: "image/png" },
+    ],
     apple: [{ url: "/apple-icon.png", type: "image/png" }],
   },
   manifest: "/manifest.json",

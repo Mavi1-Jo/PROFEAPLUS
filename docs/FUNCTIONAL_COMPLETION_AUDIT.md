@@ -1079,4 +1079,15 @@ Estado: ✅ Implementado
 - Navegación mobile muestra módulos y secciones.
 - Acordeones mobile persistentes.
 - Validaciones técnicas aprobadas.
-- Validaciones tecnicas aprobadas.
+
+## 21. Ícono A+ claro/oscuro
+
+Estado: ✅ Implementado
+
+- Imagen 1 usada para ícono A+ modo normal.
+- Imagen 2 usada para ícono A+ modo oscuro.
+- Favicon claro/oscuro configurado con `prefers-color-scheme`.
+- App icons actualizados.
+- Manifest mantenido.
+- Logo completo Profe A+ no fue modificado.
+- Validaciones técnicas aprobadas.
