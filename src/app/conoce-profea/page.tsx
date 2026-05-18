@@ -174,25 +174,26 @@ export default function ConocePROFEAPage() {
 
       {/* ═══ NAVBAR ═══ */}
       <nav className="fixed top-0 w-full z-50 bg-white/80 dark:bg-slate-950/80 backdrop-blur-lg border-b border-slate-100 dark:border-slate-900">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center min-w-0 shrink">
             <BrandLogo
               href="/app"
-              imageClassName="max-h-24 max-w-[220px] -my-6 scale-125 origin-left"
+              imageClassName="max-h-10 max-w-[120px] sm:max-h-20 sm:max-w-[200px] sm:-my-4 sm:scale-110 sm:origin-left"
               priority
             />
           </div>
-          <div className="flex items-center gap-3">
+          {/* pr-12 on mobile reserves space for the global absolute ModeToggle (top-4 right-4) */}
+          <div className="flex items-center gap-2 sm:gap-3 pr-12 sm:pr-0 shrink-0">
             <Link
               href="/app/demo-piloto"
               className="hidden sm:flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
             >
               <PlayCircle className="w-4 h-4" /> Ver demo
             </Link>
-            <AuthModalTrigger mode="login" className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors">
+            <AuthModalTrigger mode="login" className="hidden sm:block text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap">
               Iniciar sesión
             </AuthModalTrigger>
-            <AuthModalTrigger mode="signup" className="text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-4 py-2 rounded-lg transition-all hover:shadow-lg hover:shadow-indigo-500/25">
+            <AuthModalTrigger mode="signup" className="text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg transition-all hover:shadow-lg hover:shadow-indigo-500/25 whitespace-nowrap">
               Probar gratis
             </AuthModalTrigger>
           </div>
@@ -200,7 +201,7 @@ export default function ConocePROFEAPage() {
       </nav>
 
       {/* ═══ HERO ═══ */}
-      <section className="pt-32 pb-8 md:pt-44 md:pb-16 px-6">
+      <section className="pt-24 pb-8 sm:pt-32 md:pt-44 md:pb-16 px-5 sm:px-6">
         <div className="max-w-4xl mx-auto text-center">
           <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 tracking-widest uppercase mb-6 animate-in fade-in duration-700">
             IA pedagógica para docentes chilenos

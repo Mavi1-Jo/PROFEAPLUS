@@ -1118,3 +1118,16 @@ Estado: ✅ Implementado
 - Administración aparece solo para admin.
 - Desktop no fue afectado.
 - Validaciones técnicas aprobadas.
+
+## 24. Pulido responsive final
+
+Estado: ✅ Implementado
+
+- Header mobile de landing corregido (logo 120px, sin scale, sin overflow).
+- "Iniciar sesión" oculto en mobile; solo "Probar gratis" visible.
+- Espacio reservado (pr-12) para ModeToggle global sin superposición.
+- Auth Modal corregido: max-h dvh + flex column + header shrink-0.
+- Logo del modal reducido (40px), ya no se corta en 320px.
+- Body del modal scrolleable internamente con flex-1 + min-h-0.
+- Navegación mobile validada (sin cambios).
+- Validaciones técnicas aprobadas.
