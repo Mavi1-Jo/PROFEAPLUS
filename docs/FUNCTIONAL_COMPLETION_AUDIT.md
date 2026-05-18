@@ -1105,3 +1105,16 @@ Estado: ✅ Implementado
 - El logo completo Profe A+ no fue modificado.
 - Script reutilizable en `scripts/generate-a-plus-icons.mjs`.
 - Validaciones técnicas aprobadas.
+
+## 23. Corrección final navegación mobile
+
+Estado: ✅ Implementado
+
+- Se corrigió navegación mobile incompleta.
+- Causa raíz: ModeToggle global (absolute top-4 right-4 z-50) tapaba el botón hamburguesa.
+- Solución: hamburger movido al lado izquierdo del header, logo centrado, spacer derecho.
+- Hamburger mejorado visualmente con borde y dimensiones fijas para mejor tap target.
+- Drawer mobile muestra módulos y secciones completas (sin cambios al contenido).
+- Administración aparece solo para admin.
+- Desktop no fue afectado.
+- Validaciones técnicas aprobadas.

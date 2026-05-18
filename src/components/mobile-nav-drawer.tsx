@@ -205,7 +205,7 @@ export function MobileNavDrawer({
       <button
         onClick={() => setOpen(true)}
         aria-label="Abrir menú"
-        className="md:hidden p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+        className="flex items-center justify-center h-10 w-10 rounded-lg border border-border text-foreground hover:bg-accent transition-colors shrink-0"
       >
         <Menu className="w-5 h-5" />
       </button>
