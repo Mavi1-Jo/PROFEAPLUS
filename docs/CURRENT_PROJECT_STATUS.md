@@ -18,7 +18,8 @@
 | PROMPT 4.9 — Safe Activation Bridge | ✅ Completado | Feature flag + plan bridge + ensure mensual en `runWithAiCredits` y `report.ts` |
 | PROMPT 5 — UI credit bar | ✅ Completado | Barra global + modal detalle, `AI_CREDITS_UI_ENABLED` flag, server action seguro |
 | PROMPT 5.1 — Confirmación previa documentos | ✅ Completado | Modal créditos antes de generar documento institucional; componente reusable |
-| PROMPT 5.2–5.5 — Confirmación otros módulos | ⏳ Pendiente | Banco, recursos guía, informes, resumen semanal |
+| PROMPT 5.2 — Confirmación previa banco preguntas | ✅ Completado | Reutiliza `AiCreditConfirmationDialog` + `getAiOperationEstimateForUi` |
+| PROMPT 5.3–5.5 — Confirmación otros módulos | ⏳ Pendiente | Recursos guía, informes, resumen semanal |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
 | PROMPT 8 — Historial créditos | ⏳ Pendiente | |
@@ -32,6 +33,12 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 5.2 (Créditos IA) — Confirmación previa en Banco de preguntas:**
+- `src/components/question-bank/generate-questions-button.tsx`: patrón idéntico al de documentos — `handleGenerate` intercepta, carga estimate con `getAiOperationEstimateForUi("generate_question_bank")`, si `ok:true` abre `AiCreditConfirmationDialog`; si `ok:false` o error → `doGenerate()` directo. `doGenerate()` extraído para reutilización desde `handleConfirm`.
+- No se modificó `src/app/actions/question-bank.ts` ni `src/app/actions/ai-credits-ui.ts`.
+- Operación: `generate_question_bank` (120 cr estándar, rango 80–160).
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 5.1 (Créditos IA) — Confirmación previa en Documentos institucionales:**
 - `src/app/actions/ai-credits-ui.ts`: agrega `getAiOperationEstimateForUi(operationType)` — server action seguro; retorna `{ ok: true, creditsEstimate, hasAhorroMode, ahorroEstimate, ... }` si UI+enforcement activos y motor disponible; retorna `{ ok: false }` sin lanzar en cualquier otro caso.

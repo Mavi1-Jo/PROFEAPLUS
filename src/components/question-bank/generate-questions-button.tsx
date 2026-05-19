@@ -8,6 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sparkles, Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { generateQuestionBankItems } from "@/app/actions/question-bank";
+import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
+import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
+import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
@@ -33,6 +36,10 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
   const [count, setCount] = useState(3);
   const [context, setContext] = useState("");
 
+  // Credits confirmation state
+  const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+
   function requireAuth(): boolean {
     if (isLoading) {
       toast.info("Verificando sesión. Intenta nuevamente en un momento.");
@@ -50,12 +57,9 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
     setOpen((v) => !v);
   }
 
-  async function handleGenerate() {
-    if (!requireAuth()) return;
-    if (!subject.trim()) {
-      toast.error("Indica la asignatura antes de generar");
-      return;
-    }
+  // ── Core generation ────────────────────────────────────────────────────────
+
+  async function doGenerate() {
     setLoading(true);
     try {
       const result = await generateQuestionBankItems({
@@ -83,6 +87,37 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
     }
   }
 
+  // ── Generation with credits confirmation ───────────────────────────────────
+
+  async function handleGenerate() {
+    if (!requireAuth()) return;
+    if (!subject.trim()) {
+      toast.error("Indica la asignatura antes de generar");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const estimateResult = await getAiOperationEstimateForUi("generate_question_bank");
+      if (estimateResult.ok) {
+        setPendingEstimate(estimateResult);
+        setLoading(false);
+        setConfirmationOpen(true);
+        return;
+      }
+      // Credits UI off, legacy mode, or engine unavailable → generate directly
+    } catch {
+      // Estimate fetch failed unexpectedly → generate directly
+    }
+
+    await doGenerate();
+  }
+
+  async function handleConfirm() {
+    setConfirmationOpen(false);
+    await doGenerate();
+  }
+
   return (
     <>
       <AuthRequiredDialog
@@ -90,6 +125,20 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
         onOpenChange={setAuthDialogOpen}
         featureName="generar preguntas con IA"
       />
+
+      {/* Credits confirmation dialog */}
+      <AiCreditConfirmationDialog
+        open={confirmationOpen}
+        onOpenChange={setConfirmationOpen}
+        title="Generar Banco de preguntas"
+        description="La IA creará preguntas según los criterios seleccionados. Revisa el consumo estimado antes de continuar."
+        estimate={pendingEstimate}
+        selectedMode="standard"
+        onSelectedModeChange={() => {}}
+        onConfirm={handleConfirm}
+        loading={loading}
+      />
+
       <div className="border rounded-lg bg-card">
         <button
           type="button"
@@ -220,7 +269,7 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
               className="gap-2 w-full sm:w-auto"
             >
               {loading ? (
-                <><Loader2 className="w-4 h-4 animate-spin" /> Generando...</>
+                <><Loader2 className="w-4 h-4 animate-spin" /> Verificando...</>
               ) : (
                 <><Sparkles className="w-4 h-4" /> Generar {count} pregunta(s)</>
               )}
