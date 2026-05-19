@@ -17,7 +17,8 @@
 | PROMPT 4 — Integración acciones IA | ✅ Completado | `messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅, `question-bank.ts` ✅, `resources.ts` ✅, `institutional-documents.ts` ✅, `weekly-summary.ts` ✅ |
 | PROMPT 4.9 — Safe Activation Bridge | ✅ Completado | Feature flag + plan bridge + ensure mensual en `runWithAiCredits` y `report.ts` |
 | PROMPT 5 — UI credit bar | ✅ Completado | Barra global + modal detalle, `AI_CREDITS_UI_ENABLED` flag, server action seguro |
-| PROMPT 5.1 — Confirmación previa por acción | ⏳ Pendiente | Modal antes de operaciones caras (informes, banco, docs, recursos, resumen) |
+| PROMPT 5.1 — Confirmación previa documentos | ✅ Completado | Modal créditos antes de generar documento institucional; componente reusable |
+| PROMPT 5.2–5.5 — Confirmación otros módulos | ⏳ Pendiente | Banco, recursos guía, informes, resumen semanal |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
 | PROMPT 8 — Historial créditos | ⏳ Pendiente | |
@@ -31,6 +32,14 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 5.1 (Créditos IA) — Confirmación previa en Documentos institucionales:**
+- `src/app/actions/ai-credits-ui.ts`: agrega `getAiOperationEstimateForUi(operationType)` — server action seguro; retorna `{ ok: true, creditsEstimate, hasAhorroMode, ahorroEstimate, ... }` si UI+enforcement activos y motor disponible; retorna `{ ok: false }` sin lanzar en cualquier otro caso.
+- `src/components/ai-credits/ai-credit-confirmation-dialog.tsx` (nuevo): Dialog reusable de confirmación — muestra 3 modos (Ahorro/Estándar/Completo); solo "Estándar" activo, ahorro/completo muestran costo + "próximamente"; botón "Generar · {N} cr"; safe cuando `estimate === null`.
+- `src/components/institutional-documents/generate-institutional-document-button.tsx`: flujo `handleGenerate` interceptado — llama `getAiOperationEstimateForUi` primero; si `ok:true` → abre modal de confirmación; si `ok:false` o error → genera directo (legacy). `doGenerate()` extraído como función separada; llamado por `handleConfirm` y por fallback directo.
+- Backend `institutional-documents.ts` sin cambios — `mode: "standard"` fijo.
+- Flags ambas off (default) → comportamiento idéntico a antes de PROMPT 5.1.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 5 (Créditos IA) — UI global:**
 - `src/lib/ai-credits-rollout.ts`: nueva flag `isAiCreditsUiEnabled()` controlada por `AI_CREDITS_UI_ENABLED` (default `false`). Independiente de enforcement — puede estar activa para pruebas internas antes de activar el cobro.
@@ -426,6 +435,7 @@ Integración backend de Créditos IA completada en todos los módulos IA. Próxi
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_CONFIRMATION_DOCUMENTS_REPORT.md` | Confirmación previa en documentos institucionales (PROMPT 5.1) |
 | `docs/AI_CREDITS_GLOBAL_UI_REPORT.md` | UI global Créditos IA — barra + modal detalle (PROMPT 5) |
 | `docs/AI_CREDITS_ACTIVATION_BRIDGE_REPORT.md` | Safe Activation Bridge — feature flag + plan bridge (PROMPT 4.9) |
 | `docs/AI_CREDITS_WEEKLY_SUMMARY_INTEGRATION_REPORT.md` | Integración créditos IA en resumen semanal (PROMPT 4.8) |

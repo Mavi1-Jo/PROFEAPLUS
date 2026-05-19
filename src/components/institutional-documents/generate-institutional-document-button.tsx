@@ -21,6 +21,9 @@ import { Sparkles, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { generateInstitutionalDocument, InstitutionalDocumentType } from "@/app/actions/institutional-documents";
+import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
+import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
+import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { isAuthError } from "@/lib/auth-errors";
 
 interface GenerateInstitutionalDocumentButtonProps {
@@ -54,6 +57,10 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
   const [audience, setAudience] = useState("");
   const [additionalContext, setAdditionalContext] = useState("");
 
+  // Credits confirmation state
+  const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+
   function requireAuth(): boolean {
     if (isLoading) {
       toast.info("Verificando sesión. Intenta nuevamente en un momento.");
@@ -71,33 +78,31 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
     setOpen(newOpen);
   }
 
-  async function handleGenerate(e: React.FormEvent) {
-    e.preventDefault();
-    if (!documentType) {
-      toast.error("Selecciona el tipo de documento");
-      return;
-    }
+  function resetForm() {
+    setDocumentType("");
+    setCourseId("none");
+    setObjective("");
+    setAudience("");
+    setAdditionalContext("");
+    setPendingEstimate(null);
+  }
 
+  // ── Core generation ────────────────────────────────────────────────────────
+
+  async function doGenerate() {
     setLoading(true);
     try {
       await generateInstitutionalDocument({
         documentType: documentType as InstitutionalDocumentType,
         courseId: courseId === "none" ? null : courseId,
-        studentId: null, // Si se necesita a futuro, se agrega selector
+        studentId: null,
         objective: objective.trim(),
         audience: audience.trim(),
         additionalContext: additionalContext.trim(),
       });
       toast.success("Documento generado con IA exitosamente");
       setOpen(false);
-      
-      // Reset form
-      setDocumentType("");
-      setCourseId("none");
-      setObjective("");
-      setAudience("");
-      setAdditionalContext("");
-      
+      resetForm();
       router.refresh();
     } catch (err) {
       if (isAuthError(err)) {
@@ -110,12 +115,59 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
     }
   }
 
+  // ── Form submit — try to load estimate first, fallback to direct generation ─
+
+  async function handleGenerate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!documentType) {
+      toast.error("Selecciona el tipo de documento");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const estimateResult = await getAiOperationEstimateForUi("generate_institutional_document");
+      if (estimateResult.ok) {
+        // Show credits confirmation dialog
+        setPendingEstimate(estimateResult);
+        setLoading(false);
+        setConfirmationOpen(true);
+        return;
+      }
+      // Credits UI disabled, legacy mode, or engine unavailable → generate directly
+    } catch {
+      // Estimate fetch failed unexpectedly → generate directly
+    }
+
+    await doGenerate();
+  }
+
+  // ── Confirmation dialog confirm handler ────────────────────────────────────
+
+  async function handleConfirm() {
+    setConfirmationOpen(false);
+    await doGenerate();
+  }
+
   return (
     <>
       <AuthRequiredDialog
         open={authDialogOpen}
         onOpenChange={setAuthDialogOpen}
         featureName="generar documentos institucionales"
+      />
+
+      {/* Credits confirmation dialog */}
+      <AiCreditConfirmationDialog
+        open={confirmationOpen}
+        onOpenChange={setConfirmationOpen}
+        title="Generar Documento Institucional Avanzado"
+        description="La IA analizará tus datos para crear el documento. Revisa el consumo estimado."
+        estimate={pendingEstimate}
+        selectedMode="standard"
+        onSelectedModeChange={() => {}}
+        onConfirm={handleConfirm}
+        loading={loading}
       />
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -209,7 +261,7 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
                 {loading ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Generando...
+                    Verificando...
                   </>
                 ) : (
                   "Generar Documento"

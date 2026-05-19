@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { getCreditBalance, CreditError } from "@/lib/credits";
+import { getCreditBalance, estimateCredits, CreditError } from "@/lib/credits";
 import { isAiCreditsUiEnabled, isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
 import { resolveUserCreditPlan, ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
 
@@ -35,6 +35,33 @@ export type AiCreditsUiState =
         expiresAt: string | null;
       }>;
       message: string;
+    };
+
+// ── AiOperationEstimate — shape exposed to UI components ─────────────────────
+
+export type AiOperationEstimate = {
+  operationType: string;
+  displayName: string;
+  creditsEstimate: number;
+  creditsMin: number;
+  creditsMax: number;
+  requiresConfirmation: boolean;
+  hasAhorroMode: boolean;
+  ahorroEstimate: number | null;
+  hasCompletoMode: boolean;
+  completoEstimate: number | null;
+};
+
+export type AiOperationEstimateResult =
+  | ({ ok: true } & AiOperationEstimate)
+  | {
+      ok: false;
+      reason:
+        | "ui_disabled"
+        | "legacy_mode"
+        | "engine_unavailable"
+        | "not_authenticated"
+        | "not_found";
     };
 
 // ── Status calculation ───────────────────────────────────────────────────────
@@ -170,5 +197,62 @@ export async function getAiCreditsUiState(): Promise<AiCreditsUiState> {
     // Top-level safety net: never break the app layout
     console.error("[ai-credits-ui] Unexpected error in getAiCreditsUiState:", err);
     return { visible: false, reason: "engine_unavailable" };
+  }
+}
+
+// ── getAiOperationEstimateForUi ──────────────────────────────────────────────
+// Returns credit cost estimates for a specific operation for use in
+// pre-confirmation dialogs. Safe: never throws, returns ok:false on any failure.
+
+export async function getAiOperationEstimateForUi(
+  operationType: string
+): Promise<AiOperationEstimateResult> {
+  try {
+    if (!isAiCreditsUiEnabled()) {
+      return { ok: false, reason: "ui_disabled" };
+    }
+
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { ok: false, reason: "not_authenticated" };
+    }
+
+    if (!isAiCreditsEnforcementEnabled()) {
+      return { ok: false, reason: "legacy_mode" };
+    }
+
+    const estimate = await estimateCredits(operationType, "standard");
+
+    return {
+      ok: true,
+      operationType: estimate.operationType,
+      displayName: estimate.displayName,
+      creditsEstimate: estimate.creditsEstimate,
+      creditsMin: estimate.creditsMin,
+      creditsMax: estimate.creditsMax,
+      requiresConfirmation: estimate.requiresConfirmation,
+      hasAhorroMode: estimate.hasAhorroMode,
+      ahorroEstimate: estimate.ahorroEstimate,
+      hasCompletoMode: estimate.hasCompletoMode,
+      completoEstimate: estimate.completoEstimate,
+    };
+  } catch (err) {
+    if (err instanceof CreditError) {
+      if (
+        err.code === "CREDIT_ENGINE_UNAVAILABLE" ||
+        err.code === "INVALID_OPERATION_TYPE"
+      ) {
+        return {
+          ok: false,
+          reason: err.code === "INVALID_OPERATION_TYPE" ? "not_found" : "engine_unavailable",
+        };
+      }
+    }
+    console.error("[ai-credits-ui] getAiOperationEstimateForUi failed:", err);
+    return { ok: false, reason: "engine_unavailable" };
   }
 }
