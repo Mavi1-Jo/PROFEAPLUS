@@ -8,6 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sparkles, Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { generateTeachingResource } from "@/app/actions/resources";
+import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
+import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
+import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
@@ -25,6 +28,12 @@ const RESOURCE_TYPES = [
   { value: "other", label: "Otro" },
 ];
 
+function resolveResourceOperationType(resourceType: string): string {
+  return resourceType === "guide" || resourceType === "worksheet"
+    ? "generate_teaching_resource_guide"
+    : "generate_teaching_resource_simple";
+}
+
 export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonProps) {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
@@ -38,6 +47,10 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
   const [learningObjective, setLearningObjective] = useState("");
   const [resourceType, setResourceType] = useState("activity");
   const [context, setContext] = useState("");
+
+  // Credits confirmation state
+  const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -56,12 +69,9 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
     setOpen((v) => !v);
   }
 
-  async function handleGenerate() {
-    if (!requireAuth()) return;
-    if (!subject.trim()) {
-      toast.error("Indica la asignatura antes de generar");
-      return;
-    }
+  // ── Core generation ────────────────────────────────────────────────────────
+
+  async function doGenerate() {
     setLoading(true);
     try {
       const result = await generateTeachingResource({
@@ -86,6 +96,44 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
     }
   }
 
+  // ── Generation with credits confirmation ───────────────────────────────────
+
+  async function handleGenerate() {
+    if (!requireAuth()) return;
+    if (!subject.trim()) {
+      toast.error("Indica la asignatura antes de generar");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const operationType = resolveResourceOperationType(resourceType);
+      const estimateResult = await getAiOperationEstimateForUi(operationType);
+      if (estimateResult.ok) {
+        setPendingEstimate(estimateResult);
+        setLoading(false);
+        setConfirmationOpen(true);
+        return;
+      }
+      // Credits UI off, legacy mode, or engine unavailable → generate directly
+    } catch {
+      // Estimate fetch failed unexpectedly → generate directly
+    }
+
+    await doGenerate();
+  }
+
+  async function handleConfirm() {
+    setConfirmationOpen(false);
+    await doGenerate();
+  }
+
+  const isGuideType = resourceType === "guide" || resourceType === "worksheet";
+  const confirmationTitle = isGuideType ? "Generar Guía pedagógica" : "Generar Recurso pedagógico";
+  const confirmationDescription = isGuideType
+    ? "La IA creará una guía docente o de trabajo completa. Revisa el consumo estimado antes de continuar."
+    : "La IA creará el recurso pedagógico según los criterios seleccionados. Revisa el consumo estimado antes de continuar.";
+
   return (
     <>
       <AuthRequiredDialog
@@ -93,6 +141,20 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
         onOpenChange={setAuthDialogOpen}
         featureName="generar recursos con IA"
       />
+
+      {/* Credits confirmation dialog */}
+      <AiCreditConfirmationDialog
+        open={confirmationOpen}
+        onOpenChange={setConfirmationOpen}
+        title={confirmationTitle}
+        description={confirmationDescription}
+        estimate={pendingEstimate}
+        selectedMode="standard"
+        onSelectedModeChange={() => {}}
+        onConfirm={handleConfirm}
+        loading={loading}
+      />
+
       <div className="border rounded-lg bg-card">
         <button
           type="button"
@@ -186,7 +248,7 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
               className="gap-2 w-full sm:w-auto"
             >
               {loading ? (
-                <><Loader2 className="w-4 h-4 animate-spin" /> Generando...</>
+                <><Loader2 className="w-4 h-4 animate-spin" /> Verificando...</>
               ) : (
                 <><Sparkles className="w-4 h-4" /> Generar recurso</>
               )}
