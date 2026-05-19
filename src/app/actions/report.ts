@@ -10,6 +10,8 @@ import {
   refundCredits,
   CreditError,
 } from "@/lib/credits";
+import { isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
+import { ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
@@ -204,26 +206,28 @@ export async function* runReportAgent(
   let usingLegacy = false;
 
   if (isNewReportGeneration) {
-    try {
-      const estimate = await estimateCredits(REPORT_OPERATION, "standard");
-      const reservation = await reserveCredits({
-        userId: user.id,
-        operationType: REPORT_OPERATION,
-        estimatedCredits: estimate.creditsEstimate,
-        mode: "standard",
-        metadata: REPORT_CREDIT_METADATA,
-      });
-      reservationId = reservation.reservationId;
-    } catch (err) {
-      if (err instanceof CreditError && err.code === "INSUFFICIENT_CREDITS") {
-        yield {
-          error:
-            "No tienes Créditos IA suficientes para generar este informe. Revisa tu saldo, usa modo ahorro cuando esté disponible o recarga Créditos IA.",
-        };
+    if (!isAiCreditsEnforcementEnabled()) {
+      // Feature flag off → legacy directly (safe during pre-activation rollout)
+      try {
+        const withinLimit = await assertWithinPlanLimit(user.id, REPORT_LEGACY_EVENT, 1);
+        if (!withinLimit) {
+          yield {
+            error:
+              "Has alcanzado el límite de uso de IA de tu plan. Puedes esperar al próximo ciclo o mejorar tu plan.",
+          };
+          return;
+        }
+        usingLegacy = true;
+      } catch (legacyErr) {
+        yield { error: mapReportUserError(legacyErr) };
         return;
       }
-      if (err instanceof CreditError && err.code === "CREDIT_ENGINE_UNAVAILABLE") {
-        console.warn("[REPORT_CREDITS] Credit engine unavailable, falling back to legacy");
+    } else {
+      // Feature flag on → ensure monthly credits, then reserve
+      const ensureResult = await ensureMonthlyCreditsForUser(user.id);
+      if (!ensureResult.ok) {
+        // Free plan, engine unavailable, or grant failure → legacy
+        console.info("[REPORT_CREDITS] ensureMonthlyCredits not ok, falling back to legacy:", ensureResult.reason);
         try {
           const withinLimit = await assertWithinPlanLimit(user.id, REPORT_LEGACY_EVENT, 1);
           if (!withinLimit) {
@@ -238,13 +242,51 @@ export async function* runReportAgent(
           yield { error: mapReportUserError(legacyErr) };
           return;
         }
-      } else if (err instanceof CreditError) {
-        console.error("[REPORT_CREDITS] Credit engine error:", err.code, err.message);
-        yield { error: "No pudimos validar tus Créditos IA en este momento. Intenta nuevamente." };
-        return;
       } else {
-        yield { error: mapReportUserError(err) };
-        return;
+        // Credits engine active — reserve credits
+        try {
+          const estimate = await estimateCredits(REPORT_OPERATION, "standard");
+          const reservation = await reserveCredits({
+            userId: user.id,
+            operationType: REPORT_OPERATION,
+            estimatedCredits: estimate.creditsEstimate,
+            mode: "standard",
+            metadata: REPORT_CREDIT_METADATA,
+          });
+          reservationId = reservation.reservationId;
+        } catch (err) {
+          if (err instanceof CreditError && err.code === "INSUFFICIENT_CREDITS") {
+            yield {
+              error:
+                "No tienes Créditos IA suficientes para generar este informe. Revisa tu saldo, usa modo ahorro cuando esté disponible o recarga Créditos IA.",
+            };
+            return;
+          }
+          if (err instanceof CreditError && err.code === "CREDIT_ENGINE_UNAVAILABLE") {
+            console.warn("[REPORT_CREDITS] Credit engine unavailable, falling back to legacy");
+            try {
+              const withinLimit = await assertWithinPlanLimit(user.id, REPORT_LEGACY_EVENT, 1);
+              if (!withinLimit) {
+                yield {
+                  error:
+                    "Has alcanzado el límite de uso de IA de tu plan. Puedes esperar al próximo ciclo o mejorar tu plan.",
+                };
+                return;
+              }
+              usingLegacy = true;
+            } catch (legacyErr) {
+              yield { error: mapReportUserError(legacyErr) };
+              return;
+            }
+          } else if (err instanceof CreditError) {
+            console.error("[REPORT_CREDITS] Credit engine error:", err.code, err.message);
+            yield { error: "No pudimos validar tus Créditos IA en este momento. Intenta nuevamente." };
+            return;
+          } else {
+            yield { error: mapReportUserError(err) };
+            return;
+          }
+        }
       }
     }
   }

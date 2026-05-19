@@ -11,6 +11,8 @@ import {
   type CreditReservationResult,
 } from "@/lib/credits";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
+import { isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
+import { ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
 
 export type RunWithAiCreditsResult<T> = {
   result: T;
@@ -35,6 +37,22 @@ export async function runWithAiCredits<T>(input: {
   execute: () => Promise<T>;
 }): Promise<RunWithAiCreditsResult<T>> {
   const { userId, operationType, legacyEventType, mode, metadata, execute } = input;
+
+  // Feature flag: when disabled, all AI operations use the legacy usage system.
+  if (!isAiCreditsEnforcementEnabled()) {
+    return runLegacyFallback({ userId, legacyEventType, execute });
+  }
+
+  // Idempotently grant monthly credits before reserving.
+  // Returns ok=false for free plan, engine unavailable, or any grant failure → legacy.
+  const ensureResult = await ensureMonthlyCreditsForUser(userId);
+  if (!ensureResult.ok) {
+    console.info(
+      "[ai-credit-guard] ensureMonthlyCredits not ok, falling back to legacy:",
+      ensureResult.reason
+    );
+    return runLegacyFallback({ userId, legacyEventType, execute });
+  }
 
   // Phase 1: estimate credits + reserve (validates balance)
   let reservation: CreditReservationResult | undefined;

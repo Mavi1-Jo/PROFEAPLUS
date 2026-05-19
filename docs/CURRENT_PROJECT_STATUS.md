@@ -15,6 +15,7 @@
 | PROMPT 2 — Base de datos | ✅ Migración local creada | `supabase/migrations/20260518000000_ai_credits_system.sql` |
 | PROMPT 3 — Motor server-side | ✅ Motor creado y validado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
 | PROMPT 4 — Integración acciones IA | ✅ Completado | `messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅, `question-bank.ts` ✅, `resources.ts` ✅, `institutional-documents.ts` ✅, `weekly-summary.ts` ✅ |
+| PROMPT 4.9 — Safe Activation Bridge | ✅ Completado | Feature flag + plan bridge + ensure mensual en `runWithAiCredits` y `report.ts` |
 | PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
@@ -29,6 +30,15 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 4.9 (Créditos IA) — Safe Activation Bridge:**
+- `src/lib/ai-credits-rollout.ts` (ya existía): `isAiCreditsEnforcementEnabled()` — flag controlado por `AI_CREDITS_ENFORCEMENT_ENABLED` en Vercel. Default `false` = tráfico legacy, producción-safe.
+- `src/lib/ai-credits-plan-bridge.ts` (nuevo): `resolveUserCreditPlan` (detección admin + mapeo `pro→aula`, `premium→potencia`), `getCurrentCreditPeriod` (mes calendario), `ensureMonthlyCreditsForUser` (grant idempotente antes de cada operación IA).
+- `src/lib/ai-credit-guard.ts` (modificado): inicio de `runWithAiCredits` verifica flag → si off, legacy; si on, `ensureMonthlyCreditsForUser` → si `ok===false`, legacy; si `ok===true`, ciclo de créditos normal.
+- `src/app/actions/report.ts` (modificado): bloque `isNewReportGeneration` restructurado — flag off → legacy; flag on + ensure ok=false → legacy; flag on + ensure ok=true → reserve credits.
+- Plan `free` siempre va a legacy durante rollout (no bloquear con INSUFFICIENT_CREDITS).
+- Admins detectados por INTERNAL_ADMIN_EMAILS + ADMIN_EMAIL_ALLOWLIST + tabla `admin_users`.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 4.8 (Créditos IA) — Integración en Resumen semanal:**
 - `src/app/actions/weekly-summary.ts`: `generateWeeklySummaryNarrative` usa `runWithAiCredits` con `operationType: "generate_weekly_summary"`.
@@ -406,6 +416,7 @@ Integración backend de Créditos IA completada en todos los módulos IA. Próxi
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_ACTIVATION_BRIDGE_REPORT.md` | Safe Activation Bridge — feature flag + plan bridge (PROMPT 4.9) |
 | `docs/AI_CREDITS_WEEKLY_SUMMARY_INTEGRATION_REPORT.md` | Integración créditos IA en resumen semanal (PROMPT 4.8) |
 | `docs/AI_CREDITS_INSTITUTIONAL_DOCUMENTS_INTEGRATION_REPORT.md` | Integración créditos IA en documentos institucionales (PROMPT 4.7) |
 | `docs/AI_CREDITS_RESOURCES_INTEGRATION_REPORT.md` | Integración créditos IA en recursos pedagógicos (PROMPT 4.6) |
