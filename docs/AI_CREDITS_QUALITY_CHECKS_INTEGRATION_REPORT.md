@@ -139,4 +139,39 @@ Usar `operationType: "generate_reinforcement_suggestion"` (rango 30–60 cr, est
 
 ---
 
+## 10. Corrección PROMPT 4.2.1 — Guardado BD dentro del ciclo de créditos
+
+**Problema detectado:** En PROMPT 4.2, el insert a `quality_checks` ocurría FUERA del callback `execute`. El flujo defectuoso era:
+
+```
+runWithAiCredits → execute() [solo Gemini + parse] → commitCredits ← aquí ya se cobraron créditos
+DB insert → si falla → usuario pierde créditos sin haber recibido resultado
+```
+
+**Corrección:** El insert a `quality_checks` se movió DENTRO del callback `execute`. El guardado en DB es parte del "éxito" de la operación — si falla, se ejecuta `refundCredits` automáticamente.
+
+**Flujo corregido:**
+```
+runWithAiCredits → execute() [Gemini + parse + DB insert] → commitCredits
+  Si Gemini falla: refundCredits → rethrow
+  Si parse falla: refundCredits → rethrow
+  Si DB insert falla: refundCredits → rethrow
+  Si todo OK: commitCredits → return inserted
+```
+
+**Invariante garantizado:** `commitCredits` solo se ejecuta cuando la revisión fue generada Y guardada en BD exitosamente. El usuario nunca pierde créditos sin recibir resultado visible.
+
+**Archivo modificado:** Solo `src/app/actions/quality-checks.ts` — el callback `execute` ahora retorna el registro guardado en BD, y `runQualityCheck` desestructura `{ result: inserted }` directamente.
+
+**Validaciones PROMPT 4.2.1:**
+
+| Comando | Resultado | Fecha |
+|---|---|---|
+| `npm run lint` | ✅ 0 errores (9 warnings pre-existentes) | 2026-05-19 |
+| `npx tsc --noEmit` | ✅ 0 errores | 2026-05-19 |
+| `npm run build` | ✅ compilado sin errores | 2026-05-19 |
+
+---
+
 *Generado por PROMPT 4.2 — Créditos IA en Revisión Pedagógica — 2026-05-19*
+*Corregido por PROMPT 4.2.1 — Guardado BD dentro del ciclo de créditos — 2026-05-19*

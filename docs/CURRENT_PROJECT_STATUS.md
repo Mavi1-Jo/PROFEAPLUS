@@ -30,10 +30,15 @@
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
 
+**PROMPT 4.2.1 (Créditos IA) — Corrección ciclo créditos en revisión pedagógica:**
+- DB insert (`quality_checks`) movido DENTRO del callback `execute` de `runWithAiCredits`.
+- Garantía: si Gemini falla, el parse falla, o el insert en BD falla → `refundCredits` automático. El usuario nunca pierde créditos sin recibir resultado visible.
+- `commitCredits` solo ocurre cuando la revisión fue generada Y guardada en BD exitosamente.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
+
 **PROMPT 4.2 (Créditos IA) — Integración en revisión pedagógica:**
 - `src/app/actions/quality-checks.ts`: `runQualityCheck` usa `runWithAiCredits` con `operationType: "run_quality_check"`.
 - `consumeUsageOrThrow` + `recordUsageEvent` removidos del flujo integrado (helper los maneja en fallback).
-- DB insert fuera del ciclo de créditos (correcto: el costo IA es independiente del guardado).
 - `createManualQualityCheck` y `runQualityCheckForSource` heredan la integración sin cambios (delegan a `runQualityCheck`).
 
 **PROMPT 4.1 (Créditos IA) — Endurecimiento integración mensajes:**
@@ -267,9 +272,9 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 | Comando | Resultado | Fecha |
 |---------|-----------|-------|
-| `npm run lint` | ✅ Sin errores | 2026-05-06 |
-| `npx tsc --noEmit` | ✅ Sin errores de tipos | 2026-05-06 |
-| `npm run build` | ✅ 37 rutas — sin errores | 2026-05-06 |
+| `npm run lint` | ✅ 0 errores (9 warnings pre-existentes) | 2026-05-19 |
+| `npx tsc --noEmit` | ✅ 0 errores de tipos | 2026-05-19 |
+| `npm run build` | ✅ compilado sin errores | 2026-05-19 |
 
 ---
 
@@ -325,9 +330,9 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 ## Próximo paso recomendado
 
-**PROMPT 4.X — Completar integración créditos IA en módulos restantes**
+**PROMPT 4.3 — Integrar créditos IA en reforzamiento**
 
-`messages.ts` ya integrado. Quedan: `quality-checks.ts` → `reinforcement.ts` → `report.ts` → `resources.ts` → `question-bank.ts` → `weekly-summary.ts` → `institutional-documents.ts`. Usar el helper `runWithAiCredits` ya creado. Ver `docs/AI_CREDITS_MESSAGES_INTEGRATION_REPORT.md`.
+`messages.ts` ✅ y `quality-checks.ts` ✅ integrados. Siguiente: `reinforcement.ts` con `operationType: "generate_reinforcement_suggestion"` (estimado 40 cr, rango 30–60 cr, tiene modo ahorro 20 cr). Luego: `report.ts` → `resources.ts` → `question-bank.ts` → `weekly-summary.ts` → `institutional-documents.ts`. Helper `runWithAiCredits` listo en `src/lib/ai-credit-guard.ts`.
 
 ---
 

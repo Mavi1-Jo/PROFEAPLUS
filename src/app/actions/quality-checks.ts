@@ -137,7 +137,7 @@ REGLAS ESTRICTAS:
 
 Responde con JSON válido según el esquema exacto.`;
 
-  const { result: parsed } = await runWithAiCredits({
+  const { result: inserted } = await runWithAiCredits({
     userId: user.id,
     operationType: "run_quality_check",
     legacyEventType: "run_quality_check",
@@ -148,6 +148,7 @@ Responde con JSON válido según el esquema exacto.`;
       action: "quality_check",
     },
     execute: async () => {
+      // Step 1: call AI
       const aiResult = await ai.models.generateContent({
         model: "gemini-2.5-flash",
         contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -244,7 +245,9 @@ Responde con JSON válido según el esquema exacto.`;
           },
         },
       });
-      return JSON.parse(aiResult.text ?? "{}") as {
+
+      // Step 2: parse and validate
+      const parsed = JSON.parse(aiResult.text ?? "{}") as {
         overall_score: number;
         risk_level: string;
         findings: QualityCheckFinding[];
@@ -252,38 +255,39 @@ Responde con JSON válido según el esquema exacto.`;
         checklist: Record<string, QualityCheckItem>;
         improved_text: string;
       };
+
+      const validRiskLevels = ["low", "medium", "high"];
+      const riskLevel = validRiskLevels.includes(parsed.risk_level) ? parsed.risk_level : "medium";
+      const improvedInfo = limitTextWithInfo(parsed.improved_text, DATA_LIMITS.qualityCheckImprovedText);
+
+      // Step 3: persist — failure here triggers refund via the helper
+      const { data: saved, error: insertError } = await supabase
+        .from("quality_checks")
+        .insert({
+          user_id: user.id,
+          source_type: input.sourceType ?? "custom",
+          source_id: input.sourceId ?? null,
+          course_id: input.courseId ?? null,
+          student_id: input.studentId ?? null,
+          title: input.title,
+          original_text: input.originalText,
+          context_text: input.contextText ?? null,
+          improved_text: improvedInfo.value,
+          overall_score: parsed.overall_score,
+          risk_level: riskLevel,
+          findings: compactArray(parsed.findings ?? [], DATA_LIMITS.qualityCheckFindingsCount),
+          suggestions: compactArray(parsed.suggestions ?? [], DATA_LIMITS.qualityCheckSuggestionsCount),
+          checklist: parsed.checklist ?? {},
+          status: "draft",
+          metadata: mergeLimitNotices(null, [buildLimitNoticeMetadata(improvedInfo, "improved_text")]),
+        })
+        .select("id, title, overall_score, risk_level")
+        .single();
+
+      if (insertError) throw new Error(insertError.message);
+      return saved;
     },
   });
-
-  const validRiskLevels = ["low", "medium", "high"];
-  const riskLevel = validRiskLevels.includes(parsed.risk_level) ? parsed.risk_level : "medium";
-
-  const improvedInfo = limitTextWithInfo(parsed.improved_text, DATA_LIMITS.qualityCheckImprovedText);
-
-  const { data: inserted, error } = await supabase
-    .from("quality_checks")
-    .insert({
-      user_id: user.id,
-      source_type: input.sourceType ?? "custom",
-      source_id: input.sourceId ?? null,
-      course_id: input.courseId ?? null,
-      student_id: input.studentId ?? null,
-      title: input.title,
-      original_text: input.originalText,
-      context_text: input.contextText ?? null,
-      improved_text: improvedInfo.value,
-      overall_score: parsed.overall_score,
-      risk_level: riskLevel,
-      findings: compactArray(parsed.findings ?? [], DATA_LIMITS.qualityCheckFindingsCount),
-      suggestions: compactArray(parsed.suggestions ?? [], DATA_LIMITS.qualityCheckSuggestionsCount),
-      checklist: parsed.checklist ?? {},
-      status: "draft",
-      metadata: mergeLimitNotices(null, [buildLimitNoticeMetadata(improvedInfo, "improved_text")]),
-    })
-    .select("id, title, overall_score, risk_level")
-    .single();
-
-  if (error) throw new Error(error.message);
 
   revalidatePath("/app/revision-pedagogica");
 
