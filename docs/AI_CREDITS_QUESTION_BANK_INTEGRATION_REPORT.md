@@ -33,14 +33,17 @@ Integrar el motor de Créditos IA en el módulo de Banco de Preguntas (`/app/ban
 |---|---|
 | `operationType` | `generate_question_bank` |
 | `legacyEventType` | `generate_question_bank` |
-| `mode` | `standard` |
-| Créditos estimados | 120 |
-| Rango | 80–160 créditos |
-| Modo ahorro disponible | No definido (no activado en UI aún) |
+| `mode` usado en integración inicial | `standard` |
+| Créditos estimados (standard) | 120 |
+| Rango (standard) | 80–160 créditos |
+| Modo ahorro (catálogo) | 60 créditos — preparado, selector visual pendiente |
+| Modo completo (catálogo) | 160 créditos — preparado, selector visual pendiente |
 | Tier | standard |
-| Confirmación previa | No |
+| Confirmación previa (catálogo) | Sí — UI de confirmación pendiente |
 
 Sembrado en `ai_operation_catalog` por migración `20260518000000_ai_credits_system.sql`.
+
+El catálogo define `has_ahorro_mode: true` y `requires_confirmation: true` para `generate_question_bank`. En esta integración inicial se usa `mode: "standard"` fijo porque aún no existe selector visual de modo ni pantalla de confirmación previa en la UI. Cuando se implemente la UI de créditos, bastará con pasar el `mode` elegido al helper y mostrar el modal de confirmación.
 
 ---
 

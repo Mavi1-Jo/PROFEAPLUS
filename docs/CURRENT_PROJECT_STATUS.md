@@ -36,6 +36,8 @@ PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las 
 - Gemini + parseo + inserción múltiple de filas (`question_bank_items`) dentro del callback `execute` — si cualquiera falla, `refundCredits` automático.
 - Inserción múltiple (hasta 10 preguntas): `execute` retorna `{ inserted: Array<{id,question_text}>, count: number }` — compatible con UI existente.
 - `consumeUsageOrThrow` + `recordUsageEvent` removidos del flujo directo (helper los maneja en fallback legacy).
+- Catálogo: modo ahorro 60 cr, modo completo 160 cr, confirmación previa: Sí — todo preparado; selector y confirmación UI pendientes.
+- Integración inicial usa `mode: "standard"` (120 cr estimado, rango 80–160 cr).
 - Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 4.4.1 (Créditos IA) — Corrección doble cobro en Informes:**
