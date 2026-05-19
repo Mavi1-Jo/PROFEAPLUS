@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-07  
+**Fecha de revisión:** 2026-05-18  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -9,6 +9,23 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 1 (Créditos IA) — Diseño técnico del sistema de Créditos IA:**
+- Auditoría completa del sistema de billing actual (planes, uso, MercadoPago).
+- Diseño de 3 nuevos planes: Aula ($7.990/2.000cr), Avanza ($14.990/6.000cr), Potencia ($24.990/15.000cr).
+- Arquitectura de 6 tablas: `credit_wallets`, `credit_ledger`, `credit_reservations`, `ai_operation_catalog`, `credit_recharge_products`, `monthly_credit_grants`.
+- Catálogo de 20+ operaciones con créditos asignados (5cr chat → 200cr planificación mensual).
+- Diseño de UI: barra de créditos, modal de confirmación, historial.
+- Roadmap de 10 prompts de implementación (PROMPT 2–10).
+- Documentación: `docs/AI_CREDITS_AUDIT_AND_DESIGN.md` + `docs/AI_CREDITS_EXECUTIVE_SUMMARY.md`.
+- **Sin cambios de código** — solo diseño y documentación.
+
+**UI BRAND (commits `c33fcb6` → `d13e1f8`) — Pulido visual y responsive:**
+- Iconos A+ premium con fondo transparente, disco blanco, borde púrpura.
+- Favicon dinámico sincronizado con tema dark/light (`ThemeAwareFavicon`).
+- Navegación mobile 320px corregida: hamburger izquierda, logo centrado, spacer derecho.
+- Landing `/conoce-profea` 320px: logo reducido, "Iniciar sesión" oculto en mobile, `pr-12` para ModeToggle.
+- Auth Modal mobile: `max-h-[calc(100dvh-2rem)] flex flex-col` + scroll interno.
 
 **PROMPT 8 + 8.1 — Navegación agrupada + Administración segura:**
 - Sidebar reestructurado en 6 grupos temáticos con nombres humanos.
@@ -247,9 +264,9 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 ## Próximo paso recomendado
 
-**PROMPT 13 — Revisión final de migraciones remotas y preparación de push/deploy controlado**
+**PROMPT 2 — Tablas BD para sistema de créditos IA**
 
-Verificar que las migraciones más recientes están sincronizadas con Supabase remoto, ejecutar el push autorizado a GitHub, disparar el redeploy en Vercel, y confirmar que el piloto features están activos en producción.
+Crear las migraciones SQL para `credit_wallets`, `credit_ledger`, `credit_reservations`, `ai_operation_catalog`, `credit_recharge_products`, `monthly_credit_grants` con RLS, índices, y seed del catálogo inicial. Ver diseño completo en `docs/AI_CREDITS_AUDIT_AND_DESIGN.md`.
 
 ---
 
