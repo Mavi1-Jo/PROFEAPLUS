@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { getCurrentWeekRange } from "@/lib/week-range";
 
@@ -334,8 +334,7 @@ export async function generateWeeklySummaryNarrative(summaryId: string) {
 
   if (error || !summary) throw new Error("Resumen no encontrado");
 
-  await consumeUsageOrThrow(user.id, "generate_weekly_summary", 1);
-
+  // Style profile and prompt construction are read-only — outside the credit cycle.
   const { data: styleProfile } = await supabase
     .from("style_profiles")
     .select("style_summary")
@@ -401,35 +400,48 @@ Reglas:
 - Máximo 300 palabras.
 - Sin saludos formales ni despedidas.`;
 
-  const result = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: { narrative: { type: Type.STRING } },
-        required: ["narrative"],
-      },
+  const { result: narrativeText } = await runWithAiCredits({
+    userId: user.id,
+    operationType: "generate_weekly_summary",
+    legacyEventType: "generate_weekly_summary",
+    mode: "standard",
+    metadata: {
+      module: "Seguimiento",
+      section: "Resumen semanal",
+      action: "weekly_summary",
+    },
+    execute: async () => {
+      const aiResult = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: { narrative: { type: Type.STRING } },
+            required: ["narrative"],
+          },
+        },
+      });
+
+      const parsed = JSON.parse(aiResult.text ?? "{}") as { narrative: string };
+      const text = limitTextWithInfo(parsed.narrative?.trim() ?? "", DATA_LIMITS.weeklySummaryNarrative).value;
+
+      const { error: updateError } = await supabase
+        .from("weekly_summaries")
+        .update({
+          narrative_text: text,
+          narrative_generated_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", summaryId)
+        .eq("user_id", user.id);
+
+      if (updateError) throw new Error(updateError.message);
+
+      return text;
     },
   });
-
-  const parsed = JSON.parse(result.text ?? "{}") as { narrative: string };
-  const narrativeText = limitTextWithInfo(parsed.narrative?.trim() ?? "", DATA_LIMITS.weeklySummaryNarrative).value;
-
-  await recordUsageEvent(user.id, "generate_weekly_summary");
-
-  const { error: updateError } = await supabase
-    .from("weekly_summaries")
-    .update({
-      narrative_text: narrativeText,
-      narrative_generated_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", summaryId)
-    .eq("user_id", user.id);
-
-  if (updateError) throw new Error(updateError.message);
 
   revalidatePath("/app/resumen-semanal");
 

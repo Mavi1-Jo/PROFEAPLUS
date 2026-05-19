@@ -14,7 +14,7 @@
 | PROMPT 1.1 — Corrección pricing | ✅ Completado | Recargas: $4.990/$11.990/$19.990; vencimiento 90 días |
 | PROMPT 2 — Base de datos | ✅ Migración local creada | `supabase/migrations/20260518000000_ai_credits_system.sql` |
 | PROMPT 3 — Motor server-side | ✅ Motor creado y validado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
-| PROMPT 4 — Integración acciones IA | 🔄 En progreso | `messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅, `question-bank.ts` ✅, `resources.ts` ✅, `institutional-documents.ts` ✅. Pendiente: `weekly-summary.ts`. |
+| PROMPT 4 — Integración acciones IA | ✅ Completado | `messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅, `question-bank.ts` ✅, `resources.ts` ✅, `institutional-documents.ts` ✅, `weekly-summary.ts` ✅ |
 | PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
@@ -29,6 +29,17 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 4.8 (Créditos IA) — Integración en Resumen semanal:**
+- `src/app/actions/weekly-summary.ts`: `generateWeeklySummaryNarrative` usa `runWithAiCredits` con `operationType: "generate_weekly_summary"`.
+- `generateWeeklySummary` (determinista, sin IA) no se modifica — calcula conteos y hace upsert sin créditos.
+- Fetch del resumen existente y del style profile ocurren ANTES de reservar créditos — si fallan, sin costo.
+- Gemini + parseo + `limitTextWithInfo` + update de `narrative_text` en `weekly_summaries` dentro del callback `execute`.
+- Corrección de bug: `recordUsageEvent` original estaba ANTES del update en BD; el nuevo patrón garantiza refund si el update falla.
+- `legacyEventType: "generate_weekly_summary"` — mismo evento real del archivo anterior.
+- Catálogo: ahorro 50 cr, standard 100 cr, completo 180 cr, confirmación previa Sí — UI pendiente.
+- **Integración backend PROMPT 4.x completada** — todos los módulos IA con créditos.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 4.7 (Créditos IA) — Integración en Documentos institucionales:**
 - `src/app/actions/institutional-documents.ts`: `generateInstitutionalDocument` usa `runWithAiCredits` con `operationType: "generate_institutional_document"`.
@@ -385,9 +396,9 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 ## Próximo paso recomendado
 
-**PROMPT 4.8 — Integrar créditos IA en Resumen semanal**
+**PROMPT 5 — UI global de Créditos IA**
 
-`messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅, `question-bank.ts` ✅, `resources.ts` ✅ e `institutional-documents.ts` ✅ integrados. Último módulo pendiente: `weekly-summary.ts` (consultar `operationType` exacto en `ai_operation_catalog`). Helper `runWithAiCredits` listo en `src/lib/ai-credit-guard.ts`.
+Integración backend de Créditos IA completada en todos los módulos IA. Próxima etapa: barra de créditos global, modal de confirmación previa, historial de uso de créditos y selector de modo ahorro/completo en la UI. Requiere que las migraciones estén aplicadas en Supabase producción.
 
 ---
 
@@ -395,6 +406,7 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_WEEKLY_SUMMARY_INTEGRATION_REPORT.md` | Integración créditos IA en resumen semanal (PROMPT 4.8) |
 | `docs/AI_CREDITS_INSTITUTIONAL_DOCUMENTS_INTEGRATION_REPORT.md` | Integración créditos IA en documentos institucionales (PROMPT 4.7) |
 | `docs/AI_CREDITS_RESOURCES_INTEGRATION_REPORT.md` | Integración créditos IA en recursos pedagógicos (PROMPT 4.6) |
 | `docs/AI_CREDITS_QUESTION_BANK_INTEGRATION_REPORT.md` | Integración créditos IA en banco de preguntas (PROMPT 4.5) |
