@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -195,8 +195,6 @@ export async function generateQuestionBankItems(input: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  await consumeUsageOrThrow(user.id, "generate_question_bank", 1);
-
   const count = Math.min(input.count ?? 3, 10);
   const difficulty = input.difficulty ?? "medium";
   const questionType = input.questionType ?? "open";
@@ -223,68 +221,81 @@ Instrucciones:
 
 Responde con un JSON válido siguiendo el esquema exacto.`;
 
-  const result = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          questions: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                question_text: { type: Type.STRING },
-                answer_key: { type: Type.STRING },
-                explanation: { type: Type.STRING },
+  const { result } = await runWithAiCredits({
+    userId: user.id,
+    operationType: "generate_question_bank",
+    legacyEventType: "generate_question_bank",
+    mode: "standard",
+    metadata: {
+      module: "Evaluaciones",
+      section: "Banco de preguntas",
+      action: "question_bank",
+    },
+    execute: async () => {
+      const aiResult = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              questions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    question_text: { type: Type.STRING },
+                    answer_key: { type: Type.STRING },
+                    explanation: { type: Type.STRING },
+                  },
+                  required: ["question_text", "answer_key", "explanation"],
+                },
               },
-              required: ["question_text", "answer_key", "explanation"],
             },
+            required: ["questions"],
           },
         },
-        required: ["questions"],
-      },
+      });
+
+      const parsed = JSON.parse(aiResult.text ?? "{}") as {
+        questions: Array<{
+          question_text: string;
+          answer_key: string;
+          explanation: string;
+        }>;
+      };
+
+      const questions = (parsed.questions ?? []).slice(0, count);
+
+      const rows = questions.map((q) => ({
+        user_id: user.id,
+        course_id: input.courseId ?? null,
+        question_text: q.question_text,
+        answer_key: q.answer_key,
+        explanation: q.explanation,
+        question_type: questionType,
+        subject: input.subject ?? null,
+        level: input.level ?? null,
+        learning_objective: input.learningObjective ?? null,
+        skill: input.skill ?? null,
+        difficulty,
+        source_type: "ai" as const,
+        tags: [] as string[],
+      }));
+
+      const { data: inserted, error: insertError } = await supabase
+        .from("question_bank_items")
+        .insert(rows)
+        .select("id, question_text");
+
+      if (insertError) throw new Error(insertError.message);
+
+      return { inserted: inserted ?? [], count: inserted?.length ?? 0 };
     },
   });
 
-  const parsed = JSON.parse(result.text ?? "{}") as {
-    questions: Array<{
-      question_text: string;
-      answer_key: string;
-      explanation: string;
-    }>;
-  };
-
-  const questions = (parsed.questions ?? []).slice(0, count);
-
-  const rows = questions.map((q) => ({
-    user_id: user.id,
-    course_id: input.courseId ?? null,
-    question_text: q.question_text,
-    answer_key: q.answer_key,
-    explanation: q.explanation,
-    question_type: questionType,
-    subject: input.subject ?? null,
-    level: input.level ?? null,
-    learning_objective: input.learningObjective ?? null,
-    skill: input.skill ?? null,
-    difficulty,
-    source_type: "ai" as const,
-    tags: [] as string[],
-  }));
-
-  const { data: inserted, error } = await supabase
-    .from("question_bank_items")
-    .insert(rows)
-    .select("id, question_text");
-
-  if (error) throw new Error(error.message);
-
-  await recordUsageEvent(user.id, "generate_question_bank");
-
   revalidatePath("/app/banco-preguntas");
 
-  return { inserted: inserted ?? [], count: inserted?.length ?? 0 };
+  return result;
 }
