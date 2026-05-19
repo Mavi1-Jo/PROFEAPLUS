@@ -1,7 +1,7 @@
 # Profe A+ — Motor server-side Créditos IA
 
 **Fecha:** 2026-05-19
-**Estado:** ✅ Motor creado — pendiente de integración en acciones IA
+**Estado:** ✅ Motor creado y validado (PROMPT 3.1) — pendiente de integración en acciones IA
 **Migración:** `supabase/migrations/20260518001000_ai_credits_engine_functions.sql`
 **Wrapper:** `src/lib/credits.ts`
 
@@ -216,4 +216,16 @@ Orden recomendado (menor a mayor riesgo):
 
 ---
 
-*Generado por PROMPT 3 — Motor server-side Créditos IA — 2026-05-19*
+---
+
+## Validación PROMPT 3.1
+
+- Build validado: ✅ `npm run build` — 0 errores, 49 rutas, 9 warnings pre-existentes.
+- `"use server"` eliminado de `src/lib/credits.ts`: el wrapper no debe ser un Server Action module porque funciones como `grantMonthlyCredits` y `applyCreditRecharge` no deben ser invocables directamente desde el cliente. Reemplazado por comentario `// Server-only credit engine wrapper.`
+- `server-only` no instalado en el proyecto — no se agregó la dependencia.
+- `CreditRechargeResult.lotId` corregido a `string | null`: la RPC retorna `lot_id: null` en el path idempotente.
+- RPC security definer / service_role-only: ✅ confirmadas las 8 funciones.
+- Sin integración en acciones IA todavía.
+- Sin secretos hardcodeados.
+
+*Validado por PROMPT 3.1 — 2026-05-19*

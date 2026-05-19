@@ -1,4 +1,5 @@
-"use server";
+// Server-only credit engine wrapper.
+// Do not import this file from client components.
 
 import { createServiceClient } from "@/lib/supabase/service";
 import { startOfMonth, endOfMonth } from "date-fns";
@@ -97,7 +98,7 @@ export interface CreditRechargeResult {
   creditsGranted: number;
   balanceAfter: number;
   expiresAt: string;
-  lotId: string;
+  lotId: string | null;
 }
 
 // ============================================================

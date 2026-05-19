@@ -13,7 +13,7 @@
 | PROMPT 1 — Diseño técnico | ✅ Completado | `docs/AI_CREDITS_AUDIT_AND_DESIGN.md` |
 | PROMPT 1.1 — Corrección pricing | ✅ Completado | Recargas: $4.990/$11.990/$19.990; vencimiento 90 días |
 | PROMPT 2 — Base de datos | ✅ Migración local creada | `supabase/migrations/20260518000000_ai_credits_system.sql` |
-| PROMPT 3 — Motor server-side | ✅ Motor creado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
+| PROMPT 3 — Motor server-side | ✅ Motor creado y validado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
 | PROMPT 4 — Integración acciones IA | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
@@ -29,6 +29,13 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 3.1 (Créditos IA) — Validación motor server-side:**
+- Build ✅ (0 errores, 49 rutas). TSC ✅. Lint ✅ (9 warnings pre-existentes).
+- `"use server"` eliminado de `src/lib/credits.ts` — prevenía exposición de `grantMonthlyCredits`/`applyCreditRecharge` como Server Actions invocables desde el cliente.
+- `CreditRechargeResult.lotId` corregido a `string | null` — la RPC retorna `null` en el path idempotente.
+- 8 RPC PostgreSQL confirmadas `security definer` + `REVOKE FROM public,anon,authenticated` + `GRANT TO service_role`.
+- Sin secretos. Sin cambios en acciones IA, usage.ts, plans.ts, MercadoPago ni UI.
 
 **PROMPT 3 (Créditos IA) — Motor server-side:**
 - 8 funciones RPC PostgreSQL (`security definer`, solo `service_role`): `profea_plan_monthly_credits`, `profea_ensure_credit_wallet`, `profea_grant_monthly_credits`, `profea_apply_credit_recharge`, `profea_reserve_credits`, `profea_commit_credits`, `profea_refund_credits`, `profea_get_credit_balance`.
