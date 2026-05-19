@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { runQualityCheck } from "./quality-checks";
 
@@ -243,8 +243,7 @@ export async function generateInstitutionalDocument(input: {
 
   if (!user) throw new Error("Unauthorized");
 
-  await consumeUsageOrThrow(user.id, "generate_institutional_document", 1);
-
+  // Context collection is read-only — runs before credit reservation so failures here cost nothing.
   const context = await getInstitutionalDocumentContext({
     courseId: input.courseId,
     studentId: input.studentId,
@@ -284,60 +283,73 @@ Devuelve estrictamente un JSON válido con esta estructura:
   "risk_level": "low|medium|high"
 }`;
 
-  const result = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          title: { type: Type.STRING },
-          objective: { type: Type.STRING },
-          audience: { type: Type.STRING },
-          content_md: { type: Type.STRING },
-          teacher_notes: { type: Type.STRING },
-          risk_level: { type: Type.STRING },
+  const { result: inserted } = await runWithAiCredits({
+    userId: user.id,
+    operationType: "generate_institutional_document",
+    legacyEventType: "generate_institutional_document",
+    mode: "standard",
+    metadata: {
+      module: "Materiales",
+      section: "Documentos escolares",
+      action: "institutional_document",
+    },
+    execute: async () => {
+      const aiResult = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              objective: { type: Type.STRING },
+              audience: { type: Type.STRING },
+              content_md: { type: Type.STRING },
+              teacher_notes: { type: Type.STRING },
+              risk_level: { type: Type.STRING },
+            },
+            required: ["title", "objective", "audience", "content_md", "teacher_notes", "risk_level"],
+          },
         },
-        required: ["title", "objective", "audience", "content_md", "teacher_notes", "risk_level"],
-      },
+      });
+
+      const parsed = JSON.parse(aiResult.text ?? "{}");
+
+      const validRiskLevels = ["low", "medium", "high"];
+      const riskLevel = validRiskLevels.includes(parsed.risk_level) ? parsed.risk_level : "medium";
+
+      const contentInfo = limitTextWithInfo(parsed.content_md, DATA_LIMITS.institutionalDocumentContent);
+      const notesInfo = limitTextWithInfo(parsed.teacher_notes, DATA_LIMITS.institutionalDocumentTeacherNotes);
+
+      const { data: saved, error: insertError } = await supabase
+        .from("institutional_documents")
+        .insert({
+          user_id: user.id,
+          document_type: input.documentType,
+          course_id: input.courseId ?? null,
+          student_id: input.studentId ?? null,
+          title: parsed.title,
+          objective: parsed.objective,
+          audience: parsed.audience,
+          content_md: contentInfo.value,
+          teacher_notes: notesInfo.value || null,
+          risk_level: riskLevel,
+          source_context: { summary: context.summary, additional: input.additionalContext },
+          metadata: mergeLimitNotices(null, [
+            buildLimitNoticeMetadata(contentInfo, "content_md"),
+            buildLimitNoticeMetadata(notesInfo, "teacher_notes"),
+          ]),
+          status: "draft",
+        })
+        .select("id")
+        .single();
+
+      if (insertError) throw new Error(insertError.message);
+
+      return saved;
     },
   });
-
-  const parsed = JSON.parse(result.text ?? "{}");
-
-  const validRiskLevels = ["low", "medium", "high"];
-  const riskLevel = validRiskLevels.includes(parsed.risk_level) ? parsed.risk_level : "medium";
-
-  const contentInfo = limitTextWithInfo(parsed.content_md, DATA_LIMITS.institutionalDocumentContent);
-  const notesInfo = limitTextWithInfo(parsed.teacher_notes, DATA_LIMITS.institutionalDocumentTeacherNotes);
-
-  const { data: inserted, error } = await supabase
-    .from("institutional_documents")
-    .insert({
-      user_id: user.id,
-      document_type: input.documentType,
-      course_id: input.courseId ?? null,
-      student_id: input.studentId ?? null,
-      title: parsed.title,
-      objective: parsed.objective,
-      audience: parsed.audience,
-      content_md: contentInfo.value,
-      teacher_notes: notesInfo.value || null,
-      risk_level: riskLevel,
-      source_context: { summary: context.summary, additional: input.additionalContext },
-      metadata: mergeLimitNotices(null, [
-        buildLimitNoticeMetadata(contentInfo, "content_md"),
-        buildLimitNoticeMetadata(notesInfo, "teacher_notes"),
-      ]),
-      status: "draft",
-    })
-    .select("id")
-    .single();
-
-  if (error) throw new Error(error.message);
-
-  await recordUsageEvent(user.id, "generate_institutional_document");
 
   revalidatePath("/app/documentos-institucionales");
 
