@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { runWithAiCredits } from "@/lib/ai-credit-guard";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -107,8 +107,6 @@ export async function runQualityCheck(input: {
   assertTextWithinLimit(input.originalText, DATA_LIMITS.qualityCheckOriginalText);
   assertTextWithinLimit(input.contextText, DATA_LIMITS.qualityCheckContextText);
 
-  await consumeUsageOrThrow(user.id, "run_quality_check", 1);
-
   const prompt = `Eres un revisor pedagógico experto de PROFEA. Tu tarea es analizar un texto educativo producido por un docente chileno y entregar una revisión constructiva, sin reemplazar el criterio docente.
 
 TEXTO A REVISAR:
@@ -139,111 +137,123 @@ REGLAS ESTRICTAS:
 
 Responde con JSON válido según el esquema exacto.`;
 
-  const result = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          overall_score: { type: Type.NUMBER },
-          risk_level: { type: Type.STRING },
-          findings: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                category: { type: Type.STRING },
-                severity: { type: Type.STRING },
-                issue: { type: Type.STRING },
-                recommendation: { type: Type.STRING },
-              },
-              required: ["category", "severity", "issue", "recommendation"],
-            },
-          },
-          suggestions: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                action: { type: Type.STRING },
-                reason: { type: Type.STRING },
-              },
-              required: ["action", "reason"],
-            },
-          },
-          checklist: {
+  const { result: parsed } = await runWithAiCredits({
+    userId: user.id,
+    operationType: "run_quality_check",
+    legacyEventType: "run_quality_check",
+    mode: "standard",
+    metadata: {
+      module: "Comunicaciones",
+      section: "Revisor pedagógico",
+      action: "quality_check",
+    },
+    execute: async () => {
+      const aiResult = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
             type: Type.OBJECT,
             properties: {
-              clarity: {
-                type: Type.OBJECT,
-                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
-                required: ["passed", "note"],
+              overall_score: { type: Type.NUMBER },
+              risk_level: { type: Type.STRING },
+              findings: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    category: { type: Type.STRING },
+                    severity: { type: Type.STRING },
+                    issue: { type: Type.STRING },
+                    recommendation: { type: Type.STRING },
+                  },
+                  required: ["category", "severity", "issue", "recommendation"],
+                },
               },
-              empathy: {
-                type: Type.OBJECT,
-                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
-                required: ["passed", "note"],
+              suggestions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    action: { type: Type.STRING },
+                    reason: { type: Type.STRING },
+                  },
+                  required: ["action", "reason"],
+                },
               },
-              privacy: {
+              checklist: {
                 type: Type.OBJECT,
-                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
-                required: ["passed", "note"],
+                properties: {
+                  clarity: {
+                    type: Type.OBJECT,
+                    properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                    required: ["passed", "note"],
+                  },
+                  empathy: {
+                    type: Type.OBJECT,
+                    properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                    required: ["passed", "note"],
+                  },
+                  privacy: {
+                    type: Type.OBJECT,
+                    properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                    required: ["passed", "note"],
+                  },
+                  inclusion: {
+                    type: Type.OBJECT,
+                    properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                    required: ["passed", "note"],
+                  },
+                  non_diagnostic: {
+                    type: Type.OBJECT,
+                    properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                    required: ["passed", "note"],
+                  },
+                  pedagogical_alignment: {
+                    type: Type.OBJECT,
+                    properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                    required: ["passed", "note"],
+                  },
+                  actionable: {
+                    type: Type.OBJECT,
+                    properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
+                    required: ["passed", "note"],
+                  },
+                },
+                required: [
+                  "clarity",
+                  "empathy",
+                  "privacy",
+                  "inclusion",
+                  "non_diagnostic",
+                  "pedagogical_alignment",
+                  "actionable",
+                ],
               },
-              inclusion: {
-                type: Type.OBJECT,
-                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
-                required: ["passed", "note"],
-              },
-              non_diagnostic: {
-                type: Type.OBJECT,
-                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
-                required: ["passed", "note"],
-              },
-              pedagogical_alignment: {
-                type: Type.OBJECT,
-                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
-                required: ["passed", "note"],
-              },
-              actionable: {
-                type: Type.OBJECT,
-                properties: { passed: { type: Type.BOOLEAN }, note: { type: Type.STRING } },
-                required: ["passed", "note"],
-              },
+              improved_text: { type: Type.STRING },
             },
             required: [
-              "clarity",
-              "empathy",
-              "privacy",
-              "inclusion",
-              "non_diagnostic",
-              "pedagogical_alignment",
-              "actionable",
+              "overall_score",
+              "risk_level",
+              "findings",
+              "suggestions",
+              "checklist",
+              "improved_text",
             ],
           },
-          improved_text: { type: Type.STRING },
         },
-        required: [
-          "overall_score",
-          "risk_level",
-          "findings",
-          "suggestions",
-          "checklist",
-          "improved_text",
-        ],
-      },
+      });
+      return JSON.parse(aiResult.text ?? "{}") as {
+        overall_score: number;
+        risk_level: string;
+        findings: QualityCheckFinding[];
+        suggestions: QualityCheckSuggestion[];
+        checklist: Record<string, QualityCheckItem>;
+        improved_text: string;
+      };
     },
   });
-
-  const parsed = JSON.parse(result.text ?? "{}") as {
-    overall_score: number;
-    risk_level: string;
-    findings: QualityCheckFinding[];
-    suggestions: QualityCheckSuggestion[];
-    checklist: Record<string, QualityCheckItem>;
-    improved_text: string;
-  };
 
   const validRiskLevels = ["low", "medium", "high"];
   const riskLevel = validRiskLevels.includes(parsed.risk_level) ? parsed.risk_level : "medium";
@@ -274,8 +284,6 @@ Responde con JSON válido según el esquema exacto.`;
     .single();
 
   if (error) throw new Error(error.message);
-
-  await recordUsageEvent(user.id, "run_quality_check");
 
   revalidatePath("/app/revision-pedagogica");
 

@@ -14,7 +14,7 @@
 | PROMPT 1.1 — Corrección pricing | ✅ Completado | Recargas: $4.990/$11.990/$19.990; vencimiento 90 días |
 | PROMPT 2 — Base de datos | ✅ Migración local creada | `supabase/migrations/20260518000000_ai_credits_system.sql` |
 | PROMPT 3 — Motor server-side | ✅ Motor creado y validado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
-| PROMPT 4 — Integración acciones IA | 🔄 En progreso | `messages.ts` integrado con fallback legacy. Otros módulos pendientes. |
+| PROMPT 4 — Integración acciones IA | 🔄 En progreso | `messages.ts` ✅, `quality-checks.ts` ✅. Pendiente: reinforcement, report, resources, question-bank, weekly-summary, institutional-documents. |
 | PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
@@ -29,6 +29,12 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 4.2 (Créditos IA) — Integración en revisión pedagógica:**
+- `src/app/actions/quality-checks.ts`: `runQualityCheck` usa `runWithAiCredits` con `operationType: "run_quality_check"`.
+- `consumeUsageOrThrow` + `recordUsageEvent` removidos del flujo integrado (helper los maneja en fallback).
+- DB insert fuera del ciclo de créditos (correcto: el costo IA es independiente del guardado).
+- `createManualQualityCheck` y `runQualityCheckForSource` heredan la integración sin cambios (delegan a `runQualityCheck`).
 
 **PROMPT 4.1 (Créditos IA) — Endurecimiento integración mensajes:**
 - Fallback legacy limitado a `CREDIT_ENGINE_UNAVAILABLE` (ya no cae ante cualquier `CreditError`).
@@ -329,6 +335,7 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_QUALITY_CHECKS_INTEGRATION_REPORT.md` | Integración créditos IA en revisión pedagógica (PROMPT 4.2) |
 | `docs/AI_CREDITS_MESSAGES_INTEGRATION_REPORT.md` | Integración créditos IA en mensajes (PROMPT 4) |
 | `docs/AI_CREDITS_ENGINE_REPORT.md` | Motor server-side créditos IA (PROMPT 3) |
 | `docs/AI_CREDITS_DATABASE_REPORT.md` | Base de datos créditos IA (PROMPT 2) |
