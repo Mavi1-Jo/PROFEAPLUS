@@ -175,4 +175,16 @@ El helper `runWithAiCredits` está listo para reutilizar en todos estos módulos
 
 ---
 
-*Generado por PROMPT 4 — Créditos IA en Mensajes — 2026-05-19*
+---
+
+## Corrección PROMPT 4.1
+
+- **Fallback legacy** limitado a `CREDIT_ENGINE_UNAVAILABLE` (migración no aplicada). Ya no cae silenciosamente a legacy ante cualquier `CreditError`.
+- **`INVALID_OPERATION_TYPE`** (typo en operationType o tabla vacía) → error técnico amigable, no fallback legacy.
+- **`estimateCredits`** ahora distingue: tabla inexistente → `CREDIT_ENGINE_UNAVAILABLE`; PGRST116 (0 rows) → `INVALID_OPERATION_TYPE`; otros errores Supabase → `mapRpcError`.
+- **`isSupabaseMissingCreditSchemaError`** helper en `credits.ts` detecta patrones de migración no aplicada (`does not exist`, `PGRST202`, `42P01`, `42883`, nombres de tablas/funciones del motor).
+- **`mapRpcError`** ahora detecta errores de esquema/función inexistente y retorna `CREDIT_ENGINE_UNAVAILABLE` en lugar de `CREDIT_ENGINE_ERROR` genérico.
+- **Commit fallido después de IA exitosa**: intenta `refundCredits`; si refund funciona, lanza error (usuario reintenta sin perder créditos); si refund también falla, lanza error crítico. No quedan reservas silenciosas pendientes.
+- Mensajes sigue siendo el único módulo integrado.
+
+*Validado por PROMPT 4.1 — 2026-05-19*

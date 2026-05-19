@@ -24,8 +24,8 @@ export type RunWithAiCreditsResult<T> = {
 };
 
 // Wraps an AI call with the full reserve → execute → commit/refund cycle.
-// Falls back to the legacy usage system if the credit engine migration is not yet applied.
-// Throws a friendly Error if the user has insufficient credits.
+// Falls back to the legacy usage system only when the credit engine migration is not yet
+// applied (CREDIT_ENGINE_UNAVAILABLE). Other credit errors surface as user-visible errors.
 export async function runWithAiCredits<T>(input: {
   userId: string;
   operationType: string;
@@ -53,11 +53,17 @@ export async function runWithAiCredits<T>(input: {
         "No tienes Créditos IA suficientes para esta operación. Puedes revisar tu saldo, cambiar a modo ahorro o recargar Créditos IA."
       );
     }
-    // Any other CreditError (table not found, RPC not found, engine error) → legacy fallback.
-    // Safe degradation during the gradual rollout while migration may not be applied yet.
-    if (err instanceof CreditError) {
-      console.warn("[ai-credit-guard] Credit engine unavailable, falling back to legacy:", err.code, err.message);
+    // Migration not applied yet → safe legacy fallback
+    if (err instanceof CreditError && err.code === "CREDIT_ENGINE_UNAVAILABLE") {
+      console.warn("[ai-credit-guard] Credit engine unavailable, falling back to legacy:", err.message);
       return runLegacyFallback({ userId, legacyEventType, execute });
+    }
+    // Any other CreditError is a real error (bad operationType, engine bug, etc.) — surface it.
+    if (err instanceof CreditError) {
+      console.error("[ai-credit-guard] Credit engine error:", err.code, err.message);
+      throw new Error(
+        "No pudimos validar tus Créditos IA en este momento. Intenta nuevamente."
+      );
     }
     throw err;
   }
@@ -67,7 +73,7 @@ export async function runWithAiCredits<T>(input: {
   try {
     result = await execute();
   } catch (aiError) {
-    // AI failed → refund reserved credits
+    // AI failed → refund reserved credits before rethrowing
     try {
       await refundCredits({
         reservationId: reservation.reservationId,
@@ -80,7 +86,7 @@ export async function runWithAiCredits<T>(input: {
     throw aiError;
   }
 
-  // Phase 3: commit (AI succeeded, finalize credit consumption)
+  // Phase 3: commit (AI succeeded — finalize credit consumption)
   let finalCredits: number | undefined;
   let balanceAfter: number | undefined;
   try {
@@ -88,8 +94,24 @@ export async function runWithAiCredits<T>(input: {
     finalCredits = commit.finalCredits;
     balanceAfter = commit.balanceAfter;
   } catch (commitErr) {
-    // Commit failed but AI already ran successfully — reservation expires in 15 min automatically.
-    console.warn("[ai-credit-guard] Commit failed, reservation will expire:", commitErr);
+    // Commit failed after a successful AI run — credits are in an inconsistent state.
+    // Attempt to refund so the user's balance is restored and they can retry.
+    console.error("[ai-credit-guard] Commit failed after successful AI execution:", commitErr);
+    try {
+      await refundCredits({
+        reservationId: reservation.reservationId,
+        reason: "commit_failed",
+        metadata: { operationType, ...metadata },
+      });
+    } catch (refundErr) {
+      console.error("[ai-credit-guard] Refund also failed after commit failure:", refundErr);
+      throw new Error(
+        "La generación terminó, pero no pudimos cerrar correctamente el uso de Créditos IA. Intenta nuevamente o contacta soporte."
+      );
+    }
+    throw new Error(
+      "La generación terminó, pero no pudimos confirmar el uso de Créditos IA. No se descontaron créditos; intenta nuevamente."
+    );
   }
 
   return {

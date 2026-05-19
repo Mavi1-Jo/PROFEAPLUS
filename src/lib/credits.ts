@@ -127,13 +127,45 @@ const KNOWN_CODES = [
   "RECHARGE_PRODUCT_NOT_FOUND",
   "INVALID_INPUT",
   "INVALID_MODE",
+  "CREDIT_ENGINE_UNAVAILABLE",
 ] as const;
+
+// Detects Supabase/PostgREST errors that indicate the credit engine migration
+// has not been applied yet (tables or functions don't exist in the DB).
+function isSupabaseMissingCreditSchemaError(error: {
+  message?: string;
+  details?: string;
+  code?: string;
+}): boolean {
+  const text = `${error.message ?? ""} ${error.details ?? ""} ${error.code ?? ""}`.toLowerCase();
+  return (
+    text.includes("could not find the function") ||
+    text.includes("function public.profea_") ||
+    text.includes("does not exist") ||
+    text.includes("schema cache") ||
+    text.includes("ai_operation_catalog") ||
+    text.includes("credit_wallets") ||
+    text.includes("credit_lots") ||
+    text.includes("credit_ledger") ||
+    text.includes("profea_reserve_credits") ||
+    text.includes("pgrst202") ||
+    text.includes("42p01") ||
+    text.includes("42883")
+  );
+}
 
 function mapRpcError(error: {
   message?: string;
   details?: string;
   code?: string;
 }): CreditError {
+  if (isSupabaseMissingCreditSchemaError(error)) {
+    return new CreditError(
+      "CREDIT_ENGINE_UNAVAILABLE",
+      "El motor de Créditos IA aún no está disponible en la base de datos.",
+      error
+    );
+  }
   const msg = error.message ?? "Unknown credit engine error";
   for (const code of KNOWN_CODES) {
     if (msg.startsWith(code)) {
@@ -211,7 +243,26 @@ export async function estimateCredits(
     .eq("active", true)
     .single();
 
-  if (error || !data) {
+  if (error) {
+    if (isSupabaseMissingCreditSchemaError(error)) {
+      throw new CreditError(
+        "CREDIT_ENGINE_UNAVAILABLE",
+        "El motor de Créditos IA aún no está disponible en la base de datos.",
+        error
+      );
+    }
+    // PGRST116 = PostgREST "The result contains 0 rows" from .single() → operation not found
+    if (error.code === "PGRST116") {
+      throw new CreditError(
+        "INVALID_OPERATION_TYPE",
+        `Operation '${operationType}' not found or inactive`,
+        error
+      );
+    }
+    throw mapRpcError(error);
+  }
+
+  if (!data) {
     throw new CreditError(
       "INVALID_OPERATION_TYPE",
       `Operation '${operationType}' not found or inactive`

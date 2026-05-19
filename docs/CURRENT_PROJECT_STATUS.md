@@ -30,6 +30,13 @@
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
 
+**PROMPT 4.1 (Créditos IA) — Endurecimiento integración mensajes:**
+- Fallback legacy limitado a `CREDIT_ENGINE_UNAVAILABLE` (ya no cae ante cualquier `CreditError`).
+- `INVALID_OPERATION_TYPE` (typo, tabla vacía) → error técnico amigable, no fallback silencioso.
+- `estimateCredits` distingue tabla inexistente vs operación no encontrada vs error PostgREST.
+- Commit fallido post-IA: intenta refund; si refund OK → error (usuario reintenta); si refund falla → error crítico. Sin reservas silenciosas pendientes.
+- `CREDIT_ENGINE_UNAVAILABLE` código agregado al motor con detección por patrones Supabase/PostgREST.
+
 **PROMPT 4 (Créditos IA) — Integración en mensajes a apoderados:**
 - Helper `src/lib/ai-credit-guard.ts`: `runWithAiCredits` — reserve → execute → commit/refund con fallback legacy automático.
 - `src/app/actions/messages.ts`: las 3 funciones generadoras (`generateMessage`, `generateMessageFromTask`, `generateMessageFromAlert`) usan el helper.

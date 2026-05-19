@@ -229,3 +229,15 @@ Orden recomendado (menor a mayor riesgo):
 - Sin secretos hardcodeados.
 
 *Validado por PROMPT 3.1 — 2026-05-19*
+
+---
+
+## Corrección PROMPT 4.1 — credits.ts
+
+- `CREDIT_ENGINE_UNAVAILABLE` agregado a `KNOWN_CODES`.
+- `isSupabaseMissingCreditSchemaError()` helper detecta patrones de migración no aplicada en errores Supabase/PostgREST.
+- `mapRpcError()` ahora retorna `CREDIT_ENGINE_UNAVAILABLE` cuando detecta tabla/función inexistente, en lugar de `CREDIT_ENGINE_ERROR` genérico.
+- `estimateCredits()` distingue: tabla inexistente → `CREDIT_ENGINE_UNAVAILABLE`; PGRST116 (0 rows de `.single()`) → `INVALID_OPERATION_TYPE`; otros → `mapRpcError`.
+- Esto permite que `ai-credit-guard.ts` use el código de error como señal precisa para decidir fallback vs error real.
+
+*Actualizado por PROMPT 4.1 — 2026-05-19*
