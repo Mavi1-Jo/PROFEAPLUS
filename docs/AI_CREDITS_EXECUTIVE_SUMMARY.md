@@ -1,7 +1,7 @@
 # Resumen ejecutivo — Créditos IA Profe A+
 
 **Fecha:** 2026-05-18
-**Estado:** Diseño aprobado, pendiente de implementación
+**Estado:** Diseño corregido (PROMPT 1.1), pendiente de implementación
 **Documento completo:** `docs/AI_CREDITS_AUDIT_AND_DESIGN.md`
 
 ---
@@ -15,7 +15,24 @@
 | **Potencia** | $24.990 CLP | 15.000 | $1,7/cr |
 
 **Eliminados:** Planes "Pro" ($4.990/200cr) y "Premium" ($9.990/600cr) — insuficientes para uso real.
-**Gratis:** 50 créditos al mes (no 10). Suficiente para que el usuario experimente 3–5 operaciones completas.
+**Plan gratis/demo:** Pendiente de definición final. Se recomienda pocos créditos promocionales para probar funciones livianas, con protección antiabuso. No implementar sin aprobación explícita.
+
+---
+
+## Recargas y estrategia comercial
+
+| Producto | Precio | Créditos | Costo/crédito |
+|---|---:|---:|---:|
+| Plan Aula | $7.990 | 2.000 | ~$4,00 |
+| Plan Avanza | $14.990 | 6.000 | ~$2,50 |
+| Plan Potencia | $24.990 | 15.000 | ~$1,67 |
+| Recarga 1.000 | $4.990 | 1.000 | ~$4,99 |
+| Recarga 3.000 | $11.990 | 3.000 | ~$4,00 |
+| Recarga 6.000 | $19.990 | 6.000 | ~$3,33 |
+
+**Las recargas son intencionalmente más caras por crédito que los planes** para mantener el incentivo de upgrade. Los créditos de recarga **vencen a los 90 días** desde la compra. Los créditos mensuales del plan **no se acumulan** — se reinician cada ciclo. El sistema consume primero los créditos con vencimiento más próximo.
+
+**Señal de upgrade:** Si un usuario compra 2+ recargas en el mismo ciclo mensual, la UI debe sugerirle subir de plan.
 
 ---
 
@@ -36,12 +53,13 @@
 ## Arquitectura recomendada
 
 ```
-credit_wallets          → saldo actual por usuario (fuente de verdad)
-credit_ledger           → historial inmutable de todos los movimientos
-credit_reservations     → reservas temporales durante operaciones en vuelo
-ai_operation_catalog    → tabla de precios por tipo de operación
+credit_wallets           → saldo total rápido por usuario (suma de lotes activos)
+credit_lots              → lotes de créditos con vencimiento (mensuales y recargas)
+credit_ledger            → historial inmutable de todos los movimientos
+credit_reservations      → reservas temporales durante operaciones en vuelo
+ai_operation_catalog     → tabla de precios por tipo de operación
 credit_recharge_products → productos de recarga one-shot (Mercado Pago)
-monthly_credit_grants   → log de grants mensuales por suscripción
+monthly_credit_grants    → log de grants mensuales por suscripción
 ```
 
 **Patrón de consumo:** Reserve → (operación IA) → Commit | Refund
@@ -60,23 +78,28 @@ Este patrón evita saldos negativos incluso con alta concurrencia y garantiza id
 
 ## Catálogo inicial de créditos
 
-| Operación | Créditos | Justificación |
-|---|---|---|
-| Planificación de unidad (semanal) | 80 | Operación flagship — alta complejidad |
-| Planificación mensual completa | 200 | 4× semanal + coordinación |
-| Evaluación completa (rúbrica + pauta) | 100 | Múltiples documentos |
-| Solo rúbrica | 50 | Operación media |
-| Solo pauta | 50 | Operación media |
-| Guía de aprendizaje | 60 | Output extenso |
-| Carta descriptiva | 40 | Output mediano |
-| Presentación (10 slides) | 40 | Estructurado |
-| Informe de notas | 20 | Corto, datos del usuario |
-| OA personalizados | 30 | Generación simple |
-| Chat pedagógico (turno) | 5 | Conversacional, frecuente |
-| Retroalimentación individual | 15 | Corto pero personalizado |
-| Retroalimentación masiva (×25) | 120 | Batch processing |
+Los valores son rangos de estimación. El sistema usa el punto medio por defecto y ajusta al costo real al confirmar (commit). Ver catálogo completo con modos ahorro/estándar/completo en `docs/AI_CREDITS_AUDIT_AND_DESIGN.md`.
 
-**Regla de oro:** Una planificación mensual completa (200cr) cuesta $1.400 CLP en plan Avanza. Un profesor ahorra 4–6 horas de trabajo. ROI evidente.
+| Operación | Rango (cr.) | Estimación | Confirmación previa |
+|---|---|---:|---|
+| Mensaje a apoderado | 5–12 | 8 | No |
+| Revisión pedagógica de texto | 8–18 | 12 | No |
+| Corrección con IA (por envío) | 10–25 | 15 | No |
+| Informe breve | 30–50 | 40 | Sí |
+| Planificación de una clase | 40–90 | 65 | Sí |
+| Informe completo con evidencia | 70–120 | 90 | Sí |
+| Banco de 10 preguntas | 80–160 | 120 | Sí |
+| Recurso simple (guía/actividad) | 80–140 | 100 | Sí |
+| Resumen semanal | 80–180 | 100 | Sí |
+| Guía imprimible completa | 120–220 | 170 | Sí |
+| Documento escolar institucional | 160–350 | 250 | Sí |
+| Planificación semanal | 180–350 | 265 | Sí |
+| Mapa mensual | 350–700 | 525 | Sí |
+| Presentación solo texto *(futuro)* | 450–800 | 625 | Sí |
+| Presentación con imágenes *(futuro)* | 1.200–2.400 | 1.800 | Sí |
+| Mes completo (planif. + materiales) *(futuro)* | 3.000–6.000 | 4.500 | Sí |
+
+**Regla de oro:** Una planificación semanal (265cr estimados) en Plan Avanza cuesta ~$664 CLP. Un profesor ahorra 3–5 horas de trabajo. ROI evidente.
 
 ---
 
@@ -144,4 +167,5 @@ La arquitectura propuesta (ledger + reservas) es production-grade y permite audi
 
 ---
 
-*Generado como parte de PROMPT 1 — Créditos IA — 2026-05-18*
+*Generado por PROMPT 1 — Créditos IA — 2026-05-18*  
+*Corregido por PROMPT 1.1 — Corrección documental — 2026-05-19*

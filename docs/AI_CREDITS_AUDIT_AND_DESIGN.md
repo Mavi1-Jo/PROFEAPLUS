@@ -1,8 +1,8 @@
 # Profe A+ — Auditoría y diseño técnico del sistema de Créditos IA
 
-**Fecha:** 2026-05-18  
-**Estado:** Diseño aprobado — Implementación pendiente  
-**Prompt:** PROMPT 1 — Solo auditoría y diseño, sin modificar código productivo
+**Fecha:** 2026-05-18 (corregido 2026-05-19 — PROMPT 1.1)  
+**Estado:** Diseño corregido — Implementación pendiente  
+**Prompt:** PROMPT 1 + PROMPT 1.1 — Solo auditoría y diseño, sin modificar código productivo
 
 ---
 
@@ -96,17 +96,52 @@ Plan Aula    — $7.990/mes  — 2.000 créditos IA mensuales
 Plan Avanza  — $14.990/mes — 6.000 créditos IA mensuales  [Recomendado]
 Plan Potencia — $24.990/mes — 15.000 créditos IA mensuales
 
-Recargas:
-+1.000 créditos — $2.990
-+3.000 créditos — $6.990
-+8.000 créditos — $14.990
+Recargas one-shot (vencen 90 días desde la compra):
++1.000 créditos — $4.990
++3.000 créditos — $11.990
++6.000 créditos — $19.990
 ```
 
-**Mapeo de renombrado necesario:**
+**Plan gratis/demo:** Pendiente de definición final. Se recomienda pocos créditos promocionales para probar funciones livianas, con protección antiabuso. No implementar sin aprobación explícita.
+
+---
+
+### 2.1 Estrategia comercial de precios
+
+Las recargas son intencionalmente más caras por crédito que los planes mensuales para mantener el incentivo de upgrade.
+
+| Producto | Precio | Créditos | Costo/crédito | Diferencia vs Avanza |
+|---|---:|---:|---:|---:|
+| Plan Aula | $7.990 | 2.000 | ~$4,00 | +60% |
+| Plan Avanza | $14.990 | 6.000 | ~$2,50 | base |
+| Plan Potencia | $24.990 | 15.000 | ~$1,67 | −33% |
+| Recarga 1.000 | $4.990 | 1.000 | ~$4,99 | +100% |
+| Recarga 3.000 | $11.990 | 3.000 | ~$4,00 | +60% |
+| Recarga 6.000 | $19.990 | 6.000 | ~$3,33 | +33% |
+
+**Conclusión:** Si el docente necesita créditos extra de forma puntual, compra recarga. Si compra recargas de forma recurrente, le conviene subir de plan. La UI debe detectar este patrón y sugerir upgrade activamente.
+
+---
+
+### 2.2 Reglas de vencimiento y acumulación
+
+| Tipo | Vencimiento | Se acumulan | Gestionado en |
+|---|---|---|---|
+| Créditos mensuales del plan | Al final del ciclo mensual | **No** — se reinician cada ciclo | `credit_lots` |
+| Créditos de recarga | 90 días desde la compra | Sí — hasta que vencen | `credit_lots` |
+| Créditos promocionales | Según promoción | Según promoción | `credit_lots` |
+
+**Orden de consumo:** El sistema descuenta primero los créditos con `expires_at` más próximo (FIFO por vencimiento). Las recargas próximas a vencer se consumen antes que los créditos mensuales recién asignados.
+
+**Señal de upgrade:** Si un usuario realiza 2+ recargas en el mismo ciclo mensual, la UI debe mostrar recomendación de subir de plan.
+
+---
+
+### 2.3 Mapeo de renombrado necesario
 
 | Plan antiguo | Plan nuevo | Cambio de límite | Clave código |
 |---|---|---|---|
-| `free` | Sin cambio (0 créditos, acceso limitado) | `free` |
+| `free` | Sin cambio (pendiente definición) | — | `free` |
 | `pro` | `aula` | 200 acciones → 2.000 créditos | `aula` |
 | `premium` | `avanza` | 600 acciones → 6.000 créditos | `avanza` |
 | *(nuevo)* | `potencia` | — → 15.000 créditos | `potencia` |
@@ -148,7 +183,37 @@ Recargas:
 
 **Índices:** `idx_credit_wallets_user_id` (unique)  
 **RLS:** Usuario solo ve/modifica su propio wallet. Service role puede actualizar.  
-**Notas:** El `balance` se actualiza en cada transacción del ledger. Nunca modificar directamente sin insertar en ledger primero.
+**Notas:** El `balance` es la suma rápida de `credits_remaining` de todos los lotes activos en `credit_lots`. Se actualiza en cada transacción del ledger. Nunca modificar directamente sin insertar en ledger primero.
+
+---
+
+#### `credit_lots`
+
+**Objetivo:** Lotes de créditos por fuente y vencimiento. Permite gestionar el orden de consumo (FIFO por vencimiento) y distinguir créditos mensuales de recargas. Es la tabla central para el manejo de vencimientos.
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `id` | `uuid PK default gen_random_uuid()` | |
+| `user_id` | `uuid NOT NULL REFERENCES auth.users` | |
+| `source_type` | `text NOT NULL` | `monthly_plan`, `recharge`, `promo`, `manual_adjustment` |
+| `source_id` | `text` | ID del purchase o grant de origen (clave de idempotencia) |
+| `credits_granted` | `integer NOT NULL` | Créditos originales del lote |
+| `credits_remaining` | `integer NOT NULL` | Créditos aún disponibles (≥ 0) |
+| `expires_at` | `timestamptz` | `null` = no vence; recargas = now() + 90 days; mensual = fin del ciclo |
+| `period_start` | `timestamptz` | Inicio del período (solo para lotes mensuales) |
+| `period_end` | `timestamptz` | Fin del período (solo para lotes mensuales) |
+| `created_at` | `timestamptz NOT NULL DEFAULT now()` | |
+| `metadata` | `jsonb NOT NULL DEFAULT '{}'` | Info adicional del lote |
+
+**Índices:**
+- `idx_credit_lots_user_id`
+- `idx_credit_lots_user_active` `(user_id) WHERE credits_remaining > 0` (consultas de saldo rápido)
+- `idx_credit_lots_expires_at` (para orden de consumo FIFO por vencimiento)
+
+**RLS:** Usuario solo lee sus propios lotes. Service role crea y actualiza.  
+**Regla de consumo:** Al descontar créditos, seleccionar lotes con `credits_remaining > 0` ordenados por `expires_at ASC NULLS LAST`. Descontar de los que vencen antes.  
+**Renovación mensual:** Al iniciar nuevo ciclo, el lote anterior se marca `credits_remaining = 0` (no se acumulan). Se crea un lote nuevo.  
+**Recargas:** Crean un nuevo lote con `source_type = 'recharge'` y `expires_at = now() + interval '90 days'`.
 
 ---
 
@@ -164,7 +229,11 @@ Recargas:
 | `amount` | `integer NOT NULL` | Positivo = crédito, Negativo = débito |
 | `balance_after` | `integer NOT NULL` | Saldo resultante (snapshot) |
 | `operation_type` | `text` | e.g. `generate_report`, `generate_message` |
-| `reservation_id` | `uuid` | FK a sí mismo o a tabla de reservas |
+| `reservation_id` | `uuid` | FK a credit_reservations |
+| `lot_id` | `uuid` | FK a credit_lots — lote del que se consumieron los créditos |
+| `source` | `text` | `monthly_plan`, `recharge`, `promo`, `manual` — origen del crédito |
+| `source_id` | `text` | ID del purchase o grant de origen |
+| `expires_at` | `timestamptz` | Solo en entradas `grant_*` — cuándo vencen los créditos otorgados |
 | `plan_type` | `text` | Plan vigente en el momento de la transacción |
 | `meta` | `jsonb NOT NULL DEFAULT '{}'` | `{model, mode, tokens_used, module, period}` |
 | `created_at` | `timestamptz NOT NULL DEFAULT now()` | |
@@ -522,9 +591,9 @@ Accesible desde la barra o desde `/app/billing`.
 │                                              │
 │  ¿Necesitas generar ahora?                   │
 │                                              │
-│  [+ Recargar 1.000 créditos — $2.990]        │
-│  [+ Recargar 3.000 créditos — $6.990]        │
-│  [+ Recargar 8.000 créditos — $14.990]       │
+│  [+ Recargar 1.000 créditos — $4.990]        │
+│  [+ Recargar 3.000 créditos — $11.990]       │
+│  [+ Recargar 6.000 créditos — $19.990]       │
 │                                              │
 │  [Mejorar plan →]                            │
 └──────────────────────────────────────────────┘
@@ -594,9 +663,9 @@ Uso aproximado:
 ## Recargas de Créditos IA
 Sin compromisos. Se aplican inmediatamente.
 
-+1.000 créditos — $2.990  (precio/crédito: $2,99)
-+3.000 créditos — $6.990  (precio/crédito: $2,33) — Ahorro 22%
-+8.000 créditos — $14.990 (precio/crédito: $1,87) — Ahorro 37%
++1.000 créditos — $4.990  (precio/crédito: $4,99) — vencen 90 días
++3.000 créditos — $11.990 (precio/crédito: $4,00) — vencen 90 días — Ahorro 20%
++6.000 créditos — $19.990 (precio/crédito: $3,33) — vencen 90 días — Ahorro 33%
 ```
 
 ---
@@ -749,4 +818,5 @@ Columnas clave: `id`, `user_id`, `filename`, `extracted_text`, `subject`, `cours
 
 ---
 
-*Generado por PROMPT 1 — Auditoría y diseño Créditos IA — 2026-05-18*
+*Generado por PROMPT 1 — Auditoría y diseño Créditos IA — 2026-05-18*  
+*Corregido por PROMPT 1.1 — Corrección documental — 2026-05-19*
