@@ -14,7 +14,7 @@
 | PROMPT 1.1 — Corrección pricing | ✅ Completado | Recargas: $4.990/$11.990/$19.990; vencimiento 90 días |
 | PROMPT 2 — Base de datos | ✅ Migración local creada | `supabase/migrations/20260518000000_ai_credits_system.sql` |
 | PROMPT 3 — Motor server-side | ✅ Motor creado y validado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
-| PROMPT 4 — Integración acciones IA | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
+| PROMPT 4 — Integración acciones IA | 🔄 En progreso | `messages.ts` integrado con fallback legacy. Otros módulos pendientes. |
 | PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
@@ -22,13 +22,21 @@
 | PROMPT 9 — Grants mensuales cron | ⏳ Pendiente | |
 | PROMPT 10 — QA global | ⏳ Pendiente | |
 
-**El sistema de créditos NO está activo en producción.** Las acciones IA siguen usando `consumeUsageOrThrow` del sistema legacy hasta que PROMPT 4 se implemente. El motor server-side (`src/lib/credits.ts`) está listo para integración.
+**Créditos IA integrados en mensajes** con fallback automático al sistema legacy si la migración BD no está aplicada. Resto de módulos IA siguen con `consumeUsageOrThrow` legacy hasta integración gradual.
 
 ---
 
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 4 (Créditos IA) — Integración en mensajes a apoderados:**
+- Helper `src/lib/ai-credit-guard.ts`: `runWithAiCredits` — reserve → execute → commit/refund con fallback legacy automático.
+- `src/app/actions/messages.ts`: las 3 funciones generadoras (`generateMessage`, `generateMessageFromTask`, `generateMessageFromAlert`) usan el helper.
+- Operaciones: `generate_message_short`, `generate_message_task`, `generate_message_alert`.
+- Si motor no disponible: usa `assertWithinPlanLimit` + `recordUsageEvent` (sin romper producción).
+- Si créditos insuficientes: error amigable (no código técnico).
+- Si IA falla: refund automático.
 
 **PROMPT 3.1 (Créditos IA) — Validación motor server-side:**
 - Build ✅ (0 errores, 49 rutas). TSC ✅. Lint ✅ (9 warnings pre-existentes).
@@ -304,9 +312,9 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 ## Próximo paso recomendado
 
-**PROMPT 4 — Integración del motor de créditos en acciones IA**
+**PROMPT 4.X — Completar integración créditos IA en módulos restantes**
 
-Reemplazar `consumeUsageOrThrow` + `recordUsageEvent` por el ciclo `reserveCredits` → `commitCredits` / `refundCredits` en todas las acciones IA. Orden recomendado: `messages.ts` → `quality-checks.ts` → `reinforcement.ts` → `report.ts` → `resources.ts` → `question-bank.ts` → `weekly-summary.ts` → `institutional-documents.ts`. Ver diseño en `docs/AI_CREDITS_ENGINE_REPORT.md`.
+`messages.ts` ya integrado. Quedan: `quality-checks.ts` → `reinforcement.ts` → `report.ts` → `resources.ts` → `question-bank.ts` → `weekly-summary.ts` → `institutional-documents.ts`. Usar el helper `runWithAiCredits` ya creado. Ver `docs/AI_CREDITS_MESSAGES_INTEGRATION_REPORT.md`.
 
 ---
 
@@ -314,6 +322,7 @@ Reemplazar `consumeUsageOrThrow` + `recordUsageEvent` por el ciclo `reserveCredi
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_MESSAGES_INTEGRATION_REPORT.md` | Integración créditos IA en mensajes (PROMPT 4) |
 | `docs/AI_CREDITS_ENGINE_REPORT.md` | Motor server-side créditos IA (PROMPT 3) |
 | `docs/AI_CREDITS_DATABASE_REPORT.md` | Base de datos créditos IA (PROMPT 2) |
 | `docs/AI_CREDITS_AUDIT_AND_DESIGN.md` | Diseño técnico créditos IA (PROMPT 1+1.1) |

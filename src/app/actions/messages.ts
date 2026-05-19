@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
+import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -26,11 +26,6 @@ export async function generateMessage(params: {
 
   if (!messageType || !tone) {
     throw new Error("Se requiere un motivo y tono para el mensaje.");
-  }
-
-  const canGenerate = await assertWithinPlanLimit(user.id, "generate_message", 1);
-  if (!canGenerate) {
-    throw new Error("Has alcanzado el límite de tu plan este mes.");
   }
 
   // Fetch teacher's style profile for tone consistency
@@ -126,43 +121,44 @@ REGLAS ESTRICTAS:
 
 Debes responder usando el esquema JSON proporcionado.`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [
-      { role: "user", parts: [{ text: prompt }] }
-    ],
-    config: {
-      temperature: 0.7,
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          subject: {
-            type: Type.STRING,
-            description: "El asunto del mensaje, ideal para correos electrónicos."
+  const { result: messageData } = await runWithAiCredits({
+    userId: user.id,
+    operationType: "generate_message_short",
+    legacyEventType: "generate_message",
+    mode: "standard",
+    metadata: { model: "gemini-2.5-flash", message_type: messageType, tone },
+    execute: async () => {
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          temperature: 0.7,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              subject: {
+                type: Type.STRING,
+                description: "El asunto del mensaje, ideal para correos electrónicos.",
+              },
+              body: {
+                type: Type.STRING,
+                description: "El cuerpo principal del mensaje, incluyendo el saludo y cierre.",
+              },
+              call_to_action: {
+                type: Type.STRING,
+                description: "El llamado a la acción final, ej. 'Por favor, confirmar recepción' o 'Agendar reunión'.",
+              },
+            },
+            required: ["subject", "body", "call_to_action"],
           },
-          body: {
-            type: Type.STRING,
-            description: "El cuerpo principal del mensaje, incluyendo el saludo y cierre."
-          },
-          call_to_action: {
-            type: Type.STRING,
-            description: "El llamado a la acción final, ej. 'Por favor, confirmar recepción' o 'Agendar reunión'."
-          }
         },
-        required: ["subject", "body", "call_to_action"]
-      }
+      });
+      const responseText = response.text;
+      if (!responseText) throw new Error("Empty response from AI");
+      return JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
     },
   });
-
-  const responseText = response.text;
-  if (!responseText) {
-    throw new Error("Empty response from AI");
-  }
-
-  const messageData = JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
-
-  await recordUsageEvent(user.id, "generate_message", 1, { model: "gemini-2.5-flash", message_type: messageType, tone });
 
   return messageData;
 }
@@ -329,9 +325,6 @@ export async function generateMessageFromTask(
     return { messageId: (existing as { id: string }).id, isExisting: true };
   }
 
-  const canGenerate = await assertWithinPlanLimit(user.id, "generate_message", 1);
-  if (!canGenerate) throw new Error("Has alcanzado el límite de tu plan este mes.");
-
   const { data: styleProfile } = await supabase
     .from("style_profiles")
     .select("style_summary")
@@ -370,34 +363,40 @@ REGLAS:
 
 Responde en el esquema JSON indicado.`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: {
-      temperature: 0.6,
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          subject: { type: Type.STRING, description: "Asunto del mensaje." },
-          body: { type: Type.STRING, description: "Cuerpo con saludo y cierre." },
-          call_to_action: { type: Type.STRING, description: "Llamado a coordinar." },
+  const { result: parsed } = await runWithAiCredits({
+    userId: user.id,
+    operationType: "generate_message_task",
+    legacyEventType: "generate_message",
+    mode: "standard",
+    metadata: { model: "gemini-2.5-flash", source: "task", task_type: task.task_type },
+    execute: async () => {
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          temperature: 0.6,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              subject: { type: Type.STRING, description: "Asunto del mensaje." },
+              body: { type: Type.STRING, description: "Cuerpo con saludo y cierre." },
+              call_to_action: { type: Type.STRING, description: "Llamado a coordinar." },
+            },
+            required: ["subject", "body", "call_to_action"],
+          },
         },
-        required: ["subject", "body", "call_to_action"],
-      },
+      });
+      const responseText = response.text;
+      if (!responseText) throw new Error("Respuesta vacía del modelo");
+      return JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
     },
   });
 
-  const responseText = response.text;
-  if (!responseText) throw new Error("Respuesta vacía del modelo");
-
-  const parsed = JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
   const outputText = `Asunto: ${parsed.subject}\n\n${parsed.body}\n\n${parsed.call_to_action}`;
 
   const messageType = TASK_TYPE_TO_MESSAGE_TYPE[task.task_type] ?? "aviso";
   const tone = SENSITIVE_TASK_TYPES.has(task.task_type) ? "cercano" : "neutral";
-
-  await recordUsageEvent(user.id, "generate_message", 1, { model: "gemini-2.5-flash", source: "task", task_type: task.task_type });
 
   const { data: saved, error: saveError } = await supabase
     .from("messages")
@@ -468,9 +467,6 @@ export async function generateMessageFromAlert(
     return { messageId: (existing as { id: string }).id, isExisting: true };
   }
 
-  const canGenerate = await assertWithinPlanLimit(user.id, "generate_message", 1);
-  if (!canGenerate) throw new Error("Has alcanzado el límite de tu plan este mes.");
-
   const { data: styleProfile } = await supabase
     .from("style_profiles")
     .select("style_summary")
@@ -507,34 +503,40 @@ REGLAS:
 
 Responde en el esquema JSON indicado.`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: {
-      temperature: 0.6,
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          subject: { type: Type.STRING, description: "Asunto del mensaje." },
-          body: { type: Type.STRING, description: "Cuerpo con saludo y cierre." },
-          call_to_action: { type: Type.STRING, description: "Llamado a coordinar." },
+  const { result: parsed } = await runWithAiCredits({
+    userId: user.id,
+    operationType: "generate_message_alert",
+    legacyEventType: "generate_message",
+    mode: "standard",
+    metadata: { model: "gemini-2.5-flash", source: "alert", alert_type: alert.alert_type },
+    execute: async () => {
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          temperature: 0.6,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              subject: { type: Type.STRING, description: "Asunto del mensaje." },
+              body: { type: Type.STRING, description: "Cuerpo con saludo y cierre." },
+              call_to_action: { type: Type.STRING, description: "Llamado a coordinar." },
+            },
+            required: ["subject", "body", "call_to_action"],
+          },
         },
-        required: ["subject", "body", "call_to_action"],
-      },
+      });
+      const responseText = response.text;
+      if (!responseText) throw new Error("Respuesta vacía del modelo");
+      return JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
     },
   });
 
-  const responseText = response.text;
-  if (!responseText) throw new Error("Respuesta vacía del modelo");
-
-  const parsed = JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
   const outputText = `Asunto: ${parsed.subject}\n\n${parsed.body}\n\n${parsed.call_to_action}`;
 
   const messageType = ALERT_TYPE_TO_MESSAGE_TYPE[alert.alert_type] ?? "aviso";
   const tone = SENSITIVE_ALERT_TYPES.has(alert.alert_type) ? "cercano" : "neutral";
-
-  await recordUsageEvent(user.id, "generate_message", 1, { model: "gemini-2.5-flash", source: "alert", alert_type: alert.alert_type });
 
   const { data: saved, error: saveError } = await supabase
     .from("messages")
