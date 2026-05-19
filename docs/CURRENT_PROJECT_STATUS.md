@@ -16,7 +16,8 @@
 | PROMPT 3 — Motor server-side | ✅ Motor creado y validado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
 | PROMPT 4 — Integración acciones IA | ✅ Completado | `messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅, `question-bank.ts` ✅, `resources.ts` ✅, `institutional-documents.ts` ✅, `weekly-summary.ts` ✅ |
 | PROMPT 4.9 — Safe Activation Bridge | ✅ Completado | Feature flag + plan bridge + ensure mensual en `runWithAiCredits` y `report.ts` |
-| PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
+| PROMPT 5 — UI credit bar | ✅ Completado | Barra global + modal detalle, `AI_CREDITS_UI_ENABLED` flag, server action seguro |
+| PROMPT 5.1 — Confirmación previa por acción | ⏳ Pendiente | Modal antes de operaciones caras (informes, banco, docs, recursos, resumen) |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
 | PROMPT 8 — Historial créditos | ⏳ Pendiente | |
@@ -30,6 +31,15 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 5 (Créditos IA) — UI global:**
+- `src/lib/ai-credits-rollout.ts`: nueva flag `isAiCreditsUiEnabled()` controlada por `AI_CREDITS_UI_ENABLED` (default `false`). Independiente de enforcement — puede estar activa para pruebas internas antes de activar el cobro.
+- `src/app/actions/ai-credits-ui.ts`: `getAiCreditsUiState()` — server action seguro que nunca lanza excepciones; retorna `{ visible: false }` en todos los estados inactivos (flag off, no auth, legacy, motor caído, plan free). Si enforcement y UI están activos, llama `ensureMonthlyCreditsForUser` + `getCreditBalance` y calcula status (normal/accelerated/low/empty).
+- `src/components/ai-credits/ai-credits-bar.tsx`: barra compacta client component — desktop "Créditos IA: 4.820 / 6.000 · Ritmo del mes: correcto" + progress bar + "Ver detalle"; mobile compacto "Créditos IA: 4.820 + [Ver]". Colores según status.
+- `src/components/ai-credits/ai-credits-detail-dialog.tsx`: Dialog con saldo, lotes activos, fecha de renovación, texto educativo. Recargas: "próximamente" (sin flujo de compra aún).
+- `src/app/app/layout.tsx`: `getAiCreditsUiState()` se llama en `Promise.all` junto a los otros fetches; `<AiCreditsBar state={creditsState} />` insertado entre mobile header y contenido principal.
+- Sin confirmaciones por acción, recargas ni historial avanzado — PROMPT 5.1 y siguientes.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 4.9 (Créditos IA) — Safe Activation Bridge:**
 - `src/lib/ai-credits-rollout.ts` (ya existía): `isAiCreditsEnforcementEnabled()` — flag controlado por `AI_CREDITS_ENFORCEMENT_ENABLED` en Vercel. Default `false` = tráfico legacy, producción-safe.
@@ -416,6 +426,7 @@ Integración backend de Créditos IA completada en todos los módulos IA. Próxi
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_GLOBAL_UI_REPORT.md` | UI global Créditos IA — barra + modal detalle (PROMPT 5) |
 | `docs/AI_CREDITS_ACTIVATION_BRIDGE_REPORT.md` | Safe Activation Bridge — feature flag + plan bridge (PROMPT 4.9) |
 | `docs/AI_CREDITS_WEEKLY_SUMMARY_INTEGRATION_REPORT.md` | Integración créditos IA en resumen semanal (PROMPT 4.8) |
 | `docs/AI_CREDITS_INSTITUTIONAL_DOCUMENTS_INTEGRATION_REPORT.md` | Integración créditos IA en documentos institucionales (PROMPT 4.7) |

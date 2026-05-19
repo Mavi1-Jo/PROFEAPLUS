@@ -1,0 +1,174 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { getCreditBalance, CreditError } from "@/lib/credits";
+import { isAiCreditsUiEnabled, isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
+import { resolveUserCreditPlan, ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
+
+// ── Types ────────────────────────────────────────────────────────────────────
+
+export type AiCreditsStatus = "normal" | "accelerated" | "low" | "empty";
+
+export type AiCreditsUiState =
+  | {
+      visible: false;
+      reason:
+        | "ui_disabled"
+        | "not_authenticated"
+        | "legacy_mode"
+        | "engine_unavailable"
+        | "plan_not_ready";
+    }
+  | {
+      visible: true;
+      mode: "credits";
+      balance: number;
+      monthlyGrant: number;
+      usedThisPeriod: number;
+      periodStart: string | null;
+      periodEnd: string | null;
+      planType: "free" | "aula" | "avanza" | "potencia" | "admin" | "demo";
+      status: AiCreditsStatus;
+      activeLots: Array<{
+        sourceType: string;
+        creditsRemaining: number;
+        expiresAt: string | null;
+      }>;
+      message: string;
+    };
+
+// ── Status calculation ───────────────────────────────────────────────────────
+
+function calculateStatus(
+  balance: number,
+  monthlyGrant: number,
+  usedThisPeriod: number,
+  periodStart: string | null,
+  periodEnd: string | null
+): AiCreditsStatus {
+  if (balance <= 0) return "empty";
+
+  if (monthlyGrant > 0) {
+    if (balance <= Math.floor(monthlyGrant * 0.15)) return "low";
+
+    if (periodStart && periodEnd) {
+      const now = new Date();
+      const start = new Date(periodStart);
+      const end = new Date(periodEnd);
+      const totalMs = end.getTime() - start.getTime();
+      const elapsedMs = Math.max(0, now.getTime() - start.getTime());
+
+      if (totalMs > 0 && elapsedMs > 0) {
+        const fractionElapsed = Math.min(1, elapsedMs / totalMs);
+        const expectedUsage = fractionElapsed * monthlyGrant;
+        // Only flag as accelerated when usage is meaningful (>5% of grant)
+        // to avoid false positives on day 1.
+        if (
+          usedThisPeriod > expectedUsage * 1.3 &&
+          usedThisPeriod > monthlyGrant * 0.05
+        ) {
+          return "accelerated";
+        }
+      }
+    }
+  }
+
+  return "normal";
+}
+
+const STATUS_MESSAGES: Record<AiCreditsStatus, string> = {
+  normal: "Ritmo del mes: correcto",
+  accelerated: "Estás usando créditos más rápido de lo habitual",
+  low: "Te quedan pocos créditos",
+  empty: "Sin créditos disponibles",
+};
+
+// ── getAiCreditsUiState ──────────────────────────────────────────────────────
+// Safe read-only helper. Never throws — returns visible:false on any failure.
+
+export async function getAiCreditsUiState(): Promise<AiCreditsUiState> {
+  try {
+    if (!isAiCreditsUiEnabled()) {
+      return { visible: false, reason: "ui_disabled" };
+    }
+
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { visible: false, reason: "not_authenticated" };
+    }
+
+    // When enforcement is off, hide the bar to avoid confusing users
+    // with a credit balance that isn't being tracked yet.
+    if (!isAiCreditsEnforcementEnabled()) {
+      return { visible: false, reason: "legacy_mode" };
+    }
+
+    // Attempt to resolve plan and ensure monthly credits.
+    // Both are no-ops if engine is unavailable; ok=false triggers legacy mode.
+    const ensureResult = await ensureMonthlyCreditsForUser(user.id);
+    if (!ensureResult.ok) {
+      if (ensureResult.reason === "CREDIT_ENGINE_UNAVAILABLE") {
+        return { visible: false, reason: "engine_unavailable" };
+      }
+      if (
+        ensureResult.reason === "free_plan_uses_legacy" ||
+        ensureResult.reason === "plan_resolution_failed"
+      ) {
+        return { visible: false, reason: "plan_not_ready" };
+      }
+      return { visible: false, reason: "plan_not_ready" };
+    }
+
+    // Resolve plan type for display
+    const resolved = await resolveUserCreditPlan(user.id);
+
+    // Fetch balance — may fail if engine is unavailable
+    let balance;
+    try {
+      balance = await getCreditBalance(user.id);
+    } catch (err) {
+      if (err instanceof CreditError && err.code === "CREDIT_ENGINE_UNAVAILABLE") {
+        return { visible: false, reason: "engine_unavailable" };
+      }
+      // Any other error: hide the bar rather than breaking the UI
+      console.error("[ai-credits-ui] getCreditBalance failed:", err);
+      return { visible: false, reason: "engine_unavailable" };
+    }
+
+    const status = calculateStatus(
+      balance.balance,
+      balance.monthlyGrant,
+      balance.usedThisPeriod,
+      balance.periodStart,
+      balance.periodEnd
+    );
+
+    return {
+      visible: true,
+      mode: "credits",
+      balance: balance.balance,
+      monthlyGrant: balance.monthlyGrant,
+      usedThisPeriod: balance.usedThisPeriod,
+      periodStart: balance.periodStart,
+      periodEnd: balance.periodEnd,
+      planType: resolved.planType,
+      status,
+      activeLots: balance.activeLots
+        .filter((lot) => lot.creditsRemaining > 0)
+        .map((lot) => ({
+          sourceType: lot.sourceType,
+          creditsRemaining: lot.creditsRemaining,
+          expiresAt: lot.expiresAt,
+        })),
+      message: STATUS_MESSAGES[status],
+    };
+  } catch (err) {
+    // Top-level safety net: never break the app layout
+    console.error("[ai-credits-ui] Unexpected error in getAiCreditsUiState:", err);
+    return { visible: false, reason: "engine_unavailable" };
+  }
+}
