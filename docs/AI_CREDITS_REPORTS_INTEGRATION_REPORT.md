@@ -174,10 +174,44 @@ La integración usa `mode: "standard"` fijo. El selector de modo se añadirá cu
 
 **PROMPT 4.5 — Integrar créditos en Recursos pedagógicos y Banco de preguntas**
 
-`runWithAiCredits` ya está listo. Módulos de costo medio:
-- `src/app/actions/resources.ts` — `operationType: "generate_resource"` (estimado 50 cr, rango 30–80 cr)
-- `src/app/actions/question-bank.ts` — `operationType: "generate_question_bank"` (estimado 30 cr, rango 20–50 cr)
+`runWithAiCredits` ya está listo. Consultar el catálogo real (`ai_operation_catalog`) para confirmar los `operationType` exactos antes de integrar.
+
+---
+
+## 12. Corrección PROMPT 4.4.1 — Evitar doble cobro en reanudaciones
+
+**Problema:** El credit setup (estimateCredits + reserveCredits + fallback legacy) corría en CADA llamada a `runReportAgent`, incluyendo reanudaciones con `humanFeedback !== undefined`. Resultado: doble reserva + doble commit en modo créditos; doble `recordUsageEvent` en modo legacy.
+
+**Corrección:** Se agrega la bandera `const isNewReportGeneration = humanFeedback === undefined;` y el bloque de credit setup queda envuelto en `if (isNewReportGeneration) { ... }`.
+
+```
+isNewReportGeneration === true (humanFeedback === undefined):
+  → reserveCredits (o assertWithinPlanLimit en legacy)
+  → AI corre
+  → commitReportCredits en requires_human_approval o completed
+  → refundReportCredits en errores
+
+isNewReportGeneration === false (humanFeedback !== undefined):
+  → reservationId = undefined, usingLegacy = false (sin setup)
+  → AI continúa en LangGraph (reanudación)
+  → commitReportCredits(undefined, false, ...) → no-op (guard !reservationId)
+  → refundReportCredits(undefined, false, ...) → no-op (guard !reservationId)
+  → Sin cobro adicional en reanudación
+```
+
+**Invariante:** Un flujo de informe completo (generación inicial + aprobación/corrección docente) se cobra **una sola vez**, en la primera llamada que entrega el borrador útil.
+
+**Archivos modificados en 4.4.1:** Solo `src/app/actions/report.ts` — 4 líneas añadidas (bandera + if block).
+
+**Validaciones PROMPT 4.4.1:**
+
+| Comando | Resultado | Fecha |
+|---|---|---|
+| `npm run lint` | ✅ 0 errores (9 warnings pre-existentes) | 2026-05-19 |
+| `npx tsc --noEmit` | ✅ 0 errores | 2026-05-19 |
+| `npm run build` | ✅ compilado sin errores | 2026-05-19 |
 
 ---
 
 *Generado por PROMPT 4.4 — Créditos IA en Informes — 2026-05-19*
+*Corregido por PROMPT 4.4.1 — Evitar doble cobro en reanudaciones — 2026-05-19*

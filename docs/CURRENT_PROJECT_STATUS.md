@@ -30,6 +30,13 @@
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
 
+**PROMPT 4.4.1 (Créditos IA) — Corrección doble cobro en Informes:**
+- `src/app/actions/report.ts`: se agrega `const isNewReportGeneration = humanFeedback === undefined;` y el bloque de credit setup queda envuelto en `if (isNewReportGeneration) { ... }`.
+- Reanudaciones con `humanFeedback !== undefined` (aprobación o corrección docente) no reservan ni confirman créditos nuevamente.
+- En modo legacy, `usingLegacy` permanece `false` en reanudación → `commitReportCredits` es no-op → sin doble `recordUsageEvent`.
+- Un flujo de informe completo se cobra una sola vez: en la primera llamada que entrega el borrador útil (`requires_human_approval` o `completed`).
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
+
 **PROMPT 4.4 (Créditos IA) — Integración en Informes de estudiantes:**
 - `src/app/actions/report.ts`: `runReportAgent` (async generator) usa ciclo de créditos inline con primitivos directos (`estimateCredits`, `reserveCredits`, `commitCredits`, `refundCredits`).
 - `runWithAiCredits` no es compatible con async generators — ciclo implementado inline con helpers privados `commitReportCredits` y `refundReportCredits`.
