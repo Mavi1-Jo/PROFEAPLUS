@@ -14,7 +14,7 @@
 | PROMPT 1.1 — Corrección pricing | ✅ Completado | Recargas: $4.990/$11.990/$19.990; vencimiento 90 días |
 | PROMPT 2 — Base de datos | ✅ Migración local creada | `supabase/migrations/20260518000000_ai_credits_system.sql` |
 | PROMPT 3 — Motor server-side | ✅ Motor creado y validado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
-| PROMPT 4 — Integración acciones IA | 🔄 En progreso | `messages.ts` ✅, `quality-checks.ts` ✅. Pendiente: reinforcement, report, resources, question-bank, weekly-summary, institutional-documents. |
+| PROMPT 4 — Integración acciones IA | 🔄 En progreso | `messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅. Pendiente: report, resources, question-bank, weekly-summary, institutional-documents. |
 | PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
@@ -29,6 +29,14 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 4.3 (Créditos IA) — Integración en Reforzamiento / Apoyo a estudiantes:**
+- `src/app/actions/reinforcement.ts`: `generateReinforcementSuggestion` usa `runWithAiCredits` con `operationType: "generate_reinforcement_suggestion"`.
+- Evidencia pedagógica (DB read-only) recolectada ANTES de reservar créditos — si falla, no hay costo.
+- Gemini + parseo + insert BD dentro del callback `execute` — si cualquiera falla, `refundCredits` automático.
+- `consumeUsageOrThrow` + `recordUsageEvent` removidos del flujo integrado (helper los maneja en fallback).
+- Modo ahorro disponible en catálogo (20 cr) pero no activado en UI aún — `mode: "standard"` por defecto.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 4.2.1 (Créditos IA) — Corrección ciclo créditos en revisión pedagógica:**
 - DB insert (`quality_checks`) movido DENTRO del callback `execute` de `runWithAiCredits`.
@@ -330,9 +338,9 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 ## Próximo paso recomendado
 
-**PROMPT 4.3 — Integrar créditos IA en reforzamiento**
+**PROMPT 4.4 — Integrar créditos IA en Informes**
 
-`messages.ts` ✅ y `quality-checks.ts` ✅ integrados. Siguiente: `reinforcement.ts` con `operationType: "generate_reinforcement_suggestion"` (estimado 40 cr, rango 30–60 cr, tiene modo ahorro 20 cr). Luego: `report.ts` → `resources.ts` → `question-bank.ts` → `weekly-summary.ts` → `institutional-documents.ts`. Helper `runWithAiCredits` listo en `src/lib/ai-credit-guard.ts`.
+`messages.ts` ✅, `quality-checks.ts` ✅ y `reinforcement.ts` ✅ integrados. Siguiente: `report.ts` con `operationType: "generate_student_report"` (estimado 120 cr, rango 80–200 cr, tiene modo ahorro 60 cr). Luego: `resources.ts` → `question-bank.ts` → `weekly-summary.ts` → `institutional-documents.ts`. Helper `runWithAiCredits` listo en `src/lib/ai-credit-guard.ts`.
 
 ---
 
@@ -340,6 +348,7 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_REINFORCEMENT_INTEGRATION_REPORT.md` | Integración créditos IA en reforzamiento (PROMPT 4.3) |
 | `docs/AI_CREDITS_QUALITY_CHECKS_INTEGRATION_REPORT.md` | Integración créditos IA en revisión pedagógica (PROMPT 4.2) |
 | `docs/AI_CREDITS_MESSAGES_INTEGRATION_REPORT.md` | Integración créditos IA en mensajes (PROMPT 4) |
 | `docs/AI_CREDITS_ENGINE_REPORT.md` | Motor server-side créditos IA (PROMPT 3) |

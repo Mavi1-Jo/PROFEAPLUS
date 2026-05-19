@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -301,8 +301,7 @@ export async function generateReinforcementSuggestion(input: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  await consumeUsageOrThrow(user.id, "generate_reinforcement_suggestion", 1);
-
+  // Collect evidence before reserving credits — read-only DB queries, no AI cost
   const [evidence, relatedQuestionIds, relatedResourceIds] = await Promise.all([
     getReinforcementEvidence({
       courseId: input.courseId,
@@ -374,80 +373,92 @@ Instrucciones:
 
 Responde con un JSON válido siguiendo el esquema exacto.`;
 
-  const result = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          title: { type: Type.STRING },
-          summary: { type: Type.STRING },
-          ai_narrative: { type: Type.STRING },
-          suggested_actions: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                action: { type: Type.STRING },
-                description: { type: Type.STRING },
+  const { result: inserted } = await runWithAiCredits({
+    userId: user.id,
+    operationType: "generate_reinforcement_suggestion",
+    legacyEventType: "generate_reinforcement_suggestion",
+    mode: "standard",
+    metadata: {
+      module: "Seguimiento",
+      section: "Apoyo a estudiantes",
+      action: "reinforcement_suggestion",
+    },
+    execute: async () => {
+      const aiResult = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              summary: { type: Type.STRING },
+              ai_narrative: { type: Type.STRING },
+              suggested_actions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    action: { type: Type.STRING },
+                    description: { type: Type.STRING },
+                  },
+                  required: ["action", "description"],
+                },
               },
-              required: ["action", "description"],
             },
+            required: ["title", "summary", "ai_narrative", "suggested_actions"],
           },
         },
-        required: ["title", "summary", "ai_narrative", "suggested_actions"],
-      },
+      });
+
+      const parsed = JSON.parse(aiResult.text ?? "{}") as {
+        title: string;
+        summary: string;
+        ai_narrative: string;
+        suggested_actions: Array<{ action: string; description: string }>;
+      };
+
+      const summaryInfo = limitTextWithInfo(parsed.summary, DATA_LIMITS.reinforcementSummary);
+      const narrativeInfo = limitTextWithInfo(parsed.ai_narrative, DATA_LIMITS.reinforcementNarrative);
+
+      const { data: saved, error: insertError } = await supabase
+        .from("reinforcement_suggestions")
+        .insert({
+          user_id: user.id,
+          course_id: input.courseId ?? null,
+          student_id: input.studentId ?? null,
+          evaluation_id: input.evaluationId ?? null,
+          alert_id: input.alertId ?? null,
+          title: parsed.title,
+          summary: summaryInfo.value,
+          ai_narrative: narrativeInfo.value,
+          suggested_actions: compactArray(parsed.suggested_actions ?? [], DATA_LIMITS.reinforcementActionsCount),
+          evidence_json: {
+            summary: evidence.summary,
+            alert_ids: evidence.alerts.slice(0, 5).map((a) => a.id),
+            task_ids: evidence.tasks.slice(0, 5).map((t) => t.id),
+            gradebook_ids: evidence.gradebook.slice(0, 5).map((g) => g.id),
+          },
+          recommended_question_ids: relatedQuestionIds,
+          recommended_resource_ids: relatedResourceIds,
+          subject: input.subject ?? null,
+          level: input.level ?? null,
+          learning_objective: input.learningObjective ?? null,
+          source_type: "ai",
+          status: "draft",
+          metadata: mergeLimitNotices(null, [
+            buildLimitNoticeMetadata(summaryInfo, "summary"),
+            buildLimitNoticeMetadata(narrativeInfo, "ai_narrative"),
+          ]),
+        })
+        .select("id, title")
+        .single();
+
+      if (insertError) throw new Error(insertError.message);
+      return saved;
     },
   });
-
-  const parsed = JSON.parse(result.text ?? "{}") as {
-    title: string;
-    summary: string;
-    ai_narrative: string;
-    suggested_actions: Array<{ action: string; description: string }>;
-  };
-
-  const summaryInfo = limitTextWithInfo(parsed.summary, DATA_LIMITS.reinforcementSummary);
-  const narrativeInfo = limitTextWithInfo(parsed.ai_narrative, DATA_LIMITS.reinforcementNarrative);
-
-  const { data: inserted, error } = await supabase
-    .from("reinforcement_suggestions")
-    .insert({
-      user_id: user.id,
-      course_id: input.courseId ?? null,
-      student_id: input.studentId ?? null,
-      evaluation_id: input.evaluationId ?? null,
-      alert_id: input.alertId ?? null,
-      title: parsed.title,
-      summary: summaryInfo.value,
-      ai_narrative: narrativeInfo.value,
-      suggested_actions: compactArray(parsed.suggested_actions ?? [], DATA_LIMITS.reinforcementActionsCount),
-      evidence_json: {
-        summary: evidence.summary,
-        alert_ids: evidence.alerts.slice(0, 5).map((a) => a.id),
-        task_ids: evidence.tasks.slice(0, 5).map((t) => t.id),
-        gradebook_ids: evidence.gradebook.slice(0, 5).map((g) => g.id),
-      },
-      recommended_question_ids: relatedQuestionIds,
-      recommended_resource_ids: relatedResourceIds,
-      subject: input.subject ?? null,
-      level: input.level ?? null,
-      learning_objective: input.learningObjective ?? null,
-      source_type: "ai",
-      status: "draft",
-      metadata: mergeLimitNotices(null, [
-        buildLimitNoticeMetadata(summaryInfo, "summary"),
-        buildLimitNoticeMetadata(narrativeInfo, "ai_narrative"),
-      ]),
-    })
-    .select("id, title")
-    .single();
-
-  if (error) throw new Error(error.message);
-
-  await recordUsageEvent(user.id, "generate_reinforcement_suggestion");
 
   revalidatePath("/app/reforzamiento");
 
