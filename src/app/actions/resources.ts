@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
-import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -191,9 +191,11 @@ export async function generateTeachingResource(input: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
-  await consumeUsageOrThrow(user.id, "generate_teaching_resource", 1);
-
   const resourceType = input.resourceType ?? "activity";
+  const isGuideLikeResource = resourceType === "guide" || resourceType === "worksheet";
+  const operationType = isGuideLikeResource
+    ? "generate_teaching_resource_guide"
+    : "generate_teaching_resource_simple";
 
   const typeLabels: Record<string, string> = {
     activity: "actividad en clase",
@@ -226,53 +228,66 @@ Instrucciones:
 
 Responde con un JSON válido siguiendo el esquema exacto.`;
 
-  const result = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          title: { type: Type.STRING },
-          description: { type: Type.STRING },
-          content_text: { type: Type.STRING },
-          tags: { type: Type.ARRAY, items: { type: Type.STRING } },
+  const { result: inserted } = await runWithAiCredits({
+    userId: user.id,
+    operationType,
+    legacyEventType: "generate_teaching_resource",
+    mode: "standard",
+    metadata: {
+      module: "Materiales",
+      section: "Recursos pedagógicos",
+      action: "teaching_resource",
+    },
+    execute: async () => {
+      const aiResult = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              description: { type: Type.STRING },
+              content_text: { type: Type.STRING },
+              tags: { type: Type.ARRAY, items: { type: Type.STRING } },
+            },
+            required: ["title", "description", "content_text", "tags"],
+          },
         },
-        required: ["title", "description", "content_text", "tags"],
-      },
+      });
+
+      const parsed = JSON.parse(aiResult.text ?? "{}") as {
+        title: string;
+        description: string;
+        content_text: string;
+        tags: string[];
+      };
+
+      const { data: saved, error: insertError } = await supabase
+        .from("teaching_resources")
+        .insert({
+          user_id: user.id,
+          course_id: input.courseId ?? null,
+          student_id: input.studentId ?? null,
+          title: parsed.title,
+          description: parsed.description,
+          content_text: parsed.content_text,
+          resource_type: resourceType,
+          subject: input.subject ?? null,
+          level: input.level ?? null,
+          learning_objective: input.learningObjective ?? null,
+          tags: (parsed.tags ?? []).slice(0, 8),
+          source_type: "ai",
+        })
+        .select("id, title")
+        .single();
+
+      if (insertError) throw new Error(insertError.message);
+
+      return saved;
     },
   });
-
-  const parsed = JSON.parse(result.text ?? "{}") as {
-    title: string;
-    description: string;
-    content_text: string;
-    tags: string[];
-  };
-
-  const { data: inserted, error } = await supabase
-    .from("teaching_resources")
-    .insert({
-      user_id: user.id,
-      course_id: input.courseId ?? null,
-      student_id: input.studentId ?? null,
-      title: parsed.title,
-      description: parsed.description,
-      content_text: parsed.content_text,
-      resource_type: resourceType,
-      subject: input.subject ?? null,
-      level: input.level ?? null,
-      learning_objective: input.learningObjective ?? null,
-      tags: (parsed.tags ?? []).slice(0, 8),
-      source_type: "ai",
-    })
-    .select("id, title")
-    .single();
-
-  if (error) throw new Error(error.message);
-
-  await recordUsageEvent(user.id, "generate_teaching_resource");
 
   revalidatePath("/app/recursos");
 

@@ -14,7 +14,7 @@
 | PROMPT 1.1 — Corrección pricing | ✅ Completado | Recargas: $4.990/$11.990/$19.990; vencimiento 90 días |
 | PROMPT 2 — Base de datos | ✅ Migración local creada | `supabase/migrations/20260518000000_ai_credits_system.sql` |
 | PROMPT 3 — Motor server-side | ✅ Motor creado y validado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
-| PROMPT 4 — Integración acciones IA | 🔄 En progreso | `messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅, `question-bank.ts` ✅. Pendiente: resources, weekly-summary, institutional-documents. |
+| PROMPT 4 — Integración acciones IA | 🔄 En progreso | `messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅, `question-bank.ts` ✅, `resources.ts` ✅. Pendiente: weekly-summary, institutional-documents. |
 | PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
@@ -29,6 +29,17 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 4.6 (Créditos IA) — Integración en Recursos pedagógicos:**
+- `src/app/actions/resources.ts`: `generateTeachingResource` usa `runWithAiCredits` con mapeo dinámico de `operationType`.
+- `resourceType === "guide" || "worksheet"` → `generate_teaching_resource_guide` (170 cr, rango 120–220 cr).
+- Resto de tipos → `generate_teaching_resource_simple` (100 cr, rango 80–140 cr).
+- Prompt y tipo de recurso calculados ANTES de reservar créditos — si fallan, sin costo.
+- Gemini + parseo + insert `teaching_resources` dentro del callback `execute` — si cualquiera falla, `refundCredits` automático.
+- `legacyEventType: "generate_teaching_resource"` — mismo evento real del archivo anterior.
+- `consumeUsageOrThrow` + `recordUsageEvent` removidos del flujo directo (helper los maneja en fallback legacy).
+- Catálogo: confirmación previa Sí para ambos tipos — UI pendiente; integración inicial usa `mode: "standard"` fijo.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 4.5 (Créditos IA) — Integración en Banco de Preguntas:**
 - `src/app/actions/question-bank.ts`: `generateQuestionBankItems` usa `runWithAiCredits` con `operationType: "generate_question_bank"`.
@@ -364,9 +375,9 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 ## Próximo paso recomendado
 
-**PROMPT 4.6 — Integrar créditos IA en Recursos pedagógicos**
+**PROMPT 4.7 — Integrar créditos IA en Documentos institucionales**
 
-`messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅ y `question-bank.ts` ✅ integrados. Siguiente: `resources.ts` (consultar `operationType` exacto en `ai_operation_catalog`). Luego: `weekly-summary.ts`, `institutional-documents.ts`. Helper `runWithAiCredits` listo en `src/lib/ai-credit-guard.ts`.
+`messages.ts` ✅, `quality-checks.ts` ✅, `reinforcement.ts` ✅, `report.ts` ✅, `question-bank.ts` ✅ y `resources.ts` ✅ integrados. Siguiente: `institutional-documents.ts` (consultar `operationType` exacto en `ai_operation_catalog`). Luego: `weekly-summary.ts`. Helper `runWithAiCredits` listo en `src/lib/ai-credit-guard.ts`.
 
 ---
 
@@ -374,6 +385,7 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_RESOURCES_INTEGRATION_REPORT.md` | Integración créditos IA en recursos pedagógicos (PROMPT 4.6) |
 | `docs/AI_CREDITS_QUESTION_BANK_INTEGRATION_REPORT.md` | Integración créditos IA en banco de preguntas (PROMPT 4.5) |
 | `docs/AI_CREDITS_REPORTS_INTEGRATION_REPORT.md` | Integración créditos IA en informes (PROMPT 4.4) |
 | `docs/AI_CREDITS_REINFORCEMENT_INTEGRATION_REPORT.md` | Integración créditos IA en reforzamiento (PROMPT 4.3) |
