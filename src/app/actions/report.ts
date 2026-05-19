@@ -2,7 +2,14 @@
 
 import { getReportGraph } from "@/lib/ai/graph/report/workflow";
 import { createClient } from "@/lib/supabase/server";
-import { consumeUsageOrThrow, recordUsageEvent } from "@/lib/usage";
+import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
+import {
+  estimateCredits,
+  reserveCredits,
+  commitCredits,
+  refundCredits,
+  CreditError,
+} from "@/lib/credits";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 
@@ -83,6 +90,54 @@ interface EnrichedReportParams {
   context: string;
 }
 
+// ─── Credit helpers ────────────────────────────────────────────────────────
+// runWithAiCredits cannot wrap async generators. The credit cycle is managed
+// inline using the same primitives from @/lib/credits.
+
+const REPORT_OPERATION = "generate_report_full";
+const REPORT_LEGACY_EVENT = "generate_report";
+const REPORT_CREDIT_METADATA = {
+  module: "Comunicaciones",
+  section: "Informes de estudiantes",
+  action: "student_report",
+};
+
+async function commitReportCredits(
+  userId: string,
+  reservationId: string | undefined,
+  usingLegacy: boolean,
+  mode: string
+): Promise<void> {
+  if (usingLegacy) {
+    await recordUsageEvent(userId, REPORT_LEGACY_EVENT, 1, { mode, model: SIMPLE_REPORT_MODEL });
+    return;
+  }
+  if (!reservationId) return;
+  try {
+    await commitCredits({ reservationId, metadata: REPORT_CREDIT_METADATA });
+  } catch (commitErr) {
+    console.error("[REPORT_CREDITS] Commit failed:", commitErr);
+    try {
+      await refundCredits({ reservationId, reason: "commit_failed", metadata: REPORT_CREDIT_METADATA });
+    } catch (refundErr) {
+      console.error("[REPORT_CREDITS] Refund after commit failure also failed:", refundErr);
+    }
+  }
+}
+
+async function refundReportCredits(
+  reservationId: string | undefined,
+  usingLegacy: boolean,
+  reason: string
+): Promise<void> {
+  if (usingLegacy || !reservationId) return;
+  try {
+    await refundCredits({ reservationId, reason, metadata: REPORT_CREDIT_METADATA });
+  } catch (err) {
+    console.warn("[REPORT_CREDITS] Refund failed:", reason, err);
+  }
+}
+
 // ─── Simple generation (no LangGraph, no checkpointer) ────────────────────
 
 async function generateSimpleStudentReport(params: EnrichedReportParams): Promise<string> {
@@ -142,12 +197,52 @@ export async function* runReportAgent(
     return;
   }
 
-  // Check usage limit once before any AI call
+  // Credit setup (replaces consumeUsageOrThrow)
+  let reservationId: string | undefined;
+  let usingLegacy = false;
+
   try {
-    await consumeUsageOrThrow(user.id, "generate_report", 1);
-  } catch (e) {
-    yield { error: mapReportUserError(e) };
-    return;
+    const estimate = await estimateCredits(REPORT_OPERATION, "standard");
+    const reservation = await reserveCredits({
+      userId: user.id,
+      operationType: REPORT_OPERATION,
+      estimatedCredits: estimate.creditsEstimate,
+      mode: "standard",
+      metadata: REPORT_CREDIT_METADATA,
+    });
+    reservationId = reservation.reservationId;
+  } catch (err) {
+    if (err instanceof CreditError && err.code === "INSUFFICIENT_CREDITS") {
+      yield {
+        error:
+          "No tienes Créditos IA suficientes para generar este informe. Revisa tu saldo, usa modo ahorro cuando esté disponible o recarga Créditos IA.",
+      };
+      return;
+    }
+    if (err instanceof CreditError && err.code === "CREDIT_ENGINE_UNAVAILABLE") {
+      console.warn("[REPORT_CREDITS] Credit engine unavailable, falling back to legacy");
+      try {
+        const withinLimit = await assertWithinPlanLimit(user.id, REPORT_LEGACY_EVENT, 1);
+        if (!withinLimit) {
+          yield {
+            error:
+              "Has alcanzado el límite de uso de IA de tu plan. Puedes esperar al próximo ciclo o mejorar tu plan.",
+          };
+          return;
+        }
+        usingLegacy = true;
+      } catch (legacyErr) {
+        yield { error: mapReportUserError(legacyErr) };
+        return;
+      }
+    } else if (err instanceof CreditError) {
+      console.error("[REPORT_CREDITS] Credit engine error:", err.code, err.message);
+      yield { error: "No pudimos validar tus Créditos IA en este momento. Intenta nuevamente." };
+      return;
+    } else {
+      yield { error: mapReportUserError(err) };
+      return;
+    }
   }
 
   let enrichedParams: EnrichedReportParams | null = null;
@@ -166,6 +261,7 @@ export async function* runReportAgent(
       (!stateSnapshot.next || stateSnapshot.next.length === 0)
     ) {
       console.warn("[REPORT_SESSION_LOST] Resume attempted but thread state not found.");
+      await refundReportCredits(reservationId, usingLegacy, "session_lost");
       yield {
         error:
           "La sesión de generación expiró (el servidor se reinició). Por favor inicia un nuevo informe desde el paso 1.",
@@ -177,6 +273,7 @@ export async function* runReportAgent(
       // New generation — parse and enrich params
       const parsedParams = inputSchema.safeParse(initialParams);
       if (!parsedParams.success) {
+        await refundReportCredits(reservationId, usingLegacy, "invalid_input");
         yield {
           error: "Datos de entrada inválidos. Verifica que el curso y tipo de informe estén seleccionados.",
         };
@@ -297,16 +394,15 @@ export async function* runReportAgent(
     stateSnapshot = await graph.getState(config);
 
     if (stateSnapshot.next && stateSnapshot.next.includes("finalMaster")) {
+      // LangGraph paused awaiting teacher approval — draft was delivered, commit credits
+      await commitReportCredits(user.id, reservationId, usingLegacy, "advanced_partial");
       yield {
         status: "requires_human_approval",
         step: "Pausado. Esperando validación del profesor.",
         draft: stateSnapshot.values.draftReport,
       };
     } else {
-      await recordUsageEvent(user.id, "generate_report", 1, {
-        mode: "advanced",
-        model: SIMPLE_REPORT_MODEL,
-      });
+      await commitReportCredits(user.id, reservationId, usingLegacy, "advanced");
       yield {
         status: "completed",
         step: "Informe terminado.",
@@ -326,6 +422,7 @@ export async function* runReportAgent(
       yield { status: "streaming", step: "Usando modo de generación estable..." };
     } else {
       console.error("[REPORT_GENERATION_ERROR]", errInfo);
+      await refundReportCredits(reservationId, usingLegacy, "generation_failed");
       yield { error: mapReportUserError(e) };
       return;
     }
@@ -338,10 +435,7 @@ export async function* runReportAgent(
 
   try {
     const text = await generateSimpleStudentReport(enrichedParams);
-    await recordUsageEvent(user.id, "generate_report", 1, {
-      mode: "simple",
-      model: SIMPLE_REPORT_MODEL,
-    });
+    await commitReportCredits(user.id, reservationId, usingLegacy, "simple");
     yield {
       status: "completed",
       step: "Informe generado en modo estable.",
@@ -349,6 +443,7 @@ export async function* runReportAgent(
     };
   } catch (simpleErr) {
     console.error("[REPORT_GENERATION_ERROR]", safeErrorInfo(simpleErr));
+    await refundReportCredits(reservationId, usingLegacy, "generation_failed");
     yield { error: mapReportUserError(simpleErr) };
   }
 }
