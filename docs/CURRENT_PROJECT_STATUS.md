@@ -1,8 +1,28 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-18  
+**Fecha de revisión:** 2026-05-19  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+## Créditos IA — Estado del sistema
+
+| Fase | Estado | Detalles |
+|---|---|---|
+| PROMPT 1 — Diseño técnico | ✅ Completado | `docs/AI_CREDITS_AUDIT_AND_DESIGN.md` |
+| PROMPT 1.1 — Corrección pricing | ✅ Completado | Recargas: $4.990/$11.990/$19.990; vencimiento 90 días |
+| PROMPT 2 — Base de datos | ✅ Migración local creada | `supabase/migrations/20260518000000_ai_credits_system.sql` |
+| PROMPT 3 — Motor server-side | ⏳ Pendiente | `src/lib/credits.ts` |
+| PROMPT 4 — Integración acciones IA | ⏳ Pendiente | Requiere PROMPT 3 |
+| PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 |
+| PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 |
+| PROMPT 7 — Billing page | ⏳ Pendiente | |
+| PROMPT 8 — Historial créditos | ⏳ Pendiente | |
+| PROMPT 9 — Grants mensuales cron | ⏳ Pendiente | |
+| PROMPT 10 — QA global | ⏳ Pendiente | |
+
+**El sistema de créditos NO está activo en producción.** Las acciones IA siguen usando `consumeUsageOrThrow` del sistema legacy hasta que PROMPT 3–4 se implementen.
 
 ---
 
@@ -10,11 +30,18 @@
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
 
-**PROMPT 1 (Créditos IA) — Diseño técnico del sistema de Créditos IA:**
+**PROMPT 2 (Créditos IA) — Base de datos del sistema de Créditos IA:**
+- 8 tablas nuevas creadas: `credit_wallets`, `credit_lots`, `credit_ledger`, `credit_reservations`, `ai_operation_catalog`, `credit_recharge_products`, `credit_recharge_purchases`, `monthly_credit_grants`.
+- RLS owner-only en todas las tablas. Sin políticas de escritura para usuarios.
+- Seed inicial: 21 operaciones del catálogo + 3 productos de recarga.
+- Recargas definitivas: 1.000/$4.990, 3.000/$11.990, 6.000/$19.990 (90 días).
+- Migración local. Pendiente de aplicar en Supabase.
+
+**PROMPT 1 + 1.1 (Créditos IA) — Diseño técnico del sistema de Créditos IA:**
 - Auditoría completa del sistema de billing actual (planes, uso, MercadoPago).
 - Diseño de 3 nuevos planes: Aula ($7.990/2.000cr), Avanza ($14.990/6.000cr), Potencia ($24.990/15.000cr).
-- Arquitectura de 6 tablas: `credit_wallets`, `credit_ledger`, `credit_reservations`, `ai_operation_catalog`, `credit_recharge_products`, `monthly_credit_grants`.
-- Catálogo de 20+ operaciones con créditos asignados (5cr chat → 200cr planificación mensual).
+- Arquitectura de 8 tablas con credit_lots para vencimientos.
+- Catálogo de 21 operaciones con rangos de créditos.
 - Diseño de UI: barra de créditos, modal de confirmación, historial.
 - Roadmap de 10 prompts de implementación (PROMPT 2–10).
 - Documentación: `docs/AI_CREDITS_AUDIT_AND_DESIGN.md` + `docs/AI_CREDITS_EXECUTIVE_SUMMARY.md`.
