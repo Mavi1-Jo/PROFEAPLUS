@@ -13,22 +13,28 @@
 | PROMPT 1 — Diseño técnico | ✅ Completado | `docs/AI_CREDITS_AUDIT_AND_DESIGN.md` |
 | PROMPT 1.1 — Corrección pricing | ✅ Completado | Recargas: $4.990/$11.990/$19.990; vencimiento 90 días |
 | PROMPT 2 — Base de datos | ✅ Migración local creada | `supabase/migrations/20260518000000_ai_credits_system.sql` |
-| PROMPT 3 — Motor server-side | ⏳ Pendiente | `src/lib/credits.ts` |
-| PROMPT 4 — Integración acciones IA | ⏳ Pendiente | Requiere PROMPT 3 |
-| PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 |
-| PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 |
+| PROMPT 3 — Motor server-side | ✅ Motor creado | `src/lib/credits.ts` + `supabase/migrations/20260518001000_ai_credits_engine_functions.sql` |
+| PROMPT 4 — Integración acciones IA | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
+| PROMPT 5 — UI credit bar | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
+| PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
 | PROMPT 8 — Historial créditos | ⏳ Pendiente | |
 | PROMPT 9 — Grants mensuales cron | ⏳ Pendiente | |
 | PROMPT 10 — QA global | ⏳ Pendiente | |
 
-**El sistema de créditos NO está activo en producción.** Las acciones IA siguen usando `consumeUsageOrThrow` del sistema legacy hasta que PROMPT 3–4 se implementen.
+**El sistema de créditos NO está activo en producción.** Las acciones IA siguen usando `consumeUsageOrThrow` del sistema legacy hasta que PROMPT 4 se implemente. El motor server-side (`src/lib/credits.ts`) está listo para integración.
 
 ---
 
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 3 (Créditos IA) — Motor server-side:**
+- 8 funciones RPC PostgreSQL (`security definer`, solo `service_role`): `profea_plan_monthly_credits`, `profea_ensure_credit_wallet`, `profea_grant_monthly_credits`, `profea_apply_credit_recharge`, `profea_reserve_credits`, `profea_commit_credits`, `profea_refund_credits`, `profea_get_credit_balance`.
+- Wrapper TypeScript `src/lib/credits.ts`: `getCreditBalance`, `estimateCredits`, `reserveCredits`, `commitCredits`, `refundCredits`, `grantMonthlyCredits`, `applyCreditRecharge`, `CreditError`.
+- FIFO por vencimiento (`expires_at ASC NULLS LAST`). Reserva → Commit / Refund cycle. Idempotencia completa.
+- Sin integración en acciones IA — PROMPT 4 pendiente.
 
 **PROMPT 2 (Créditos IA) — Base de datos del sistema de Créditos IA:**
 - 8 tablas nuevas creadas: `credit_wallets`, `credit_lots`, `credit_ledger`, `credit_reservations`, `ai_operation_catalog`, `credit_recharge_products`, `credit_recharge_purchases`, `monthly_credit_grants`.
@@ -291,9 +297,9 @@ Ver guía: `docs/ENVIRONMENT_SETUP.md`
 
 ## Próximo paso recomendado
 
-**PROMPT 2 — Tablas BD para sistema de créditos IA**
+**PROMPT 4 — Integración del motor de créditos en acciones IA**
 
-Crear las migraciones SQL para `credit_wallets`, `credit_ledger`, `credit_reservations`, `ai_operation_catalog`, `credit_recharge_products`, `monthly_credit_grants` con RLS, índices, y seed del catálogo inicial. Ver diseño completo en `docs/AI_CREDITS_AUDIT_AND_DESIGN.md`.
+Reemplazar `consumeUsageOrThrow` + `recordUsageEvent` por el ciclo `reserveCredits` → `commitCredits` / `refundCredits` en todas las acciones IA. Orden recomendado: `messages.ts` → `quality-checks.ts` → `reinforcement.ts` → `report.ts` → `resources.ts` → `question-bank.ts` → `weekly-summary.ts` → `institutional-documents.ts`. Ver diseño en `docs/AI_CREDITS_ENGINE_REPORT.md`.
 
 ---
 
@@ -301,6 +307,10 @@ Crear las migraciones SQL para `credit_wallets`, `credit_ledger`, `credit_reserv
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_ENGINE_REPORT.md` | Motor server-side créditos IA (PROMPT 3) |
+| `docs/AI_CREDITS_DATABASE_REPORT.md` | Base de datos créditos IA (PROMPT 2) |
+| `docs/AI_CREDITS_AUDIT_AND_DESIGN.md` | Diseño técnico créditos IA (PROMPT 1+1.1) |
+| `docs/AI_CREDITS_EXECUTIVE_SUMMARY.md` | Resumen ejecutivo créditos IA |
 | `docs/PHASE_H_QUESTION_BANK_RESOURCES_REPORT.md` | Fase H — Banco y recursos |
 | `docs/PHASE_I_REINFORCEMENT_REPORT.md` | Fase I — Reforzamiento |
 | `docs/PHASE_J_QUALITY_CHECKER_REPORT.md` | Fase J — Quality checker |
