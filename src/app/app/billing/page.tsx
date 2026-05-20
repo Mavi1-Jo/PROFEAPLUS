@@ -2,10 +2,12 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Progress } from "@/components/ui/progress";
 import { PLANS, getPlanLimits } from "@/lib/plans";
 import type { PlanType } from "@/lib/plans";
-import { CreditCard, Sparkles, Crown } from "lucide-react";
+import { CreditCard, Sparkles, Crown, CheckCircle, Clock, XCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getMonthlyUsage } from "@/lib/usage";
 import { UpgradePlanButton } from "@/components/billing/upgrade-plan-button";
+import { AiCreditRechargeSection } from "@/components/billing/ai-credit-recharge-section";
+import { getCreditRechargeUiState } from "@/app/actions/ai-credit-recharges";
 
 function formatCLP(amount: number): string {
   return new Intl.NumberFormat("es-CL", {
@@ -15,8 +17,62 @@ function formatCLP(amount: number): string {
   }).format(amount);
 }
 
-export default async function BillingPage() {
-  const supabase = await createClient();
+type MpStatus = "approved" | "pending" | "failed";
+
+function MpStatusBanner({ status }: { status: MpStatus }) {
+  if (status === "approved") {
+    return (
+      <div className="flex items-start gap-3 p-4 rounded-lg bg-green-50 border border-green-200 text-green-800">
+        <CheckCircle className="w-5 h-5 mt-0.5 flex-shrink-0" />
+        <div>
+          <p className="font-medium">Pago recibido</p>
+          <p className="text-sm mt-0.5">
+            Tu pago fue procesado correctamente. Los Créditos IA serán acreditados
+            en tu saldo en unos momentos.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  if (status === "pending") {
+    return (
+      <div className="flex items-start gap-3 p-4 rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-800">
+        <Clock className="w-5 h-5 mt-0.5 flex-shrink-0" />
+        <div>
+          <p className="font-medium">Pago en proceso</p>
+          <p className="text-sm mt-0.5">
+            Tu pago está siendo verificado por MercadoPago. Recibirás los Créditos
+            IA automáticamente cuando se confirme.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-start gap-3 p-4 rounded-lg bg-red-50 border border-red-200 text-red-800">
+      <XCircle className="w-5 h-5 mt-0.5 flex-shrink-0" />
+      <div>
+        <p className="font-medium">Pago no procesado</p>
+        <p className="text-sm mt-0.5">
+          No se pudo completar el pago. No se realizó ningún cargo. Puedes
+          intentarlo nuevamente.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const [resolvedParams, rechargeState, supabase] = await Promise.all([
+    searchParams,
+    getCreditRechargeUiState(),
+    createClient(),
+  ]);
+
   const { data: { user } } = await supabase.auth.getUser();
 
   let currentPlan: PlanType = "free";
@@ -36,6 +92,13 @@ export default async function BillingPage() {
   const isAuthenticated = !!user;
   const usagePercent = Math.min((usage / planInfo.limit) * 100, 100);
 
+  const rawMpStatus = resolvedParams.mp_status;
+  const mpStatus = (
+    ["approved", "pending", "failed"].includes(rawMpStatus as string)
+      ? rawMpStatus
+      : null
+  ) as MpStatus | null;
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
@@ -46,6 +109,8 @@ export default async function BillingPage() {
           Revisa tu plan, uso mensual y opciones para ampliar las funciones de Profe A+.
         </p>
       </div>
+
+      {mpStatus && <MpStatusBanner status={mpStatus} />}
 
       <Card>
         <CardHeader>
@@ -115,6 +180,8 @@ export default async function BillingPage() {
           </CardFooter>
         </Card>
       </div>
+
+      <AiCreditRechargeSection state={rechargeState} />
 
       <p className="text-xs text-center text-muted-foreground">
         Los pagos son procesados de forma segura por MercadoPago. Puedes cancelar en cualquier momento.
