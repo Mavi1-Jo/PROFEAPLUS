@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BarChart3, Loader2 } from "lucide-react";
 import { generateWeeklySummary } from "@/app/actions/weekly-summary";
+import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
+import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
+import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
@@ -26,6 +29,10 @@ export function GenerateWeeklySummaryButton({
   const [loading, setLoading] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
+  // Credits confirmation state
+  const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+
   function requireAuth(): boolean {
     if (isLoading) {
       toast.info("Verificando sesión. Intenta nuevamente en un momento.");
@@ -38,8 +45,7 @@ export function GenerateWeeklySummaryButton({
     return true;
   }
 
-  async function handleGenerate() {
-    if (!requireAuth()) return;
+  async function doGenerate() {
     setLoading(true);
     try {
       await generateWeeklySummary(weekStart && weekEnd ? { weekStart, weekEnd } : undefined);
@@ -56,12 +62,48 @@ export function GenerateWeeklySummaryButton({
     }
   }
 
+  async function handleGenerate() {
+    if (!requireAuth()) return;
+
+    setLoading(true);
+    try {
+      const estimateResult = await getAiOperationEstimateForUi("generate_weekly_summary");
+      if (estimateResult.ok) {
+        setPendingEstimate(estimateResult);
+        setLoading(false);
+        setConfirmationOpen(true);
+        return;
+      }
+      // Credits UI off, legacy mode, or engine unavailable → generate directly
+    } catch {
+      // Estimate fetch failed unexpectedly → generate directly
+    }
+
+    await doGenerate();
+  }
+
+  async function handleConfirm() {
+    setConfirmationOpen(false);
+    await doGenerate();
+  }
+
   return (
     <>
       <AuthRequiredDialog
         open={authDialogOpen}
         onOpenChange={setAuthDialogOpen}
         featureName="resumen semanal con IA"
+      />
+      <AiCreditConfirmationDialog
+        open={confirmationOpen}
+        onOpenChange={setConfirmationOpen}
+        title="Generar resumen semanal"
+        description="La IA preparará un resumen con alertas, avances y acciones sugeridas. Revisa el consumo estimado antes de continuar."
+        estimate={pendingEstimate}
+        selectedMode="standard"
+        onSelectedModeChange={() => {}}
+        onConfirm={handleConfirm}
+        loading={loading}
       />
       <Button
         type="button"
@@ -76,7 +118,7 @@ export function GenerateWeeklySummaryButton({
         ) : (
           <BarChart3 className="w-4 h-4" />
         )}
-        {label}
+        {loading ? "Verificando..." : label}
       </Button>
     </>
   );

@@ -21,7 +21,7 @@
 | PROMPT 5.2 — Confirmación previa banco preguntas | ✅ Completado | Reutiliza `AiCreditConfirmationDialog` + `getAiOperationEstimateForUi` |
 | PROMPT 5.3 — Confirmación previa Recursos pedagógicos | ✅ Completado | `generate_teaching_resource_guide` (guía/worksheet) y `generate_teaching_resource_simple` (resto) |
 | PROMPT 5.4 — Confirmación previa Informes de estudiantes | ✅ Completado | `generate_report_full`; confirmación solo en generación inicial, no en reanudaciones con feedback |
-| PROMPT 5.5 — Confirmación previa Resumen semanal | ⏳ Pendiente | `generate_weekly_summary` |
+| PROMPT 5.5 — Confirmación previa Resumen semanal | ✅ Completado | `generate_weekly_summary`; primera capa de confirmaciones previas completa en todos los módulos |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
 | PROMPT 8 — Historial créditos | ⏳ Pendiente | |
@@ -35,6 +35,10 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 5.5 (Créditos IA) — Confirmación previa en Resumen semanal:**
+- Créditos IA — Confirmación previa implementada en Resumen semanal usando `generate_weekly_summary` (100 cr estándar, ahorro 50 cr, completo 180 cr próximamente). Con esto queda completada la primera capa de confirmaciones previas para acciones de alto consumo. Patrón idéntico a recursos y banco de preguntas — server action estándar sin streaming. No se modificó `weekly-summary.ts`.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 5.4 (Créditos IA) — Confirmación previa en Informes de estudiantes:**
 - Créditos IA — Confirmación previa implementada en Informes usando `generate_report_full`. La confirmación solo aparece en la generación inicial (step 2, botón "Generar Informe"). Las reanudaciones con `humanFeedback` (aprobación/corrección docente) no muestran confirmación. `doGenerate()` extraído de `handleGenerate()` para ser reutilizado por `handleConfirm()`. No se modificó `report.ts` ni el grafo LangGraph. Pendiente extender confirmación previa a resumen semanal.
@@ -452,6 +456,7 @@ Integración backend de Créditos IA completada en todos los módulos IA. Próxi
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_CONFIRMATION_WEEKLY_SUMMARY_REPORT.md` | Confirmación previa en resumen semanal (PROMPT 5.5) |
 | `docs/AI_CREDITS_CONFIRMATION_REPORTS_REPORT.md` | Confirmación previa en informes de estudiantes (PROMPT 5.4) |
 | `docs/AI_CREDITS_CONFIRMATION_RESOURCES_REPORT.md` | Confirmación previa en recursos pedagógicos (PROMPT 5.3) |
 | `docs/AI_CREDITS_CONFIRMATION_QUESTION_BANK_REPORT.md` | Confirmación previa en banco de preguntas (PROMPT 5.2) |
