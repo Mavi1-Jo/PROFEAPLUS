@@ -161,3 +161,12 @@ Probar el flujo completo: checkout de recarga → pago en sandbox → webhook �
 ---
 
 *Generado por PROMPT 9 — Grants mensuales cron — 2026-05-20*
+
+---
+
+## Corrección PROMPT 9.1
+
+- `resolveUserCreditPlan(userId)` ahora consulta `profiles.user_id`, alineado con el esquema real.
+- Esto permite que `ensureMonthlyCreditsForUser(userId)` resuelva correctamente el plan activo antes de otorgar créditos mensuales.
+- El job mensual mantiene idempotencia y batch limitado.
+- Mapping ampliado: `essential/basic/starter → aula`, `professional → avanza`, `power/full → potencia`.

@@ -26,6 +26,7 @@
 | PROMPT 7 — Billing page UI recargas | ✅ Completado | Sección recargas en `/app/billing`; flags + engine guards; `MpStatusBanner` para retorno MP |
 | PROMPT 8 — Historial créditos | ✅ Completado | Saldo, lotes activos y últimos movimientos en `/app/billing`; flags + motor; lectura segura por usuario |
 | PROMPT 9 — Grants mensuales cron | ✅ Completado | `docs/AI_CREDITS_MONTHLY_GRANTS_JOB_REPORT.md` |
+| PROMPT 9.1 — Corrección resolución plan | ✅ Completado | `resolveUserCreditPlan` usa `profiles.user_id` |
 | PROMPT 10 — QA global | ⏳ Pendiente | |
 
 **Créditos IA integrados en mensajes** con fallback automático al sistema legacy si la migración BD no está aplicada. Resto de módulos IA siguen con `consumeUsageOrThrow` legacy hasta integración gradual.
@@ -35,6 +36,13 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 9.1 (Créditos IA) — Corrección resolución plan:**
+- Bug: `resolveUserCreditPlan(userId)` consultaba `profiles` con `.eq("id", userId)` — columna inexistente (PK es `user_id`). Resultado: siempre retornaba `null` → plan `"free"` → `ensureMonthlyCreditsForUser` retornaba `free_plan_uses_legacy` para todos los usuarios no-admin, bloqueando los grants mensuales.
+- Fix: `.eq("user_id", userId)` en `src/lib/ai-credits-plan-bridge.ts:124`.
+- `PLAN_TO_CREDIT_PLAN` ampliado con alias: `essential/basic/starter → aula`, `professional → avanza`, `power/full → potencia`.
+- Job mensual (`ai-credits-monthly-grants.ts`) ya usaba `row.user_id` correctamente — sin cambios.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-20).
 
 **PROMPT 9 (Créditos IA) — Grants mensuales cron:**
 - `src/lib/ai-credits-monthly-grants.ts`: helper server-only `runMonthlyAiCreditGrants({ limit, dryRun })`. Consulta `profiles WHERE plan != 'free'`; llama `ensureMonthlyCreditsForUser` por usuario; idempotente (UNIQUE en `monthly_credit_grants`); un fallo individual no aborta el batch; no-op si enforcement desactivado.

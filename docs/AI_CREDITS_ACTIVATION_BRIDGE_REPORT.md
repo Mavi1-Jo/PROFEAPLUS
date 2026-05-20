@@ -162,3 +162,15 @@ Con el bridge implementado, el backend está listo para activación. Próxima et
 ---
 
 *Generado por PROMPT 4.9 — Safe Activation Bridge para Créditos IA — 2026-05-19*
+
+---
+
+## Corrección PROMPT 9.1
+
+- `resolveUserCreditPlan(userId)` ahora consulta `profiles.user_id`, alineado con el esquema real (`profiles` usa `user_id uuid PRIMARY KEY`, no `id`).
+- Bug original: `.eq("id", userId)` siempre retornaba `null` → `rawPlan: "free"` → `ensureMonthlyCreditsForUser` retornaba `free_plan_uses_legacy` para todos los usuarios no-admin, bloqueando los grants mensuales.
+- Corrección aplicada: `.eq("user_id", userId)` — 2026-05-20.
+- El mapping `PLAN_TO_CREDIT_PLAN` fue ampliado con alias: `essential/basic/starter → aula`, `professional → avanza`, `power/full → potencia`.
+- El job mensual ya usaba `row.user_id` correctamente — sin cambios en `ai-credits-monthly-grants.ts`.
+- Esto permite que `ensureMonthlyCreditsForUser(userId)` resuelva correctamente el plan activo antes de otorgar créditos mensuales.
+- El job mensual mantiene idempotencia y batch limitado.

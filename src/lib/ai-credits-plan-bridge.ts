@@ -20,12 +20,27 @@ function getEnvAllowlistEmails(): string[] {
 // Legacy plans: pro ($4990) → aula, premium ($9990) → potencia.
 // Future credit-native plans pass through directly.
 const PLAN_TO_CREDIT_PLAN: Record<string, CreditPlanType> = {
+  // Free / legacy free
   free: "free",
-  pro: "aula",
-  premium: "potencia",
+
+  // Aula tier (native + legacy aliases)
   aula: "aula",
+  pro: "aula",
+  essential: "aula",
+  basic: "aula",
+  starter: "aula",
+
+  // Avanza tier
   avanza: "avanza",
+  professional: "avanza",
+
+  // Potencia tier
   potencia: "potencia",
+  premium: "potencia",
+  power: "potencia",
+  full: "potencia",
+
+  // Demo / trial
   demo: "demo",
   pilot: "demo",
   piloto: "demo",
@@ -121,7 +136,7 @@ export async function resolveUserCreditPlan(
   const { data: profile } = await supabase
     .from("profiles")
     .select("plan")
-    .eq("id", userId)
+    .eq("user_id", userId)
     .single();
 
   const rawPlan = profile?.plan ?? "free";
