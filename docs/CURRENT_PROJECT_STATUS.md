@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-20  
+**Fecha de revisión:** 2026-05-20 (PROMPT 10)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -27,7 +27,7 @@
 | PROMPT 8 — Historial créditos | ✅ Completado | Saldo, lotes activos y últimos movimientos en `/app/billing`; flags + motor; lectura segura por usuario |
 | PROMPT 9 — Grants mensuales cron | ✅ Completado | `docs/AI_CREDITS_MONTHLY_GRANTS_JOB_REPORT.md` |
 | PROMPT 9.1 — Corrección resolución plan | ✅ Completado | `resolveUserCreditPlan` usa `profiles.user_id` |
-| PROMPT 10 — QA global | ⏳ Pendiente | |
+| PROMPT 10 — QA global y activación | ✅ Completado | `docs/AI_CREDITS_QA_ACTIVATION_CHECKLIST.md` — 88/88 PASS | |
 
 **Créditos IA integrados en mensajes** con fallback automático al sistema legacy si la migración BD no está aplicada. Resto de módulos IA siguen con `consumeUsageOrThrow` legacy hasta integración gradual.
 
@@ -36,6 +36,12 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 10 (Créditos IA) — QA global y checklist de activación controlada:**
+- Script estático `scripts/qa-ai-credits-readiness.mjs`: 88/88 checks PASS. Verifica migraciones, RPC, feature flags, plan bridge (user_id correcto), todos los módulos IA con `runWithAiCredits`, operationTypes correctos y sin prohibidos, sin "tokens" en UI, product codes reales, webhook separa payment/preapproval, cron protegido, UI sections presentes.
+- `docs/AI_CREDITS_QA_ACTIVATION_CHECKLIST.md`: checklist completo con QA sandbox MercadoPago, riesgos/mitigaciones, plan de rollback, y criterios Go/No-Go.
+- Créditos IA — QA global y checklist de activación controlada creado. Pendiente ejecutar QA en entorno staging/sandbox antes de activar flags en producción.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-20).
 
 **PROMPT 9.1 (Créditos IA) — Corrección resolución plan:**
 - Bug: `resolveUserCreditPlan(userId)` consultaba `profiles` con `.eq("id", userId)` — columna inexistente (PK es `user_id`). Resultado: siempre retornaba `null` → plan `"free"` → `ensureMonthlyCreditsForUser` retornaba `free_plan_uses_legacy` para todos los usuarios no-admin, bloqueando los grants mensuales.
