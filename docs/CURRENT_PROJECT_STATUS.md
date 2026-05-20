@@ -22,7 +22,7 @@
 | PROMPT 5.3 — Confirmación previa Recursos pedagógicos | ✅ Completado | `generate_teaching_resource_guide` (guía/worksheet) y `generate_teaching_resource_simple` (resto) |
 | PROMPT 5.4 — Confirmación previa Informes de estudiantes | ✅ Completado | `generate_report_full`; confirmación solo en generación inicial, no en reanudaciones con feedback |
 | PROMPT 5.5 — Confirmación previa Resumen semanal | ✅ Completado | `generate_weekly_summary`; primera capa de confirmaciones previas completa en todos los módulos |
-| PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
+| PROMPT 6 — Webhook MP + Backend recargas | ✅ Completado | Webhook detecta pagos únicos `payment`; `applyCreditRecharge` idempotente; checkout action lista |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
 | PROMPT 8 — Historial créditos | ⏳ Pendiente | |
 | PROMPT 9 — Grants mensuales cron | ⏳ Pendiente | |
@@ -35,6 +35,10 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 6 (Créditos IA) — Backend Recargas MercadoPago:**
+- Webhook distingue pagos únicos (`payment`) de suscripciones (`preapproval`) por `notificationType`. Para eventos `payment` aprobados con `metadata.kind === "ai_credit_recharge"`, llama `applyCreditRecharge` (idempotente por `paymentId`). Retorna 503 si el motor está caído (MP reintenta). Helper `src/lib/ai-credit-recharges.ts` con catálogo local y validación de metadata (acepta camelCase y snake_case). Server action `createCreditRechargeCheckout` crea `Preference` MP (pago único) lista para PROMPT 7. Códigos reales en BD: `recharge_1000_90d`, `recharge_3000_90d`, `recharge_6000_90d` (≠ diseño original `credits_*`).
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 5.5 (Créditos IA) — Confirmación previa en Resumen semanal:**
 - Créditos IA — Confirmación previa implementada en Resumen semanal usando `generate_weekly_summary` (100 cr estándar, ahorro 50 cr, completo 180 cr próximamente). Con esto queda completada la primera capa de confirmaciones previas para acciones de alto consumo. Patrón idéntico a recursos y banco de preguntas — server action estándar sin streaming. No se modificó `weekly-summary.ts`.
@@ -456,6 +460,7 @@ Integración backend de Créditos IA completada en todos los módulos IA. Próxi
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_RECHARGES_BACKEND_REPORT.md` | Backend recargas MercadoPago — webhook + checkout (PROMPT 6) |
 | `docs/AI_CREDITS_CONFIRMATION_WEEKLY_SUMMARY_REPORT.md` | Confirmación previa en resumen semanal (PROMPT 5.5) |
 | `docs/AI_CREDITS_CONFIRMATION_REPORTS_REPORT.md` | Confirmación previa en informes de estudiantes (PROMPT 5.4) |
 | `docs/AI_CREDITS_CONFIRMATION_RESOURCES_REPORT.md` | Confirmación previa en recursos pedagógicos (PROMPT 5.3) |

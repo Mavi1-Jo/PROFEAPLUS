@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { mpClient } from "@/lib/mercadopago";
-import { PreApproval } from "mercadopago";
+import { Payment, PreApproval } from "mercadopago";
 import { createServiceClient } from "@/lib/supabase/service";
 import { verifyMercadoPagoWebhookSignature } from "@/lib/mercadopago-webhook";
+import { CreditError } from "@/lib/credits";
+import {
+  isCreditRechargeMetadata,
+  extractRechargeMetadata,
+  applyApprovedCreditRechargePayment,
+} from "@/lib/ai-credit-recharges";
 
 /**
  * Webhook IPN de MercadoPago.
@@ -55,6 +61,64 @@ export async function POST(req: Request) {
 
     if (!notificationType || !preapprovalId) {
       return NextResponse.json({ received: true });
+    }
+
+    // Handle one-time payment events (AI Credits recharges via Preference API)
+    if (notificationType === "payment") {
+      const paymentId = preapprovalId;
+      try {
+        const mpPayment = new Payment(mpClient);
+        const paymentData = await mpPayment.get({ id: paymentId });
+
+        if (paymentData.status !== "approved") {
+          console.log("[ai-credits-recharge] ignored non-recharge payment");
+          return NextResponse.json({ received: true });
+        }
+
+        const rawMetadata = (paymentData.metadata ?? {}) as Record<string, unknown>;
+
+        if (!isCreditRechargeMetadata(rawMetadata)) {
+          console.log("[ai-credits-recharge] ignored non-recharge payment");
+          return NextResponse.json({ received: true });
+        }
+
+        const extracted = extractRechargeMetadata(rawMetadata);
+        if (!extracted) {
+          console.warn("[ai-credits-recharge] invalid metadata — missing userId or productCode");
+          return NextResponse.json({ received: true });
+        }
+
+        console.info("[ai-credits-recharge] approved payment received");
+        await applyApprovedCreditRechargePayment({
+          paymentId: String(paymentData.id),
+          userId: extracted.userId,
+          productCode: extracted.productCode,
+          metadata: {
+            source: "mercadopago_webhook",
+            paymentStatus: paymentData.status,
+            externalReference: paymentData.external_reference ?? null,
+          },
+        });
+
+        return NextResponse.json({ received: true });
+      } catch (err) {
+        if (err instanceof CreditError) {
+          if (err.code === "CREDIT_ENGINE_UNAVAILABLE") {
+            // Return 503 so MercadoPago retries; applyCreditRecharge is idempotent
+            console.error("[ai-credits-recharge] engine unavailable — MP should retry");
+            return NextResponse.json({ error: "Motor no disponible" }, { status: 503 });
+          }
+          if (err.code === "RECHARGE_PRODUCT_NOT_FOUND") {
+            console.error("[ai-credits-recharge] invalid metadata — product not found");
+            return NextResponse.json({ received: true });
+          }
+        }
+        console.error(
+          "[ai-credits-recharge] unexpected error:",
+          err instanceof Error ? err.message : "unknown"
+        );
+        return NextResponse.json({ error: "Error procesando recarga" }, { status: 500 });
+      }
     }
 
     // Solo procesamos notificaciones de suscripción
