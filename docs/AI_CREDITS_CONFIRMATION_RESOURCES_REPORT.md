@@ -125,11 +125,13 @@ doGenerate()
 
 ### generate_teaching_resource_simple (actividad, lectura, estrategia, otro)
 
+Rango: 80–140 cr. Solo modo estándar definido en catálogo para este tipo.
+
 | Modo | Créditos | Estado UI | Backend |
 |---|---:|---|---|
-| Ahorro | 50 cr | Visible, deshabilitado ("próximamente") | No soportado |
 | Estándar | 100 cr | Seleccionado (activo) | Fijo en `runWithAiCredits` |
-| Completo | 130 cr | Visible, deshabilitado ("próximamente") | No soportado |
+| Ahorro | — | No definido en catálogo — no disponible | No aplica |
+| Completo | — | No definido en catálogo — no disponible | No aplica |
 
 ### generate_teaching_resource_guide (guía docente, guía de trabajo)
 
@@ -165,9 +167,9 @@ doGenerate()
 
 ## 10. Próximo prompt
 
-**PROMPT 5.4 — Confirmación previa en Informes**
+**PROMPT 5.4 — Confirmación previa en Informes de estudiantes**
 
-El módulo de informes usa un `async function*` (generator) dentro de `report.ts`, que no es compatible con el patrón estándar de `handleGenerate`. La confirmación debe ocurrir en el cliente antes de invocar el server action de streaming. Requiere auditar `src/components/reports/*` para entender el flujo del streaming y determinar dónde insertar la llamada a `getAiOperationEstimateForUi("generate_student_report")`.
+El módulo de informes usa un `async function*` (generator) dentro de `report.ts`, que no es compatible con el patrón estándar de `handleGenerate`. La confirmación debe ocurrir en el cliente antes de invocar el server action de streaming. Requiere auditar `src/components/reports/*` para entender el flujo del streaming y determinar dónde insertar la llamada a `getAiOperationEstimateForUi("generate_report_full")`. Si la UI distingue informe breve, usar `generate_report_brief`.
 
 ---
 

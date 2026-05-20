@@ -19,7 +19,8 @@
 | PROMPT 5 — UI credit bar | ✅ Completado | Barra global + modal detalle, `AI_CREDITS_UI_ENABLED` flag, server action seguro |
 | PROMPT 5.1 — Confirmación previa documentos | ✅ Completado | Modal créditos antes de generar documento institucional; componente reusable |
 | PROMPT 5.2 — Confirmación previa banco preguntas | ✅ Completado | Reutiliza `AiCreditConfirmationDialog` + `getAiOperationEstimateForUi` |
-| PROMPT 5.3–5.5 — Confirmación otros módulos | ⏳ Pendiente | Recursos guía, informes, resumen semanal |
+| PROMPT 5.3 — Confirmación previa Recursos pedagógicos | ✅ Completado | `generate_teaching_resource_guide` (guía/worksheet) y `generate_teaching_resource_simple` (resto) |
+| PROMPT 5.4–5.5 — Confirmación otros módulos | ⏳ Pendiente | Informes (`generate_report_full`), resumen semanal |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
 | PROMPT 8 — Historial créditos | ⏳ Pendiente | |
@@ -33,6 +34,10 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 5.3 (Créditos IA) — Confirmación previa en Recursos pedagógicos:**
+- Créditos IA — Confirmación previa implementada en Recursos pedagógicos. La UI resuelve `generate_teaching_resource_guide` para guía/worksheet y `generate_teaching_resource_simple` para el resto. Para `generate_teaching_resource_simple` solo el modo estándar (100 cr) está definido en catálogo; ahorro/completo no aplican. Para `generate_teaching_resource_guide`: estándar 170 cr, ahorro 80 cr, completo 220 cr (ahorro/completo próximamente). Pendiente extender confirmación previa a informes (`generate_report_full`) y resumen semanal.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 5.2 (Créditos IA) — Confirmación previa en Banco de preguntas:**
 - `src/components/question-bank/generate-questions-button.tsx`: patrón idéntico al de documentos — `handleGenerate` intercepta, carga estimate con `getAiOperationEstimateForUi("generate_question_bank")`, si `ok:true` abre `AiCreditConfirmationDialog`; si `ok:false` o error → `doGenerate()` directo. `doGenerate()` extraído para reutilización desde `handleConfirm`.
