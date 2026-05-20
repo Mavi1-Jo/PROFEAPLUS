@@ -24,7 +24,7 @@
 | PROMPT 5.5 — Confirmación previa Resumen semanal | ✅ Completado | `generate_weekly_summary`; primera capa de confirmaciones previas completa en todos los módulos |
 | PROMPT 6 — Webhook MP + Backend recargas | ✅ Completado | Webhook detecta pagos únicos `payment`; `applyCreditRecharge` idempotente; checkout action lista |
 | PROMPT 7 — Billing page UI recargas | ✅ Completado | Sección recargas en `/app/billing`; flags + engine guards; `MpStatusBanner` para retorno MP |
-| PROMPT 8 — Historial créditos | ⏳ Pendiente | |
+| PROMPT 8 — Historial créditos | ✅ Completado | Saldo, lotes activos y últimos movimientos en `/app/billing`; flags + motor; lectura segura por usuario |
 | PROMPT 9 — Grants mensuales cron | ⏳ Pendiente | |
 | PROMPT 10 — QA global | ⏳ Pendiente | |
 
@@ -35,6 +35,10 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 8 (Créditos IA) — Historial de créditos en Billing:**
+- `getAiCreditHistoryState()` server action seguro: retorna saldo (via `profea_get_credit_balance`), lotes activos (credit_lots, service client, filtrado por user_id), y movimientos recientes (credit_ledger + credit_reservations). Excluye entradas internas: `reserve`, `commit` (amount=0), y refunds con `source='commit_adjustment'`. Consumo mostrado como 1 entrada por operación desde `credit_reservations.final_credits`. `AiCreditHistorySection` server component: resumen (balance/grant/usado/plan/renovación), tabla de lotes activos, tabla de movimientos con colores (verde=ingreso, rojo=gasto). Integrado en `billing/page.tsx` con `Promise.all`. userId siempre del server session. Sin "tokens".
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 7 (Créditos IA) — Billing page UI Recargas:**
 - Sección "Recargas de Créditos IA" en `/app/billing` con 3 tarjetas de producto (`recharge_1000_90d`, `recharge_3000_90d` recomendado, `recharge_6000_90d`). `getCreditRechargeUiState()` server function — evalúa `AI_CREDITS_UI_ENABLED`, `AI_CREDITS_ENFORCEMENT_ENABLED` y disponibilidad del motor antes de mostrar la sección; nunca lanza. `createCreditRechargeCheckout` endurecido con los mismos guards en la server action (protección doble). Banner `MpStatusBanner` para `?mp_status=approved|pending|failed` — el mensaje `approved` aclara que los créditos se acreditan vía webhook (asíncrono). `searchParams` manejado como `Promise` (Next.js 16). Fix lint: `handleBuy` movido antes del early return condicional; `window.location.assign(url)` en lugar de `.href`.

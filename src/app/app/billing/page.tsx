@@ -8,6 +8,8 @@ import { getMonthlyUsage } from "@/lib/usage";
 import { UpgradePlanButton } from "@/components/billing/upgrade-plan-button";
 import { AiCreditRechargeSection } from "@/components/billing/ai-credit-recharge-section";
 import { getCreditRechargeUiState } from "@/app/actions/ai-credit-recharges";
+import { AiCreditHistorySection } from "@/components/billing/ai-credit-history-section";
+import { getAiCreditHistoryState } from "@/app/actions/ai-credit-history";
 
 function formatCLP(amount: number): string {
   return new Intl.NumberFormat("es-CL", {
@@ -67,9 +69,10 @@ export default async function BillingPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const [resolvedParams, rechargeState, supabase] = await Promise.all([
+  const [resolvedParams, rechargeState, historyState, supabase] = await Promise.all([
     searchParams,
     getCreditRechargeUiState(),
+    getAiCreditHistoryState(),
     createClient(),
   ]);
 
@@ -182,6 +185,8 @@ export default async function BillingPage({
       </div>
 
       <AiCreditRechargeSection state={rechargeState} />
+
+      <AiCreditHistorySection state={historyState} />
 
       <p className="text-xs text-center text-muted-foreground">
         Los pagos son procesados de forma segura por MercadoPago. Puedes cancelar en cualquier momento.
