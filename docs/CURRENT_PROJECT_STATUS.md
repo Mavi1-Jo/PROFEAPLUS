@@ -20,7 +20,8 @@
 | PROMPT 5.1 — Confirmación previa documentos | ✅ Completado | Modal créditos antes de generar documento institucional; componente reusable |
 | PROMPT 5.2 — Confirmación previa banco preguntas | ✅ Completado | Reutiliza `AiCreditConfirmationDialog` + `getAiOperationEstimateForUi` |
 | PROMPT 5.3 — Confirmación previa Recursos pedagógicos | ✅ Completado | `generate_teaching_resource_guide` (guía/worksheet) y `generate_teaching_resource_simple` (resto) |
-| PROMPT 5.4–5.5 — Confirmación otros módulos | ⏳ Pendiente | Informes (`generate_report_full`), resumen semanal |
+| PROMPT 5.4 — Confirmación previa Informes de estudiantes | ✅ Completado | `generate_report_full`; confirmación solo en generación inicial, no en reanudaciones con feedback |
+| PROMPT 5.5 — Confirmación previa Resumen semanal | ⏳ Pendiente | `generate_weekly_summary` |
 | PROMPT 6 — Webhook MP | ⏳ Pendiente | Requiere PROMPT 3 ✅ |
 | PROMPT 7 — Billing page | ⏳ Pendiente | |
 | PROMPT 8 — Historial créditos | ⏳ Pendiente | |
@@ -34,6 +35,10 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 5.4 (Créditos IA) — Confirmación previa en Informes de estudiantes:**
+- Créditos IA — Confirmación previa implementada en Informes usando `generate_report_full`. La confirmación solo aparece en la generación inicial (step 2, botón "Generar Informe"). Las reanudaciones con `humanFeedback` (aprobación/corrección docente) no muestran confirmación. `doGenerate()` extraído de `handleGenerate()` para ser reutilizado por `handleConfirm()`. No se modificó `report.ts` ni el grafo LangGraph. Pendiente extender confirmación previa a resumen semanal.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-19).
 
 **PROMPT 5.3 (Créditos IA) — Confirmación previa en Recursos pedagógicos:**
 - Créditos IA — Confirmación previa implementada en Recursos pedagógicos. La UI resuelve `generate_teaching_resource_guide` para guía/worksheet y `generate_teaching_resource_simple` para el resto. Para `generate_teaching_resource_simple` solo el modo estándar (100 cr) está definido en catálogo; ahorro/completo no aplican. Para `generate_teaching_resource_guide`: estándar 170 cr, ahorro 80 cr, completo 220 cr (ahorro/completo próximamente). Pendiente extender confirmación previa a informes (`generate_report_full`) y resumen semanal.
@@ -447,6 +452,9 @@ Integración backend de Créditos IA completada en todos los módulos IA. Próxi
 
 | Reporte | Tema |
 |---------|------|
+| `docs/AI_CREDITS_CONFIRMATION_REPORTS_REPORT.md` | Confirmación previa en informes de estudiantes (PROMPT 5.4) |
+| `docs/AI_CREDITS_CONFIRMATION_RESOURCES_REPORT.md` | Confirmación previa en recursos pedagógicos (PROMPT 5.3) |
+| `docs/AI_CREDITS_CONFIRMATION_QUESTION_BANK_REPORT.md` | Confirmación previa en banco de preguntas (PROMPT 5.2) |
 | `docs/AI_CREDITS_CONFIRMATION_DOCUMENTS_REPORT.md` | Confirmación previa en documentos institucionales (PROMPT 5.1) |
 | `docs/AI_CREDITS_GLOBAL_UI_REPORT.md` | UI global Créditos IA — barra + modal detalle (PROMPT 5) |
 | `docs/AI_CREDITS_ACTIVATION_BRIDGE_REPORT.md` | Safe Activation Bridge — feature flag + plan bridge (PROMPT 4.9) |

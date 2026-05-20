@@ -12,6 +12,9 @@ import { runReportAgent } from "@/app/actions/report";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
+import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
+import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
 
 interface Course {
   id: string;
@@ -71,6 +74,10 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   const [humanFeedback, setHumanFeedback] = useState("");
   const [awaitingApproval, setAwaitingApproval] = useState(false);
 
+  // Credits confirmation state
+  const [confirmationOpen, setConfirmationOpen] = useState(false);
+  const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+
   useEffect(() => {
     if (!courseId) {
       setStudents([]);
@@ -92,13 +99,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     fetchStudents();
   }, [courseId]);
 
-  async function handleGenerate() {
-    if (!requireAuth()) return;
-    if (!courseId || !docType) {
-      toast.error("Selecciona un curso y tipo de informe.");
-      return;
-    }
-
+  async function doGenerate() {
     const newThreadId = `report-${Date.now()}`;
     setThreadId(newThreadId);
     setLoading(true);
@@ -152,6 +153,35 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleGenerate() {
+    if (!requireAuth()) return;
+    if (!courseId || !docType) {
+      toast.error("Selecciona un curso y tipo de informe.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const estimateResult = await getAiOperationEstimateForUi("generate_report_full");
+      if (estimateResult.ok) {
+        setPendingEstimate(estimateResult);
+        setLoading(false);
+        setConfirmationOpen(true);
+        return;
+      }
+      // Credits UI off, legacy mode, or engine unavailable → generate directly
+    } catch {
+      // Estimate fetch failed unexpectedly → generate directly
+    }
+
+    await doGenerate();
+  }
+
+  async function handleConfirm() {
+    setConfirmationOpen(false);
+    await doGenerate();
   }
 
   async function handleSubmitFeedback(approve: boolean) {
@@ -268,6 +298,8 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     setHumanFeedback("");
     setAwaitingApproval(false);
     setThreadId("");
+    setConfirmationOpen(false);
+    setPendingEstimate(null);
   }
 
   const authDialog = (
@@ -354,6 +386,17 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     return (
       <>
         {authDialog}
+        <AiCreditConfirmationDialog
+          open={confirmationOpen}
+          onOpenChange={setConfirmationOpen}
+          title="Generar informe de estudiante"
+          description="La IA preparará un informe con evidencia y sugerencias. Revisa el consumo estimado antes de continuar."
+          estimate={pendingEstimate}
+          selectedMode="standard"
+          onSelectedModeChange={() => {}}
+          onConfirm={handleConfirm}
+          loading={loading}
+        />
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Paso 2: Contexto Adicional</CardTitle>
@@ -373,7 +416,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           <Button type="button" variant="outline" onClick={() => setStep(1)}>Atrás</Button>
           <Button type="button" onClick={handleGenerate} disabled={loading} className="gap-2">
             {loading ? (
-              <><Loader2 className="w-4 h-4 animate-spin" /> Generando...</>
+              <><Loader2 className="w-4 h-4 animate-spin" /> Verificando...</>
             ) : (
               <><Sparkles className="w-4 h-4" /> Generar Informe</>
             )}
