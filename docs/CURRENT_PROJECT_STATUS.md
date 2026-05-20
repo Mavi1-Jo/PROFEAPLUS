@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-20 (PROMPT 10)  
+**Fecha de revisión:** 2026-05-20 (PROMPT 11)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -36,6 +36,13 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 11 (Créditos IA) — Runbook de activación staging:**
+- `.env.example` actualizado con placeholders para `AI_CREDITS_UI_ENABLED`, `AI_CREDITS_ENFORCEMENT_ENABLED` y `CRON_SECRET` (sin valores reales, ambas flags en `false` por defecto).
+- `scripts/qa-ai-credits-env-check.mjs`: script seguro que verifica 10 variables de entorno requeridas sin imprimir valores — solo "present/missing". Exit code 0 si vars requeridas presentes, 1 si faltan críticas. Corrección: variable correcta es `MP_ACCESS_TOKEN` (no `MERCADOPAGO_ACCESS_TOKEN`).
+- `docs/AI_CREDITS_STAGING_ACTIVATION_RUNBOOK.md`: runbook completo con 13 secciones — precondiciones, variables staging, Supabase staging (migraciones, tablas, RPC, usuario test), Vercel preview config, MercadoPago sandbox (tarjetas prueba APRO/OTHE), pruebas funcionales, prueba de recarga sandbox completa, cron dry-run y real, prueba de rollback, criterio Go/No-Go para producción. Aclara explícitamente: producción no se toca, no usar `MP_ACCESS_TOKEN` de producción en staging.
+- Créditos IA — Runbook de activación staging creado. Pendiente ejecutar en entorno staging/sandbox antes de cualquier activación en producción.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-20).
 
 **PROMPT 10 (Créditos IA) — QA global y checklist de activación controlada:**
 - Script estático `scripts/qa-ai-credits-readiness.mjs`: 88/88 checks PASS. Verifica migraciones, RPC, feature flags, plan bridge (user_id correcto), todos los módulos IA con `runWithAiCredits`, operationTypes correctos y sin prohibidos, sin "tokens" en UI, product codes reales, webhook separa payment/preapproval, cron protegido, UI sections presentes.
