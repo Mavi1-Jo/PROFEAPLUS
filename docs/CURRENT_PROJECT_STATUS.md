@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-19  
+**Fecha de revisión:** 2026-05-20  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -25,7 +25,7 @@
 | PROMPT 6 — Webhook MP + Backend recargas | ✅ Completado | Webhook detecta pagos únicos `payment`; `applyCreditRecharge` idempotente; checkout action lista |
 | PROMPT 7 — Billing page UI recargas | ✅ Completado | Sección recargas en `/app/billing`; flags + engine guards; `MpStatusBanner` para retorno MP |
 | PROMPT 8 — Historial créditos | ✅ Completado | Saldo, lotes activos y últimos movimientos en `/app/billing`; flags + motor; lectura segura por usuario |
-| PROMPT 9 — Grants mensuales cron | ⏳ Pendiente | |
+| PROMPT 9 — Grants mensuales cron | ✅ Completado | `docs/AI_CREDITS_MONTHLY_GRANTS_JOB_REPORT.md` |
 | PROMPT 10 — QA global | ⏳ Pendiente | |
 
 **Créditos IA integrados en mensajes** con fallback automático al sistema legacy si la migración BD no está aplicada. Resto de módulos IA siguen con `consumeUsageOrThrow` legacy hasta integración gradual.
@@ -35,6 +35,11 @@
 ## Resumen ejecutivo
 
 PROFEA A+ es un SaaS EdTech de IA pedagógica para docentes chilenos. Todas las fases A→K están implementadas. La plataforma está en piloto controlado en `profeaplus.vercel.app`.
+
+**PROMPT 9 (Créditos IA) — Grants mensuales cron:**
+- `src/lib/ai-credits-monthly-grants.ts`: helper server-only `runMonthlyAiCreditGrants({ limit, dryRun })`. Consulta `profiles WHERE plan != 'free'`; llama `ensureMonthlyCreditsForUser` por usuario; idempotente (UNIQUE en `monthly_credit_grants`); un fallo individual no aborta el batch; no-op si enforcement desactivado.
+- `src/app/api/cron/ai-credits/monthly-grants/route.ts`: endpoint GET+POST con autenticación `Authorization: Bearer <CRON_SECRET>`. Si `CRON_SECRET` no está configurado → 500. Si token incorrecto → 401. Parámetros: `?dryRun=true`, `?limit=N`. Respuesta JSON sin user IDs ni secretos. Sin `vercel.json` aún (activación pendiente para PROMPT 10 o deploy final).
+- Build ✅, Lint ✅, TSC ✅ (2026-05-20).
 
 **PROMPT 8 (Créditos IA) — Historial de créditos en Billing:**
 - `getAiCreditHistoryState()` server action seguro: retorna saldo (via `profea_get_credit_balance`), lotes activos (credit_lots, service client, filtrado por user_id), y movimientos recientes (credit_ledger + credit_reservations). Excluye entradas internas: `reserve`, `commit` (amount=0), y refunds con `source='commit_adjustment'`. Consumo mostrado como 1 entrada por operación desde `credit_reservations.final_credits`. `AiCreditHistorySection` server component: resumen (balance/grant/usado/plan/renovación), tabla de lotes activos, tabla de movimientos con colores (verde=ingreso, rojo=gasto). Integrado en `billing/page.tsx` con `Promise.all`. userId siempre del server session. Sin "tokens".
