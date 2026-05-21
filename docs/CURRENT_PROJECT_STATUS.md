@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-20 (PROMPT 13.3A)  
+**Fecha de revisión:** 2026-05-21 (PROMPT 13.4B)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -28,6 +28,13 @@
 | PROMPT 9 — Grants mensuales cron | ✅ Completado | `docs/AI_CREDITS_MONTHLY_GRANTS_JOB_REPORT.md` |
 | PROMPT 9.1 — Corrección resolución plan | ✅ Completado | `resolveUserCreditPlan` usa `profiles.user_id` |
 | PROMPT 10 — QA global y activación | ✅ Completado | `docs/AI_CREDITS_QA_ACTIVATION_CHECKLIST.md` — 88/88 PASS | |
+
+**PROMPT 13.4B (Créditos IA) — Ejecución de migraciones en STAGING:**
+- 27 migraciones activas aplicadas manualmente en SQL Editor de STAGING `giasausvuiyuygmiriyn`. Sin CLI, sin `supabase db push`. Producción `pajhtlpltxbaobkuxajm` no tocada.
+- 5 grupos ejecutados sin errores: Foundation, Core Product, Evaluations Tracking, Content Support, Admin/Nav/Credits.
+- Verificación 8/8 PASS: tablas con 0 filas, tablas legacy eliminadas, 21 operaciones IA, 3 productos de recarga (4990/11990/19990 CLP), `profea_plan_monthly_credits` con valores correctos, RLS activo en 8 tablas, 11 funciones listadas, 6 columnas MP.
+- STAGING listo para activación de flags y pruebas funcionales según `docs/AI_CREDITS_STAGING_ACTIVATION_RUNBOOK.md`.
+- Reporte completo: `docs/PROMPT_13_4B_STAGING_MIGRATIONS_EXECUTED_REPORT.md`.
 
 **PROMPT 13.3A (Créditos IA) — Alineación planes Aula/Avanza/Potencia:**
 - `src/lib/plans.ts` actualizado con planes oficiales `aula` ($7.990/2.000cr), `avanza` ($14.990/6.000cr), `potencia` ($24.990/15.000cr). `pro` y `premium` mantenidos como aliases legacy (mismo precio/créditos que `aula`/`potencia`) — backward-compat para usuarios existentes en BD.
