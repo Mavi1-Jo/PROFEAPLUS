@@ -5,12 +5,17 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
-import { PLANS, type PlanType } from "@/lib/plans";
+import { PLANS, LEGACY_PLAN_ID_MAP, type PlanType, type OfficialPlanId } from "@/lib/plans";
 
 interface UpgradePlanButtonProps {
-  plan: "pro" | "premium";
+  plan: OfficialPlanId;
   currentPlan: PlanType;
   isAuthenticated: boolean;
+}
+
+function isSamePlan(currentPlan: PlanType, targetPlan: OfficialPlanId): boolean {
+  const resolved = (LEGACY_PLAN_ID_MAP[currentPlan] ?? currentPlan) as string;
+  return resolved === targetPlan;
 }
 
 export function UpgradePlanButton({ plan, currentPlan, isAuthenticated }: UpgradePlanButtonProps) {
@@ -42,7 +47,7 @@ export function UpgradePlanButton({ plan, currentPlan, isAuthenticated }: Upgrad
     }
   };
 
-  const isCurrentPlan = currentPlan === plan;
+  const isCurrentPlan = isSamePlan(currentPlan, plan);
 
   return (
     <>
@@ -65,7 +70,7 @@ export function UpgradePlanButton({ plan, currentPlan, isAuthenticated }: Upgrad
         ) : isCurrentPlan ? (
           "Plan actual"
         ) : (
-          `Mejorar a ${PLANS[plan].name}`
+          `Contratar ${PLANS[plan].name}`
         )}
       </Button>
     </>

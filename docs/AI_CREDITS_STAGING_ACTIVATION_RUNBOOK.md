@@ -85,17 +85,46 @@ node scripts/qa-ai-credits-env-check.mjs
 
 > ⚠️ Ejecutar solo en el proyecto staging — NUNCA en producción sin autorización.
 
-```bash
-# En terminal local, con SUPABASE_PROJECT_ID de staging:
-npx supabase db push --db-url "postgresql://postgres:[PASSWORD]@db.[STAGING_REF].supabase.co:5432/postgres"
-```
+> ⚠️ **REGLA CRÍTICA — base staging vacía:** No aplicar solo las 4 migraciones de Créditos IA.
+> `20260518000000_ai_credits_system.sql` depende de `public.set_updated_at()`, que se define
+> en `20260503000000_question_bank_resources.sql`. En un proyecto Supabase vacío se deben
+> aplicar las **27 migraciones activas en orden cronológico**, saltando únicamente los archivos
+> marcados como `remote_only` (son de 1 línea, no contienen DDL).
 
-O via Supabase Dashboard → SQL Editor, pegar y ejecutar en orden:
+Via Supabase Dashboard → SQL Editor → New query, aplicar una por una en este orden:
 
-1. `supabase/migrations/20260307000000_init.sql`
-2. `supabase/migrations/20260510000000_add_mercadopago_subscription_tracking.sql`
-3. `supabase/migrations/20260518000000_ai_credits_system.sql`
-4. `supabase/migrations/20260518001000_ai_credits_engine_functions.sql`
+1. `20260307000000_init.sql`
+2. `20260307000001_style_profiles.sql`
+3. `20260307000002_documents.sql`
+4. `20260307000003_rubrics_assessments.sql`
+5. `20260307000004_memories.sql`
+6. ~~`20260307000005_remote_only.sql`~~ **← SALTAR**
+7. `20260307000006_messages.sql`
+8. `20260314000000_fix_usage_insert_and_search_path.sql`
+9. ~~`20260426020946_remote_only.sql`~~ **← SALTAR**
+10. `20260428000000_pseudonymize_students.sql`
+11. `20260501000000_evaluations_roster.sql`
+12. `20260501120000_submissions_gradebook.sql`
+13. `20260501180000_alert_engine.sql`
+14. `20260501210000_teacher_tasks.sql`
+15. `20260501220000_messages_links.sql`
+16. `20260501230000_weekly_summaries.sql`
+17. `20260501231000_weekly_summaries_alignment.sql`
+18. `20260503000000_question_bank_resources.sql` ← **define `set_updated_at()`**
+19. `20260504000000_reinforcement_suggestions.sql`
+20. `20260505000000_quality_checks.sql`
+21. `20260506000000_institutional_documents.sql`
+22. `20260507000000_admin_access.sql`
+23. `20260507130000_user_navigation_preferences.sql`
+24. `20260509000000_drop_empty_legacy_tables.sql`
+25. `20260509100000_quality_checks_expires_at.sql`
+26. `20260509110000_monthly_usage_summaries.sql`
+27. `20260510000000_add_mercadopago_subscription_tracking.sql`
+28. `20260518000000_ai_credits_system.sql`
+29. `20260518001000_ai_credits_engine_functions.sql`
+
+Producción **prohibida**: `pajhtlpltxbaobkuxajm`. Confirmar visualmente que la URL del
+Dashboard contiene `/project/giasausvuiyuygmiriyn` antes de ejecutar cualquier migración.
 
 ### 4.3 Verificar tablas creadas
 
@@ -122,7 +151,7 @@ En Supabase Dashboard → Database → Functions, confirmar:
 En Supabase Dashboard → Authentication → Users:
 
 1. Crear usuario con email de prueba.
-2. En Table Editor → `profiles`, asignar `plan = 'pro'` o `plan = 'aula'` al usuario.
+2. En Table Editor → `profiles`, asignar `plan = 'aula'` (o `'avanza'` / `'potencia'`) al usuario.
 
 ---
 
@@ -130,12 +159,9 @@ En Supabase Dashboard → Authentication → Users:
 
 ### Orden de aplicación
 
-```
-20260307000000_init.sql                             → tablas base (profiles, etc.)
-20260510000000_add_mercadopago_subscription_tracking.sql → tabla subscriptions
-20260518000000_ai_credits_system.sql               → tablas de créditos IA
-20260518001000_ai_credits_engine_functions.sql     → RPC profea_get_credit_balance
-```
+Aplicar las 27 migraciones activas completas en orden cronológico (ver sección 4.2 para la
+lista completa). Las migraciones de Créditos IA son las dos últimas, pero dependen de toda la
+cadena anterior — especialmente de `set_updated_at()` definido en la migración 18.
 
 ### Verificación post-migración (SQL directo en staging)
 
@@ -156,10 +182,19 @@ SELECT routine_name FROM information_schema.routines
 WHERE routine_schema = 'public'
   AND routine_name = 'profea_get_credit_balance';
 
--- Verificar productos de recarga
-SELECT product_code, credits_amount, price_clp, expiration_days
+-- Verificar productos de recarga (columnas reales de la migración)
+SELECT code, credits, price_clp, expires_after_days, active
 FROM credit_recharge_products
-ORDER BY credits_amount;
+ORDER BY credits;
+-- Resultado esperado:
+-- recharge_1000_90d | 1000 | 4990  | 90 | true
+-- recharge_3000_90d | 3000 | 11990 | 90 | true
+-- recharge_6000_90d | 6000 | 19990 | 90 | true
+
+-- Verificar créditos por plan (RPC helper)
+SELECT profea_plan_monthly_credits('aula')     AS aula_credits,   -- debe ser 2000
+       profea_plan_monthly_credits('avanza')   AS avanza_credits,  -- debe ser 6000
+       profea_plan_monthly_credits('potencia') AS potencia_credits; -- debe ser 15000
 ```
 
 ---
@@ -259,7 +294,7 @@ Redeploy tras cada cambio de variable.
 - [ ] Iniciar sesión con usuario test.
 - [ ] Navegar a cualquier sección de la app.
 - [ ] Verificar que aparece barra "Créditos IA: X / Y" en el header.
-- [ ] Verificar que el plan es correcto (Aula/Pro/etc.).
+- [ ] Verificar que el plan es correcto (Aula / Avanza / Potencia).
 
 ### 9.2 Historial en Billing
 

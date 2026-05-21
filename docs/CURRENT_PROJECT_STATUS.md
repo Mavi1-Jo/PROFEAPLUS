@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-20 (PROMPT 11)  
+**Fecha de revisión:** 2026-05-20 (PROMPT 13.3A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -28,6 +28,13 @@
 | PROMPT 9 — Grants mensuales cron | ✅ Completado | `docs/AI_CREDITS_MONTHLY_GRANTS_JOB_REPORT.md` |
 | PROMPT 9.1 — Corrección resolución plan | ✅ Completado | `resolveUserCreditPlan` usa `profiles.user_id` |
 | PROMPT 10 — QA global y activación | ✅ Completado | `docs/AI_CREDITS_QA_ACTIVATION_CHECKLIST.md` — 88/88 PASS | |
+
+**PROMPT 13.3A (Créditos IA) — Alineación planes Aula/Avanza/Potencia:**
+- `src/lib/plans.ts` actualizado con planes oficiales `aula` ($7.990/2.000cr), `avanza` ($14.990/6.000cr), `potencia` ($24.990/15.000cr). `pro` y `premium` mantenidos como aliases legacy (mismo precio/créditos que `aula`/`potencia`) — backward-compat para usuarios existentes en BD.
+- `src/app/app/billing/page.tsx`: reemplazadas tarjetas "Pro"/"Premium" por tres tarjetas oficiales Aula/Avanza/Potencia con precios y Créditos IA correctos.
+- `src/components/billing/upgrade-plan-button.tsx`: tipado actualizado de `"pro"|"premium"` a `OfficialPlanId` ("aula"|"avanza"|"potencia"). Incluye mapeo legacy para `isCurrentPlan` correcto.
+- Runbook staging corregido: migraciones activas completas (27, no solo 4), orden cronológico documentado, SQL de recargas con columnas reales (`code`, `credits`, `price_clp`, `expires_after_days`), producción bloqueada explícita.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-20).
 
 **Créditos IA integrados en mensajes** con fallback automático al sistema legacy si la migración BD no está aplicada. Resto de módulos IA siguen con `consumeUsageOrThrow` legacy hasta integración gradual.
 

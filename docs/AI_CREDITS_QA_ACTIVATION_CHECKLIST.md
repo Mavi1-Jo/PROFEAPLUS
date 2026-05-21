@@ -79,7 +79,7 @@ Ambas están en `false` por defecto. Se pueden activar independientemente.
 ### Flujo de prueba
 
 1. Crear usuario test con email verificado.
-2. Asignar plan `pro` o `aula` en `profiles.plan` vía SQL directo en staging.
+2. Asignar plan `aula`, `avanza` o `potencia` en `profiles.plan` vía SQL directo en staging.
 3. Llamar `ensureMonthlyCreditsForUser(userId)` y verificar:
    - `monthly_credit_grants` tiene un registro para este mes.
    - `credit_wallets` tiene saldo positivo.

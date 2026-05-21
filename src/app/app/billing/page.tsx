@@ -132,19 +132,19 @@ export default async function BillingPage({
         </CardContent>
       </Card>
 
-      <div className="grid md:grid-cols-2 gap-6">
+      <div className="grid gap-4 md:grid-cols-3">
         <Card className="relative overflow-hidden border-blue-200 hover:shadow-lg transition-shadow">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500" />
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-blue-500" />
-              {PLANS.pro.name}
+              {PLANS.aula.name}
             </CardTitle>
-            <CardDescription>Hasta {PLANS.pro.limit} acciones mensuales</CardDescription>
+            <CardDescription>{PLANS.aula.creditsMonthly.toLocaleString("es-CL")} Créditos IA/mes</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-3xl font-bold text-blue-600">
-              {formatCLP(PLANS.pro.price)}<span className="text-sm font-normal text-muted-foreground">/mes</span>
+              {formatCLP(PLANS.aula.price)}<span className="text-sm font-normal text-muted-foreground">/mes</span>
             </p>
             <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
               <li>Generación con estilo personal</li>
@@ -154,7 +154,32 @@ export default async function BillingPage({
             </ul>
           </CardContent>
           <CardFooter>
-            <UpgradePlanButton plan="pro" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
+            <UpgradePlanButton plan="aula" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
+          </CardFooter>
+        </Card>
+
+        <Card className="relative overflow-hidden border-indigo-200 hover:shadow-lg transition-shadow">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-500" />
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-indigo-500" />
+              {PLANS.avanza.name}
+            </CardTitle>
+            <CardDescription>{PLANS.avanza.creditsMonthly.toLocaleString("es-CL")} Créditos IA/mes</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-3xl font-bold text-indigo-600">
+              {formatCLP(PLANS.avanza.price)}<span className="text-sm font-normal text-muted-foreground">/mes</span>
+            </p>
+            <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
+              <li>Todo lo de Aula</li>
+              <li>Resúmenes semanales IA</li>
+              <li>Banco de preguntas ampliado</li>
+              <li>Documentos institucionales</li>
+            </ul>
+          </CardContent>
+          <CardFooter>
+            <UpgradePlanButton plan="avanza" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
           </CardFooter>
         </Card>
 
@@ -163,23 +188,23 @@ export default async function BillingPage({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Crown className="w-5 h-5 text-purple-500" />
-              {PLANS.premium.name}
+              {PLANS.potencia.name}
             </CardTitle>
-            <CardDescription>Hasta {PLANS.premium.limit} acciones mensuales</CardDescription>
+            <CardDescription>{PLANS.potencia.creditsMonthly.toLocaleString("es-CL")} Créditos IA/mes</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-3xl font-bold text-purple-600">
-              {formatCLP(PLANS.premium.price)}<span className="text-sm font-normal text-muted-foreground">/mes</span>
+              {formatCLP(PLANS.potencia.price)}<span className="text-sm font-normal text-muted-foreground">/mes</span>
             </p>
             <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-              <li>Todo lo de Pro</li>
+              <li>Todo lo de Avanza</li>
               <li>Memoria pedagógica de curso</li>
               <li>Filtro anti-error antes de enviar</li>
               <li>Soporte prioritario</li>
             </ul>
           </CardContent>
           <CardFooter>
-            <UpgradePlanButton plan="premium" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
+            <UpgradePlanButton plan="potencia" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
           </CardFooter>
         </Card>
       </div>
