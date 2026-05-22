@@ -15,6 +15,7 @@ import { isAuthError } from "@/lib/auth-errors";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
+import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
 
 interface Course {
   id: string;
@@ -411,6 +412,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
             value={context}
             onChange={(e) => setContext(e.target.value)}
           />
+          <AiCreditEstimateBox operationType="generate_report_full" />
         </CardContent>
         <CardFooter className="flex justify-between">
           <Button type="button" variant="outline" onClick={() => setStep(1)}>Atrás</Button>

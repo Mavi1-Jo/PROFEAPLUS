@@ -10,6 +10,7 @@ import { Sparkles, Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { generateTeachingResource } from "@/app/actions/resources";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
+import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
@@ -241,6 +242,7 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
                 className="h-9 text-sm"
               />
             </div>
+            <AiCreditEstimateBox operationType={resolveResourceOperationType(resourceType)} />
             <Button
               type="button"
               onClick={handleGenerate}

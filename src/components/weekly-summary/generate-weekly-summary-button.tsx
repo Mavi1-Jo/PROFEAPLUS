@@ -9,6 +9,7 @@ import { generateWeeklySummary } from "@/app/actions/weekly-summary";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
+import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
@@ -105,21 +106,24 @@ export function GenerateWeeklySummaryButton({
         onConfirm={handleConfirm}
         loading={loading}
       />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={handleGenerate}
-        disabled={loading}
-        className="gap-2"
-      >
-        {loading ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <BarChart3 className="w-4 h-4" />
-        )}
-        {loading ? "Verificando..." : label}
-      </Button>
+      <div className="flex flex-col items-start gap-2">
+        <AiCreditEstimateBox operationType="generate_weekly_summary" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleGenerate}
+          disabled={loading}
+          className="gap-2"
+        >
+          {loading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <BarChart3 className="w-4 h-4" />
+          )}
+          {loading ? "Verificando..." : label}
+        </Button>
+      </div>
     </>
   );
 }

@@ -23,6 +23,7 @@ import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { generateInstitutionalDocument, InstitutionalDocumentType } from "@/app/actions/institutional-documents";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
+import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { isAuthError } from "@/lib/auth-errors";
 
@@ -252,6 +253,8 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
                 rows={3}
               />
             </div>
+
+            <AiCreditEstimateBox operationType="generate_institutional_document" />
 
             <DialogFooter className="mt-4">
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>

@@ -10,6 +10,7 @@ import { Sparkles, Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { generateQuestionBankItems } from "@/app/actions/question-bank";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
+import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
@@ -262,6 +263,7 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
                 className="h-9 text-sm"
               />
             </div>
+            <AiCreditEstimateBox operationType="generate_question_bank" />
             <Button
               type="button"
               onClick={handleGenerate}

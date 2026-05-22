@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-22 (PROMPT 13.5A)  
+**Fecha de revisión:** 2026-05-22 (PROMPT 13.5B)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -28,6 +28,13 @@
 | PROMPT 9 — Grants mensuales cron | ✅ Completado | `docs/AI_CREDITS_MONTHLY_GRANTS_JOB_REPORT.md` |
 | PROMPT 9.1 — Corrección resolución plan | ✅ Completado | `resolveUserCreditPlan` usa `profiles.user_id` |
 | PROMPT 10 — QA global y activación | ✅ Completado | `docs/AI_CREDITS_QA_ACTIVATION_CHECKLIST.md` — 88/88 PASS | |
+
+**PROMPT 13.5B (Créditos IA) — Costo visible antes de generar:**
+- Nueva server action `getAiCreditEstimateWithBalance(operationType)` en `ai-credits-ui.ts`: devuelve estimate + saldo actual en un solo round-trip (`Promise.allSettled`).
+- Nuevo componente `AiCreditEstimateBox` (`src/components/ai-credits/ai-credit-estimate-box.tsx`): fetches en mount, se oculta si sistema desactivado/sin auth, muestra "Costo estimado: X cr · Saldo: Y → Z cr", naranja si saldo insuficiente.
+- Integrado en 5 módulos antes del botón Generar: banco preguntas, recursos (dinámico por tipo), resumen semanal, informe estudiante (STEP 2), documentos institucionales.
+- Reporte: `docs/PROMPT_13_5B_AI_CREDITS_PRE_GENERATE_COST_BOX_REPORT.md`.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-22).
 
 **PROMPT 13.5A (Créditos IA) — Créditos de prueba plan Free + UX confirmación:**
 - Plan free recibe 100 créditos de prueba one-time al primer acceso (lote `source_type='promo'`, `metadata.kind='free_trial'`, vencimiento 1 año). Idempotente.

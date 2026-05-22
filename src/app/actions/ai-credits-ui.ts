@@ -256,3 +256,57 @@ export async function getAiOperationEstimateForUi(
     return { ok: false, reason: "engine_unavailable" };
   }
 }
+
+// ── getAiCreditEstimateWithBalance ───────────────────────────────────────────
+// Returns the operation estimate + user's current balance in one round-trip.
+// Used by AiCreditEstimateBox to show cost info before the user clicks generate.
+// Safe: never throws, returns ok:false on any failure or when system is off.
+
+export async function getAiCreditEstimateWithBalance(
+  operationType: string
+): Promise<{ ok: boolean; estimate: AiOperationEstimate | null; balance: number | null }> {
+  try {
+    if (!isAiCreditsUiEnabled() || !isAiCreditsEnforcementEnabled()) {
+      return { ok: false, estimate: null, balance: null };
+    }
+
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { ok: false, estimate: null, balance: null };
+    }
+
+    const [estimateResult, balanceResult] = await Promise.allSettled([
+      estimateCredits(operationType, "standard"),
+      getCreditBalance(user.id),
+    ]);
+
+    if (estimateResult.status === "rejected") {
+      return { ok: false, estimate: null, balance: null };
+    }
+
+    const e = estimateResult.value;
+    const estimate: AiOperationEstimate = {
+      operationType: e.operationType,
+      displayName: e.displayName,
+      creditsEstimate: e.creditsEstimate,
+      creditsMin: e.creditsMin,
+      creditsMax: e.creditsMax,
+      requiresConfirmation: e.requiresConfirmation,
+      hasAhorroMode: e.hasAhorroMode,
+      ahorroEstimate: e.ahorroEstimate,
+      hasCompletoMode: e.hasCompletoMode,
+      completoEstimate: e.completoEstimate,
+    };
+
+    const balance =
+      balanceResult.status === "fulfilled" ? balanceResult.value.balance : null;
+
+    return { ok: true, estimate, balance };
+  } catch {
+    return { ok: false, estimate: null, balance: null };
+  }
+}
