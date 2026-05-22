@@ -44,6 +44,9 @@ export const PLANS = {
   },
 };
 
+// Créditos gratis otorgados una sola vez al registrarse (~10 acciones livianas).
+export const FREE_TRIAL_CREDITS = 100;
+
 export const OFFICIAL_PLAN_IDS = ["aula", "avanza", "potencia"] as const;
 export type OfficialPlanId = (typeof OFFICIAL_PLAN_IDS)[number];
 

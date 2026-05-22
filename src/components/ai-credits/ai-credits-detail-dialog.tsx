@@ -1,6 +1,6 @@
 "use client";
 
-import { Coins, CalendarDays, Package, Info } from "lucide-react";
+import { Coins, CalendarDays, Package, Info, Sparkles } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -9,6 +9,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import type { AiCreditsUiState } from "@/app/actions/ai-credits-ui";
+import { FREE_TRIAL_CREDITS } from "@/lib/plans";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -67,8 +68,11 @@ export function AiCreditsDetailDialog({
   onOpenChange,
   state,
 }: AiCreditsDetailDialogProps) {
-  const percentage =
-    state.monthlyGrant > 0
+  const isFree = state.planType === "free";
+
+  const percentage = isFree
+    ? Math.min(100, Math.max(0, (state.balance / FREE_TRIAL_CREDITS) * 100))
+    : state.monthlyGrant > 0
       ? Math.min(100, Math.max(0, (state.usedThisPeriod / state.monthlyGrant) * 100))
       : 0;
 
@@ -102,12 +106,14 @@ export function AiCreditsDetailDialog({
                   {formatNumber(state.balance)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  créditos disponibles
+                  {isFree ? "créditos de prueba disponibles" : "créditos disponibles"}
                 </p>
               </div>
-              <p className="text-xs text-muted-foreground text-right">
-                de {formatNumber(state.monthlyGrant)} mensuales
-              </p>
+              {!isFree && state.monthlyGrant > 0 && (
+                <p className="text-xs text-muted-foreground text-right">
+                  de {formatNumber(state.monthlyGrant)} mensuales
+                </p>
+              )}
             </div>
 
             {/* Progress bar */}
@@ -119,12 +125,14 @@ export function AiCreditsDetailDialog({
             </div>
 
             <p className="text-xs text-muted-foreground">
-              {formatNumber(state.usedThisPeriod)} usados este mes
+              {isFree
+                ? `${formatNumber(FREE_TRIAL_CREDITS - state.balance)} usados de ${formatNumber(FREE_TRIAL_CREDITS)} de prueba`
+                : `${formatNumber(state.usedThisPeriod)} usados este mes`}
             </p>
           </div>
 
-          {/* Period */}
-          {state.periodEnd && (
+          {/* Period — solo planes de pago */}
+          {!isFree && state.periodEnd && (
             <div className="flex items-start gap-2.5 text-sm">
               <CalendarDays className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
               <div>
@@ -172,12 +180,16 @@ export function AiCreditsDetailDialog({
             </p>
           </div>
 
-          {/* Recharges placeholder */}
-          <div className="text-center py-1">
-            <p className="text-xs text-muted-foreground">
-              Recargas de Créditos IA: <span className="font-medium">próximamente</span>
-            </p>
-          </div>
+          {/* Upsell para plan gratuito */}
+          {isFree && (
+            <div className="flex items-start gap-2.5 rounded-lg bg-primary/5 border border-primary/20 p-3">
+              <Sparkles className="w-3.5 h-3.5 text-primary mt-0.5 shrink-0" />
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Con un plan de pago obtienes créditos mensuales renovables (2.000–15.000 cr)
+                para usar todas las funciones IA sin límite de prueba.
+              </p>
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

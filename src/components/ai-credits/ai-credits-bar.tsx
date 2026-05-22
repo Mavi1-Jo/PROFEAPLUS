@@ -5,6 +5,7 @@ import { Coins } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AiCreditsDetailDialog } from "@/components/ai-credits/ai-credits-detail-dialog";
 import type { AiCreditsUiState, AiCreditsStatus } from "@/app/actions/ai-credits-ui";
+import { FREE_TRIAL_CREDITS } from "@/lib/plans";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -37,13 +38,16 @@ export function AiCreditsBar({ state }: AiCreditsBarProps) {
 
   if (!state.visible) return null;
 
-  const percentage =
-    state.monthlyGrant > 0
+  const isFree = state.planType === "free";
+  const percentage = isFree
+    ? Math.min(100, Math.max(0, (state.balance / FREE_TRIAL_CREDITS) * 100))
+    : state.monthlyGrant > 0
       ? Math.min(100, Math.max(0, (state.usedThisPeriod / state.monthlyGrant) * 100))
       : 0;
 
   const barColor = STATUS_BAR_COLOR[state.status];
   const textColor = STATUS_TEXT_COLOR[state.status];
+  const creditsLabel = isFree ? "Créditos de prueba:" : "Créditos IA:";
 
   return (
     <>
@@ -57,9 +61,9 @@ export function AiCreditsBar({ state }: AiCreditsBarProps) {
             <div className="flex items-center justify-between gap-2">
               {/* Desktop: full text */}
               <span className="hidden sm:inline text-xs">
-                <span className="font-medium text-foreground">Créditos IA:</span>{" "}
+                <span className="font-medium text-foreground">{creditsLabel}</span>{" "}
                 <span className="tabular-nums">{formatNumber(state.balance)}</span>
-                {state.monthlyGrant > 0 && (
+                {!isFree && state.monthlyGrant > 0 && (
                   <span className="text-muted-foreground">
                     {" "}
                     / {formatNumber(state.monthlyGrant)}
@@ -70,7 +74,7 @@ export function AiCreditsBar({ state }: AiCreditsBarProps) {
 
               {/* Mobile: compact text */}
               <span className="sm:hidden text-xs font-medium text-foreground">
-                Créditos IA:{" "}
+                {creditsLabel}{" "}
                 <span className="tabular-nums">{formatNumber(state.balance)}</span>
               </span>
             </div>

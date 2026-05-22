@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-21 (PROMPT 13.4B)  
+**Fecha de revisión:** 2026-05-22 (PROMPT 13.5A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -28,6 +28,14 @@
 | PROMPT 9 — Grants mensuales cron | ✅ Completado | `docs/AI_CREDITS_MONTHLY_GRANTS_JOB_REPORT.md` |
 | PROMPT 9.1 — Corrección resolución plan | ✅ Completado | `resolveUserCreditPlan` usa `profiles.user_id` |
 | PROMPT 10 — QA global y activación | ✅ Completado | `docs/AI_CREDITS_QA_ACTIVATION_CHECKLIST.md` — 88/88 PASS | |
+
+**PROMPT 13.5A (Créditos IA) — Créditos de prueba plan Free + UX confirmación:**
+- Plan free recibe 100 créditos de prueba one-time al primer acceso (lote `source_type='promo'`, `metadata.kind='free_trial'`, vencimiento 1 año). Idempotente.
+- Barra de créditos muestra "Créditos de prueba: X" con porcentaje basado en `balance/100` para usuarios free.
+- Dialog de detalle adaptado para free: oculta "de X mensuales", muestra "X usados de 100 de prueba", bloque upsell para planes de pago, sin sección renovación de período.
+- Dialog de confirmación simplificado: eliminado selector 3 tarjetas (ahorro/estándar/completo con "próximamente"). Reemplazado por recuadro compacto "Costo estimado: X cr · Rango: A–B cr". Props `selectedMode`/`onSelectedModeChange` opcionales — callers sin cambios.
+- Reporte completo: `docs/PROMPT_13_5A_FREE_TRIAL_CREDITS_AND_UX_REPORT.md`.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-22).
 
 **PROMPT 13.4B (Créditos IA) — Ejecución de migraciones en STAGING:**
 - 27 migraciones activas aplicadas manualmente en SQL Editor de STAGING `giasausvuiyuygmiriyn`. Sin CLI, sin `supabase db push`. Producción `pajhtlpltxbaobkuxajm` no tocada.

@@ -3,6 +3,7 @@ import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
 import { grantMonthlyCredits, CreditError, type CreditPlanType } from "@/lib/credits";
 import { isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
+import { FREE_TRIAL_CREDITS } from "@/lib/plans";
 
 // ── Admin detection ──────────────────────────────────────────────────────────
 // Internal emails always resolve to "admin" plan regardless of profiles.plan.
@@ -151,6 +152,81 @@ export async function resolveUserCreditPlan(
   };
 }
 
+// ── ensureFreeTrialCredits ───────────────────────────────────────────────────
+// Idempotently grants 100 one-time trial credits for free-plan users.
+// Uses source_type='promo' + metadata.kind='free_trial' as the idempotency key.
+
+type FreeTrialResult = { ok: boolean; granted: boolean; creditsGranted?: number };
+
+async function ensureFreeTrialCredits(userId: string): Promise<FreeTrialResult> {
+  const supabase = createServiceClient();
+
+  // 1. Ensure wallet exists (RPC creates it if absent)
+  const { error: walletErr } = await supabase.rpc("profea_ensure_credit_wallet", {
+    p_user_id: userId,
+  });
+  if (walletErr) {
+    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits wallet error:", walletErr);
+    return { ok: false, granted: false };
+  }
+
+  // 2. Check if trial lot already exists (idempotent)
+  const { data: existing, error: checkErr } = await supabase
+    .from("credit_lots")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("source_type", "promo")
+    .contains("metadata", { kind: "free_trial" })
+    .maybeSingle();
+
+  if (checkErr) {
+    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits check error:", checkErr);
+    return { ok: false, granted: false };
+  }
+
+  if (existing) {
+    return { ok: true, granted: false };
+  }
+
+  // 3. Insert trial lot (service_role bypasses RLS)
+  const expiresAt = new Date();
+  expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+
+  const { error: insertErr } = await supabase.from("credit_lots").insert({
+    user_id: userId,
+    source_type: "promo",
+    credits_granted: FREE_TRIAL_CREDITS,
+    credits_remaining: FREE_TRIAL_CREDITS,
+    expires_at: expiresAt.toISOString(),
+    metadata: { kind: "free_trial" },
+  });
+
+  if (insertErr) {
+    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits insert error:", insertErr);
+    return { ok: false, granted: false };
+  }
+
+  // Update cached wallet balance: read current balance then add trial credits.
+  const { data: walletRow } = await supabase
+    .from("credit_wallets")
+    .select("balance")
+    .eq("user_id", userId)
+    .single();
+
+  const newBalance = (walletRow?.balance ?? 0) + FREE_TRIAL_CREDITS;
+  const { error: balanceErr } = await supabase
+    .from("credit_wallets")
+    .update({ balance: newBalance })
+    .eq("user_id", userId);
+
+  if (balanceErr) {
+    // Non-fatal: lot exists, balance will be reconciled on next sync.
+    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits balance update error:", balanceErr);
+  }
+
+  return { ok: true, granted: true, creditsGranted: FREE_TRIAL_CREDITS };
+}
+
 // ── ensureMonthlyCreditsForUser ──────────────────────────────────────────────
 // Idempotently grants monthly credits before each AI operation.
 // Returns ok=false when traffic should fall back to the legacy usage system.
@@ -170,9 +246,19 @@ export async function ensureMonthlyCreditsForUser(
     return { ok: false, enabled: true, reason: "plan_resolution_failed" };
   }
 
-  // Free plan stays on legacy during rollout to avoid blocking users with INSUFFICIENT_CREDITS.
+  // Free plan gets one-time trial credits (100 cr) instead of monthly grants.
   if (resolved.planType === "free") {
-    return { ok: false, enabled: true, planType: "free", reason: "free_plan_uses_legacy" };
+    const trial = await ensureFreeTrialCredits(userId);
+    if (trial.ok) {
+      return {
+        ok: true,
+        enabled: true,
+        planType: "free",
+        granted: trial.granted,
+        creditsGranted: trial.creditsGranted,
+      };
+    }
+    return { ok: false, enabled: true, planType: "free", reason: "free_trial_failed" };
   }
 
   const { periodStart, periodEnd } = getCurrentCreditPeriod();
