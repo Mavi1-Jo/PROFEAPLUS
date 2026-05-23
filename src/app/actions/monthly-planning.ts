@@ -119,7 +119,7 @@ export type MonthlyPlanMaterial = {
 
 // ─── INPUT TYPES ───────────────────────────────────────────────────────────────
 
-type CreateMonthlyPlanInput = {
+export type CreateMonthlyPlanInput = {
   course_id?: string | null;
   subject: string;
   level?: string | null;
@@ -133,7 +133,7 @@ type CreateMonthlyPlanInput = {
   credit_mode?: MonthlyPlanCreditMode;
 };
 
-type UpdateMonthlyPlanInput = {
+export type UpdateMonthlyPlanInput = {
   course_id?: string | null;
   subject?: string;
   level?: string | null;
@@ -145,7 +145,7 @@ type UpdateMonthlyPlanInput = {
   hours_per_week?: number | null;
 };
 
-type SaveMonthlyPlanDocumentInput = {
+export type SaveMonthlyPlanDocumentInput = {
   plan_id: string;
   document_name: string;
   document_type?: MonthlyPlanDocumentType | null;
@@ -153,7 +153,7 @@ type SaveMonthlyPlanDocumentInput = {
   file_url?: string | null;
 };
 
-type UpdateMonthlyPlanWeekInput = {
+export type UpdateMonthlyPlanWeekInput = {
   week_label?: string | null;
   proposed_objectives?: string | null;
   proposed_content?: string | null;
@@ -181,10 +181,29 @@ const VALID_WEEK_STATUSES: MonthlyPlanWeekStatus[] = [
   "archived",
 ];
 
+const VALID_CREDIT_MODES: MonthlyPlanCreditMode[] = ["ahorro", "standard", "completo"];
+
+const VALID_DOCUMENT_TYPES: MonthlyPlanDocumentType[] = [
+  "oa_curriculum",
+  "temario",
+  "pauta_utp",
+  "planificacion",
+  "programa",
+  "otro",
+];
+
 const MONTH_YEAR_REGEX = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
 
 function isValidMonthYear(value: string): boolean {
   return MONTH_YEAR_REGEX.test(value);
+}
+
+function isValidCreditMode(value: unknown): value is MonthlyPlanCreditMode {
+  return typeof value === "string" && (VALID_CREDIT_MODES as string[]).includes(value);
+}
+
+function isValidDocumentType(value: unknown): value is MonthlyPlanDocumentType {
+  return typeof value === "string" && (VALID_DOCUMENT_TYPES as string[]).includes(value);
 }
 
 // ─── monthly_plans — CRUD ──────────────────────────────────────────────────────
@@ -260,6 +279,9 @@ export async function createMonthlyPlan(
   if (input.hours_per_week != null && (input.hours_per_week < 1 || input.hours_per_week > 20)) {
     return { ok: false, error: "Las horas por semana deben estar entre 1 y 20" };
   }
+  if (input.credit_mode != null && !isValidCreditMode(input.credit_mode)) {
+    return { ok: false, error: "Modo de generación inválido." };
+  }
 
   try {
     assertTextWithinLimit(input.general_objective, DATA_LIMITS.monthlyPlanningGeneralObjective);
@@ -267,11 +289,23 @@ export async function createMonthlyPlan(
     return { ok: false, error: "El objetivo general es demasiado extenso" };
   }
 
+  // Normalize and verify course ownership
+  const courseId = input.course_id === "" ? null : (input.course_id ?? null);
+  if (courseId) {
+    const { data: course } = await supabase
+      .from("courses")
+      .select("id")
+      .eq("id", courseId)
+      .eq("user_id", user.id)
+      .single();
+    if (!course) return { ok: false, error: "Curso no encontrado o no autorizado." };
+  }
+
   const { data, error } = await supabase
     .from("monthly_plans")
     .insert({
       user_id: user.id,
-      course_id: input.course_id ?? null,
+      course_id: courseId,
       subject: input.subject.trim(),
       level: input.level ?? null,
       country: input.country ?? "CL",
@@ -308,8 +342,16 @@ export async function updateMonthlyPlan(
     return { ok: false, error: "Estado inválido" };
   }
 
+  if (input.subject !== undefined && !input.subject.trim()) {
+    return { ok: false, error: "La asignatura es obligatoria." };
+  }
+
   if (input.hours_per_week != null && (input.hours_per_week < 1 || input.hours_per_week > 20)) {
     return { ok: false, error: "Las horas por semana deben estar entre 1 y 20" };
+  }
+
+  if (input.credit_mode != null && !isValidCreditMode(input.credit_mode)) {
+    return { ok: false, error: "Modo de generación inválido." };
   }
 
   try {
@@ -318,8 +360,21 @@ export async function updateMonthlyPlan(
     return { ok: false, error: "El objetivo general es demasiado extenso" };
   }
 
+  // Normalize and verify course ownership
   const updates: Record<string, unknown> = {};
-  if (input.course_id !== undefined) updates.course_id = input.course_id;
+  if (input.course_id !== undefined) {
+    const courseId = input.course_id === "" ? null : input.course_id;
+    if (courseId) {
+      const { data: course } = await supabase
+        .from("courses")
+        .select("id")
+        .eq("id", courseId)
+        .eq("user_id", user.id)
+        .single();
+      if (!course) return { ok: false, error: "Curso no encontrado o no autorizado." };
+    }
+    updates.course_id = courseId;
+  }
   if (input.subject !== undefined) updates.subject = input.subject.trim();
   if (input.level !== undefined) updates.level = input.level;
   if (input.general_objective !== undefined)
@@ -398,6 +453,11 @@ export async function saveMonthlyPlanDocument(
   if (!user) return { ok: false, error: "No autenticado" };
 
   if (!input.document_name?.trim()) return { ok: false, error: "El nombre del documento es obligatorio" };
+
+  // null/undefined permitido; valor presente debe ser uno de los tipos válidos
+  if (input.document_type != null && !isValidDocumentType(input.document_type)) {
+    return { ok: false, error: "Tipo de documento inválido." };
+  }
 
   try {
     assertTextWithinLimit(input.content_text, DATA_LIMITS.monthlyPlanningDocumentText);

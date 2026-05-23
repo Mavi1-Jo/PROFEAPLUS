@@ -8,8 +8,17 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.2A — Endurecimiento server actions Planificación mensual:**
+- Input types exportados: `CreateMonthlyPlanInput`, `UpdateMonthlyPlanInput`, `SaveMonthlyPlanDocumentInput`, `UpdateMonthlyPlanWeekInput`.
+- `course_id` verifica ownership en `createMonthlyPlan` y `updateMonthlyPlan` (query a `courses` con doble filtro `id + user_id`). `""` normalizado a `null`.
+- `credit_mode` validado en runtime con `isValidCreditMode()` en create/update.
+- `document_type` validado en runtime con `isValidDocumentType()` en save; `null` permitido.
+- `subject` vacío bloqueado en `updateMonthlyPlan`.
+- Corregido conteo de funciones: 15 (no 16).
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
+
 **PROMPT 14.2 — Server actions base Planificación mensual:**
-- Nuevo archivo `src/app/actions/monthly-planning.ts` con 16 funciones server-side.
+- Nuevo archivo `src/app/actions/monthly-planning.ts` con 15 funciones server-side.
 - Tipos exportados: `MonthlyPlanStatus`, `MonthlyPlanCreditMode`, `MonthlyPlanDocumentType`, `MonthlyPlanWeekStatus`, `MonthlyPlanMaterialType`, `ActionResult<T>`, `MonthlyPlan`, `MonthlyPlanDocument`, `MonthlyPlanWeek`, `MonthlyPlanMaterial`.
 - CRUD `monthly_plans`: `getMonthlyPlans`, `getMonthlyPlanById`, `createMonthlyPlan`, `updateMonthlyPlan`, `archiveMonthlyPlan`, `deleteMonthlyPlan`.
 - `monthly_plan_documents`: `saveMonthlyPlanDocument`, `getMonthlyPlanDocuments`, `deleteMonthlyPlanDocument`.

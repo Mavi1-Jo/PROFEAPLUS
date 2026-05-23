@@ -12,6 +12,8 @@ Crear la capa base de **server actions** para el módulo Planificación mensual.
 
 **Archivo creado:** `src/app/actions/monthly-planning.ts`
 
+> **Nota:** Input types fueron exportados y validaciones de runtime añadidas en PROMPT 14.2A (ver `docs/PROMPT_14_2A_MONTHLY_PLANNING_ACTIONS_HARDENING_REPORT.md`).
+
 ---
 
 ## 2. Tipos exportados
