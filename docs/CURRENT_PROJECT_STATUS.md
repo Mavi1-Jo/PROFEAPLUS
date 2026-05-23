@@ -8,6 +8,16 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.7A — Corrección economía créditos materiales semanales:**
+- `generateMonthlyPlanWeekMaterial` (singular, 1 cobro por material) reemplazado por `generateMonthlyPlanWeekMaterials` (paquete, 1 cobro total).
+- Límites por modo: Ahorro=2 materiales, Estándar/Completo=4 materiales.
+- Defaults por modo: Ahorro=[plan de clase, lista de cotejo]; Estándar/Completo=[los 4 tipos].
+- Prompt IA genera array de materiales en una sola llamada; schema `{ materials: [{material_type, title, content_text}] }`.
+- Insert bulk atómico; rollback + refund ante cualquier fallo.
+- UI multiselección con toggle chips, contador N/límite, label de modo, "Generar paquete semanal".
+- Al cambiar modo si selección excede nuevo límite → reset a defaults del modo.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
+
 **PROMPT 14.7 — Generación de materiales por semana:**
 - `generateMonthlyPlanWeekMaterial`: server action con `runWithAiCredits` (`monthly_planning_generate_week_materials`), 4 tipos (plan de clase, guía, evaluación, lista de cotejo), rollback a `originalStatus` en error, marca semana `generating → generated`, avanza plan a `in_progress`.
 - Status guards: solo `approved` y `generated` permiten generar; `proposed` y `generating` bloqueados.

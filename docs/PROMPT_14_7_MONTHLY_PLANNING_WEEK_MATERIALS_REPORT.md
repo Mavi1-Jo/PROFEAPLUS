@@ -131,6 +131,15 @@ Pasa `materials={materialsByWeekId[week.id] ?? []}` y `planCreditMode` a cada `M
 
 ---
 
+## 6A. Corrección post-commit (PROMPT 14.7A)
+
+La generación de materiales fue corregida en 14.7A para funcionar como **paquete semanal con cobro único**:
+- `generateMonthlyPlanWeekMaterial` (singular, 1 cobro por material) → reemplazado por `generateMonthlyPlanWeekMaterials` (plural, 1 cobro por paquete).
+- Selector único → multiselección con toggle chips y límites por modo.
+- Ver `docs/PROMPT_14_7A_MONTHLY_PLANNING_WEEK_MATERIALS_CREDIT_ECONOMY_FIX_REPORT.md`.
+
+---
+
 ## 7. Qué NO se implementó todavía
 
 - **Visualización detallada de material**: solo preview de 160 chars; visor completo en PROMPT 14.8+.

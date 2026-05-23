@@ -923,10 +923,16 @@ const ALLOWED_MATERIAL_TYPES: MonthlyPlanMaterialType[] = [
   "teacher_checklist",
 ];
 
-export async function generateMonthlyPlanWeekMaterial(
+const MAX_MATERIALS_BY_MODE: Record<MonthlyPlanCreditMode, number> = {
+  ahorro: 2,
+  standard: 4,
+  completo: 4,
+};
+
+export async function generateMonthlyPlanWeekMaterials(
   weekId: string,
-  input: { materialType: MonthlyPlanMaterialType; creditMode?: MonthlyPlanCreditMode }
-): Promise<ActionResult<{ materialId: string }>> {
+  input: { materialTypes: MonthlyPlanMaterialType[]; creditMode?: MonthlyPlanCreditMode }
+): Promise<ActionResult<{ materialIds: string[] }>> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -936,9 +942,22 @@ export async function generateMonthlyPlanWeekMaterial(
   const creditMode = input.creditMode ?? "standard";
   if (!isValidCreditMode(creditMode)) return { ok: false, error: "Modo de generación inválido." };
 
-  const materialType = input.materialType;
-  if (!ALLOWED_MATERIAL_TYPES.includes(materialType)) {
-    return { ok: false, error: "Tipo de material no válido." };
+  // Deduplicar y validar tipos
+  const materialTypes = [...new Set(input.materialTypes)];
+  if (materialTypes.length === 0) {
+    return { ok: false, error: "Selecciona al menos un material para generar." };
+  }
+  if (materialTypes.some((t) => !ALLOWED_MATERIAL_TYPES.includes(t))) {
+    return { ok: false, error: "Uno o más tipos de material no son válidos." };
+  }
+  const maxAllowed = MAX_MATERIALS_BY_MODE[creditMode];
+  if (materialTypes.length > maxAllowed) {
+    const modeName =
+      creditMode === "ahorro" ? "Ahorro" : creditMode === "completo" ? "Completo" : "Estándar";
+    return {
+      ok: false,
+      error: `El modo ${modeName} permite hasta ${maxAllowed} materiales por paquete.`,
+    };
   }
 
   // Obtener semana con ownership check
@@ -993,23 +1012,30 @@ export async function generateMonthlyPlanWeekMaterial(
 
   const MATERIAL_INSTRUCTIONS: Partial<Record<MonthlyPlanMaterialType, string>> = {
     week_plan:
-      "Elabora un plan de clase detallado para la semana indicada. Incluye objetivos, actividades de inicio, desarrollo y cierre, recursos necesarios y criterios de evaluación formativa.",
+      "Plan de clase detallado: objetivos, actividades de inicio, desarrollo y cierre, recursos necesarios, evaluación formativa.",
     guide:
-      "Elabora una guía completa para el docente: propósito de la semana, secuencia de actividades paso a paso, estrategias pedagógicas, posibles dificultades y cómo abordarlas, y recursos recomendados.",
+      "Guía del docente: propósito de la semana, secuencia de actividades paso a paso, estrategias pedagógicas, posibles dificultades y recursos recomendados.",
     test:
-      "Elabora una evaluación para los estudiantes al finalizar esta semana. Incluye instrucciones claras, preguntas o ítems de distintos niveles cognitivos (recordar, aplicar, analizar) y criterios de puntuación.",
+      "Evaluación para estudiantes: instrucciones claras, preguntas de distintos niveles cognitivos (recordar, aplicar, analizar) e incluye las respuestas o pauta de corrección.",
     teacher_checklist:
-      "Elabora una lista de cotejo para que el docente evalúe el logro de aprendizajes durante esta semana. Incluye indicadores observables, escala de valoración y espacio para observaciones.",
+      "Lista de cotejo docente: indicadores de logro observables, escala de valoración y espacio para observaciones.",
   };
+
+  const requestedLabels = materialTypes.map((t) => MATERIAL_TYPE_LABELS[t] ?? t).join(", ");
+  const materialInstructionsList = materialTypes
+    .map((t, i) => `${i + 1}. material_type="${t}": ${MATERIAL_INSTRUCTIONS[t] ?? "Genera el material solicitado."}`)
+    .join("\n");
 
   const modeSuffix =
     creditMode === "ahorro"
-      ? "\n\nMODO AHORRO: Respuesta concisa. Prioriza lo esencial sin sacrificar utilidad pedagógica."
+      ? "\n\nMODO AHORRO: Cada material debe ser conciso y directo. Prioriza lo esencial sin exceso de detalle."
       : creditMode === "completo"
-      ? "\n\nMODO COMPLETO: Respuesta detallada y completa. Incluye fundamentos pedagógicos, variaciones y ejemplos concretos."
-      : "";
+      ? "\n\nMODO COMPLETO: Cada material debe ser detallado y completo. Incluye fundamentos pedagógicos, variaciones, ejemplos concretos y orientaciones adicionales."
+      : "\n\nMODO ESTÁNDAR: Materiales completos y listos para usar, con equilibrio entre detalle y practicidad.";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA para docentes chilenos. Tu tarea es generar un ${MATERIAL_TYPE_LABELS[materialType] ?? materialType} para la semana de clases indicada.
+  const prompt = `Eres un asistente pedagógico de PROFEA para docentes chilenos. Genera un paquete de ${materialTypes.length} material(es) pedagógico(s) para la semana de clases indicada.
+
+Materiales a generar: ${requestedLabels}
 
 Datos de la planificación:
 - Asignatura: ${plan.subject}
@@ -1025,16 +1051,20 @@ Datos de la semana:
 - Contenidos: ${week.proposed_content ?? "no especificados"}
 - Actividades sugeridas: ${week.proposed_activities ?? "no especificadas"}
 ${docText ? `\nFragmento del documento curricular de referencia:\n"""\n${docText}\n"""` : ""}
-Instrucciones:
-- ${MATERIAL_INSTRUCTIONS[materialType] ?? "Genera el material solicitado."}
+Instrucciones por material:
+${materialInstructionsList}
+
+Reglas generales:
+- Devuelve exactamente un objeto por cada tipo solicitado en el array "materials".
+- Usa exactamente estos valores de material_type: ${materialTypes.map((t) => `"${t}"`).join(", ")}.
+- El "title" de cada material: título descriptivo corto (máx. 120 caracteres).
+- El "content_text": desarrollo completo del material.
 - Lenguaje claro, práctico y orientado al docente chileno.
 - No incluir datos de estudiantes ni información sensible.
-- El campo "title" debe ser un título descriptivo corto para el material (máx. 120 caracteres).
-- El campo "content_text" debe contener el desarrollo completo del material.
 - Responde con JSON válido según el esquema exacto.${modeSuffix}`;
 
   try {
-    const { result: materialId } = await runWithAiCredits({
+    const { result: materialIds } = await runWithAiCredits({
       userId: user.id,
       operationType: "monthly_planning_generate_week_materials",
       legacyEventType: "monthly_planning_generate_week_materials",
@@ -1042,10 +1072,11 @@ Instrucciones:
       metadata: {
         module: "Planificación mensual",
         section: "Materiales de semana",
-        action: "generate_material",
+        action: "generate_materials_bundle",
         weekId,
         planId: week.plan_id,
-        materialType,
+        materialCount: materialTypes.length,
+        materialTypes: materialTypes.join(","),
       },
       execute: async () => {
         const originalStatus = weekStatus;
@@ -1069,52 +1100,83 @@ Instrucciones:
                 responseSchema: {
                   type: Type.OBJECT,
                   properties: {
-                    title: { type: Type.STRING },
-                    content_text: { type: Type.STRING },
+                    materials: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          material_type: { type: Type.STRING },
+                          title: { type: Type.STRING },
+                          content_text: { type: Type.STRING },
+                        },
+                        required: ["material_type", "title", "content_text"],
+                      },
+                    },
                   },
-                  required: ["title", "content_text"],
+                  required: ["materials"],
                 },
               },
             });
             aiText = aiResult.text ?? "{}";
           } catch {
-            throw new Error("La IA no pudo generar el material en este momento. Intenta nuevamente.");
+            throw new Error("La IA no pudo generar los materiales en este momento. Intenta nuevamente.");
           }
 
           // Parse JSON con error controlado
-          let parsed: { title: string; content_text: string };
+          let parsed: {
+            materials: Array<{ material_type: string; title: string; content_text: string }>;
+          };
           try {
             parsed = JSON.parse(aiText);
           } catch {
             throw new Error("La IA devolvió una respuesta inválida. Intenta nuevamente.");
           }
 
-          const title = limitText(parsed.title ?? "", 200) || null;
-          const contentText =
-            limitTextWithInfo(parsed.content_text ?? "", DATA_LIMITS.monthlyPlanningMaterialText).value || null;
-
-          if (!contentText) {
-            throw new Error("La IA no generó contenido para el material. Intenta nuevamente.");
+          const rawMaterials = parsed.materials ?? [];
+          if (rawMaterials.length === 0) {
+            throw new Error("La IA no generó materiales para esta semana. Intenta nuevamente.");
           }
 
-          // Insertar material
-          const { data: mat, error: insertError } = await supabase
-            .from("monthly_plan_materials")
-            .insert({
+          // Verificar que todos los tipos solicitados están presentes
+          for (const requestedType of materialTypes) {
+            if (!rawMaterials.find((m) => m.material_type === requestedType)) {
+              throw new Error("La IA no generó todos los materiales solicitados. Intenta nuevamente.");
+            }
+          }
+
+          // Construir filas validadas para insert bulk
+          const rows = materialTypes.map((requestedType) => {
+            const mat = rawMaterials.find((m) => m.material_type === requestedType)!;
+            const title = limitText(mat.title ?? "", 200) || null;
+            const contentText =
+              limitTextWithInfo(mat.content_text ?? "", DATA_LIMITS.monthlyPlanningMaterialText).value || null;
+
+            if (!contentText) {
+              throw new Error(
+                `La IA no generó contenido para "${MATERIAL_TYPE_LABELS[requestedType] ?? requestedType}". Intenta nuevamente.`
+              );
+            }
+
+            return {
               plan_id: week.plan_id,
               week_id: weekId,
               user_id: user.id,
-              material_type: materialType,
+              material_type: requestedType as MonthlyPlanMaterialType,
               title,
               content_text: contentText,
-              status: "draft",
+              status: "draft" as const,
               adjustment_used: false,
-            })
-            .select("id")
-            .single();
+            };
+          });
 
-          if (insertError || !mat) {
-            throw new Error("No pudimos guardar el material. Intenta nuevamente.");
+          // Insert bulk — atómico: si falla uno, fallan todos
+          const { data: inserted, error: insertError } = await supabase
+            .from("monthly_plan_materials")
+            .insert(rows)
+            .select("id");
+
+          if (insertError || !inserted?.length) {
+            throw new Error("No pudimos guardar los materiales. Intenta nuevamente.");
           }
 
           // Marcar semana como generated
@@ -1132,7 +1194,7 @@ Instrucciones:
             .eq("user_id", user.id)
             .in("status", ["draft", "map_proposed"]);
 
-          return mat.id;
+          return inserted.map((m) => m.id);
         } catch (err) {
           // Rollback al estado original
           await supabase
@@ -1148,15 +1210,15 @@ Instrucciones:
     revalidatePath("/app/planificacion-mensual");
     revalidatePath(`/app/planificacion-mensual/${week.plan_id}`);
 
-    return { ok: true, data: { materialId } };
+    return { ok: true, data: { materialIds } };
   } catch (err) {
-    console.error("[monthly-planning] generate material failed", err);
+    console.error("[monthly-planning] generate materials bundle failed", err);
     return {
       ok: false,
       error:
         err instanceof Error
           ? err.message
-          : "No se pudo generar el material. Intenta nuevamente.",
+          : "No se pudo generar el paquete de materiales. Intenta nuevamente.",
     };
   }
 }

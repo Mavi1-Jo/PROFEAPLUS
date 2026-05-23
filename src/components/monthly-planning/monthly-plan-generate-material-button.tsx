@@ -4,16 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Sparkles, Loader2 } from "lucide-react";
-import { generateMonthlyPlanWeekMaterial } from "@/app/actions/monthly-planning";
+import { Sparkles, Loader2, Check } from "lucide-react";
+import { generateMonthlyPlanWeekMaterials } from "@/app/actions/monthly-planning";
 import type { MonthlyPlanCreditMode, MonthlyPlanMaterialType } from "@/app/actions/monthly-planning";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
@@ -25,6 +17,7 @@ import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { useAiCreditConfirmationPreference } from "@/hooks/use-ai-credit-confirmation-preference";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { cn } from "@/lib/utils";
 
 const MATERIAL_TYPE_OPTIONS: { value: MonthlyPlanMaterialType; label: string }[] = [
   { value: "week_plan", label: "Plan de clase semanal" },
@@ -32,6 +25,24 @@ const MATERIAL_TYPE_OPTIONS: { value: MonthlyPlanMaterialType; label: string }[]
   { value: "test", label: "Evaluación" },
   { value: "teacher_checklist", label: "Lista de cotejo" },
 ];
+
+const MAX_BY_MODE: Record<MonthlyPlanCreditMode, number> = {
+  ahorro: 2,
+  standard: 4,
+  completo: 4,
+};
+
+const DEFAULTS_BY_MODE: Record<MonthlyPlanCreditMode, MonthlyPlanMaterialType[]> = {
+  ahorro: ["week_plan", "teacher_checklist"],
+  standard: ["week_plan", "guide", "test", "teacher_checklist"],
+  completo: ["week_plan", "guide", "test", "teacher_checklist"],
+};
+
+const MODE_LIMIT_LABEL: Record<MonthlyPlanCreditMode, string> = {
+  ahorro: "Ahorro: hasta 2 materiales por paquete",
+  standard: "Estándar: hasta 4 materiales por paquete",
+  completo: "Completo: hasta 4 materiales con mayor profundidad",
+};
 
 interface MonthlyPlanGenerateMaterialButtonProps {
   weekId: string;
@@ -47,8 +58,9 @@ export function MonthlyPlanGenerateMaterialButton({
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const [selectedMaterialType, setSelectedMaterialType] =
-    useState<MonthlyPlanMaterialType>("week_plan");
+  const [selectedTypes, setSelectedTypes] = useState<MonthlyPlanMaterialType[]>(
+    DEFAULTS_BY_MODE[defaultMode]
+  );
   const [selectedMode, setSelectedMode] = useState<CreditMode>(defaultMode);
   const [estimateData, setEstimateData] = useState<Pick<
     AiOperationEstimate,
@@ -59,6 +71,32 @@ export function MonthlyPlanGenerateMaterialButton({
 
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+
+  const limit = MAX_BY_MODE[selectedMode as MonthlyPlanCreditMode] ?? 4;
+  const isAtLimit = selectedTypes.length >= limit;
+
+  function handleModeChange(newMode: CreditMode) {
+    setSelectedMode(newMode);
+    const newLimit = MAX_BY_MODE[newMode as MonthlyPlanCreditMode] ?? 4;
+    setSelectedTypes((prev) => {
+      if (prev.length > newLimit) {
+        return DEFAULTS_BY_MODE[newMode as MonthlyPlanCreditMode];
+      }
+      return prev;
+    });
+  }
+
+  function toggleMaterial(type: MonthlyPlanMaterialType) {
+    setSelectedTypes((prev) => {
+      if (prev.includes(type)) {
+        if (prev.length === 1) return prev; // debe quedar al menos 1
+        return prev.filter((t) => t !== type);
+      } else {
+        if (prev.length >= limit) return prev; // límite alcanzado
+        return [...prev, type];
+      }
+    });
+  }
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -75,21 +113,18 @@ export function MonthlyPlanGenerateMaterialButton({
   async function doGenerate() {
     setLoading(true);
     try {
-      const result = await generateMonthlyPlanWeekMaterial(weekId, {
-        materialType: selectedMaterialType,
-        creditMode: selectedMode,
+      const result = await generateMonthlyPlanWeekMaterials(weekId, {
+        materialTypes: selectedTypes,
+        creditMode: selectedMode as MonthlyPlanCreditMode,
       });
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
-      const typeLabel =
-        MATERIAL_TYPE_OPTIONS.find((o) => o.value === selectedMaterialType)?.label ??
-        selectedMaterialType;
-      toast.success(`${typeLabel} generado con éxito`);
+      toast.success(`Paquete generado: ${result.data.materialIds.length} material(es) listo(s)`);
       router.refresh();
     } catch {
-      toast.error("No pudimos generar el material. Intenta nuevamente.");
+      toast.error("No pudimos generar el paquete de materiales. Intenta nuevamente.");
     } finally {
       setLoading(false);
     }
@@ -121,8 +156,9 @@ export function MonthlyPlanGenerateMaterialButton({
     await doGenerate();
   }
 
-  const selectedTypeLabel =
-    MATERIAL_TYPE_OPTIONS.find((o) => o.value === selectedMaterialType)?.label ?? "";
+  const selectedLabels = selectedTypes
+    .map((t) => MATERIAL_TYPE_OPTIONS.find((o) => o.value === t)?.label ?? t)
+    .join(", ");
 
   return (
     <>
@@ -135,8 +171,8 @@ export function MonthlyPlanGenerateMaterialButton({
       <AiCreditConfirmationDialog
         open={confirmationOpen}
         onOpenChange={setConfirmationOpen}
-        title="Generar material con IA"
-        description={`Profe A+ generará: ${selectedTypeLabel}. Revisa el consumo estimado antes de continuar.`}
+        title="Generar paquete semanal"
+        description={`Profe A+ generará: ${selectedLabels}. Se cobrará una sola vez por el paquete completo.`}
         estimate={pendingEstimate}
         selectedMode={selectedMode}
         onConfirm={handleConfirm}
@@ -147,35 +183,66 @@ export function MonthlyPlanGenerateMaterialButton({
       <div className="border rounded-lg p-3 bg-card space-y-3">
         <p className="text-xs font-medium flex items-center gap-1.5">
           <Sparkles className="w-3.5 h-3.5 text-primary" />
-          Generar material con IA
+          Generar paquete semanal con IA
         </p>
-
-        <div className="space-y-1">
-          <Label className="text-xs font-medium">Tipo de material</Label>
-          <Select
-            value={selectedMaterialType}
-            onValueChange={(v) => setSelectedMaterialType(v as MonthlyPlanMaterialType)}
-            disabled={loading}
-          >
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MATERIAL_TYPE_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
 
         <AiCreditModeSelector
           selectedMode={selectedMode}
-          onModeChange={setSelectedMode}
+          onModeChange={handleModeChange}
           hasAhorroMode={estimateData?.hasAhorroMode ?? false}
           hasCompletoMode={estimateData?.hasCompletoMode ?? false}
         />
+
+        {/* Multi-selector de materiales */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium">Materiales a generar</span>
+            <span className="text-[10px] text-muted-foreground tabular-nums">
+              {selectedTypes.length}/{limit}
+            </span>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            {MODE_LIMIT_LABEL[selectedMode as MonthlyPlanCreditMode]}
+          </p>
+          <div className="space-y-0.5">
+            {MATERIAL_TYPE_OPTIONS.map((opt) => {
+              const isSelected = selectedTypes.includes(opt.value);
+              const isDisabledByLimit = !isSelected && isAtLimit;
+              const isDisabled = loading || isDisabledByLimit;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={isDisabled}
+                  onClick={() => toggleMaterial(opt.value)}
+                  className={cn(
+                    "flex items-center gap-2 px-2.5 py-1.5 rounded text-xs text-left w-full transition-colors",
+                    isSelected
+                      ? "bg-primary/10 text-primary font-medium"
+                      : isDisabled
+                      ? "text-muted-foreground/40 cursor-not-allowed"
+                      : "hover:bg-muted/60 text-foreground cursor-pointer"
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 transition-colors",
+                      isSelected
+                        ? "bg-primary border-primary"
+                        : "border-muted-foreground/40 bg-background"
+                    )}
+                  >
+                    {isSelected && <Check className="w-2.5 h-2.5 text-primary-foreground" />}
+                  </div>
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            Se cobrará una sola vez por el paquete semanal seleccionado.
+          </p>
+        </div>
 
         <AiCreditEstimateBox
           operationType="monthly_planning_generate_week_materials"
@@ -191,18 +258,18 @@ export function MonthlyPlanGenerateMaterialButton({
         <Button
           type="button"
           onClick={handleGenerate}
-          disabled={loading}
+          disabled={loading || selectedTypes.length === 0}
           className="gap-1.5 w-full sm:w-auto text-xs h-8"
         >
           {loading ? (
             <>
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              Generando...
+              Generando paquete...
             </>
           ) : (
             <>
               <Sparkles className="w-3.5 h-3.5" />
-              Generar {selectedTypeLabel}
+              Generar paquete semanal
             </>
           )}
         </Button>
