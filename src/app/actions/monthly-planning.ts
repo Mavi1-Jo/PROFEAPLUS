@@ -1072,7 +1072,22 @@ ${courseContextBlock}${docBlock}
             },
           });
           aiText = aiResult.text ?? "{}";
-        } catch {
+        } catch (err) {
+          const isQuotaError =
+            err instanceof Error &&
+            /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(err.message);
+          console.error("[monthly-planning] Gemini call failed", {
+            code: "MONTHLY_ANALYZE_GEMINI_CALL_FAILED",
+            planId,
+            errorName: err instanceof Error ? err.name : "Unknown",
+            errorStatus: (err as { status?: unknown }).status,
+            errorCode: (err as { code?: unknown }).code,
+            errorMessageSafe: err instanceof Error ? err.message.slice(0, 300) : "Unknown error",
+            isQuotaError,
+          });
+          if (isQuotaError) {
+            throw new Error("Gemini alcanzó un límite temporal de uso. Intenta nuevamente más tarde o revisa la cuota de la API.");
+          }
           throw new Error("La IA no pudo procesar el documento en este momento. Intenta nuevamente.");
         }
 
