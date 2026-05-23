@@ -1,12 +1,22 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.10C)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.10C-1)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
 ## STAGING / Deploy
+
+**PROMPT 14.10C-1 — QA Preview UX Planificación mensual:**
+- Deploy Preview: `https://profeaplus-nab7dw8i4-mavi-innovaitions-projects.vercel.app` — build ✅ 49 páginas, `target: null`.
+- Verificada navegación: grupo Planificación en sidebar desktop y mobile nav.
+- Verificado wizard visible al entrar a `/app/planificacion-mensual` (sin modal).
+- Verificado documento base en Paso 2 del wizard.
+- Campo clases/horas: `type="number"`, ancho reducido, sin slider.
+- Empty state del listado: enlace ancla al wizard.
+- Producción no tocada. No push.
+- QA manual pendiente: contexto de curso con datos reales, IA semanas con créditos STAGING.
 
 **PROMPT 14.10B — Migración STAGING y Preview:**
 - Migración `20260523000000_monthly_planning.sql` aplicada en STAGING (`giasausvuiyuygmiriyn`) vía `supabase db query --linked --file`.
