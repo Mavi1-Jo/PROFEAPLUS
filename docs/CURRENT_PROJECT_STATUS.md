@@ -1,12 +1,21 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.10D)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.10E-1)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
 ## STAGING / Deploy
+
+**PROMPT 14.10E-1 — QA Preview documento opcional y wizard público:**
+- Deploy Preview `https://profeaplus-16qti8ck9-mavi-innovaitions-projects.vercel.app` sobre commit `765b5ed` — build ✅ 49 páginas, `target: null`.
+- Verificado por código: wizard visible sin sesión (removido `{user && }` guard), auth gate en `handleNextStep` y `handleSubmit` vía `AuthRequiredDialog`.
+- Verificado por código: `analyzeMonthlyPlanDocument` sin hard-block de documento — tres casos (doc completo / doc corto / sin doc fallback con datos del plan).
+- Verificado por código: `MonthlyPlanAnalyzeButton` siempre visible; descripción y dialog adaptativos según `hasDocuments`.
+- Verificado por código: sección "Mapa mensual" antes que "Documento base (opcional)" en página de detalle.
+- QA manual interactivo pendiente: verificar flujos en browser con cuenta STAGING.
+- Producción no tocada. No push.
 
 **PROMPT 14.10C-1 — QA Preview UX Planificación mensual:**
 - Deploy Preview: `https://profeaplus-nab7dw8i4-mavi-innovaitions-projects.vercel.app` — build ✅ 49 páginas, `target: null`.
