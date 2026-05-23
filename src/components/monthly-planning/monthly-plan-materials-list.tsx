@@ -1,11 +1,12 @@
-import type { MonthlyPlanMaterial } from "@/app/actions/monthly-planning";
+import type { MonthlyPlanMaterial, MonthlyPlanCreditMode } from "@/app/actions/monthly-planning";
 import { MonthlyPlanMaterialCard } from "./monthly-plan-material-card";
 
 interface MonthlyPlanMaterialsListProps {
   materials: MonthlyPlanMaterial[];
+  planCreditMode: MonthlyPlanCreditMode;
 }
 
-export function MonthlyPlanMaterialsList({ materials }: MonthlyPlanMaterialsListProps) {
+export function MonthlyPlanMaterialsList({ materials, planCreditMode }: MonthlyPlanMaterialsListProps) {
   if (materials.length === 0) {
     return (
       <p className="text-xs text-muted-foreground italic">
@@ -24,7 +25,7 @@ export function MonthlyPlanMaterialsList({ materials }: MonthlyPlanMaterialsList
   return (
     <div className="space-y-2">
       {sorted.map((mat) => (
-        <MonthlyPlanMaterialCard key={mat.id} material={mat} />
+        <MonthlyPlanMaterialCard key={mat.id} material={mat} planCreditMode={planCreditMode} />
       ))}
     </div>
   );

@@ -338,6 +338,18 @@ insert into public.ai_operation_catalog (
     true,  6500,
     'image',
     '{"module":"monthly_planning","step":"image_pack_month","optional":true}'::jsonb
+  ),
+  -- Ajuste de material generado (operación barata, individual)
+  (
+    'monthly_planning_adjust_material',
+    'Ajustar material generado',
+    'Planificación',
+    150, 600, 300,
+    true,
+    true,  150,
+    true,  600,
+    'standard',
+    '{"module":"monthly_planning","step":"adjust_material"}'::jsonb
   )
 
 on conflict (operation_type) do update set

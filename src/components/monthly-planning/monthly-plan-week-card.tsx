@@ -217,7 +217,7 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
                   <p className="text-xs font-medium text-muted-foreground">
                     Materiales generados ({materials.length})
                   </p>
-                  <MonthlyPlanMaterialsList materials={materials} />
+                  <MonthlyPlanMaterialsList materials={materials} planCreditMode={planCreditMode} />
                 </div>
               )}
             </div>

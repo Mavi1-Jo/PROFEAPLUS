@@ -1,12 +1,23 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.7)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.9)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
 ## Planificación mensual — Diseño maestro
+
+**PROMPT 14.9 — Ajuste con IA de materiales generados:**
+- `adjustMonthlyPlanMaterial`: server action que genera versión ajustada de un material existente sin modificar el original.
+- Valida instrucción (mín. 10, máx. 1500 chars); verifica ownership + material no archivado.
+- `runWithAiCredits` con `monthly_planning_adjust_material` (Ahorro=150, Estándar=300, Completo=600).
+- Inserta nueva fila con `adjustment_used: true`; original intacto.
+- `MonthlyPlanAdjustMaterialForm`: panel inline con textarea, contador semáforo, modos IA, estimación, confirmación.
+- `MonthlyPlanMaterialCard`: nuevo prop `planCreditMode`, botón "Ajustar con IA" (toggle), formulario integrado cuando abierto.
+- `MonthlyPlanMaterialsList`: nuevo prop `planCreditMode`, pasa a cada card.
+- `MonthlyPlanWeekCard`: pasa `planCreditMode` a `MonthlyPlanMaterialsList`.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
 
 **PROMPT 14.8 — Visor y gestión de materiales:**
 - Materiales generados ahora pueden verse completos (expand/collapse inline).

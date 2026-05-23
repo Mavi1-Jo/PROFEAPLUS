@@ -1304,3 +1304,191 @@ export async function getMonthlyPlanWeekMaterials(weekId: string): Promise<Month
 
   return (data ?? []) as MonthlyPlanMaterial[];
 }
+
+// ─── monthly_plan_materials — ajuste con IA ────────────────────────────────────
+
+const ADJUST_INSTRUCTION_MIN = 10;
+const ADJUST_INSTRUCTION_MAX = 1500;
+
+export async function adjustMonthlyPlanMaterial(
+  materialId: string,
+  input: { instruction: string; creditMode?: MonthlyPlanCreditMode }
+): Promise<ActionResult<{ materialId: string }>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const creditMode = input.creditMode ?? "standard";
+  if (!isValidCreditMode(creditMode)) return { ok: false, error: "Modo de generación inválido." };
+
+  const instruction = input.instruction?.trim() ?? "";
+  if (instruction.length < ADJUST_INSTRUCTION_MIN) {
+    return { ok: false, error: `La instrucción debe tener al menos ${ADJUST_INSTRUCTION_MIN} caracteres.` };
+  }
+  if (instruction.length > ADJUST_INSTRUCTION_MAX) {
+    return { ok: false, error: `La instrucción no puede superar los ${ADJUST_INSTRUCTION_MAX} caracteres.` };
+  }
+
+  // Leer material con ownership check
+  const { data: material } = await supabase
+    .from("monthly_plan_materials")
+    .select("id, week_id, plan_id, material_type, title, content_text, status")
+    .eq("id", materialId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!material) return { ok: false, error: "Material no encontrado o no autorizado." };
+  if (material.status === "archived") return { ok: false, error: "No se puede ajustar un material archivado." };
+
+  // Leer semana y plan para contexto
+  const { data: week } = await supabase
+    .from("monthly_plan_weeks")
+    .select("id, week_number, week_label, proposed_objectives, proposed_content, plan_id")
+    .eq("id", material.week_id)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!week) return { ok: false, error: "Semana no encontrada." };
+
+  const { data: plan } = await supabase
+    .from("monthly_plans")
+    .select("id, subject, level, general_objective, inclusive_focus, month_year")
+    .eq("id", week.plan_id)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!plan) return { ok: false, error: "Planificación no encontrada." };
+
+  const originalContent = limitText(material.content_text ?? "", 4000);
+
+  const modeSuffix =
+    creditMode === "ahorro"
+      ? "\n\nMODO AHORRO: La versión ajustada debe ser concisa. Mantén lo esencial del material original."
+      : creditMode === "completo"
+      ? "\n\nMODO COMPLETO: La versión ajustada debe ser detallada. Desarrolla el material con mayor profundidad, ejemplos y fundamentación pedagógica."
+      : "\n\nMODO ESTÁNDAR: Genera una versión ajustada completa y lista para usar.";
+
+  const prompt = `Eres un asistente pedagógico de PROFEA para docentes chilenos. Tu tarea es ajustar un material pedagógico existente según las instrucciones del docente.
+
+Datos de la planificación:
+- Asignatura: ${plan.subject}
+- Nivel: ${plan.level ?? "no especificado"}
+- Mes/año: ${plan.month_year}
+- Objetivo general: ${plan.general_objective ?? "no especificado"}
+- Enfoque inclusivo: ${plan.inclusive_focus ? "Sí" : "No"}
+
+Semana:
+- Semana N°: ${week.week_number}
+- Etiqueta: ${week.week_label ?? "sin etiqueta"}
+- Objetivos: ${week.proposed_objectives ?? "no especificados"}
+
+Material original (tipo: ${material.material_type}):
+"""
+${originalContent}
+"""
+
+Instrucción del docente para el ajuste:
+"${instruction}"
+
+Reglas:
+- Genera una versión mejorada del material según la instrucción del docente.
+- Mantén el tipo de material (${material.material_type}) y el propósito original.
+- El "title" debe ser descriptivo y diferente al original para que el docente lo distinga.
+- El "content_text" es el material ajustado completo.
+- Lenguaje claro, práctico y orientado al docente chileno.
+- No incluir datos de estudiantes ni información sensible.
+- Responde con JSON válido según el esquema exacto.${modeSuffix}`;
+
+  try {
+    const { result: newMaterialId } = await runWithAiCredits({
+      userId: user.id,
+      operationType: "monthly_planning_adjust_material",
+      legacyEventType: "monthly_planning_adjust_material",
+      mode: creditMode,
+      metadata: {
+        module: "Planificación mensual",
+        section: "Materiales",
+        action: "adjust_material",
+        materialId,
+        planId: plan.id,
+        weekId: week.id,
+      },
+      execute: async () => {
+        let aiText: string;
+        try {
+          const aiResult = await ai.models.generateContent({
+            model: "gemini-2.5-flash",
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  content_text: { type: Type.STRING },
+                },
+                required: ["title", "content_text"],
+              },
+            },
+          });
+          aiText = aiResult.text ?? "{}";
+        } catch {
+          throw new Error("La IA no pudo generar el ajuste en este momento. Intenta nuevamente.");
+        }
+
+        let parsed: { title: string; content_text: string };
+        try {
+          parsed = JSON.parse(aiText);
+        } catch {
+          throw new Error("La IA devolvió una respuesta inválida. Intenta nuevamente.");
+        }
+
+        const title = limitText(parsed.title ?? "", 200) || null;
+        const contentText =
+          limitTextWithInfo(parsed.content_text ?? "", DATA_LIMITS.monthlyPlanningMaterialText).value || null;
+
+        if (!contentText) {
+          throw new Error("La IA no generó contenido para el ajuste. Intenta nuevamente.");
+        }
+
+        const { data: inserted, error: insertError } = await supabase
+          .from("monthly_plan_materials")
+          .insert({
+            week_id: material.week_id,
+            plan_id: material.plan_id,
+            user_id: user.id,
+            material_type: material.material_type,
+            title,
+            content_text: contentText,
+            status: "draft",
+            adjustment_used: true,
+          })
+          .select("id")
+          .single();
+
+        if (insertError || !inserted) {
+          throw new Error("No pudimos guardar el material ajustado. Intenta nuevamente.");
+        }
+
+        return inserted.id;
+      },
+    });
+
+    revalidatePath("/app/planificacion-mensual");
+    revalidatePath(`/app/planificacion-mensual/${plan.id}`);
+
+    return { ok: true, data: { materialId: newMaterialId } };
+  } catch (err) {
+    console.error("[monthly-planning] adjust material failed", err);
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "No se pudo ajustar el material. Intenta nuevamente.",
+    };
+  }
+}

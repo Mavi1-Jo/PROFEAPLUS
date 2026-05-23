@@ -12,9 +12,11 @@ import {
   CheckCircle2,
   Archive,
   Loader2,
+  Wand2,
 } from "lucide-react";
 import { setMonthlyPlanMaterialStatus } from "@/app/actions/monthly-planning";
-import type { MonthlyPlanMaterial, MonthlyPlanMaterialType } from "@/app/actions/monthly-planning";
+import type { MonthlyPlanMaterial, MonthlyPlanMaterialType, MonthlyPlanCreditMode } from "@/app/actions/monthly-planning";
+import { MonthlyPlanAdjustMaterialForm } from "./monthly-plan-adjust-material-form";
 import { cn } from "@/lib/utils";
 
 const MATERIAL_TYPE_LABELS: Record<MonthlyPlanMaterialType, string> = {
@@ -56,11 +58,13 @@ const STATUS_COLORS: Record<string, string> = {
 
 interface MonthlyPlanMaterialCardProps {
   material: MonthlyPlanMaterial;
+  planCreditMode: MonthlyPlanCreditMode;
 }
 
-export function MonthlyPlanMaterialCard({ material }: MonthlyPlanMaterialCardProps) {
+export function MonthlyPlanMaterialCard({ material, planCreditMode }: MonthlyPlanMaterialCardProps) {
   const router = useRouter();
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isAdjustOpen, setIsAdjustOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const status = material.status;
@@ -210,6 +214,19 @@ export function MonthlyPlanMaterialCard({ material }: MonthlyPlanMaterialCardPro
         {!isArchived && (
           <Button
             type="button"
+            variant="outline"
+            onClick={() => setIsAdjustOpen((v) => !v)}
+            disabled={isPending}
+            className="gap-1 text-xs h-7 px-2.5"
+          >
+            <Wand2 className="w-3 h-3" />
+            Ajustar con IA
+          </Button>
+        )}
+
+        {!isArchived && (
+          <Button
+            type="button"
             variant="ghost"
             onClick={() => handleSetStatus("archived")}
             disabled={isPending}
@@ -229,6 +246,16 @@ export function MonthlyPlanMaterialCard({ material }: MonthlyPlanMaterialCardPro
           </Button>
         )}
       </div>
+
+      {isAdjustOpen && !isArchived && (
+        <div className="px-2.5 pb-2.5">
+          <MonthlyPlanAdjustMaterialForm
+            materialId={material.id}
+            defaultMode={planCreditMode}
+            onClose={() => setIsAdjustOpen(false)}
+          />
+        </div>
+      )}
     </div>
   );
 }
