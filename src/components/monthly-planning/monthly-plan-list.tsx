@@ -1,4 +1,5 @@
-import { CalendarDays, Clock, Users } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, Clock, Users, ChevronRight } from "lucide-react";
 import type { MonthlyPlan, MonthlyPlanStatus } from "@/app/actions/monthly-planning";
 import { NewMonthlyPlanButton } from "./new-monthly-plan-button";
 
@@ -119,10 +120,19 @@ export function MonthlyPlanList({ plans, courses }: MonthlyPlanListProps) {
               )}
             </div>
 
-            {/* Footer: fecha */}
-            <p className="text-[11px] text-muted-foreground">
-              Creado el {new Date(plan.created_at).toLocaleDateString("es-CL")}
-            </p>
+            {/* Footer: fecha + link */}
+            <div className="flex items-center justify-between pt-0.5">
+              <p className="text-[11px] text-muted-foreground">
+                Creado el {new Date(plan.created_at).toLocaleDateString("es-CL")}
+              </p>
+              <Link
+                href={`/app/planificacion-mensual/${plan.id}`}
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                Abrir planificación
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
         );
       })}

@@ -8,6 +8,15 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.4 — Documento curricular Planificación mensual:**
+- Creada ruta `/app/planificacion-mensual/[id]` (server component, dinámica).
+- `MonthlyPlanDetailHeader`: resumen visual compacto del plan.
+- `MonthlyPlanDocumentForm`: pegar documento con validación de límite (8.000 chars), contador visual, tipo selector.
+- `MonthlyPlanDocumentsList`: cards con nombre, tipo, fecha, caracteres y preview 160 chars.
+- `monthly-plan-list.tsx` modificado: cada card enlaza a detalle con `next/link`.
+- Sin IA, sin créditos, sin análisis todavía.
+- Build ✅ — rutas `/app/planificacion-mensual` y `/app/planificacion-mensual/[id]`. Lint ✅, TSC ✅ (2026-05-23).
+
 **PROMPT 14.3 — UI base Planificación mensual:**
 - Creada ruta `/app/planificacion-mensual` (server component, dinámica).
 - `MonthlyPlanList`: lista de cards con estado vacío útil y CTA.
