@@ -8,6 +8,13 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.9A — Hardening ajuste IA materiales (auditoría):**
+- Auditoría completa del flujo de ajuste IA: catálogo, operation types, creditMode, refund, original preservado, seguridad.
+- Sin correcciones de código: implementación de 14.9 cumple todos los criterios sin cambios adicionales.
+- Cadena de errores verificada: Gemini/JSON/DB → throw controlado → refund automático → err.message user-friendly al usuario.
+- Secrets: ninguno en src/. Solo referencias documentales en docs/.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
+
 **PROMPT 14.9 — Ajuste con IA de materiales generados:**
 - `adjustMonthlyPlanMaterial`: server action que genera versión ajustada de un material existente sin modificar el original.
 - Valida instrucción (mín. 10, máx. 1500 chars); verifica ownership + material no archivado.
