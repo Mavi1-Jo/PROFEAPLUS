@@ -1,8 +1,25 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-22 (PROMPT 13.5E)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.0)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+## Planificación mensual — Diseño maestro
+
+**PROMPT 14.0 — Diseño maestro y auditoría (sin código funcional):**
+- Auditoría completa de estructura existente: rutas, componentes, acciones, créditos, exportaciones, migraciones, sidebar.
+- Diseño maestro documentado en `docs/PROMPT_14_0_MONTHLY_PLANNING_MASTER_DESIGN.md`.
+- Nombre de sección: **"Planificación mensual"** — ruta `/app/planificacion-mensual`.
+- Nuevo grupo en sidebar entre "Seguimiento" y "Materiales".
+- Modelo de datos: 4 tablas nuevas (`monthly_plans`, `monthly_plan_documents`, `monthly_plan_weeks`, `monthly_plan_materials`) con RLS.
+- 7 nuevas entradas en `ai_operation_catalog` (prefijo `monthly_planning_*`).
+- Matriz de créditos validada: mes std 4 semanas = 5.800 cr (≤ Avanza 6.000 ✅), mes completo 4w = 10.500 cr (≤ Potencia 15.000 ✅).
+- Imágenes IA = pack opcional separado (no incluidas en costo base mensual).
+- Plan de implementación: PROMPT 14.1–14.10 definido.
+- No se crearon tablas, rutas, ni código funcional.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
 
 ---
 
