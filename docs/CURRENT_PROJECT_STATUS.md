@@ -8,6 +8,17 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.8 — Visor y gestión de materiales:**
+- Materiales generados ahora pueden verse completos (expand/collapse inline).
+- Se puede copiar el contenido al portapapeles (`navigator.clipboard`).
+- Se puede aprobar o archivar material individualmente (sin IA, sin créditos).
+- `setMonthlyPlanMaterialStatus`: ownership pre-check, doble filtro, revalidatePath ambas rutas.
+- `getMonthlyPlanMaterials` ya incluye archivados — se muestran atenuados en la lista.
+- `MonthlyPlanMaterialCard`: client component con expand, copy, aprobar, archivar + loading states.
+- `MonthlyPlanMaterialsList`: refactorizado para usar `MonthlyPlanMaterialCard`, activos primero.
+- Sin IA nueva, sin créditos nuevos, sin exportaciones todavía.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
+
 **PROMPT 14.7A — Corrección economía créditos materiales semanales:**
 - `generateMonthlyPlanWeekMaterial` (singular, 1 cobro por material) reemplazado por `generateMonthlyPlanWeekMaterials` (paquete, 1 cobro total).
 - Límites por modo: Ahorro=2 materiales, Estándar/Completo=4 materiales.

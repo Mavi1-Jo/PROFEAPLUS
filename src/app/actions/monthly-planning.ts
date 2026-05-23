@@ -1223,6 +1223,50 @@ Reglas generales:
   }
 }
 
+// ─── monthly_plan_materials — gestión de estado ─────────────────────────────────
+
+const VALID_MATERIAL_STATUSES = ["draft", "approved", "archived"] as const;
+type MonthlyPlanMaterialStatus = (typeof VALID_MATERIAL_STATUSES)[number];
+
+export async function setMonthlyPlanMaterialStatus(
+  materialId: string,
+  status: MonthlyPlanMaterialStatus
+): Promise<ActionResult<void>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  if (!(VALID_MATERIAL_STATUSES as readonly string[]).includes(status)) {
+    return { ok: false, error: "Estado de material inválido." };
+  }
+
+  // Verificar ownership antes de actualizar
+  const { data: material } = await supabase
+    .from("monthly_plan_materials")
+    .select("id, plan_id, status")
+    .eq("id", materialId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!material) return { ok: false, error: "Material no encontrado o no autorizado." };
+
+  const { error } = await supabase
+    .from("monthly_plan_materials")
+    .update({ status })
+    .eq("id", materialId)
+    .eq("user_id", user.id);
+
+  if (error) return { ok: false, error: "No se pudo cambiar el estado del material." };
+
+  revalidatePath("/app/planificacion-mensual");
+  revalidatePath(`/app/planificacion-mensual/${material.plan_id}`);
+
+  return { ok: true, data: undefined };
+}
+
 // ─── monthly_plan_materials — solo lectura ──────────────────────────────────────
 
 export async function getMonthlyPlanMaterials(planId: string): Promise<MonthlyPlanMaterial[]> {
@@ -1238,7 +1282,6 @@ export async function getMonthlyPlanMaterials(planId: string): Promise<MonthlyPl
     .select("*")
     .eq("plan_id", planId)
     .eq("user_id", user.id)
-    .neq("status", "archived")
     .order("created_at", { ascending: true });
 
   return (data ?? []) as MonthlyPlanMaterial[];
@@ -1257,7 +1300,6 @@ export async function getMonthlyPlanWeekMaterials(weekId: string): Promise<Month
     .select("*")
     .eq("week_id", weekId)
     .eq("user_id", user.id)
-    .neq("status", "archived")
     .order("material_type", { ascending: true });
 
   return (data ?? []) as MonthlyPlanMaterial[];
