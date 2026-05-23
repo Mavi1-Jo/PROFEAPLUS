@@ -1,12 +1,22 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.5A)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.6)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
 ## Planificación mensual — Diseño maestro
+
+**PROMPT 14.6 — Aprobar y editar semanas Planificación mensual:**
+- Cada semana propuesta puede editarse inline y aprobarse individualmente.
+- `updateMonthlyPlanWeek`: ownership pre-check + status guard (solo `proposed/approved` editables); `revalidatePath` para ruta específica del plan.
+- `approveMonthlyPlanWeek`: ownership pre-check + idempotente para `approved` + bloquea estados no aprobables; `revalidatePath` para ruta específica.
+- `MonthlyPlanWeekCard`: card con badge de estado, edición inline, aprobación, vista de estados bloqueados.
+- `MonthlyPlanWeekEditForm`: inline con contadores de caracteres semáforo, validación cliente + servidor.
+- `MonthlyPlanWeeksMap`: refactorizado para usar `MonthlyPlanWeekCard`.
+- No se usa IA ni Créditos IA en esta fase. No se generan materiales.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
 
 **PROMPT 14.5A — Hardening análisis IA Planificación mensual:**
 - Pre-flight guard: bloquea regeneración si hay semanas en estados `approved/generated/in_use/completed`.
