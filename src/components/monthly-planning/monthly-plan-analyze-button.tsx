@@ -99,33 +99,23 @@ export function MonthlyPlanAnalyzeButton({
     await doGenerate();
   }
 
-  if (!hasDocuments) {
-    return (
-      <div className="border rounded-lg p-4 bg-muted/20 space-y-2">
-        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-          <Sparkles className="w-4 h-4" />
-          Analizar documento y proponer mapa mensual
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Agrega primero un documento base (temario, OA, pauta) para que Profe A+ pueda analizar y proponer el mapa de semanas.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <>
       <AuthRequiredDialog
         open={authDialogOpen}
         onOpenChange={setAuthDialogOpen}
-        featureName="analizar documentos con IA"
+        featureName="proponer mapa de semanas con IA"
       />
 
       <AiCreditConfirmationDialog
         open={confirmationOpen}
         onOpenChange={setConfirmationOpen}
-        title="Analizar documento y proponer mapa mensual"
-        description="Profe A+ analizará el documento base y propondrá un mapa de semanas para la planificación. Revisa el consumo estimado antes de continuar."
+        title="Proponer mapa mensual de semanas"
+        description={
+          hasDocuments
+            ? "Profe A+ analizará el documento base y propondrá un mapa de semanas para la planificación. Revisa el consumo estimado antes de continuar."
+            : "Profe A+ usará los datos del plan (asignatura, nivel, objetivo general) para proponer un mapa de semanas. Puedes agregar un documento base para una propuesta más precisa."
+        }
         estimate={pendingEstimate}
         selectedMode={selectedMode}
         onConfirm={handleConfirm}
@@ -137,10 +127,12 @@ export function MonthlyPlanAnalyzeButton({
         <div className="space-y-1">
           <p className="text-sm font-medium flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-primary" />
-            Analizar y proponer mapa mensual
+            Proponer mapa de semanas
           </p>
           <p className="text-xs text-muted-foreground">
-            Profe A+ leerá el documento base y sugerirá los objetivos, contenidos y actividades para cada semana.
+            {hasDocuments
+              ? "Profe A+ leerá el documento base y sugerirá objetivos, contenidos y actividades para cada semana."
+              : "Profe A+ usará los datos del plan para sugerir un mapa de semanas. Puedes agregar un documento base para una propuesta más ajustada al currículum."}
           </p>
         </div>
 

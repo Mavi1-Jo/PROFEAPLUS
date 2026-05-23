@@ -51,10 +51,8 @@ export default async function PlanificacionMensualPage() {
         </div>
       )}
 
-      {/* Asistente de creación — siempre visible para usuarios autenticados */}
-      {user && (
-        <MonthlyPlanWizard courses={coursesForUI} />
-      )}
+      {/* Asistente de creación — visible para todos */}
+      <MonthlyPlanWizard courses={coursesForUI} />
 
       {/* Mis planificaciones */}
       {user && (

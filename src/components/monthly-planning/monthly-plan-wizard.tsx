@@ -3,6 +3,8 @@
 import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/use-auth";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,9 +55,23 @@ interface MonthlyPlanWizardProps {
 
 export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
   const router = useRouter();
+  const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [isPending, startTransition] = useTransition();
   const [clientError, setClientError] = useState<string | null>(null);
+
+  function requireAuth(): boolean {
+    if (isAuthLoading) {
+      toast.info("Verificando sesión. Intenta nuevamente en un momento.");
+      return false;
+    }
+    if (!isAuthenticated) {
+      setAuthDialogOpen(true);
+      return false;
+    }
+    return true;
+  }
 
   // Step 1 fields
   const [subject, setSubject] = useState("");
@@ -115,6 +131,7 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
 
   function handleNextStep() {
     setClientError(null);
+    if (!requireAuth()) return;
     const err = validateStep1();
     if (err) {
       setClientError(err);
@@ -127,6 +144,8 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setClientError(null);
+
+    if (!requireAuth()) return;
 
     const step1Err = validateStep1();
     if (step1Err) {
@@ -183,6 +202,12 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
   const objectiveError = objectiveLength > DATA_LIMITS.monthlyPlanningGeneralObjective;
 
   return (
+    <>
+    <AuthRequiredDialog
+      open={authDialogOpen}
+      onOpenChange={setAuthDialogOpen}
+      featureName="crear planificaciones mensuales"
+    />
     <div id="monthly-plan-wizard" className="border rounded-xl bg-card shadow-sm overflow-hidden">
       {/* Header */}
       <div className="px-5 py-4 border-b bg-gradient-to-r from-primary/5 to-transparent">
@@ -603,5 +628,6 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
         </div>
       </form>
     </div>
+    </>
   );
 }

@@ -906,7 +906,7 @@ export async function analyzeMonthlyPlanDocument(
   // Obtener plan con ownership check
   const { data: plan } = await supabase
     .from("monthly_plans")
-    .select("id, subject, level, month_year, weeks_count, general_objective, inclusive_focus, course_id")
+    .select("id, subject, level, month_year, weeks_count, general_objective, inclusive_focus, course_id, hours_per_week, teaching_style")
     .eq("id", planId)
     .eq("user_id", user.id)
     .single();
@@ -929,11 +929,10 @@ export async function analyzeMonthlyPlanDocument(
   const { data: docs } = await docQuery;
   const doc = docs?.[0] ?? null;
 
-  if (!doc || !doc.content_text?.trim()) {
-    return { ok: false, error: "No hay documento base guardado. Agrega un documento antes de analizar." };
-  }
-
-  const docText = doc.content_text.slice(0, 6000);
+  // Documento es opcional — si no existe se usa fallback con datos del plan
+  const rawDocText = doc?.content_text?.trim() ?? "";
+  const docIsShort = rawDocText.length > 0 && rawDocText.length < 80;
+  const docText = rawDocText.length > 0 ? rawDocText.slice(0, 6000) : null;
 
   // Contexto del curso — carga paralela segura si hay course_id
   let courseContextBlock = "";
@@ -982,7 +981,19 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
       ? "\n\nMODO COMPLETO: Desarrolla cada semana con detalle. Incluye variaciones pedagógicas y fundamentos curriculares."
       : "";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es analizar el documento curricular de un docente chileno y proponer un mapa mensual de semanas de clases.
+  const hoursInfo = plan.hours_per_week ? `\n- Horas/clases por semana: ${plan.hours_per_week}` : "";
+  const styleInfo = plan.teaching_style ? `\n- Estilo de trabajo: ${plan.teaching_style}` : "";
+
+  let docBlock: string;
+  if (docText && !docIsShort) {
+    docBlock = `\nDocumento curricular del docente (fragmento):\n"""\n${docText}\n"""\n\nInstrucciones:\n- Propón exactamente ${plan.weeks_count} semana(s) de clases basadas en el documento.\n- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.\n- Basa la propuesta en el documento entregado; no inventes contenidos ajenos.`;
+  } else if (docText && docIsShort) {
+    docBlock = `\nReferencia curricular del docente: "${docText}"\n\nInstrucciones:\n- Propón exactamente ${plan.weeks_count} semana(s) de clases usando la referencia como pista temática junto con los datos del plan.\n- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.\n- Construye una propuesta coherente con la asignatura, nivel y objetivo general.`;
+  } else {
+    docBlock = `\nNo se proporcionó documento base. Construye la propuesta de mapa mensual usando los datos del plan indicados arriba (asignatura, nivel, objetivo general, semanas${hoursInfo ? ", horas por semana" : ""}${styleInfo ? ", estilo de trabajo" : ""}).\n\nInstrucciones:\n- Propón exactamente ${plan.weeks_count} semana(s) de clases coherentes con la asignatura y nivel.\n- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.\n- Construye una progresión didáctica lógica para el mes, sin inventar datos ajenos al contexto del plan.`;
+  }
+
+  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es proponer un mapa mensual de semanas de clases para un docente chileno.
 
 Datos de la planificación:
 - Asignatura: ${plan.subject}
@@ -990,17 +1001,8 @@ Datos de la planificación:
 - Mes/año: ${plan.month_year}
 - Cantidad de semanas: ${plan.weeks_count}
 - Objetivo general: ${plan.general_objective ?? "no especificado"}
-- Enfoque inclusivo: ${plan.inclusive_focus ? "Sí" : "No"}
-${courseContextBlock}
-Documento curricular del docente (fragmento):
-"""
-${docText}
-"""
-
-Instrucciones:
-- Propón exactamente ${plan.weeks_count} semana(s) de clases basadas en el documento.
-- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.
-- Basa la propuesta en el documento entregado; no inventes contenidos ajenos.
+- Enfoque inclusivo: ${plan.inclusive_focus ? "Sí" : "No"}${hoursInfo}${styleInfo}
+${courseContextBlock}${docBlock}
 - Lenguaje claro, útil y orientado al docente chileno.
 - No incluir datos de estudiantes ni información sensible.
 - Responde con JSON válido según el esquema exacto.${modeSuffix}`;

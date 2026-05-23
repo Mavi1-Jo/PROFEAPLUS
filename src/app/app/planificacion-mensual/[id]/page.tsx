@@ -84,60 +84,15 @@ export default async function MonthlyPlanDetailPage({
         <MonthlyPlanProgressSummary weeks={weeks} materials={materials} />
       )}
 
-      {/* Sección documentos curriculares */}
-      <section className="space-y-4">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <FileText className="w-5 h-5" />
-            Documento base
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Agrega el temario, pauta, OA o documento institucional que Profe A+ usará como
-            referencia para proponer el mapa mensual de semanas y materiales.
-          </p>
-          {documents.length === 0 && (
-            <p className="text-xs text-muted-foreground bg-muted/40 border border-border rounded-md px-3 py-2">
-              El documento lo validas y entregas tú. Profe A+ lo usará como guía para sugerir
-              contenidos, semanas y materiales.
-            </p>
-          )}
-        </div>
-
-        {/* Formulario para pegar documento */}
-        <div className="border rounded-lg p-4 bg-card">
-          <p className="text-xs font-medium text-muted-foreground mb-3">
-            Agregar nuevo documento
-          </p>
-          <MonthlyPlanDocumentForm planId={plan.id} />
-        </div>
-
-        {/* Documentos ya guardados */}
-        {documents.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-sm font-medium">
-              Documentos guardados{" "}
-              <span className="text-xs font-normal text-muted-foreground">
-                ({documents.length})
-              </span>
-            </p>
-            <MonthlyPlanDocumentsList documents={documents} />
-          </div>
-        )}
-
-        {documents.length === 0 && (
-          <MonthlyPlanDocumentsList documents={[]} />
-        )}
-      </section>
-
       {/* Sección mapa mensual de semanas */}
       <section className="space-y-4">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <CalendarDays className="w-5 h-5" />
-            Mapa mensual sugerido
+            Mapa mensual de semanas
           </h2>
           <p className="text-sm text-muted-foreground">
-            Profe A+ analizará el documento base y propondrá los objetivos, contenidos y actividades para cada semana del mes.
+            Profe A+ propondrá objetivos, contenidos y actividades para cada semana del mes. Puedes agregar un documento base para una propuesta más precisa.
           </p>
         </div>
 
@@ -168,12 +123,51 @@ export default async function MonthlyPlanDetailPage({
           </div>
         )}
 
-        {weeks.length === 0 && documents.length > 0 && (
+        {weeks.length === 0 && (
           <MonthlyPlanWeeksMap
               weeks={[]}
               materialsByWeekId={{}}
               planCreditMode={plan.credit_mode}
             />
+        )}
+      </section>
+
+      {/* Sección documentos curriculares (opcional) */}
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <FileText className="w-5 h-5" />
+            Documento base{" "}
+            <span className="text-sm font-normal text-muted-foreground">(opcional)</span>
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Agrega el temario, pauta, OA o documento institucional para que Profe A+ ajuste la propuesta al currículum real.
+          </p>
+        </div>
+
+        {/* Formulario para pegar documento */}
+        <div className="border rounded-lg p-4 bg-card">
+          <p className="text-xs font-medium text-muted-foreground mb-3">
+            Agregar nuevo documento
+          </p>
+          <MonthlyPlanDocumentForm planId={plan.id} />
+        </div>
+
+        {/* Documentos ya guardados */}
+        {documents.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              Documentos guardados{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                ({documents.length})
+              </span>
+            </p>
+            <MonthlyPlanDocumentsList documents={documents} />
+          </div>
+        )}
+
+        {documents.length === 0 && (
+          <MonthlyPlanDocumentsList documents={[]} />
         )}
       </section>
     </div>
