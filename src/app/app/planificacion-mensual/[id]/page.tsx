@@ -1,7 +1,13 @@
 import { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, FileText, CalendarDays } from "lucide-react";
-import { getMonthlyPlanById, getMonthlyPlanDocuments, getMonthlyPlanWeeks } from "@/app/actions/monthly-planning";
+import {
+  getMonthlyPlanById,
+  getMonthlyPlanDocuments,
+  getMonthlyPlanWeeks,
+  getMonthlyPlanMaterials,
+} from "@/app/actions/monthly-planning";
+import type { MonthlyPlanMaterial } from "@/app/actions/monthly-planning";
 import { MonthlyPlanDetailHeader } from "@/components/monthly-planning/monthly-plan-detail-header";
 import { MonthlyPlanDocumentForm } from "@/components/monthly-planning/monthly-plan-document-form";
 import { MonthlyPlanDocumentsList } from "@/components/monthly-planning/monthly-plan-documents-list";
@@ -19,11 +25,21 @@ export default async function MonthlyPlanDetailPage({
 }) {
   const { id } = await params;
 
-  const [planResult, documents, weeks] = await Promise.all([
+  const [planResult, documents, weeks, materials] = await Promise.all([
     getMonthlyPlanById(id),
     getMonthlyPlanDocuments(id),
     getMonthlyPlanWeeks(id),
+    getMonthlyPlanMaterials(id),
   ]);
+
+  const materialsByWeekId = materials.reduce<Record<string, MonthlyPlanMaterial[]>>(
+    (acc, mat) => {
+      if (!acc[mat.week_id]) acc[mat.week_id] = [];
+      acc[mat.week_id].push(mat);
+      return acc;
+    },
+    {}
+  );
 
   if (!planResult.ok) {
     return (
@@ -132,12 +148,20 @@ export default async function MonthlyPlanDetailPage({
                 ({weeks.length})
               </span>
             </p>
-            <MonthlyPlanWeeksMap weeks={weeks} />
+            <MonthlyPlanWeeksMap
+                weeks={weeks}
+                materialsByWeekId={materialsByWeekId}
+                planCreditMode={plan.credit_mode}
+              />
           </div>
         )}
 
         {weeks.length === 0 && documents.length > 0 && (
-          <MonthlyPlanWeeksMap weeks={[]} />
+          <MonthlyPlanWeeksMap
+              weeks={[]}
+              materialsByWeekId={{}}
+              planCreditMode={plan.credit_mode}
+            />
         )}
       </section>
     </div>

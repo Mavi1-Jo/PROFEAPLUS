@@ -4,10 +4,26 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { BookOpen, Layers, Play, CheckCircle2, Lock, Pencil, Loader2 } from "lucide-react";
+import {
+  BookOpen,
+  Layers,
+  Play,
+  CheckCircle2,
+  Lock,
+  Pencil,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 import { approveMonthlyPlanWeek } from "@/app/actions/monthly-planning";
-import type { MonthlyPlanWeek, MonthlyPlanWeekStatus } from "@/app/actions/monthly-planning";
+import type {
+  MonthlyPlanWeek,
+  MonthlyPlanWeekStatus,
+  MonthlyPlanMaterial,
+  MonthlyPlanCreditMode,
+} from "@/app/actions/monthly-planning";
 import { MonthlyPlanWeekEditForm } from "./monthly-plan-week-edit-form";
+import { MonthlyPlanGenerateMaterialButton } from "./monthly-plan-generate-material-button";
+import { MonthlyPlanMaterialsList } from "./monthly-plan-materials-list";
 
 const WEEK_STATUS_LABELS: Record<MonthlyPlanWeekStatus, string> = {
   proposed: "Propuesta",
@@ -33,7 +49,6 @@ const EDITABLE_STATUSES: MonthlyPlanWeekStatus[] = ["proposed", "approved"];
 
 const LOCKED_NOTICE: Partial<Record<MonthlyPlanWeekStatus, string>> = {
   generating: "Generando materiales — no editable en este momento",
-  generated: "Materiales ya generados — solo lectura",
   in_use: "Semana en uso — solo lectura",
   completed: "Semana completada — solo lectura",
   archived: "Semana archivada — solo lectura",
@@ -41,9 +56,11 @@ const LOCKED_NOTICE: Partial<Record<MonthlyPlanWeekStatus, string>> = {
 
 interface MonthlyPlanWeekCardProps {
   week: MonthlyPlanWeek;
+  materials: MonthlyPlanMaterial[];
+  planCreditMode: MonthlyPlanCreditMode;
 }
 
-export function MonthlyPlanWeekCard({ week }: MonthlyPlanWeekCardProps) {
+export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: MonthlyPlanWeekCardProps) {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [isPendingApprove, startApproveTransition] = useTransition();
@@ -52,6 +69,8 @@ export function MonthlyPlanWeekCard({ week }: MonthlyPlanWeekCardProps) {
   const canEdit = EDITABLE_STATUSES.includes(status);
   const canApprove = status === "proposed";
   const isApproved = status === "approved";
+  const isGenerating = status === "generating";
+  const canGenerateMaterial = status === "approved" || status === "generated";
   const lockedNotice = LOCKED_NOTICE[status];
 
   function handleApprove() {
@@ -170,8 +189,44 @@ export function MonthlyPlanWeekCard({ week }: MonthlyPlanWeekCardProps) {
         </div>
       )}
 
-      {/* Footer: estado aprobado, aviso de bloqueo, o botón de aprobar */}
+      {/* Sección de materiales */}
       {!isEditing && (
+        <div className="px-4 pb-4 border-t pt-3 space-y-3">
+          {status === "proposed" && (
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <Sparkles className="w-3 h-3 shrink-0" />
+              Aprueba esta semana para poder generar materiales con IA.
+            </p>
+          )}
+
+          {isGenerating && (
+            <p className="text-xs text-amber-700 flex items-center gap-1.5">
+              <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+              Generando materiales...
+            </p>
+          )}
+
+          {canGenerateMaterial && (
+            <div className="space-y-3">
+              <MonthlyPlanGenerateMaterialButton
+                weekId={week.id}
+                defaultMode={planCreditMode}
+              />
+              {materials.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Materiales generados ({materials.length})
+                  </p>
+                  <MonthlyPlanMaterialsList materials={materials} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Footer: estado aprobado, aviso de bloqueo, o botón de aprobar */}
+      {!isEditing && (isApproved || lockedNotice || canApprove) && (
         <div className="px-4 py-3 border-t flex items-center justify-between gap-3 bg-muted/10">
           <div>
             {isApproved && (

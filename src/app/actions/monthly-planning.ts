@@ -914,6 +914,253 @@ Instrucciones:
   }
 }
 
+// ─── monthly_plan_materials — generación ───────────────────────────────────────
+
+const ALLOWED_MATERIAL_TYPES: MonthlyPlanMaterialType[] = [
+  "week_plan",
+  "guide",
+  "test",
+  "teacher_checklist",
+];
+
+export async function generateMonthlyPlanWeekMaterial(
+  weekId: string,
+  input: { materialType: MonthlyPlanMaterialType; creditMode?: MonthlyPlanCreditMode }
+): Promise<ActionResult<{ materialId: string }>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const creditMode = input.creditMode ?? "standard";
+  if (!isValidCreditMode(creditMode)) return { ok: false, error: "Modo de generación inválido." };
+
+  const materialType = input.materialType;
+  if (!ALLOWED_MATERIAL_TYPES.includes(materialType)) {
+    return { ok: false, error: "Tipo de material no válido." };
+  }
+
+  // Obtener semana con ownership check
+  const { data: week } = await supabase
+    .from("monthly_plan_weeks")
+    .select("id, status, plan_id, week_number, week_label, proposed_objectives, proposed_content, proposed_activities")
+    .eq("id", weekId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!week) return { ok: false, error: "Semana no encontrada o no autorizada." };
+
+  const weekStatus = week.status as MonthlyPlanWeekStatus;
+
+  if (weekStatus === "proposed") {
+    return { ok: false, error: "Esta semana aún no está aprobada. Apruébala antes de generar materiales." };
+  }
+  if (weekStatus === "generating") {
+    return { ok: false, error: "Esta semana ya está generando materiales. Espera a que finalice." };
+  }
+  if (weekStatus !== "approved" && weekStatus !== "generated") {
+    return { ok: false, error: "Esta semana no está disponible para generar materiales." };
+  }
+
+  // Obtener plan con ownership check
+  const { data: plan } = await supabase
+    .from("monthly_plans")
+    .select("id, subject, level, general_objective, inclusive_focus, month_year")
+    .eq("id", week.plan_id)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!plan) return { ok: false, error: "Planificación no encontrada." };
+
+  // Documento de referencia (opcional, sin bloquear si no existe)
+  const { data: docs } = await supabase
+    .from("monthly_plan_documents")
+    .select("content_text")
+    .eq("plan_id", week.plan_id)
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  const docText = docs?.[0]?.content_text?.slice(0, 3000) ?? null;
+
+  const MATERIAL_TYPE_LABELS: Partial<Record<MonthlyPlanMaterialType, string>> = {
+    week_plan: "plan de clase semanal",
+    guide: "guía del docente",
+    test: "evaluación",
+    teacher_checklist: "lista de cotejo docente",
+  };
+
+  const MATERIAL_INSTRUCTIONS: Partial<Record<MonthlyPlanMaterialType, string>> = {
+    week_plan:
+      "Elabora un plan de clase detallado para la semana indicada. Incluye objetivos, actividades de inicio, desarrollo y cierre, recursos necesarios y criterios de evaluación formativa.",
+    guide:
+      "Elabora una guía completa para el docente: propósito de la semana, secuencia de actividades paso a paso, estrategias pedagógicas, posibles dificultades y cómo abordarlas, y recursos recomendados.",
+    test:
+      "Elabora una evaluación para los estudiantes al finalizar esta semana. Incluye instrucciones claras, preguntas o ítems de distintos niveles cognitivos (recordar, aplicar, analizar) y criterios de puntuación.",
+    teacher_checklist:
+      "Elabora una lista de cotejo para que el docente evalúe el logro de aprendizajes durante esta semana. Incluye indicadores observables, escala de valoración y espacio para observaciones.",
+  };
+
+  const modeSuffix =
+    creditMode === "ahorro"
+      ? "\n\nMODO AHORRO: Respuesta concisa. Prioriza lo esencial sin sacrificar utilidad pedagógica."
+      : creditMode === "completo"
+      ? "\n\nMODO COMPLETO: Respuesta detallada y completa. Incluye fundamentos pedagógicos, variaciones y ejemplos concretos."
+      : "";
+
+  const prompt = `Eres un asistente pedagógico de PROFEA para docentes chilenos. Tu tarea es generar un ${MATERIAL_TYPE_LABELS[materialType] ?? materialType} para la semana de clases indicada.
+
+Datos de la planificación:
+- Asignatura: ${plan.subject}
+- Nivel: ${plan.level ?? "no especificado"}
+- Mes/año: ${plan.month_year}
+- Objetivo general del mes: ${plan.general_objective ?? "no especificado"}
+- Enfoque inclusivo: ${plan.inclusive_focus ? "Sí — considera adaptaciones para diversidad" : "No"}
+
+Datos de la semana:
+- Semana N°: ${week.week_number}
+- Etiqueta: ${week.week_label ?? "sin etiqueta"}
+- Objetivos propuestos: ${week.proposed_objectives ?? "no especificados"}
+- Contenidos: ${week.proposed_content ?? "no especificados"}
+- Actividades sugeridas: ${week.proposed_activities ?? "no especificadas"}
+${docText ? `\nFragmento del documento curricular de referencia:\n"""\n${docText}\n"""` : ""}
+Instrucciones:
+- ${MATERIAL_INSTRUCTIONS[materialType] ?? "Genera el material solicitado."}
+- Lenguaje claro, práctico y orientado al docente chileno.
+- No incluir datos de estudiantes ni información sensible.
+- El campo "title" debe ser un título descriptivo corto para el material (máx. 120 caracteres).
+- El campo "content_text" debe contener el desarrollo completo del material.
+- Responde con JSON válido según el esquema exacto.${modeSuffix}`;
+
+  try {
+    const { result: materialId } = await runWithAiCredits({
+      userId: user.id,
+      operationType: "monthly_planning_generate_week_materials",
+      legacyEventType: "monthly_planning_generate_week_materials",
+      mode: creditMode,
+      metadata: {
+        module: "Planificación mensual",
+        section: "Materiales de semana",
+        action: "generate_material",
+        weekId,
+        planId: week.plan_id,
+        materialType,
+      },
+      execute: async () => {
+        const originalStatus = weekStatus;
+
+        // Marcar semana como generando
+        await supabase
+          .from("monthly_plan_weeks")
+          .update({ status: "generating" })
+          .eq("id", weekId)
+          .eq("user_id", user.id);
+
+        try {
+          // Llamada IA con error controlado
+          let aiText: string;
+          try {
+            const aiResult = await ai.models.generateContent({
+              model: "gemini-2.5-flash",
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              config: {
+                responseMimeType: "application/json",
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    content_text: { type: Type.STRING },
+                  },
+                  required: ["title", "content_text"],
+                },
+              },
+            });
+            aiText = aiResult.text ?? "{}";
+          } catch {
+            throw new Error("La IA no pudo generar el material en este momento. Intenta nuevamente.");
+          }
+
+          // Parse JSON con error controlado
+          let parsed: { title: string; content_text: string };
+          try {
+            parsed = JSON.parse(aiText);
+          } catch {
+            throw new Error("La IA devolvió una respuesta inválida. Intenta nuevamente.");
+          }
+
+          const title = limitText(parsed.title ?? "", 200) || null;
+          const contentText =
+            limitTextWithInfo(parsed.content_text ?? "", DATA_LIMITS.monthlyPlanningMaterialText).value || null;
+
+          if (!contentText) {
+            throw new Error("La IA no generó contenido para el material. Intenta nuevamente.");
+          }
+
+          // Insertar material
+          const { data: mat, error: insertError } = await supabase
+            .from("monthly_plan_materials")
+            .insert({
+              plan_id: week.plan_id,
+              week_id: weekId,
+              user_id: user.id,
+              material_type: materialType,
+              title,
+              content_text: contentText,
+              status: "draft",
+              adjustment_used: false,
+            })
+            .select("id")
+            .single();
+
+          if (insertError || !mat) {
+            throw new Error("No pudimos guardar el material. Intenta nuevamente.");
+          }
+
+          // Marcar semana como generated
+          await supabase
+            .from("monthly_plan_weeks")
+            .update({ status: "generated", generated_at: new Date().toISOString() })
+            .eq("id", weekId)
+            .eq("user_id", user.id);
+
+          // Avanzar plan a in_progress (solo si estaba en draft o map_proposed)
+          await supabase
+            .from("monthly_plans")
+            .update({ status: "in_progress" })
+            .eq("id", week.plan_id)
+            .eq("user_id", user.id)
+            .in("status", ["draft", "map_proposed"]);
+
+          return mat.id;
+        } catch (err) {
+          // Rollback al estado original
+          await supabase
+            .from("monthly_plan_weeks")
+            .update({ status: originalStatus })
+            .eq("id", weekId)
+            .eq("user_id", user.id);
+          throw err;
+        }
+      },
+    });
+
+    revalidatePath("/app/planificacion-mensual");
+    revalidatePath(`/app/planificacion-mensual/${week.plan_id}`);
+
+    return { ok: true, data: { materialId } };
+  } catch (err) {
+    console.error("[monthly-planning] generate material failed", err);
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "No se pudo generar el material. Intenta nuevamente.",
+    };
+  }
+}
+
 // ─── monthly_plan_materials — solo lectura ──────────────────────────────────────
 
 export async function getMonthlyPlanMaterials(planId: string): Promise<MonthlyPlanMaterial[]> {

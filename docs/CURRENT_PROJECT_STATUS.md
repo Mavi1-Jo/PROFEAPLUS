@@ -1,12 +1,23 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.6)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.7)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
 ## Planificación mensual — Diseño maestro
+
+**PROMPT 14.7 — Generación de materiales por semana:**
+- `generateMonthlyPlanWeekMaterial`: server action con `runWithAiCredits` (`monthly_planning_generate_week_materials`), 4 tipos (plan de clase, guía, evaluación, lista de cotejo), rollback a `originalStatus` en error, marca semana `generating → generated`, avanza plan a `in_progress`.
+- Status guards: solo `approved` y `generated` permiten generar; `proposed` y `generating` bloqueados.
+- Rollback: en cualquier fallo dentro de `execute` (AI, parse, insert), semana vuelve a `originalStatus`; `runWithAiCredits` hace refund de créditos.
+- `MonthlyPlanGenerateMaterialButton`: full AI credits UI (type selector, mode selector, estimate box, confirmation preference/dialog); sigue patrón `MonthlyPlanAnalyzeButton`.
+- `MonthlyPlanMaterialsList`: lista de materiales por semana con preview 160 chars, badge de tipo con colores.
+- `MonthlyPlanWeekCard`: recibe `materials[]` y `planCreditMode`; sección de materiales integrada; `LOCKED_NOTICE` ya no bloquea `generated`.
+- `MonthlyPlanWeeksMap`: recibe `materialsByWeekId` y `planCreditMode`; los pasa a cada card.
+- Page detalle: agrega `getMonthlyPlanMaterials(id)` al `Promise.all`, construye `materialsByWeekId` reduce, pasa a `MonthlyPlanWeeksMap`.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
 
 **PROMPT 14.6 — Aprobar y editar semanas Planificación mensual:**
 - Cada semana propuesta puede editarse inline y aprobarse individualmente.

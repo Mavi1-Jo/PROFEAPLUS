@@ -1,12 +1,22 @@
 import { CalendarDays } from "lucide-react";
-import type { MonthlyPlanWeek } from "@/app/actions/monthly-planning";
+import type {
+  MonthlyPlanWeek,
+  MonthlyPlanMaterial,
+  MonthlyPlanCreditMode,
+} from "@/app/actions/monthly-planning";
 import { MonthlyPlanWeekCard } from "./monthly-plan-week-card";
 
 interface MonthlyPlanWeeksMapProps {
   weeks: MonthlyPlanWeek[];
+  materialsByWeekId: Record<string, MonthlyPlanMaterial[]>;
+  planCreditMode: MonthlyPlanCreditMode;
 }
 
-export function MonthlyPlanWeeksMap({ weeks }: MonthlyPlanWeeksMapProps) {
+export function MonthlyPlanWeeksMap({
+  weeks,
+  materialsByWeekId,
+  planCreditMode,
+}: MonthlyPlanWeeksMapProps) {
   if (weeks.length === 0) {
     return (
       <div className="text-center py-10 space-y-2 border rounded-lg bg-muted/20">
@@ -23,7 +33,12 @@ export function MonthlyPlanWeeksMap({ weeks }: MonthlyPlanWeeksMapProps) {
   return (
     <div className="space-y-3">
       {weeks.map((week) => (
-        <MonthlyPlanWeekCard key={week.id} week={week} />
+        <MonthlyPlanWeekCard
+          key={week.id}
+          week={week}
+          materials={materialsByWeekId[week.id] ?? []}
+          planCreditMode={planCreditMode}
+        />
       ))}
       <p className="text-xs text-muted-foreground bg-muted/40 border border-border rounded-md px-3 py-2">
         Revisa, edita y aprueba cada semana. Las semanas aprobadas estarán listas para generar
