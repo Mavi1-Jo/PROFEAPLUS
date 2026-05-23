@@ -1,8 +1,19 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.9)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.10B)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+## STAGING / Deploy
+
+**PROMPT 14.10B — Migración STAGING y Preview:**
+- Migración `20260523000000_monthly_planning.sql` aplicada en STAGING (`giasausvuiyuygmiriyn`) vía `supabase db query --linked --file`.
+- Verificado: 4 tablas `monthly_plan_*` con RLS=true, políticas owner-only (ALL), 8 entradas en `ai_operation_catalog` incluyendo `monthly_planning_adjust_material`.
+- Producción (`pajhtlpltxbaobkuxajm`) — NO TOCADA.
+- Deploy Vercel Preview: `https://profeaplus-f6vo4m1fi-mavi-innovaitions-projects.vercel.app` — build ✅ 49 páginas.
+- Checklist QA entregado en `docs/PROMPT_14_10B_MONTHLY_PLANNING_STAGING_QA_REPORT.md`.
 
 ---
 
