@@ -261,6 +261,12 @@ export async function getAiOperationEstimateForUi(
 // Returns the operation estimate + user's current balance in one round-trip.
 // Used by AiCreditEstimateBox to show cost info before the user clicks generate.
 // Safe: never throws, returns ok:false on any failure or when system is off.
+//
+// Uses the authenticated user's Supabase client to query ai_operation_catalog
+// directly (not the service client) so the existing RLS policy for authenticated
+// users covers the read, avoiding any dependency on the service role key being
+// correctly configured in the Vercel Preview environment.
+// Balance fetch still uses getCreditBalance (security-definer RPC, safe for any role).
 
 export async function getAiCreditEstimateWithBalance(
   operationType: string
@@ -279,34 +285,54 @@ export async function getAiCreditEstimateWithBalance(
       return { ok: false, estimate: null, balance: null };
     }
 
-    const [estimateResult, balanceResult] = await Promise.allSettled([
-      estimateCredits(operationType, "standard"),
-      getCreditBalance(user.id),
-    ]);
+    // Query the catalog with the authenticated user's client.
+    // RLS policy "Authenticated users can read active AI operations" covers this read.
+    // This avoids relying on the service role key bypassing RLS, which may not be
+    // configured in all Preview deployments.
+    const { data: catalogRow, error: catalogError } = await supabase
+      .from("ai_operation_catalog")
+      .select(
+        "operation_type, display_name, credits_estimate, credits_min, credits_max, requires_confirmation, has_ahorro_mode, credits_ahorro_estimate, has_completo_mode, credits_completo_estimate"
+      )
+      .eq("operation_type", operationType)
+      .eq("active", true)
+      .single();
 
-    if (estimateResult.status === "rejected") {
+    if (catalogError || !catalogRow) {
+      console.error(
+        "[ai-credits-ui] getAiCreditEstimateWithBalance catalog error for",
+        operationType,
+        catalogError
+      );
       return { ok: false, estimate: null, balance: null };
     }
 
-    const e = estimateResult.value;
     const estimate: AiOperationEstimate = {
-      operationType: e.operationType,
-      displayName: e.displayName,
-      creditsEstimate: e.creditsEstimate,
-      creditsMin: e.creditsMin,
-      creditsMax: e.creditsMax,
-      requiresConfirmation: e.requiresConfirmation,
-      hasAhorroMode: e.hasAhorroMode,
-      ahorroEstimate: e.ahorroEstimate,
-      hasCompletoMode: e.hasCompletoMode,
-      completoEstimate: e.completoEstimate,
+      operationType: catalogRow.operation_type,
+      displayName: catalogRow.display_name,
+      creditsEstimate: catalogRow.credits_estimate,
+      creditsMin: catalogRow.credits_min,
+      creditsMax: catalogRow.credits_max,
+      requiresConfirmation: catalogRow.requires_confirmation,
+      hasAhorroMode: catalogRow.has_ahorro_mode,
+      ahorroEstimate: catalogRow.credits_ahorro_estimate ?? null,
+      hasCompletoMode: catalogRow.has_completo_mode,
+      completoEstimate: catalogRow.credits_completo_estimate ?? null,
     };
 
-    const balance =
-      balanceResult.status === "fulfilled" ? balanceResult.value.balance : null;
+    // Balance via security-definer RPC — works regardless of client role.
+    let balance: number | null = null;
+    try {
+      const bal = await getCreditBalance(user.id);
+      balance = bal.balance;
+    } catch (balErr) {
+      console.error("[ai-credits-ui] getAiCreditEstimateWithBalance balance error:", balErr);
+      // Non-fatal: box shows estimate without balance info.
+    }
 
     return { ok: true, estimate, balance };
-  } catch {
+  } catch (err) {
+    console.error("[ai-credits-ui] getAiCreditEstimateWithBalance unexpected error:", err);
     return { ok: false, estimate: null, balance: null };
   }
 }

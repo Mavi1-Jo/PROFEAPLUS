@@ -29,6 +29,14 @@
 | PROMPT 9.1 — Corrección resolución plan | ✅ Completado | `resolveUserCreditPlan` usa `profiles.user_id` |
 | PROMPT 10 — QA global y activación | ✅ Completado | `docs/AI_CREDITS_QA_ACTIVATION_CHECKLIST.md` — 88/88 PASS | |
 
+**PROMPT 13.5C (Créditos IA) — Fix: AiCreditEstimateBox no visible en /app/informes STEP 2:**
+- Root cause: `getAiCreditEstimateWithBalance` usaba `estimateCredits` → `createServiceClient()` → query directa a `ai_operation_catalog`. Si el service role key no bypasea RLS en Vercel Preview (misconfiguration), la query corre como `anon` → 0 filas → PGRST116 → `ok: false`.
+- Los RPCs de créditos (barra de 999.999 cr) siguen funcionando porque son `SECURITY DEFINER` → inmunes al service role.
+- Fix: `getAiCreditEstimateWithBalance` ahora usa el **cliente autenticado del usuario** para la query al catálogo. La política RLS ya permite a usuarios `authenticated` leer. Balance sigue via RPC (`security definer`). Logging agregado.
+- Sin cambios en DB, migraciones, ni política RLS. Fix aplica a todos los 5 módulos.
+- Reporte: `docs/PROMPT_13_5C_FIX_REPORT_ESTIMATE_BOX_VISIBILITY.md`.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-22).
+
 **PROMPT 13.5B (Créditos IA) — Costo visible antes de generar:**
 - Nueva server action `getAiCreditEstimateWithBalance(operationType)` en `ai-credits-ui.ts`: devuelve estimate + saldo actual en un solo round-trip (`Promise.allSettled`).
 - Nuevo componente `AiCreditEstimateBox` (`src/components/ai-credits/ai-credit-estimate-box.tsx`): fetches en mount, se oculta si sistema desactivado/sin auth, muestra "Costo estimado: X cr · Saldo: Y → Z cr", naranja si saldo insuficiente.
