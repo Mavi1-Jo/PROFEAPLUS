@@ -29,6 +29,12 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.10D-1 — QA Preview contexto curso y generación multi-semana:**
+- Deploy Preview `https://profeaplus-jp1muqynk-mavi-innovaitions-projects.vercel.app` sobre commit `35d61ec` — build ✅ 49 páginas, `target: null`.
+- QA por análisis de código: contexto curso integrado sin diagnósticos, panel multi-semana con costo visible, confirmación obligatoria, prevalidación antes de cobrar, refund por semana.
+- Verificación manual interactiva pendiente: IA con contexto de curso real, multi-semana end-to-end, verificación SQL en STAGING.
+- Producción no tocada. No push.
+
 **PROMPT 14.10D — Contexto curso IA y generación multi-semana:**
 - `analyzeMonthlyPlanDocument` ahora carga contexto resumido del curso (estudiantes, alertas abiertas, tareas pendientes) cuando el plan tiene `course_id`, e incluye un bloque pedagógico seguro en el prompt IA. Sin diagnósticos, sin etiquetas, sin datos sensibles.
 - Nueva server action `generateMonthlyPlanSelectedWeeksMaterials`: prevalidación completa antes de cobrar, generación secuencial con un `runWithAiCredits` por semana, detiene en primer fallo, informa semanas generadas vs. pendiente.
