@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.10B)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.10C)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -18,6 +18,20 @@
 ---
 
 ## Planificación mensual — Diseño maestro
+
+**PROMPT 14.10C — Corrección UX Planificación mensual:**
+- Agregada sección **Planificación** en sidebar desktop y mobile nav (grupo entre "Seguimiento" y "Materiales").
+- `MonthlyPlanWizard`: asistente 2 pasos visible al entrar al módulo — sin modal. Paso 1: Datos del mes + contexto de curso. Paso 2: Documento base.
+- `createMonthlyPlanWithDocument`: nueva server action que crea plan + documento en una operación, con transacción compensatoria si falla el documento.
+- `getMonthlyPlanningCourseContext`: helper seguro que devuelve alumnos, alertas y tareas pendientes del curso seleccionado.
+- Documento base incorporado en el flujo inicial (opcional, se puede agregar después).
+- Campo horas/clases por semana: texto de ayuda y ancho reducido.
+- Objetivo general: advertencia ámbar si > 400 chars, contador semáforo.
+- `NewMonthlyPlanButton`: ahora hace scroll al wizard + focus al campo asignatura (sin modal).
+- `MonthlyPlanList`: empty state con enlace ancla al wizard, sin referencia a courses.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
+
+
 
 **PROMPT 14.10 — Seguimiento del plan mensual:**
 - Agregado `MonthlyPlanProgressSummary`: métricas de semanas/materiales, barra de avance, textos docentes dinámicos.

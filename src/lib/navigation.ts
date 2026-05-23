@@ -2,6 +2,7 @@ export type NavigationGroupId =
   | "cursos_estudiantes"
   | "evaluaciones"
   | "seguimiento"
+  | "planificacion"
   | "materiales"
   | "comunicaciones"
   | "configuracion"
@@ -11,6 +12,7 @@ export const NAVIGATION_GROUP_IDS: ReadonlySet<NavigationGroupId> = new Set([
   "cursos_estudiantes",
   "evaluaciones",
   "seguimiento",
+  "planificacion",
   "materiales",
   "comunicaciones",
   "configuracion",
@@ -21,6 +23,7 @@ export const DEFAULT_EXPANDED_GROUPS: Record<NavigationGroupId, boolean> = {
   cursos_estudiantes: true,
   evaluaciones: true,
   seguimiento: true,
+  planificacion: true,
   materiales: true,
   comunicaciones: true,
   configuracion: true,

@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { CalendarDays, Clock, Users, ChevronRight } from "lucide-react";
+import { CalendarDays, Clock, Users, ChevronRight, ArrowUp } from "lucide-react";
 import type { MonthlyPlan, MonthlyPlanStatus } from "@/app/actions/monthly-planning";
-import { NewMonthlyPlanButton } from "./new-monthly-plan-button";
 
 const STATUS_LABELS: Record<MonthlyPlanStatus, string> = {
   draft: "Borrador",
@@ -26,7 +25,6 @@ const CREDIT_MODE_LABELS: Record<string, string> = {
 };
 
 function formatMonthYear(monthYear: string): string {
-  // monthYear is "YYYY-MM"
   const [year, month] = monthYear.split("-");
   const date = new Date(parseInt(year), parseInt(month) - 1, 1);
   return date.toLocaleDateString("es-CL", { month: "long", year: "numeric" });
@@ -34,24 +32,23 @@ function formatMonthYear(monthYear: string): string {
 
 interface MonthlyPlanListProps {
   plans: MonthlyPlan[];
-  courses: { id: string; name: string }[];
 }
 
-export function MonthlyPlanList({ plans, courses }: MonthlyPlanListProps) {
+export function MonthlyPlanList({ plans }: MonthlyPlanListProps) {
   if (plans.length === 0) {
     return (
-      <div className="text-center py-14 space-y-4">
-        <CalendarDays className="w-12 h-12 text-muted-foreground/30 mx-auto" />
-        <div className="space-y-1">
-          <p className="text-sm font-semibold text-foreground">
-            Aún no tienes planificaciones mensuales
-          </p>
-          <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-            Crea tu primera planificación para organizar 4 o 5 semanas de clases antes de generar
-            materiales con IA.
-          </p>
-        </div>
-        <NewMonthlyPlanButton courses={courses} variant="empty-state" />
+      <div className="text-center py-10 space-y-2 border rounded-lg bg-muted/20">
+        <CalendarDays className="w-8 h-8 text-muted-foreground/30 mx-auto" />
+        <p className="text-sm text-muted-foreground">
+          Usa el asistente de arriba para crear tu primera planificación.
+        </p>
+        <a
+          href="#monthly-plan-wizard"
+          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+        >
+          <ArrowUp className="w-3.5 h-3.5" />
+          Ir al asistente
+        </a>
       </div>
     );
   }
@@ -65,9 +62,9 @@ export function MonthlyPlanList({ plans, courses }: MonthlyPlanListProps) {
         return (
           <div
             key={plan.id}
-            className="border rounded-lg p-4 bg-card space-y-3"
+            className="border rounded-lg p-4 bg-card space-y-3 hover:border-primary/30 transition-colors"
           >
-            {/* Header: asignatura + estado */}
+            {/* Header */}
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold leading-snug">{plan.subject}</p>
@@ -82,14 +79,14 @@ export function MonthlyPlanList({ plans, courses }: MonthlyPlanListProps) {
               </span>
             </div>
 
-            {/* Objetivo general (si existe) */}
+            {/* Objetivo — max 2 líneas */}
             {plan.general_objective && (
               <p className="text-xs text-muted-foreground line-clamp-2 border-l-2 border-muted pl-2">
                 {plan.general_objective}
               </p>
             )}
 
-            {/* Meta chips */}
+            {/* Chips */}
             <div className="flex flex-wrap gap-1.5 text-xs">
               <span className="px-2 py-0.5 rounded bg-primary/10 text-primary font-medium flex items-center gap-1">
                 <CalendarDays className="w-3 h-3" />
@@ -101,7 +98,7 @@ export function MonthlyPlanList({ plans, courses }: MonthlyPlanListProps) {
               {plan.hours_per_week && (
                 <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  {plan.hours_per_week} h/sem
+                  {plan.hours_per_week} clases/sem
                 </span>
               )}
               {plan.inclusive_focus && (
@@ -120,10 +117,10 @@ export function MonthlyPlanList({ plans, courses }: MonthlyPlanListProps) {
               )}
             </div>
 
-            {/* Footer: fecha + link */}
+            {/* Footer */}
             <div className="flex items-center justify-between pt-0.5">
               <p className="text-[11px] text-muted-foreground">
-                Creado el {new Date(plan.created_at).toLocaleDateString("es-CL")}
+                {new Date(plan.created_at).toLocaleDateString("es-CL")}
               </p>
               <Link
                 href={`/app/planificacion-mensual/${plan.id}`}

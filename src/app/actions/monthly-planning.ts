@@ -331,6 +331,158 @@ export async function createMonthlyPlan(
   return { ok: true, data: { id: data.id } };
 }
 
+export interface CreateMonthlyPlanDocumentDraft {
+  document_name: string;
+  document_type?: MonthlyPlanDocumentType | null;
+  content_text: string;
+}
+
+export async function createMonthlyPlanWithDocument(
+  planInput: CreateMonthlyPlanInput,
+  documentInput: CreateMonthlyPlanDocumentDraft | null
+): Promise<ActionResult<{ id: string }>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  if (!planInput.subject?.trim()) return { ok: false, error: "La asignatura es obligatoria" };
+  if (!planInput.month_year || !isValidMonthYear(planInput.month_year)) {
+    return { ok: false, error: "Formato de mes inválido. Usa YYYY-MM (ej: 2026-06)" };
+  }
+  if (planInput.weeks_count < 1 || planInput.weeks_count > 5) {
+    return { ok: false, error: "La cantidad de semanas debe estar entre 1 y 5" };
+  }
+  if (planInput.hours_per_week != null && (planInput.hours_per_week < 1 || planInput.hours_per_week > 20)) {
+    return { ok: false, error: "Las horas por semana deben estar entre 1 y 20" };
+  }
+  if (planInput.credit_mode != null && !isValidCreditMode(planInput.credit_mode)) {
+    return { ok: false, error: "Modo de generación inválido." };
+  }
+  try {
+    assertTextWithinLimit(planInput.general_objective, DATA_LIMITS.monthlyPlanningGeneralObjective);
+  } catch {
+    return { ok: false, error: "El objetivo general es demasiado extenso" };
+  }
+
+  if (documentInput) {
+    if (!documentInput.document_name?.trim()) return { ok: false, error: "El nombre del documento es obligatorio" };
+    if (documentInput.document_type != null && !isValidDocumentType(documentInput.document_type)) {
+      return { ok: false, error: "Tipo de documento inválido." };
+    }
+    try {
+      assertTextWithinLimit(documentInput.content_text, DATA_LIMITS.monthlyPlanningDocumentText);
+    } catch {
+      return { ok: false, error: "El texto del documento es demasiado extenso" };
+    }
+  }
+
+  const courseId = planInput.course_id === "" ? null : (planInput.course_id ?? null);
+  if (courseId) {
+    const { data: course } = await supabase
+      .from("courses")
+      .select("id")
+      .eq("id", courseId)
+      .eq("user_id", user.id)
+      .single();
+    if (!course) return { ok: false, error: "Curso no encontrado o no autorizado." };
+  }
+
+  const { data: plan, error: planError } = await supabase
+    .from("monthly_plans")
+    .insert({
+      user_id: user.id,
+      course_id: courseId,
+      subject: planInput.subject.trim(),
+      level: planInput.level ?? null,
+      country: planInput.country ?? "CL",
+      month_year: planInput.month_year,
+      weeks_count: planInput.weeks_count,
+      hours_per_week: planInput.hours_per_week ?? null,
+      general_objective: planInput.general_objective?.trim() || null,
+      teaching_style: planInput.teaching_style?.trim() || null,
+      inclusive_focus: planInput.inclusive_focus ?? false,
+      credit_mode: planInput.credit_mode ?? "standard",
+      status: "draft",
+    })
+    .select("id")
+    .single();
+
+  if (planError || !plan) return { ok: false, error: "No se pudo crear la planificación" };
+
+  if (documentInput && documentInput.content_text?.trim()) {
+    const { error: docError } = await supabase
+      .from("monthly_plan_documents")
+      .insert({
+        plan_id: plan.id,
+        user_id: user.id,
+        document_name: documentInput.document_name.trim(),
+        document_type: documentInput.document_type ?? null,
+        content_text: documentInput.content_text.trim(),
+        file_url: null,
+      });
+
+    if (docError) {
+      await supabase.from("monthly_plans").delete().eq("id", plan.id).eq("user_id", user.id);
+      return { ok: false, error: "No se pudo guardar el documento base. Intenta nuevamente." };
+    }
+  }
+
+  revalidatePath("/app/planificacion-mensual");
+  revalidatePath(`/app/planificacion-mensual/${plan.id}`);
+  return { ok: true, data: { id: plan.id } };
+}
+
+export interface MonthlyPlanningCourseContext {
+  studentCount: number;
+  openAlerts: number;
+  pendingTasks: number;
+}
+
+export async function getMonthlyPlanningCourseContext(
+  courseId: string
+): Promise<MonthlyPlanningCourseContext | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return null;
+
+  const { data: course } = await supabase
+    .from("courses")
+    .select("id")
+    .eq("id", courseId)
+    .eq("user_id", user.id)
+    .single();
+  if (!course) return null;
+
+  const [studentsRes, alertsRes, tasksRes] = await Promise.all([
+    supabase
+      .from("students")
+      .select("id", { count: "exact", head: true })
+      .eq("course_id", courseId),
+    supabase
+      .from("alerts")
+      .select("id", { count: "exact", head: true })
+      .eq("course_id", courseId)
+      .eq("status", "open"),
+    supabase
+      .from("teacher_tasks")
+      .select("id", { count: "exact", head: true })
+      .eq("course_id", courseId)
+      .eq("status", "open"),
+  ]);
+
+  return {
+    studentCount: studentsRes.count ?? 0,
+    openAlerts: alertsRes.count ?? 0,
+    pendingTasks: tasksRes.count ?? 0,
+  };
+}
+
 export async function updateMonthlyPlan(
   id: string,
   input: UpdateMonthlyPlanInput

@@ -3,9 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getMonthlyPlans } from "@/app/actions/monthly-planning";
 import { getCourses } from "@/app/actions/courses";
 import { MonthlyPlanList } from "@/components/monthly-planning/monthly-plan-list";
-import { NewMonthlyPlanButton } from "@/components/monthly-planning/new-monthly-plan-button";
-import { CalendarDays, Info } from "lucide-react";
+import { MonthlyPlanWizard } from "@/components/monthly-planning/monthly-plan-wizard";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
+import { CalendarDays, Info } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Planificación mensual | Profe A+",
@@ -28,12 +28,12 @@ export default async function PlanificacionMensualPage() {
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Encabezado */}
       <div>
-        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <CalendarDays className="w-8 h-8" /> Planificación mensual
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <CalendarDays className="w-6 h-6" />
+          Planificación mensual
         </h1>
-        <p className="text-muted-foreground mt-2">
-          Organiza un mes de clases a partir de tu temario, pauta u objetivo curricular. Primero
-          crea el plan; luego podrás revisar semanas y generar materiales.
+        <p className="text-sm text-muted-foreground mt-1">
+          Organiza un mes de clases a partir de tu temario, pauta u objetivo curricular.
         </p>
       </div>
 
@@ -51,29 +51,25 @@ export default async function PlanificacionMensualPage() {
         </div>
       )}
 
-      {/* Botón nueva planificación (solo para usuarios autenticados) */}
+      {/* Asistente de creación — siempre visible para usuarios autenticados */}
       {user && (
-        <div className="flex justify-end">
-          <NewMonthlyPlanButton courses={coursesForUI} />
-        </div>
+        <MonthlyPlanWizard courses={coursesForUI} />
       )}
 
-      {/* Lista de planificaciones */}
-      <section className="space-y-3">
-        {user && (
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">
-              Mis planificaciones{" "}
-              {plans.length > 0 && (
-                <span className="text-sm font-normal text-muted-foreground">
-                  ({plans.length})
-                </span>
-              )}
-            </h2>
-          </div>
-        )}
-        <MonthlyPlanList plans={plans} courses={coursesForUI} />
-      </section>
+      {/* Mis planificaciones */}
+      {user && (
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold text-foreground">
+            Mis planificaciones
+            {plans.length > 0 && (
+              <span className="ml-1.5 text-sm font-normal text-muted-foreground">
+                ({plans.length})
+              </span>
+            )}
+          </h2>
+          <MonthlyPlanList plans={plans} />
+        </section>
+      )}
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   ListTodo,
   HeartHandshake,
   CalendarCheck,
+  CalendarDays,
   Library,
   FileStack,
   MessageSquare,
@@ -86,6 +87,13 @@ const mainGroups: NavGroup[] = [
       { name: "Tareas pendientes", href: "/app/pendientes", icon: ListTodo },
       { name: "Apoyo a estudiantes", href: "/app/reforzamiento", icon: HeartHandshake },
       { name: "Resumen semanal", href: "/app/resumen-semanal", icon: CalendarCheck },
+    ],
+  },
+  {
+    id: "planificacion",
+    title: "Planificación",
+    items: [
+      { name: "Planificación mensual", href: "/app/planificacion-mensual", icon: CalendarDays },
     ],
   },
   {
