@@ -188,6 +188,7 @@ export async function generateQuestionBankItems(input: {
   questionType?: string;
   count?: number;
   context?: string | null;
+  creditMode?: "ahorro" | "standard" | "completo";
 }) {
   const supabase = await createClient();
   const {
@@ -198,6 +199,14 @@ export async function generateQuestionBankItems(input: {
   const count = Math.min(input.count ?? 3, 10);
   const difficulty = input.difficulty ?? "medium";
   const questionType = input.questionType ?? "open";
+  const creditMode = input.creditMode ?? "standard";
+
+  const modeSuffix =
+    creditMode === "ahorro"
+      ? "\n\nMODO AHORRO: Respuestas y explicaciones breves. Prioriza lo esencial, omite detalles secundarios."
+      : creditMode === "completo"
+      ? "\n\nMODO COMPLETO: Desarrolla cada pregunta con detalle. Incluye variaciones o niveles de dificultad adicionales y explica el fundamento pedagógico de cada ítem."
+      : "";
 
   const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es generar ${count} pregunta(s) de evaluación para un docente chileno.
 
@@ -219,13 +228,13 @@ Instrucciones:
 - Para preguntas de opción múltiple, incluir 4 alternativas con la correcta indicada.
 - Lenguaje apropiado para el nivel indicado.
 
-Responde con un JSON válido siguiendo el esquema exacto.`;
+Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
 
   const { result } = await runWithAiCredits({
     userId: user.id,
     operationType: "generate_question_bank",
     legacyEventType: "generate_question_bank",
-    mode: "standard",
+    mode: creditMode,
     metadata: {
       module: "Evaluaciones",
       section: "Banco de preguntas",

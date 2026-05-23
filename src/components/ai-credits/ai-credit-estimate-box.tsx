@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Coins } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getAiCreditEstimateWithBalance } from "@/app/actions/ai-credits-ui";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
+import type { CreditMode } from "./ai-credit-mode-selector";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -18,12 +19,33 @@ type LoadedEstimate = {
 
 interface AiCreditEstimateBoxProps {
   operationType: string | null;
+  mode?: CreditMode;
+  onEstimateLoaded?: (estimate: AiOperationEstimate) => void;
   className?: string;
 }
 
-export function AiCreditEstimateBox({ operationType, className }: AiCreditEstimateBoxProps) {
+function estimateCostForMode(estimate: AiOperationEstimate, mode: CreditMode): number {
+  if (mode === "ahorro" && estimate.hasAhorroMode && estimate.ahorroEstimate != null) {
+    return estimate.ahorroEstimate;
+  }
+  if (mode === "completo" && estimate.hasCompletoMode && estimate.completoEstimate != null) {
+    return estimate.completoEstimate;
+  }
+  return estimate.creditsEstimate;
+}
+
+export function AiCreditEstimateBox({
+  operationType,
+  mode = "standard",
+  onEstimateLoaded,
+  className,
+}: AiCreditEstimateBoxProps) {
   const [loaded, setLoaded] = useState<LoadedEstimate | null>(null);
   const cancelRef = useRef(false);
+  const onEstimateLoadedRef = useRef(onEstimateLoaded);
+  useLayoutEffect(() => {
+    onEstimateLoadedRef.current = onEstimateLoaded;
+  });
 
   useEffect(() => {
     // All setState calls happen inside the async callback, never synchronously
@@ -37,6 +59,7 @@ export function AiCreditEstimateBox({ operationType, className }: AiCreditEstima
         if (cancelRef.current) return;
         if (result.ok && result.estimate) {
           setLoaded({ operationType, estimate: result.estimate, balance: result.balance });
+          onEstimateLoadedRef.current?.(result.estimate);
         } else {
           setLoaded(null);
         }
@@ -55,7 +78,8 @@ export function AiCreditEstimateBox({ operationType, className }: AiCreditEstima
   if (!loaded || loaded.operationType !== operationType) return null;
 
   const { estimate, balance } = loaded;
-  const balanceAfter = balance != null ? balance - estimate.creditsEstimate : null;
+  const displayCost = estimateCostForMode(estimate, mode);
+  const balanceAfter = balance != null ? balance - displayCost : null;
   const wouldGoNegative = balanceAfter != null && balanceAfter < 0;
 
   return (
@@ -71,9 +95,9 @@ export function AiCreditEstimateBox({ operationType, className }: AiCreditEstima
         <span>
           <span className="font-medium text-foreground">Costo estimado:</span>{" "}
           <span className="tabular-nums font-semibold text-foreground">
-            {estimate.creditsEstimate.toLocaleString("es-CL")} cr
+            {displayCost.toLocaleString("es-CL")} cr
           </span>
-          {estimate.creditsMin !== estimate.creditsMax && (
+          {mode === "standard" && estimate.creditsMin !== estimate.creditsMax && (
             <span className="text-[10px] ml-1">
               ({estimate.creditsMin.toLocaleString("es-CL")}–
               {estimate.creditsMax.toLocaleString("es-CL")})

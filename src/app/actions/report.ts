@@ -142,8 +142,19 @@ async function refundReportCredits(
 
 // ─── Simple generation (no LangGraph, no checkpointer) ────────────────────
 
-async function generateSimpleStudentReport(params: EnrichedReportParams): Promise<string> {
-  const { docTypeLabel, courseName, courseLevel, studentInfo, styleInstructions, context } = params;
+interface EnrichedReportParamsWithMode extends EnrichedReportParams {
+  creditMode?: "ahorro" | "standard" | "completo";
+}
+
+async function generateSimpleStudentReport(params: EnrichedReportParamsWithMode): Promise<string> {
+  const { docTypeLabel, courseName, courseLevel, studentInfo, styleInstructions, context, creditMode } = params;
+
+  const modeSuffix =
+    creditMode === "ahorro"
+      ? "\n- MODO AHORRO: Escribe en 2 párrafos breves. Solo los puntos más importantes."
+      : creditMode === "completo"
+      ? "\n- MODO COMPLETO: Desarrolla en 6-8 párrafos. Incluye contexto, análisis detallado de evidencias, fortalezas, aspectos a reforzar, plan de acción y seguimiento sugerido."
+      : "";
 
   const contextLines = [
     `Tipo de informe: ${docTypeLabel}`,
@@ -166,7 +177,7 @@ Reglas:
 - Si faltan datos, indícalo de forma cuidadosa.
 - Redacta en párrafos fluidos (sin encabezados numerados) que cubran: síntesis general, evidencia observada, fortalezas, aspectos a reforzar, acciones sugeridas y seguimiento recomendado.
 - Extensión: 3-5 párrafos.
-- Escribe en español chileno profesional.
+- Escribe en español chileno profesional.${modeSuffix}
 
 Datos:
 ${contextLines}`;
@@ -187,7 +198,8 @@ ${contextLines}`;
 export async function* runReportAgent(
   threadId: string,
   initialParams: unknown,
-  humanFeedback?: string
+  humanFeedback?: string,
+  creditMode?: "ahorro" | "standard" | "completo"
 ) {
   const supabase = await createClient();
   const {
@@ -244,13 +256,14 @@ export async function* runReportAgent(
         }
       } else {
         // Credits engine active — reserve credits
+        const resolvedMode = creditMode ?? "standard";
         try {
-          const estimate = await estimateCredits(REPORT_OPERATION, "standard");
+          const estimate = await estimateCredits(REPORT_OPERATION, resolvedMode);
           const reservation = await reserveCredits({
             userId: user.id,
             operationType: REPORT_OPERATION,
             estimatedCredits: estimate.creditsEstimate,
-            mode: "standard",
+            mode: resolvedMode,
             metadata: REPORT_CREDIT_METADATA,
           });
           reservationId = reservation.reservationId;
@@ -291,7 +304,7 @@ export async function* runReportAgent(
     }
   }
 
-  let enrichedParams: EnrichedReportParams | null = null;
+  let enrichedParams: EnrichedReportParamsWithMode | null = null;
   let infraErrorOnNewGen = false;
 
   try {
@@ -374,7 +387,8 @@ export async function* runReportAgent(
         studentInfo,
         styleInstructions,
         context,
-      };
+        creditMode: creditMode ?? "standard",
+      } as EnrichedReportParamsWithMode;
 
       initialParams = enrichedParams;
     }

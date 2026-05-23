@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-22 (PROMPT 13.5B)  
+**Fecha de revisión:** 2026-05-22 (PROMPT 13.5D)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -28,6 +28,17 @@
 | PROMPT 9 — Grants mensuales cron | ✅ Completado | `docs/AI_CREDITS_MONTHLY_GRANTS_JOB_REPORT.md` |
 | PROMPT 9.1 — Corrección resolución plan | ✅ Completado | `resolveUserCreditPlan` usa `profiles.user_id` |
 | PROMPT 10 — QA global y activación | ✅ Completado | `docs/AI_CREDITS_QA_ACTIVATION_CHECKLIST.md` — 88/88 PASS | |
+
+**PROMPT 13.5D (Créditos IA) — Selector de modo integrado (Ahorro / Estándar / Completo):**
+- Nuevo componente `AiCreditModeSelector`: selector en píldoras, solo muestra modos disponibles para la operación según catálogo. Si solo hay Estándar, el selector no aparece.
+- `AiCreditEstimateBox` modificado: acepta `mode` prop y `onEstimateLoaded` callback. El costo mostrado varía por modo sin re-fetch (calculado client-side desde datos ya cargados).
+- `AiCreditConfirmationDialog` modificado: muestra badge del modo seleccionado y el costo efectivo del modo.
+- 4 server actions modificados (question-bank, resources, institutional-documents, weekly-summary): aceptan `creditMode` param, pasan modo a `runWithAiCredits`, ajustan prompt con instrucciones de extensión según modo.
+- `report.ts`: `runReportAgent` acepta `creditMode` como 4º param, afecta `estimateCredits`/`reserveCredits` y prompt del simple report.
+- `GenerateWeeklySummaryButton`: ahora llama `generateWeeklySummary` + `generateWeeklySummaryNarrative(summaryId, mode)` en un solo paso.
+- Sin cambios en DB, migraciones, ni política RLS.
+- Reporte: `docs/PROMPT_13_5D_AI_CREDIT_MODE_SELECTOR_REPORT.md`.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-22).
 
 **PROMPT 13.5C (Créditos IA) — Fix: AiCreditEstimateBox no visible en /app/informes STEP 2:**
 - Root cause: `getAiCreditEstimateWithBalance` usaba `estimateCredits` → `createServiceClient()` → query directa a `ai_operation_catalog`. Si el service role key no bypasea RLS en Vercel Preview (misconfiguration), la query corre como `anon` → 0 filas → PGRST116 → `ok: false`.

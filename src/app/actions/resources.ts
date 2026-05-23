@@ -184,6 +184,7 @@ export async function generateTeachingResource(input: {
   learningObjective?: string | null;
   resourceType?: string;
   context?: string | null;
+  creditMode?: "ahorro" | "standard" | "completo";
 }) {
   const supabase = await createClient();
   const {
@@ -196,6 +197,7 @@ export async function generateTeachingResource(input: {
   const operationType = isGuideLikeResource
     ? "generate_teaching_resource_guide"
     : "generate_teaching_resource_simple";
+  const creditMode = input.creditMode ?? "standard";
 
   const typeLabels: Record<string, string> = {
     activity: "actividad en clase",
@@ -207,6 +209,13 @@ export async function generateTeachingResource(input: {
     guide: "guía docente",
     other: "recurso pedagógico",
   };
+
+  const modeSuffix =
+    creditMode === "ahorro"
+      ? "\n\nMODO AHORRO: Sé conciso. Entrega lo esencial, omite ejemplos secundarios y reduce la extensión al mínimo funcional."
+      : creditMode === "completo"
+      ? "\n\nMODO COMPLETO: Desarrolla el recurso con detalle. Incluye objetivos, instrucciones paso a paso, ejemplos de uso, variaciones y notas pedagógicas adicionales."
+      : "";
 
   const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es crear un recurso pedagógico del tipo "${typeLabels[resourceType] ?? resourceType}" para un docente chileno.
 
@@ -226,13 +235,13 @@ Instrucciones:
 - El contenido debe ser directamente utilizable en clase.
 - Lenguaje apropiado para docentes chilenos de nivel básico/medio.
 
-Responde con un JSON válido siguiendo el esquema exacto.`;
+Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
 
   const { result: inserted } = await runWithAiCredits({
     userId: user.id,
     operationType,
     legacyEventType: "generate_teaching_resource",
-    mode: "standard",
+    mode: creditMode,
     metadata: {
       module: "Materiales",
       section: "Recursos pedagógicos",

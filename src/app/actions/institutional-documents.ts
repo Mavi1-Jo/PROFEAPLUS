@@ -235,6 +235,7 @@ export async function generateInstitutionalDocument(input: {
   objective?: string;
   audience?: string;
   additionalContext?: string;
+  creditMode?: "ahorro" | "standard" | "completo";
 }) {
   const supabase = await createClient();
   const {
@@ -248,6 +249,15 @@ export async function generateInstitutionalDocument(input: {
     courseId: input.courseId,
     studentId: input.studentId,
   });
+
+  const creditMode = input.creditMode ?? "standard";
+
+  const modeSuffix =
+    creditMode === "ahorro"
+      ? "\n\nMODO AHORRO: Sé conciso. Redacta el documento de forma breve y directa, incluyendo solo los puntos esenciales."
+      : creditMode === "completo"
+      ? "\n\nMODO COMPLETO: Desarrolla el documento con exhaustividad. Incluye antecedentes, análisis detallado, conclusiones, recomendaciones y anexos si aplica."
+      : "";
 
   const prompt = `Eres un asistente experto para docentes e instituciones escolares chilenas (UTP, directivos, profesores).
 Tu tarea es generar un documento institucional formal, profesional y claro, utilizando el contexto proporcionado.
@@ -281,13 +291,13 @@ Devuelve estrictamente un JSON válido con esta estructura:
   "content_md": "string (markdown content)",
   "teacher_notes": "string",
   "risk_level": "low|medium|high"
-}`;
+}${modeSuffix}`;
 
   const { result: inserted } = await runWithAiCredits({
     userId: user.id,
     operationType: "generate_institutional_document",
     legacyEventType: "generate_institutional_document",
-    mode: "standard",
+    mode: creditMode,
     metadata: {
       module: "Materiales",
       section: "Documentos escolares",

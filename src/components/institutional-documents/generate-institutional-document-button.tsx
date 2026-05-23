@@ -24,6 +24,8 @@ import { generateInstitutionalDocument, InstitutionalDocumentType } from "@/app/
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
 import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
+import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
+import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { isAuthError } from "@/lib/auth-errors";
 
@@ -58,6 +60,10 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
   const [audience, setAudience] = useState("");
   const [additionalContext, setAdditionalContext] = useState("");
 
+  // Credits mode state
+  const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
+  const [estimateData, setEstimateData] = useState<Pick<AiOperationEstimate, "hasAhorroMode" | "hasCompletoMode"> | null>(null);
+
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
@@ -86,6 +92,8 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
     setAudience("");
     setAdditionalContext("");
     setPendingEstimate(null);
+    setSelectedMode("standard");
+    setEstimateData(null);
   }
 
   // ── Core generation ────────────────────────────────────────────────────────
@@ -100,6 +108,7 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
         objective: objective.trim(),
         audience: audience.trim(),
         additionalContext: additionalContext.trim(),
+        creditMode: selectedMode,
       });
       toast.success("Documento generado con IA exitosamente");
       setOpen(false);
@@ -165,8 +174,7 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
         title="Generar Documento Institucional Avanzado"
         description="La IA analizará tus datos para crear el documento. Revisa el consumo estimado."
         estimate={pendingEstimate}
-        selectedMode="standard"
-        onSelectedModeChange={() => {}}
+        selectedMode={selectedMode}
         onConfirm={handleConfirm}
         loading={loading}
       />
@@ -254,7 +262,18 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
               />
             </div>
 
-            <AiCreditEstimateBox operationType="generate_institutional_document" />
+            <AiCreditModeSelector
+              selectedMode={selectedMode}
+              onModeChange={setSelectedMode}
+              hasAhorroMode={estimateData?.hasAhorroMode ?? false}
+              hasCompletoMode={estimateData?.hasCompletoMode ?? false}
+            />
+
+            <AiCreditEstimateBox
+              operationType="generate_institutional_document"
+              mode={selectedMode}
+              onEstimateLoaded={setEstimateData}
+            />
 
             <DialogFooter className="mt-4">
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>

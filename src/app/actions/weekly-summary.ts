@@ -318,7 +318,10 @@ export async function generateWeeklySummary(input?: { weekStart?: string; weekEn
   return { summaryId: upserted.id, isExisting, weekStart, weekEnd, counts };
 }
 
-export async function generateWeeklySummaryNarrative(summaryId: string) {
+export async function generateWeeklySummaryNarrative(
+  summaryId: string,
+  creditMode?: "ahorro" | "standard" | "completo"
+) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -369,6 +372,15 @@ export async function generateWeeklySummaryNarrative(summaryId: string) {
   const riesgosSection =
     risks.length > 0 ? risks.join("; ") : "Sin riesgos detectados.";
 
+  const mode = creditMode ?? "standard";
+
+  const modeInstructions =
+    mode === "ahorro"
+      ? "\n\nMODO AHORRO: Escribe en 2 párrafos breves. Menciona solo los puntos más urgentes. Máximo 150 palabras."
+      : mode === "completo"
+      ? "\n\nMODO COMPLETO: Escribe en 5-6 párrafos. Incluye análisis de tendencias, contexto de cada riesgo y acciones concretas con responsables sugeridos. Máximo 500 palabras."
+      : "";
+
   const prompt = `Eres un asistente pedagógico de PROFEA. Escribe un resumen semanal claro, empático y accionable para el docente, usando tono ${styleTone}.
 
 Semana: ${summary.week_start} al ${summary.week_end}
@@ -398,13 +410,13 @@ Reglas:
 - Sin nombres de alumnos ni datos sensibles.
 - Sin listas con viñetas; usa párrafos.
 - Máximo 300 palabras.
-- Sin saludos formales ni despedidas.`;
+- Sin saludos formales ni despedidas.${modeInstructions}`;
 
   const { result: narrativeText } = await runWithAiCredits({
     userId: user.id,
     operationType: "generate_weekly_summary",
     legacyEventType: "generate_weekly_summary",
-    mode: "standard",
+    mode,
     metadata: {
       module: "Seguimiento",
       section: "Resumen semanal",

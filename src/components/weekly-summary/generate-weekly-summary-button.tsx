@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BarChart3, Loader2 } from "lucide-react";
-import { generateWeeklySummary } from "@/app/actions/weekly-summary";
+import { generateWeeklySummary, generateWeeklySummaryNarrative } from "@/app/actions/weekly-summary";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
 import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
+import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
+import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
@@ -30,6 +32,10 @@ export function GenerateWeeklySummaryButton({
   const [loading, setLoading] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
+  // Credits mode state
+  const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
+  const [estimateData, setEstimateData] = useState<Pick<AiOperationEstimate, "hasAhorroMode" | "hasCompletoMode"> | null>(null);
+
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
@@ -49,7 +55,11 @@ export function GenerateWeeklySummaryButton({
   async function doGenerate() {
     setLoading(true);
     try {
-      await generateWeeklySummary(weekStart && weekEnd ? { weekStart, weekEnd } : undefined);
+      const { summaryId } = await generateWeeklySummary(
+        weekStart && weekEnd ? { weekStart, weekEnd } : undefined
+      );
+      // Also generate the AI narrative with the selected mode in one step.
+      await generateWeeklySummaryNarrative(summaryId, selectedMode);
       toast.success("Resumen semanal generado");
       router.refresh();
     } catch (err) {
@@ -101,13 +111,22 @@ export function GenerateWeeklySummaryButton({
         title="Generar resumen semanal"
         description="La IA preparará un resumen con alertas, avances y acciones sugeridas. Revisa el consumo estimado antes de continuar."
         estimate={pendingEstimate}
-        selectedMode="standard"
-        onSelectedModeChange={() => {}}
+        selectedMode={selectedMode}
         onConfirm={handleConfirm}
         loading={loading}
       />
       <div className="flex flex-col items-start gap-2">
-        <AiCreditEstimateBox operationType="generate_weekly_summary" />
+        <AiCreditModeSelector
+          selectedMode={selectedMode}
+          onModeChange={setSelectedMode}
+          hasAhorroMode={estimateData?.hasAhorroMode ?? false}
+          hasCompletoMode={estimateData?.hasCompletoMode ?? false}
+        />
+        <AiCreditEstimateBox
+          operationType="generate_weekly_summary"
+          mode={selectedMode}
+          onEstimateLoaded={setEstimateData}
+        />
         <Button
           type="button"
           variant="outline"
@@ -121,7 +140,7 @@ export function GenerateWeeklySummaryButton({
           ) : (
             <BarChart3 className="w-4 h-4" />
           )}
-          {loading ? "Verificando..." : label}
+          {loading ? "Generando..." : label}
         </Button>
       </div>
     </>

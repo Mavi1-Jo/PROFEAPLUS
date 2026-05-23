@@ -11,10 +11,11 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
+import type { CreditMode } from "./ai-credit-mode-selector";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-export type CreditMode = "ahorro" | "standard" | "completo";
+export type { CreditMode };
 
 export interface AiCreditConfirmationDialogProps {
   open: boolean;
@@ -22,11 +23,26 @@ export interface AiCreditConfirmationDialogProps {
   title: string;
   description?: string;
   estimate: AiOperationEstimate | null;
-  // Kept for backwards-compatibility — no longer used in rendering.
   selectedMode?: CreditMode;
   onSelectedModeChange?: (mode: CreditMode) => void;
   onConfirm: () => void;
   loading?: boolean;
+}
+
+const MODE_LABELS: Record<CreditMode, string> = {
+  ahorro: "Ahorro",
+  standard: "Estándar",
+  completo: "Completo",
+};
+
+function effectiveCost(estimate: AiOperationEstimate, mode: CreditMode): number {
+  if (mode === "ahorro" && estimate.hasAhorroMode && estimate.ahorroEstimate != null) {
+    return estimate.ahorroEstimate;
+  }
+  if (mode === "completo" && estimate.hasCompletoMode && estimate.completoEstimate != null) {
+    return estimate.completoEstimate;
+  }
+  return estimate.creditsEstimate;
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
@@ -37,9 +53,12 @@ export function AiCreditConfirmationDialog({
   title,
   description,
   estimate,
+  selectedMode = "standard",
   onConfirm,
   loading = false,
 }: AiCreditConfirmationDialogProps) {
+  const cost = estimate ? effectiveCost(estimate, selectedMode) : null;
+
   return (
     <Dialog open={open} onOpenChange={loading ? undefined : onOpenChange}>
       <DialogContent showCloseButton={!loading} className="sm:max-w-sm">
@@ -59,20 +78,27 @@ export function AiCreditConfirmationDialog({
           </p>
         ) : (
           <div className="space-y-3">
-            {/* Operation label */}
-            <p className="text-sm font-medium">{title}</p>
+            {/* Operation label + mode badge */}
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium">{title}</p>
+              <span className="shrink-0 rounded-full border bg-muted/50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                Modo: {MODE_LABELS[selectedMode]}
+              </span>
+            </div>
 
             {/* Compact cost box */}
             <div className="rounded-lg border bg-muted/30 px-4 py-3 flex items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">Costo estimado</span>
               <div className="text-right">
                 <span className="text-lg font-semibold tabular-nums text-foreground">
-                  {estimate.creditsEstimate.toLocaleString("es-CL")} cr
+                  {cost!.toLocaleString("es-CL")} cr
                 </span>
-                <p className="text-[10px] text-muted-foreground mt-0.5">
-                  rango: {estimate.creditsMin.toLocaleString("es-CL")}–
-                  {estimate.creditsMax.toLocaleString("es-CL")} cr
-                </p>
+                {selectedMode === "standard" && estimate.creditsMin !== estimate.creditsMax && (
+                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                    rango: {estimate.creditsMin.toLocaleString("es-CL")}–
+                    {estimate.creditsMax.toLocaleString("es-CL")} cr
+                  </p>
+                )}
               </div>
             </div>
 
@@ -101,8 +127,8 @@ export function AiCreditConfirmationDialog({
             ) : (
               <Coins className="w-4 h-4" />
             )}
-            {estimate != null
-              ? `Generar · ${estimate.creditsEstimate.toLocaleString("es-CL")} cr`
+            {cost != null
+              ? `Generar · ${cost.toLocaleString("es-CL")} cr`
               : "Generar con Créditos IA"}
           </Button>
         </DialogFooter>

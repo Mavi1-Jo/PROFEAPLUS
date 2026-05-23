@@ -11,6 +11,8 @@ import { generateQuestionBankItems } from "@/app/actions/question-bank";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
 import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
+import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
+import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
@@ -36,6 +38,10 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
   const [questionType, setQuestionType] = useState("open");
   const [count, setCount] = useState(3);
   const [context, setContext] = useState("");
+
+  // Credits mode state
+  const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
+  const [estimateData, setEstimateData] = useState<Pick<AiOperationEstimate, "hasAhorroMode" | "hasCompletoMode"> | null>(null);
 
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
@@ -73,6 +79,7 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
         questionType,
         count,
         context: context || null,
+        creditMode: selectedMode,
       });
       toast.success(`${result.count} pregunta(s) generada(s) con IA`);
       setOpen(false);
@@ -134,8 +141,7 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
         title="Generar Banco de preguntas"
         description="La IA creará preguntas según los criterios seleccionados. Revisa el consumo estimado antes de continuar."
         estimate={pendingEstimate}
-        selectedMode="standard"
-        onSelectedModeChange={() => {}}
+        selectedMode={selectedMode}
         onConfirm={handleConfirm}
         loading={loading}
       />
@@ -263,7 +269,17 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
                 className="h-9 text-sm"
               />
             </div>
-            <AiCreditEstimateBox operationType="generate_question_bank" />
+            <AiCreditModeSelector
+              selectedMode={selectedMode}
+              onModeChange={setSelectedMode}
+              hasAhorroMode={estimateData?.hasAhorroMode ?? false}
+              hasCompletoMode={estimateData?.hasCompletoMode ?? false}
+            />
+            <AiCreditEstimateBox
+              operationType="generate_question_bank"
+              mode={selectedMode}
+              onEstimateLoaded={setEstimateData}
+            />
             <Button
               type="button"
               onClick={handleGenerate}

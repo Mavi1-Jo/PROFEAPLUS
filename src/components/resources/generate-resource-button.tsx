@@ -11,6 +11,8 @@ import { generateTeachingResource } from "@/app/actions/resources";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
 import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
+import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
+import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
@@ -49,6 +51,10 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
   const [resourceType, setResourceType] = useState("activity");
   const [context, setContext] = useState("");
 
+  // Credits mode state
+  const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
+  const [estimateData, setEstimateData] = useState<Pick<AiOperationEstimate, "hasAhorroMode" | "hasCompletoMode"> | null>(null);
+
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
@@ -70,6 +76,13 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
     setOpen((v) => !v);
   }
 
+  // When resourceType changes, reset mode to standard since available modes differ by type
+  function handleResourceTypeChange(newType: string) {
+    setResourceType(newType);
+    setSelectedMode("standard");
+    setEstimateData(null);
+  }
+
   // ── Core generation ────────────────────────────────────────────────────────
 
   async function doGenerate() {
@@ -82,6 +95,7 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
         learningObjective: learningObjective || null,
         resourceType,
         context: context || null,
+        creditMode: selectedMode,
       });
       toast.success(`Recurso "${result.resource?.title}" generado con IA`);
       setOpen(false);
@@ -135,6 +149,8 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
     ? "La IA creará una guía docente o de trabajo completa. Revisa el consumo estimado antes de continuar."
     : "La IA creará el recurso pedagógico según los criterios seleccionados. Revisa el consumo estimado antes de continuar.";
 
+  const currentOperationType = resolveResourceOperationType(resourceType);
+
   return (
     <>
       <AuthRequiredDialog
@@ -150,8 +166,7 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
         title={confirmationTitle}
         description={confirmationDescription}
         estimate={pendingEstimate}
-        selectedMode="standard"
-        onSelectedModeChange={() => {}}
+        selectedMode={selectedMode}
         onConfirm={handleConfirm}
         loading={loading}
       />
@@ -193,7 +208,7 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
                 <select
                   id="res-type"
                   value={resourceType}
-                  onChange={(e) => setResourceType(e.target.value)}
+                  onChange={(e) => handleResourceTypeChange(e.target.value)}
                   className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                   {RESOURCE_TYPES.map((t) => (
@@ -242,7 +257,17 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
                 className="h-9 text-sm"
               />
             </div>
-            <AiCreditEstimateBox operationType={resolveResourceOperationType(resourceType)} />
+            <AiCreditModeSelector
+              selectedMode={selectedMode}
+              onModeChange={setSelectedMode}
+              hasAhorroMode={estimateData?.hasAhorroMode ?? false}
+              hasCompletoMode={estimateData?.hasCompletoMode ?? false}
+            />
+            <AiCreditEstimateBox
+              operationType={currentOperationType}
+              mode={selectedMode}
+              onEstimateLoaded={setEstimateData}
+            />
             <Button
               type="button"
               onClick={handleGenerate}

@@ -16,6 +16,8 @@ import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
 import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
+import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
+import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
 
 interface Course {
   id: string;
@@ -75,6 +77,10 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   const [humanFeedback, setHumanFeedback] = useState("");
   const [awaitingApproval, setAwaitingApproval] = useState(false);
 
+  // Credits mode state
+  const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
+  const [estimateData, setEstimateData] = useState<Pick<AiOperationEstimate, "hasAhorroMode" | "hasCompletoMode"> | null>(null);
+
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
@@ -115,7 +121,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
         studentId: studentId || null,
         docType,
         context,
-      });
+      }, undefined, selectedMode);
 
       for await (const event of stream) {
         if (event.error) {
@@ -393,8 +399,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           title="Generar informe de estudiante"
           description="La IA preparará un informe con evidencia y sugerencias. Revisa el consumo estimado antes de continuar."
           estimate={pendingEstimate}
-          selectedMode="standard"
-          onSelectedModeChange={() => {}}
+          selectedMode={selectedMode}
           onConfirm={handleConfirm}
           loading={loading}
         />
@@ -412,7 +417,17 @@ export function ReportWizard({ courses }: ReportWizardProps) {
             value={context}
             onChange={(e) => setContext(e.target.value)}
           />
-          <AiCreditEstimateBox operationType="generate_report_full" />
+          <AiCreditModeSelector
+            selectedMode={selectedMode}
+            onModeChange={setSelectedMode}
+            hasAhorroMode={estimateData?.hasAhorroMode ?? false}
+            hasCompletoMode={estimateData?.hasCompletoMode ?? false}
+          />
+          <AiCreditEstimateBox
+            operationType="generate_report_full"
+            mode={selectedMode}
+            onEstimateLoaded={setEstimateData}
+          />
         </CardContent>
         <CardFooter className="flex justify-between">
           <Button type="button" variant="outline" onClick={() => setStep(1)}>Atrás</Button>
