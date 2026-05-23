@@ -8,6 +8,15 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.3 — UI base Planificación mensual:**
+- Creada ruta `/app/planificacion-mensual` (server component, dinámica).
+- `MonthlyPlanList`: lista de cards con estado vacío útil y CTA.
+- `NewMonthlyPlanButton`: abre Dialog; protege auth; variante para estado vacío.
+- `MonthlyPlanForm`: formulario controlado con `useTransition`, 10 campos, validación cliente + servidor, conectado a `createMonthlyPlan`.
+- Cards muestran: asignatura, nivel, mes, semanas, estado, modo IA, enfoque inclusivo, fecha.
+- Sin IA, sin créditos, sin detalle, sin documento curricular todavía.
+- Build ✅ — ruta `/app/planificacion-mensual` visible como `ƒ` (dynamic). Lint ✅, TSC ✅ (2026-05-23).
+
 **PROMPT 14.2A — Endurecimiento server actions Planificación mensual:**
 - Input types exportados: `CreateMonthlyPlanInput`, `UpdateMonthlyPlanInput`, `SaveMonthlyPlanDocumentInput`, `UpdateMonthlyPlanWeekInput`.
 - `course_id` verifica ownership en `createMonthlyPlan` y `updateMonthlyPlan` (query a `courses` con doble filtro `id + user_id`). `""` normalizado a `null`.
