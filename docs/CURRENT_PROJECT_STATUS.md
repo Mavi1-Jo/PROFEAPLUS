@@ -8,6 +8,13 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.1 — Base de datos Planificación mensual:**
+- Migración local `supabase/migrations/20260523000000_monthly_planning.sql` creada (NO aplicada remotamente).
+- 4 tablas: `monthly_plans`, `monthly_plan_documents`, `monthly_plan_weeks`, `monthly_plan_materials`. RLS owner-only. 11 índices. Triggers `updated_at`.
+- 7 nuevas entradas en `ai_operation_catalog` (prefijo `monthly_planning_*`). Idempotentes (on conflict).
+- `src/lib/data-limits.ts` actualizado con 5 constantes de límites para planificación mensual.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
+
 **PROMPT 14.0 — Diseño maestro y auditoría (sin código funcional):**
 - Auditoría completa de estructura existente: rutas, componentes, acciones, créditos, exportaciones, migraciones, sidebar.
 - Diseño maestro documentado en `docs/PROMPT_14_0_MONTHLY_PLANNING_MASTER_DESIGN.md`.

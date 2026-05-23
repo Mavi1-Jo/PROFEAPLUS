@@ -17,6 +17,12 @@ export const DATA_LIMITS = {
   questionText: 1_000,
   questionExplanation: 1_000,
   studentMemoryJson: 2_000,
+  // Planificación mensual (PROMPT 14.1)
+  monthlyPlanningDocumentText: 8_000,
+  monthlyPlanningGeneralObjective: 1_500,
+  monthlyPlanningWeekField: 2_000,
+  monthlyPlanningTeacherNotes: 2_000,
+  monthlyPlanningMaterialText: 10_000,
 } as const;
 
 export const USER_TEXT_TOO_LONG =
