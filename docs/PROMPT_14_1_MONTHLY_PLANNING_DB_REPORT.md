@@ -214,3 +214,47 @@ Sin romper imports ni constantes existentes.
 ## 10. Próximo paso recomendado
 
 **PROMPT 14.2** — Server actions base: crear `src/app/actions/monthly-planning.ts` con funciones CRUD para `monthly_plans`, `monthly_plan_documents` y `monthly_plan_weeks`. Tipos TypeScript exportados. Sin UI todavía. Lint + tsc + build + commit local.
+
+---
+
+## 11. Ajuste 14.1A — Endurecimiento de migración
+
+**Fecha:** 2026-05-23  
+**Commit:** pendiente
+
+### Cambios aplicados
+
+| # | Cambio | Detalle |
+|---|--------|---------|
+| A | Policies idempotentes | `drop policy if exists` añadido antes de `create policy` en las 4 tablas |
+| B | `month_year` más estricto | Regex cambiado a `'^[0-9]{4}-(0[1-9]|1[0-2])$'` — rechaza meses `00` y `13+` |
+| C | `monthly_plan_documents.updated_at` | Columna añadida + trigger `set_monthly_plan_documents_updated_at` |
+
+### Resultado de policies tras el ajuste
+
+```sql
+drop policy if exists "Users can manage own monthly plans" on public.monthly_plans;
+create policy "Users can manage own monthly plans" ...
+
+drop policy if exists "Users can manage own monthly plan documents" on public.monthly_plan_documents;
+create policy "Users can manage own monthly plan documents" ...
+
+drop policy if exists "Users can manage own monthly plan weeks" on public.monthly_plan_weeks;
+create policy "Users can manage own monthly plan weeks" ...
+
+drop policy if exists "Users can manage own monthly plan materials" on public.monthly_plan_materials;
+create policy "Users can manage own monthly plan materials" ...
+```
+
+### No ejecutado
+
+- Migración NO aplicada remotamente.
+- No se tocó Supabase remoto ni Production.
+
+### Validaciones post-ajuste
+
+| Comando | Resultado |
+|---------|---------|
+| `npm run lint` | ✅ 0 errores |
+| `npx tsc --noEmit` | ✅ Sin errores |
+| `npm run build` | ✅ Compiled successfully |

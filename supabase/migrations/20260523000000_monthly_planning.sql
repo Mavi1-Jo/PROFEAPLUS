@@ -31,7 +31,7 @@ create table if not exists public.monthly_plans (
   level             text,
   country           text        not null default 'CL',
   month_year        text        not null
-    check (month_year ~ '^[0-9]{4}-[0-9]{2}$'),
+    check (month_year ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
   weeks_count       smallint    not null default 4
     check (weeks_count between 1 and 5),
   hours_per_week    smallint
@@ -51,6 +51,7 @@ create table if not exists public.monthly_plans (
 -- RLS
 alter table public.monthly_plans enable row level security;
 
+drop policy if exists "Users can manage own monthly plans" on public.monthly_plans;
 create policy "Users can manage own monthly plans"
   on public.monthly_plans for all
   using (auth.uid() = user_id)
@@ -80,16 +81,24 @@ create table if not exists public.monthly_plan_documents (
     )),
   content_text  text,
   file_url      text,
-  created_at    timestamptz not null default now()
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
 );
 
 -- RLS
 alter table public.monthly_plan_documents enable row level security;
 
+drop policy if exists "Users can manage own monthly plan documents" on public.monthly_plan_documents;
 create policy "Users can manage own monthly plan documents"
   on public.monthly_plan_documents for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- Trigger updated_at
+drop trigger if exists set_monthly_plan_documents_updated_at on public.monthly_plan_documents;
+create trigger set_monthly_plan_documents_updated_at
+  before update on public.monthly_plan_documents
+  for each row execute function public.set_updated_at();
 
 -- ============================================================
 -- 3. TABLA monthly_plan_weeks
@@ -124,6 +133,7 @@ create table if not exists public.monthly_plan_weeks (
 -- RLS
 alter table public.monthly_plan_weeks enable row level security;
 
+drop policy if exists "Users can manage own monthly plan weeks" on public.monthly_plan_weeks;
 create policy "Users can manage own monthly plan weeks"
   on public.monthly_plan_weeks for all
   using (auth.uid() = user_id)
@@ -167,6 +177,7 @@ create table if not exists public.monthly_plan_materials (
 -- RLS
 alter table public.monthly_plan_materials enable row level security;
 
+drop policy if exists "Users can manage own monthly plan materials" on public.monthly_plan_materials;
 create policy "Users can manage own monthly plan materials"
   on public.monthly_plan_materials for all
   using (auth.uid() = user_id)
