@@ -1,10 +1,12 @@
 import { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, FileText } from "lucide-react";
-import { getMonthlyPlanById, getMonthlyPlanDocuments } from "@/app/actions/monthly-planning";
+import { ArrowLeft, FileText, CalendarDays } from "lucide-react";
+import { getMonthlyPlanById, getMonthlyPlanDocuments, getMonthlyPlanWeeks } from "@/app/actions/monthly-planning";
 import { MonthlyPlanDetailHeader } from "@/components/monthly-planning/monthly-plan-detail-header";
 import { MonthlyPlanDocumentForm } from "@/components/monthly-planning/monthly-plan-document-form";
 import { MonthlyPlanDocumentsList } from "@/components/monthly-planning/monthly-plan-documents-list";
+import { MonthlyPlanAnalyzeButton } from "@/components/monthly-planning/monthly-plan-analyze-button";
+import { MonthlyPlanWeeksMap } from "@/components/monthly-planning/monthly-plan-weeks-map";
 
 export const metadata: Metadata = {
   title: "Detalle de planificación | Profe A+",
@@ -17,9 +19,10 @@ export default async function MonthlyPlanDetailPage({
 }) {
   const { id } = await params;
 
-  const [planResult, documents] = await Promise.all([
+  const [planResult, documents, weeks] = await Promise.all([
     getMonthlyPlanById(id),
     getMonthlyPlanDocuments(id),
+    getMonthlyPlanWeeks(id),
   ]);
 
   if (!planResult.ok) {
@@ -100,6 +103,41 @@ export default async function MonthlyPlanDetailPage({
 
         {documents.length === 0 && (
           <MonthlyPlanDocumentsList documents={[]} />
+        )}
+      </section>
+
+      {/* Sección mapa mensual de semanas */}
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <CalendarDays className="w-5 h-5" />
+            Mapa mensual sugerido
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Profe A+ analizará el documento base y propondrá los objetivos, contenidos y actividades para cada semana del mes.
+          </p>
+        </div>
+
+        <MonthlyPlanAnalyzeButton
+          planId={plan.id}
+          defaultMode={plan.credit_mode}
+          hasDocuments={documents.length > 0}
+        />
+
+        {weeks.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              Semanas propuestas{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                ({weeks.length})
+              </span>
+            </p>
+            <MonthlyPlanWeeksMap weeks={weeks} />
+          </div>
+        )}
+
+        {weeks.length === 0 && documents.length > 0 && (
+          <MonthlyPlanWeeksMap weeks={[]} />
         )}
       </section>
     </div>

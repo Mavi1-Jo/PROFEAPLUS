@@ -1,12 +1,23 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.0)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.5)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
 ## Planificación mensual — Diseño maestro
+
+**PROMPT 14.5 — Análisis IA: propuesta de mapa mensual:**
+- `analyzeMonthlyPlanDocument` server action: analiza documento base → propone semanas con objetivos/contenidos/actividades.
+- Integración completa con Créditos IA: operación `monthly_planning_analyze_document`, modos Ahorro/Estándar/Completo.
+- `runWithAiCredits` reserve→execute→commit/refund; mensajes user-friendly para INSUFFICIENT_CREDITS.
+- Gemini `gemini-2.5-flash` con `responseMimeType: "application/json"` y `responseSchema` estructurado.
+- Estrategia upsert: delete existente + insert nuevas filas en `monthly_plan_weeks`; plan pasa a `map_proposed`.
+- `MonthlyPlanAnalyzeButton`: full AI credits UI (mode selector, estimate box, confirmation preference, dialog); estado deshabilitado si no hay documentos.
+- `MonthlyPlanWeeksMap`: cards de semanas propuestas con estado badge, objetivos, contenidos, actividades; estado vacío orientador.
+- Página detalle actualizada: fetch paralelo `getMonthlyPlanWeeks`, sección "Mapa mensual sugerido".
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
 
 **PROMPT 14.4 — Documento curricular Planificación mensual:**
 - Creada ruta `/app/planificacion-mensual/[id]` (server component, dinámica).

@@ -2,7 +2,11 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
+import { GoogleGenAI, Type } from "@google/genai";
+import { runWithAiCredits } from "@/lib/ai-credit-guard";
+import { assertTextWithinLimit, DATA_LIMITS, limitTextWithInfo, limitText } from "@/lib/data-limits";
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 // ─── TYPES ─────────────────────────────────────────────────────────────────────
 
@@ -646,6 +650,194 @@ export async function setMonthlyPlanWeekStatus(
 
   revalidatePath("/app/planificacion-mensual");
   return { ok: true, data: undefined };
+}
+
+// ─── monthly_plan_weeks — AI análisis ─────────────────────────────────────────
+
+export async function analyzeMonthlyPlanDocument(
+  planId: string,
+  options?: {
+    documentId?: string;
+    creditMode?: MonthlyPlanCreditMode;
+  }
+): Promise<ActionResult<{ weeksCreated: number }>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const creditMode = options?.creditMode ?? "standard";
+  if (!isValidCreditMode(creditMode)) return { ok: false, error: "Modo de generación inválido." };
+
+  // Obtener plan con ownership check
+  const { data: plan } = await supabase
+    .from("monthly_plans")
+    .select("id, subject, level, month_year, weeks_count, general_objective, inclusive_focus")
+    .eq("id", planId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!plan) return { ok: false, error: "Planificación no encontrada o no autorizada." };
+
+  // Obtener documento base (el especificado, o el más reciente)
+  let docQuery = supabase
+    .from("monthly_plan_documents")
+    .select("id, content_text, document_name")
+    .eq("plan_id", planId)
+    .eq("user_id", user.id);
+
+  if (options?.documentId) {
+    docQuery = docQuery.eq("id", options.documentId);
+  } else {
+    docQuery = docQuery.order("created_at", { ascending: false }).limit(1);
+  }
+
+  const { data: docs } = await docQuery;
+  const doc = docs?.[0] ?? null;
+
+  if (!doc || !doc.content_text?.trim()) {
+    return { ok: false, error: "No hay documento base guardado. Agrega un documento antes de analizar." };
+  }
+
+  const docText = doc.content_text.slice(0, 6000);
+
+  const modeSuffix =
+    creditMode === "ahorro"
+      ? "\n\nMODO AHORRO: Propuestas breves. Prioriza lo esencial, sé conciso en cada semana."
+      : creditMode === "completo"
+      ? "\n\nMODO COMPLETO: Desarrolla cada semana con detalle. Incluye variaciones pedagógicas y fundamentos curriculares."
+      : "";
+
+  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es analizar el documento curricular de un docente chileno y proponer un mapa mensual de semanas de clases.
+
+Datos de la planificación:
+- Asignatura: ${plan.subject}
+- Nivel: ${plan.level ?? "no especificado"}
+- Mes/año: ${plan.month_year}
+- Cantidad de semanas: ${plan.weeks_count}
+- Objetivo general: ${plan.general_objective ?? "no especificado"}
+- Enfoque inclusivo: ${plan.inclusive_focus ? "Sí" : "No"}
+
+Documento curricular del docente (fragmento):
+"""
+${docText}
+"""
+
+Instrucciones:
+- Propón exactamente ${plan.weeks_count} semana(s) de clases basadas en el documento.
+- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestas.
+- Basa la propuesta en el documento entregado; no inventes contenidos ajenos.
+- Lenguaje claro, útil y orientado al docente chileno.
+- No incluir datos de estudiantes ni información sensible.
+- Responde con JSON válido según el esquema exacto.${modeSuffix}`;
+
+  try {
+    const { result: weeksCreated } = await runWithAiCredits({
+      userId: user.id,
+      operationType: "monthly_planning_analyze_document",
+      legacyEventType: "monthly_planning_analyze_document",
+      mode: creditMode,
+      metadata: {
+        module: "Planificación mensual",
+        section: "Mapa mensual",
+        action: "analyze_document",
+        planId,
+      },
+      execute: async () => {
+        const aiResult = await ai.models.generateContent({
+          model: "gemini-2.5-flash",
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                weeks: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      week_number: { type: Type.NUMBER },
+                      week_label: { type: Type.STRING },
+                      proposed_objectives: { type: Type.STRING },
+                      proposed_content: { type: Type.STRING },
+                      proposed_activities: { type: Type.STRING },
+                    },
+                    required: [
+                      "week_number",
+                      "week_label",
+                      "proposed_objectives",
+                      "proposed_content",
+                      "proposed_activities",
+                    ],
+                  },
+                },
+              },
+              required: ["weeks"],
+            },
+          },
+        });
+
+        const parsed = JSON.parse(aiResult.text ?? "{}") as {
+          weeks: Array<{
+            week_number: number;
+            week_label: string;
+            proposed_objectives: string;
+            proposed_content: string;
+            proposed_activities: string;
+          }>;
+        };
+
+        const rawWeeks = parsed.weeks ?? [];
+
+        const weekRows = rawWeeks.map((w, idx) => ({
+          plan_id: planId,
+          user_id: user.id,
+          week_number: Math.min(Math.max(Math.round(Number(w.week_number) || idx + 1), 1), 5),
+          week_label: limitText(w.week_label ?? "", 500) || null,
+          proposed_objectives: limitTextWithInfo(w.proposed_objectives, DATA_LIMITS.monthlyPlanningWeekField).value || null,
+          proposed_content: limitTextWithInfo(w.proposed_content, DATA_LIMITS.monthlyPlanningWeekField).value || null,
+          proposed_activities: limitTextWithInfo(w.proposed_activities, DATA_LIMITS.monthlyPlanningWeekField).value || null,
+          status: "proposed" as const,
+        }));
+
+        // Reemplazar semanas existentes (clean slate)
+        await supabase
+          .from("monthly_plan_weeks")
+          .delete()
+          .eq("plan_id", planId)
+          .eq("user_id", user.id);
+
+        const { error: insertError } = await supabase
+          .from("monthly_plan_weeks")
+          .insert(weekRows);
+
+        if (insertError) throw new Error(insertError.message);
+
+        // Actualizar estado del plan
+        await supabase
+          .from("monthly_plans")
+          .update({ status: "map_proposed" })
+          .eq("id", planId)
+          .eq("user_id", user.id);
+
+        return weekRows.length;
+      },
+    });
+
+    revalidatePath("/app/planificacion-mensual");
+    revalidatePath(`/app/planificacion-mensual/${planId}`);
+
+    return { ok: true, data: { weeksCreated } };
+  } catch (err) {
+    console.error("[monthly-planning] analyze failed", err);
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "No se pudo analizar el documento. Intenta nuevamente.",
+    };
+  }
 }
 
 // ─── monthly_plan_materials — solo lectura ──────────────────────────────────────
