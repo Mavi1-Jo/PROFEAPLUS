@@ -68,7 +68,8 @@ export function MonthlyPlanAnalyzeButton({
       toast.success(`Mapa mensual propuesto: ${result.data.weeksCreated} semana(s) sugerida(s)`);
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Error al analizar el documento");
+      console.error("[analyze-button] unexpected error", err);
+      toast.error("No pudimos analizar el documento. Intenta nuevamente.");
     } finally {
       setLoading(false);
     }

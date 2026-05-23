@@ -733,6 +733,21 @@ Instrucciones:
 - No incluir datos de estudiantes ni información sensible.
 - Responde con JSON válido según el esquema exacto.${modeSuffix}`;
 
+  // Pre-flight: bloquear si hay semanas en estados no reversibles
+  const { count: lockedCount } = await supabase
+    .from("monthly_plan_weeks")
+    .select("id", { count: "exact", head: true })
+    .eq("plan_id", planId)
+    .eq("user_id", user.id)
+    .in("status", ["approved", "generated", "in_use", "completed"]);
+
+  if (lockedCount && lockedCount > 0) {
+    return {
+      ok: false,
+      error: "No es posible regenerar el mapa: ya tienes semanas aprobadas o generadas. Archiva o ajusta las semanas actuales antes de volver a analizar.",
+    };
+  }
+
   try {
     const { result: weeksCreated } = await runWithAiCredits({
       userId: user.id,
@@ -746,41 +761,49 @@ Instrucciones:
         planId,
       },
       execute: async () => {
-        const aiResult = await ai.models.generateContent({
-          model: "gemini-2.5-flash",
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                weeks: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      week_number: { type: Type.NUMBER },
-                      week_label: { type: Type.STRING },
-                      proposed_objectives: { type: Type.STRING },
-                      proposed_content: { type: Type.STRING },
-                      proposed_activities: { type: Type.STRING },
+        // Llamada IA con manejo de error controlado
+        let aiText: string;
+        try {
+          const aiResult = await ai.models.generateContent({
+            model: "gemini-2.5-flash",
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  weeks: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        week_number: { type: Type.NUMBER },
+                        week_label: { type: Type.STRING },
+                        proposed_objectives: { type: Type.STRING },
+                        proposed_content: { type: Type.STRING },
+                        proposed_activities: { type: Type.STRING },
+                      },
+                      required: [
+                        "week_number",
+                        "week_label",
+                        "proposed_objectives",
+                        "proposed_content",
+                        "proposed_activities",
+                      ],
                     },
-                    required: [
-                      "week_number",
-                      "week_label",
-                      "proposed_objectives",
-                      "proposed_content",
-                      "proposed_activities",
-                    ],
                   },
                 },
+                required: ["weeks"],
               },
-              required: ["weeks"],
             },
-          },
-        });
+          });
+          aiText = aiResult.text ?? "{}";
+        } catch {
+          throw new Error("La IA no pudo procesar el documento en este momento. Intenta nuevamente.");
+        }
 
-        const parsed = JSON.parse(aiResult.text ?? "{}") as {
+        // Parse JSON con error controlado
+        let parsed: {
           weeks: Array<{
             week_number: number;
             week_label: string;
@@ -789,10 +812,22 @@ Instrucciones:
             proposed_activities: string;
           }>;
         };
+        try {
+          parsed = JSON.parse(aiText);
+        } catch {
+          throw new Error("La IA devolvió una respuesta inválida. Intenta nuevamente.");
+        }
 
         const rawWeeks = parsed.weeks ?? [];
 
-        const weekRows = rawWeeks.map((w, idx) => ({
+        if (rawWeeks.length === 0) {
+          throw new Error("La IA no generó semanas para este documento. Intenta nuevamente o cambia a modo Completo.");
+        }
+
+        // Respetar weeks_count del plan: cap si la IA devuelve más
+        const weeksToUse = rawWeeks.slice(0, plan.weeks_count);
+
+        const weekRows = weeksToUse.map((w, idx) => ({
           plan_id: planId,
           user_id: user.id,
           week_number: Math.min(Math.max(Math.round(Number(w.week_number) || idx + 1), 1), 5),
@@ -804,6 +839,9 @@ Instrucciones:
         }));
 
         // Reemplazar semanas existentes (clean slate)
+        // Riesgo documentado: si delete pasa pero insert falla, el plan queda sin semanas.
+        // Mitigación: el throw provoca refund de créditos y el status del plan no se actualiza.
+        // Futura mejora: mover a RPC transaccional en Postgres cuando se aplique la migración remota.
         await supabase
           .from("monthly_plan_weeks")
           .delete()
@@ -814,7 +852,7 @@ Instrucciones:
           .from("monthly_plan_weeks")
           .insert(weekRows);
 
-        if (insertError) throw new Error(insertError.message);
+        if (insertError) throw new Error("No pudimos guardar el mapa mensual. Intenta nuevamente.");
 
         // Actualizar estado del plan
         await supabase
@@ -832,6 +870,8 @@ Instrucciones:
 
     return { ok: true, data: { weeksCreated } };
   } catch (err) {
+    // Todos los throws internos usan mensajes controlados; los errores de créditos
+    // de runWithAiCredits también son user-friendly por diseño.
     console.error("[monthly-planning] analyze failed", err);
     return {
       ok: false,

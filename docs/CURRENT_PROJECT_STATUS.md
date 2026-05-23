@@ -1,12 +1,23 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.5)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.5A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
 ## Planificación mensual — Diseño maestro
+
+**PROMPT 14.5A — Hardening análisis IA Planificación mensual:**
+- Pre-flight guard: bloquea regeneración si hay semanas en estados `approved/generated/in_use/completed`.
+- Wrap de call Gemini en try/catch con mensaje controlado (previene exposición de errores de SDK).
+- Wrap de `JSON.parse` en try/catch con mensaje controlado (previene SyntaxError técnico).
+- Validación de 0 semanas devueltas por IA: throw controlado → refund de créditos.
+- Cap a `plan.weeks_count`: `rawWeeks.slice(0, plan.weeks_count)` para no insertar semanas de más.
+- `throw new Error(insertError.message)` → `throw new Error("No pudimos guardar el mapa mensual...")`.
+- Botón: `toast.error(err.message)` → mensaje fijo + `console.error` seguro sin contenido curricular.
+- Riesgo delete+insert documentado; futura mejora: RPC transaccional cuando se aplique migración remota.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
 
 **PROMPT 14.5 — Análisis IA: propuesta de mapa mensual:**
 - `analyzeMonthlyPlanDocument` server action: analiza documento base → propone semanas con objetivos/contenidos/actividades.
