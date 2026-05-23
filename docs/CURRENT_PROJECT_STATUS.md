@@ -8,6 +8,18 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.2 — Server actions base Planificación mensual:**
+- Nuevo archivo `src/app/actions/monthly-planning.ts` con 16 funciones server-side.
+- Tipos exportados: `MonthlyPlanStatus`, `MonthlyPlanCreditMode`, `MonthlyPlanDocumentType`, `MonthlyPlanWeekStatus`, `MonthlyPlanMaterialType`, `ActionResult<T>`, `MonthlyPlan`, `MonthlyPlanDocument`, `MonthlyPlanWeek`, `MonthlyPlanMaterial`.
+- CRUD `monthly_plans`: `getMonthlyPlans`, `getMonthlyPlanById`, `createMonthlyPlan`, `updateMonthlyPlan`, `archiveMonthlyPlan`, `deleteMonthlyPlan`.
+- `monthly_plan_documents`: `saveMonthlyPlanDocument`, `getMonthlyPlanDocuments`, `deleteMonthlyPlanDocument`.
+- `monthly_plan_weeks`: `getMonthlyPlanWeeks`, `updateMonthlyPlanWeek`, `approveMonthlyPlanWeek`, `setMonthlyPlanWeekStatus`.
+- `monthly_plan_materials` (solo lectura): `getMonthlyPlanMaterials`, `getMonthlyPlanWeekMaterials`.
+- Seguridad: `getUser()`, `.eq("user_id", user.id)` doble filtro en updates/deletes, sin service role, sin error.message expuesto.
+- Validación: `month_year` con regex `YYYY-(0M)`, `weeks_count` 1–5, `hours_per_week` 1–20, límites de texto vía `DATA_LIMITS`.
+- Sin UI, sin IA, sin créditos (para PROMPT 14.3+).
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
+
 **PROMPT 14.1 — Base de datos Planificación mensual:**
 - Migración local `supabase/migrations/20260523000000_monthly_planning.sql` creada (NO aplicada remotamente).
 - 4 tablas: `monthly_plans`, `monthly_plan_documents`, `monthly_plan_weeks`, `monthly_plan_materials`. RLS owner-only. 11 índices. Triggers `updated_at`.

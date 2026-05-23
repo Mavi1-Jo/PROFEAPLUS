@@ -1,0 +1,629 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
+
+// ─── TYPES ─────────────────────────────────────────────────────────────────────
+
+export type MonthlyPlanStatus =
+  | "draft"
+  | "map_proposed"
+  | "in_progress"
+  | "completed"
+  | "archived";
+
+export type MonthlyPlanCreditMode = "ahorro" | "standard" | "completo";
+
+export type MonthlyPlanDocumentType =
+  | "oa_curriculum"
+  | "temario"
+  | "pauta_utp"
+  | "planificacion"
+  | "programa"
+  | "otro";
+
+export type MonthlyPlanWeekStatus =
+  | "proposed"
+  | "approved"
+  | "generating"
+  | "generated"
+  | "in_use"
+  | "completed"
+  | "archived";
+
+export type MonthlyPlanMaterialType =
+  | "week_plan"
+  | "objectives"
+  | "activities"
+  | "printable_resource"
+  | "presentation"
+  | "guide"
+  | "test"
+  | "answer_key"
+  | "rubric"
+  | "reinforcement"
+  | "teacher_checklist"
+  | "parent_message"
+  | "differentiated"
+  | "visual_brief"
+  | "other";
+
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+export type MonthlyPlan = {
+  id: string;
+  user_id: string;
+  course_id: string | null;
+  subject: string;
+  level: string | null;
+  country: string;
+  month_year: string;
+  weeks_count: number;
+  hours_per_week: number | null;
+  general_objective: string | null;
+  teaching_style: string | null;
+  inclusive_focus: boolean;
+  credit_mode: MonthlyPlanCreditMode;
+  status: MonthlyPlanStatus;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+  courses?: { id: string; name: string } | null;
+};
+
+export type MonthlyPlanDocument = {
+  id: string;
+  plan_id: string;
+  user_id: string;
+  document_name: string;
+  document_type: MonthlyPlanDocumentType | null;
+  content_text: string | null;
+  file_url: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MonthlyPlanWeek = {
+  id: string;
+  plan_id: string;
+  user_id: string;
+  week_number: number;
+  week_label: string | null;
+  status: MonthlyPlanWeekStatus;
+  proposed_objectives: string | null;
+  proposed_content: string | null;
+  proposed_activities: string | null;
+  teacher_notes: string | null;
+  approved_at: string | null;
+  generated_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MonthlyPlanMaterial = {
+  id: string;
+  week_id: string;
+  plan_id: string;
+  user_id: string;
+  material_type: MonthlyPlanMaterialType;
+  title: string | null;
+  content_text: string | null;
+  status: "draft" | "approved" | "archived";
+  adjustment_used: boolean;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+// ─── INPUT TYPES ───────────────────────────────────────────────────────────────
+
+type CreateMonthlyPlanInput = {
+  course_id?: string | null;
+  subject: string;
+  level?: string | null;
+  country?: string;
+  month_year: string;
+  weeks_count: number;
+  hours_per_week?: number | null;
+  general_objective?: string | null;
+  teaching_style?: string | null;
+  inclusive_focus?: boolean;
+  credit_mode?: MonthlyPlanCreditMode;
+};
+
+type UpdateMonthlyPlanInput = {
+  course_id?: string | null;
+  subject?: string;
+  level?: string | null;
+  general_objective?: string | null;
+  teaching_style?: string | null;
+  inclusive_focus?: boolean;
+  credit_mode?: MonthlyPlanCreditMode;
+  status?: MonthlyPlanStatus;
+  hours_per_week?: number | null;
+};
+
+type SaveMonthlyPlanDocumentInput = {
+  plan_id: string;
+  document_name: string;
+  document_type?: MonthlyPlanDocumentType | null;
+  content_text?: string | null;
+  file_url?: string | null;
+};
+
+type UpdateMonthlyPlanWeekInput = {
+  week_label?: string | null;
+  proposed_objectives?: string | null;
+  proposed_content?: string | null;
+  proposed_activities?: string | null;
+  teacher_notes?: string | null;
+};
+
+// ─── HELPERS ───────────────────────────────────────────────────────────────────
+
+const VALID_PLAN_STATUSES: MonthlyPlanStatus[] = [
+  "draft",
+  "map_proposed",
+  "in_progress",
+  "completed",
+  "archived",
+];
+
+const VALID_WEEK_STATUSES: MonthlyPlanWeekStatus[] = [
+  "proposed",
+  "approved",
+  "generating",
+  "generated",
+  "in_use",
+  "completed",
+  "archived",
+];
+
+const MONTH_YEAR_REGEX = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+
+function isValidMonthYear(value: string): boolean {
+  return MONTH_YEAR_REGEX.test(value);
+}
+
+// ─── monthly_plans — CRUD ──────────────────────────────────────────────────────
+
+export async function getMonthlyPlans(filters?: {
+  status?: MonthlyPlanStatus;
+  courseId?: string;
+  monthYear?: string;
+}): Promise<MonthlyPlan[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return [];
+
+  let query = supabase
+    .from("monthly_plans")
+    .select("*, courses(id, name)")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+
+  if (filters?.status) {
+    query = query.eq("status", filters.status);
+  } else {
+    query = query.neq("status", "archived");
+  }
+
+  if (filters?.courseId) query = query.eq("course_id", filters.courseId);
+  if (filters?.monthYear) query = query.eq("month_year", filters.monthYear);
+
+  const { data } = await query;
+  return (data ?? []) as unknown as MonthlyPlan[];
+}
+
+export async function getMonthlyPlanById(id: string): Promise<ActionResult<MonthlyPlan>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const { data, error } = await supabase
+    .from("monthly_plans")
+    .select("*, courses(id, name)")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .single();
+
+  if (error || !data) return { ok: false, error: "Planificación no encontrada" };
+
+  return { ok: true, data: data as unknown as MonthlyPlan };
+}
+
+export async function createMonthlyPlan(
+  input: CreateMonthlyPlanInput
+): Promise<ActionResult<{ id: string }>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  if (!input.subject?.trim()) return { ok: false, error: "La asignatura es obligatoria" };
+  if (!input.month_year || !isValidMonthYear(input.month_year)) {
+    return { ok: false, error: "Formato de mes inválido. Usa YYYY-MM (ej: 2026-06)" };
+  }
+  if (input.weeks_count < 1 || input.weeks_count > 5) {
+    return { ok: false, error: "La cantidad de semanas debe estar entre 1 y 5" };
+  }
+  if (input.hours_per_week != null && (input.hours_per_week < 1 || input.hours_per_week > 20)) {
+    return { ok: false, error: "Las horas por semana deben estar entre 1 y 20" };
+  }
+
+  try {
+    assertTextWithinLimit(input.general_objective, DATA_LIMITS.monthlyPlanningGeneralObjective);
+  } catch {
+    return { ok: false, error: "El objetivo general es demasiado extenso" };
+  }
+
+  const { data, error } = await supabase
+    .from("monthly_plans")
+    .insert({
+      user_id: user.id,
+      course_id: input.course_id ?? null,
+      subject: input.subject.trim(),
+      level: input.level ?? null,
+      country: input.country ?? "CL",
+      month_year: input.month_year,
+      weeks_count: input.weeks_count,
+      hours_per_week: input.hours_per_week ?? null,
+      general_objective: input.general_objective?.trim() || null,
+      teaching_style: input.teaching_style?.trim() || null,
+      inclusive_focus: input.inclusive_focus ?? false,
+      credit_mode: input.credit_mode ?? "standard",
+      status: "draft",
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) return { ok: false, error: "No se pudo crear la planificación" };
+
+  revalidatePath("/app/planificacion-mensual");
+  return { ok: true, data: { id: data.id } };
+}
+
+export async function updateMonthlyPlan(
+  id: string,
+  input: UpdateMonthlyPlanInput
+): Promise<ActionResult<void>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  if (input.status && !VALID_PLAN_STATUSES.includes(input.status)) {
+    return { ok: false, error: "Estado inválido" };
+  }
+
+  if (input.hours_per_week != null && (input.hours_per_week < 1 || input.hours_per_week > 20)) {
+    return { ok: false, error: "Las horas por semana deben estar entre 1 y 20" };
+  }
+
+  try {
+    assertTextWithinLimit(input.general_objective, DATA_LIMITS.monthlyPlanningGeneralObjective);
+  } catch {
+    return { ok: false, error: "El objetivo general es demasiado extenso" };
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (input.course_id !== undefined) updates.course_id = input.course_id;
+  if (input.subject !== undefined) updates.subject = input.subject.trim();
+  if (input.level !== undefined) updates.level = input.level;
+  if (input.general_objective !== undefined)
+    updates.general_objective = input.general_objective?.trim() || null;
+  if (input.teaching_style !== undefined)
+    updates.teaching_style = input.teaching_style?.trim() || null;
+  if (input.inclusive_focus !== undefined) updates.inclusive_focus = input.inclusive_focus;
+  if (input.credit_mode !== undefined) updates.credit_mode = input.credit_mode;
+  if (input.status !== undefined) updates.status = input.status;
+  if (input.hours_per_week !== undefined) updates.hours_per_week = input.hours_per_week;
+
+  if (Object.keys(updates).length === 0) return { ok: true, data: undefined };
+
+  const { error } = await supabase
+    .from("monthly_plans")
+    .update(updates)
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) return { ok: false, error: "No se pudo actualizar la planificación" };
+
+  revalidatePath("/app/planificacion-mensual");
+  return { ok: true, data: undefined };
+}
+
+export async function archiveMonthlyPlan(id: string): Promise<ActionResult<void>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const { error } = await supabase
+    .from("monthly_plans")
+    .update({ status: "archived" })
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) return { ok: false, error: "No se pudo archivar la planificación" };
+
+  revalidatePath("/app/planificacion-mensual");
+  return { ok: true, data: undefined };
+}
+
+export async function deleteMonthlyPlan(id: string): Promise<ActionResult<void>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const { error } = await supabase
+    .from("monthly_plans")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) return { ok: false, error: "No se pudo eliminar la planificación" };
+
+  revalidatePath("/app/planificacion-mensual");
+  return { ok: true, data: undefined };
+}
+
+// ─── monthly_plan_documents ────────────────────────────────────────────────────
+
+export async function saveMonthlyPlanDocument(
+  input: SaveMonthlyPlanDocumentInput
+): Promise<ActionResult<{ id: string }>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  if (!input.document_name?.trim()) return { ok: false, error: "El nombre del documento es obligatorio" };
+
+  try {
+    assertTextWithinLimit(input.content_text, DATA_LIMITS.monthlyPlanningDocumentText);
+  } catch {
+    return { ok: false, error: "El texto del documento es demasiado extenso" };
+  }
+
+  // Verify plan ownership before inserting
+  const { data: plan } = await supabase
+    .from("monthly_plans")
+    .select("id")
+    .eq("id", input.plan_id)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!plan) return { ok: false, error: "Planificación no encontrada" };
+
+  const { data, error } = await supabase
+    .from("monthly_plan_documents")
+    .insert({
+      plan_id: input.plan_id,
+      user_id: user.id,
+      document_name: input.document_name.trim(),
+      document_type: input.document_type ?? null,
+      content_text: input.content_text?.trim() || null,
+      file_url: input.file_url ?? null,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) return { ok: false, error: "No se pudo guardar el documento" };
+
+  revalidatePath("/app/planificacion-mensual");
+  return { ok: true, data: { id: data.id } };
+}
+
+export async function getMonthlyPlanDocuments(planId: string): Promise<MonthlyPlanDocument[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return [];
+
+  const { data } = await supabase
+    .from("monthly_plan_documents")
+    .select("*")
+    .eq("plan_id", planId)
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: true });
+
+  return (data ?? []) as MonthlyPlanDocument[];
+}
+
+export async function deleteMonthlyPlanDocument(id: string): Promise<ActionResult<void>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const { error } = await supabase
+    .from("monthly_plan_documents")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) return { ok: false, error: "No se pudo eliminar el documento" };
+
+  revalidatePath("/app/planificacion-mensual");
+  return { ok: true, data: undefined };
+}
+
+// ─── monthly_plan_weeks ────────────────────────────────────────────────────────
+
+export async function getMonthlyPlanWeeks(planId: string): Promise<MonthlyPlanWeek[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return [];
+
+  const { data } = await supabase
+    .from("monthly_plan_weeks")
+    .select("*")
+    .eq("plan_id", planId)
+    .eq("user_id", user.id)
+    .order("week_number", { ascending: true });
+
+  return (data ?? []) as MonthlyPlanWeek[];
+}
+
+export async function updateMonthlyPlanWeek(
+  id: string,
+  input: UpdateMonthlyPlanWeekInput
+): Promise<ActionResult<void>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  try {
+    assertTextWithinLimit(input.proposed_objectives, DATA_LIMITS.monthlyPlanningWeekField);
+    assertTextWithinLimit(input.proposed_content, DATA_LIMITS.monthlyPlanningWeekField);
+    assertTextWithinLimit(input.proposed_activities, DATA_LIMITS.monthlyPlanningWeekField);
+    assertTextWithinLimit(input.teacher_notes, DATA_LIMITS.monthlyPlanningTeacherNotes);
+  } catch {
+    return { ok: false, error: "Uno o más campos superan el límite de texto permitido" };
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (input.week_label !== undefined) updates.week_label = input.week_label?.trim() || null;
+  if (input.proposed_objectives !== undefined)
+    updates.proposed_objectives = input.proposed_objectives?.trim() || null;
+  if (input.proposed_content !== undefined)
+    updates.proposed_content = input.proposed_content?.trim() || null;
+  if (input.proposed_activities !== undefined)
+    updates.proposed_activities = input.proposed_activities?.trim() || null;
+  if (input.teacher_notes !== undefined)
+    updates.teacher_notes = input.teacher_notes?.trim() || null;
+
+  if (Object.keys(updates).length === 0) return { ok: true, data: undefined };
+
+  const { error } = await supabase
+    .from("monthly_plan_weeks")
+    .update(updates)
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) return { ok: false, error: "No se pudo actualizar la semana" };
+
+  revalidatePath("/app/planificacion-mensual");
+  return { ok: true, data: undefined };
+}
+
+export async function approveMonthlyPlanWeek(id: string): Promise<ActionResult<void>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const { error } = await supabase
+    .from("monthly_plan_weeks")
+    .update({ status: "approved", approved_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) return { ok: false, error: "No se pudo aprobar la semana" };
+
+  revalidatePath("/app/planificacion-mensual");
+  return { ok: true, data: undefined };
+}
+
+export async function setMonthlyPlanWeekStatus(
+  id: string,
+  status: MonthlyPlanWeekStatus
+): Promise<ActionResult<void>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  if (!VALID_WEEK_STATUSES.includes(status)) {
+    return { ok: false, error: "Estado de semana inválido" };
+  }
+
+  const updates: Record<string, unknown> = { status };
+  if (status === "approved") updates.approved_at = new Date().toISOString();
+  if (status === "generated") updates.generated_at = new Date().toISOString();
+
+  const { error } = await supabase
+    .from("monthly_plan_weeks")
+    .update(updates)
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) return { ok: false, error: "No se pudo cambiar el estado de la semana" };
+
+  revalidatePath("/app/planificacion-mensual");
+  return { ok: true, data: undefined };
+}
+
+// ─── monthly_plan_materials — solo lectura ──────────────────────────────────────
+
+export async function getMonthlyPlanMaterials(planId: string): Promise<MonthlyPlanMaterial[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return [];
+
+  const { data } = await supabase
+    .from("monthly_plan_materials")
+    .select("*")
+    .eq("plan_id", planId)
+    .eq("user_id", user.id)
+    .neq("status", "archived")
+    .order("created_at", { ascending: true });
+
+  return (data ?? []) as MonthlyPlanMaterial[];
+}
+
+export async function getMonthlyPlanWeekMaterials(weekId: string): Promise<MonthlyPlanMaterial[]> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return [];
+
+  const { data } = await supabase
+    .from("monthly_plan_materials")
+    .select("*")
+    .eq("week_id", weekId)
+    .eq("user_id", user.id)
+    .neq("status", "archived")
+    .order("material_type", { ascending: true });
+
+  return (data ?? []) as MonthlyPlanMaterial[];
+}
