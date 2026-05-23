@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Coins, Info, Loader2 } from "lucide-react";
 import {
   Dialog,
@@ -27,6 +28,9 @@ export interface AiCreditConfirmationDialogProps {
   onSelectedModeChange?: (mode: CreditMode) => void;
   onConfirm: () => void;
   loading?: boolean;
+  // When provided, shows a "No volver a mostrar" option inside the dialog.
+  // Called only when user confirms with the checkbox checked.
+  onDisableConfirmation?: () => void;
 }
 
 const MODE_LABELS: Record<CreditMode, string> = {
@@ -56,8 +60,23 @@ export function AiCreditConfirmationDialog({
   selectedMode = "standard",
   onConfirm,
   loading = false,
+  onDisableConfirmation,
 }: AiCreditConfirmationDialogProps) {
+  const [disableFuture, setDisableFuture] = useState(false);
   const cost = estimate ? effectiveCost(estimate, selectedMode) : null;
+
+  function handleConfirm() {
+    if (disableFuture && onDisableConfirmation) {
+      onDisableConfirmation();
+    }
+    setDisableFuture(false);
+    onConfirm();
+  }
+
+  function handleCancel() {
+    setDisableFuture(false);
+    onOpenChange(false);
+  }
 
   return (
     <Dialog open={open} onOpenChange={loading ? undefined : onOpenChange}>
@@ -110,18 +129,33 @@ export function AiCreditConfirmationDialog({
                 Si algo falla, no se descuentan.
               </p>
             </div>
+
+            {/* "No volver a mostrar" option — only when caller supports disabling */}
+            {onDisableConfirmation && (
+              <label className="flex items-center gap-2 cursor-pointer select-none group">
+                <input
+                  type="checkbox"
+                  checked={disableFuture}
+                  onChange={(e) => setDisableFuture(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-input accent-primary cursor-pointer"
+                />
+                <span className="text-[11px] text-muted-foreground group-hover:text-foreground transition-colors">
+                  No volver a mostrar esta confirmación
+                </span>
+              </label>
+            )}
           </div>
         )}
 
         <DialogFooter showCloseButton={false}>
           <Button
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={handleCancel}
             disabled={loading}
           >
             Cancelar
           </Button>
-          <Button onClick={onConfirm} disabled={loading}>
+          <Button onClick={handleConfirm} disabled={loading}>
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (

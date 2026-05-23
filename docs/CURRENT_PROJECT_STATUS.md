@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-22 (PROMPT 13.5D)  
+**Fecha de revisión:** 2026-05-22 (PROMPT 13.5E)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -28,6 +28,16 @@
 | PROMPT 9 — Grants mensuales cron | ✅ Completado | `docs/AI_CREDITS_MONTHLY_GRANTS_JOB_REPORT.md` |
 | PROMPT 9.1 — Corrección resolución plan | ✅ Completado | `resolveUserCreditPlan` usa `profiles.user_id` |
 | PROMPT 10 — QA global y activación | ✅ Completado | `docs/AI_CREDITS_QA_ACTIVATION_CHECKLIST.md` — 88/88 PASS | |
+
+**PROMPT 13.5E (Créditos IA) — Preferencia de confirmación previa (toggle "Confirmar antes de generar"):**
+- Nuevo hook `useAiCreditConfirmationPreference` con `useSyncExternalStore`: lee/escribe en `localStorage["profea.aiCredits.confirmBeforeGenerate"]`. Default `true`. SSR-safe. Sin setState en efectos (cumple `react-hooks/set-state-in-effect`).
+- Nuevo componente `AiCreditConfirmationPreference`: toggle compacto con etiqueta y texto de ayuda contextual. Integrado en los 5 módulos entre el AiCreditEstimateBox y el botón Generar.
+- `AiCreditConfirmationDialog` nuevo prop `onDisableConfirmation`: muestra checkbox "No volver a mostrar" cuando se provee; si marcado y el usuario confirma, llama `onDisableConfirmation()` que persiste `false` en localStorage.
+- Los 5 módulos modificados: banco preguntas, recursos, resumen semanal, documentos institucionales, informes. La condición `if (estimateResult.ok)` → `if (estimateResult.ok && confirmBeforeGenerate)`.
+- Cuando `confirmBeforeGenerate=false`: generación directa sin modal. Credits, auth y RLS intactos.
+- Persistencia: localStorage (no DB) — sin migración remota requerida.
+- Reporte: `docs/PROMPT_13_5E_AI_CREDIT_CONFIRMATION_PREFERENCE_REPORT.md`.
+- Build ✅, Lint ✅ (0 errors), TSC ✅ (2026-05-22).
 
 **PROMPT 13.5D (Créditos IA) — Selector de modo integrado (Ahorro / Estándar / Completo):**
 - Nuevo componente `AiCreditModeSelector`: selector en píldoras, solo muestra modos disponibles para la operación según catálogo. Si solo hay Estándar, el selector no aparece.

@@ -18,6 +18,8 @@ import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-co
 import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
 import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
 import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
+import { AiCreditConfirmationPreference } from "@/components/ai-credits/ai-credit-confirmation-preference";
+import { useAiCreditConfirmationPreference } from "@/hooks/use-ai-credit-confirmation-preference";
 
 interface Course {
   id: string;
@@ -80,6 +82,9 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   // Credits mode state
   const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
   const [estimateData, setEstimateData] = useState<Pick<AiOperationEstimate, "hasAhorroMode" | "hasCompletoMode"> | null>(null);
+
+  // Credits confirmation preference
+  const { confirmBeforeGenerate, setConfirmBeforeGenerate } = useAiCreditConfirmationPreference();
 
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
@@ -172,7 +177,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     setLoading(true);
     try {
       const estimateResult = await getAiOperationEstimateForUi("generate_report_full");
-      if (estimateResult.ok) {
+      if (estimateResult.ok && confirmBeforeGenerate) {
         setPendingEstimate(estimateResult);
         setLoading(false);
         setConfirmationOpen(true);
@@ -402,6 +407,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           selectedMode={selectedMode}
           onConfirm={handleConfirm}
           loading={loading}
+          onDisableConfirmation={() => setConfirmBeforeGenerate(false)}
         />
       <Card className="shadow-sm">
         <CardHeader>
@@ -427,6 +433,10 @@ export function ReportWizard({ courses }: ReportWizardProps) {
             operationType="generate_report_full"
             mode={selectedMode}
             onEstimateLoaded={setEstimateData}
+          />
+          <AiCreditConfirmationPreference
+            checked={confirmBeforeGenerate}
+            onChange={setConfirmBeforeGenerate}
           />
         </CardContent>
         <CardFooter className="flex justify-between">

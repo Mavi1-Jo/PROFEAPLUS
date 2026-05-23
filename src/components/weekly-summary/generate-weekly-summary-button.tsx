@@ -12,6 +12,8 @@ import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-co
 import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
 import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
 import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
+import { AiCreditConfirmationPreference } from "@/components/ai-credits/ai-credit-confirmation-preference";
+import { useAiCreditConfirmationPreference } from "@/hooks/use-ai-credit-confirmation-preference";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
@@ -35,6 +37,9 @@ export function GenerateWeeklySummaryButton({
   // Credits mode state
   const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
   const [estimateData, setEstimateData] = useState<Pick<AiOperationEstimate, "hasAhorroMode" | "hasCompletoMode"> | null>(null);
+
+  // Credits confirmation preference
+  const { confirmBeforeGenerate, setConfirmBeforeGenerate } = useAiCreditConfirmationPreference();
 
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
@@ -79,13 +84,13 @@ export function GenerateWeeklySummaryButton({
     setLoading(true);
     try {
       const estimateResult = await getAiOperationEstimateForUi("generate_weekly_summary");
-      if (estimateResult.ok) {
+      if (estimateResult.ok && confirmBeforeGenerate) {
         setPendingEstimate(estimateResult);
         setLoading(false);
         setConfirmationOpen(true);
         return;
       }
-      // Credits UI off, legacy mode, or engine unavailable → generate directly
+      // confirmBeforeGenerate=false, or credits UI off/unavailable → generate directly
     } catch {
       // Estimate fetch failed unexpectedly → generate directly
     }
@@ -114,6 +119,7 @@ export function GenerateWeeklySummaryButton({
         selectedMode={selectedMode}
         onConfirm={handleConfirm}
         loading={loading}
+        onDisableConfirmation={() => setConfirmBeforeGenerate(false)}
       />
       <div className="flex flex-col items-start gap-2">
         <AiCreditModeSelector
@@ -126,6 +132,11 @@ export function GenerateWeeklySummaryButton({
           operationType="generate_weekly_summary"
           mode={selectedMode}
           onEstimateLoaded={setEstimateData}
+        />
+        <AiCreditConfirmationPreference
+          checked={confirmBeforeGenerate}
+          onChange={setConfirmBeforeGenerate}
+          className="w-full"
         />
         <Button
           type="button"

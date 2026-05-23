@@ -27,6 +27,8 @@ import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-
 import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
 import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
+import { AiCreditConfirmationPreference } from "@/components/ai-credits/ai-credit-confirmation-preference";
+import { useAiCreditConfirmationPreference } from "@/hooks/use-ai-credit-confirmation-preference";
 import { isAuthError } from "@/lib/auth-errors";
 
 interface GenerateInstitutionalDocumentButtonProps {
@@ -63,6 +65,9 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
   // Credits mode state
   const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
   const [estimateData, setEstimateData] = useState<Pick<AiOperationEstimate, "hasAhorroMode" | "hasCompletoMode"> | null>(null);
+
+  // Credits confirmation preference
+  const { confirmBeforeGenerate, setConfirmBeforeGenerate } = useAiCreditConfirmationPreference();
 
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
@@ -137,7 +142,7 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
     setLoading(true);
     try {
       const estimateResult = await getAiOperationEstimateForUi("generate_institutional_document");
-      if (estimateResult.ok) {
+      if (estimateResult.ok && confirmBeforeGenerate) {
         // Show credits confirmation dialog
         setPendingEstimate(estimateResult);
         setLoading(false);
@@ -177,6 +182,7 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
         selectedMode={selectedMode}
         onConfirm={handleConfirm}
         loading={loading}
+        onDisableConfirmation={() => setConfirmBeforeGenerate(false)}
       />
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -273,6 +279,11 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
               operationType="generate_institutional_document"
               mode={selectedMode}
               onEstimateLoaded={setEstimateData}
+            />
+
+            <AiCreditConfirmationPreference
+              checked={confirmBeforeGenerate}
+              onChange={setConfirmBeforeGenerate}
             />
 
             <DialogFooter className="mt-4">
