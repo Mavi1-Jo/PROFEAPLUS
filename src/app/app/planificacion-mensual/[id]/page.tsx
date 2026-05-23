@@ -9,6 +9,7 @@ import {
 } from "@/app/actions/monthly-planning";
 import type { MonthlyPlanMaterial } from "@/app/actions/monthly-planning";
 import { MonthlyPlanDetailHeader } from "@/components/monthly-planning/monthly-plan-detail-header";
+import { MonthlyPlanProgressSummary } from "@/components/monthly-planning/monthly-plan-progress-summary";
 import { MonthlyPlanDocumentForm } from "@/components/monthly-planning/monthly-plan-document-form";
 import { MonthlyPlanDocumentsList } from "@/components/monthly-planning/monthly-plan-documents-list";
 import { MonthlyPlanAnalyzeButton } from "@/components/monthly-planning/monthly-plan-analyze-button";
@@ -76,6 +77,11 @@ export default async function MonthlyPlanDetailPage({
 
       {/* Header/resumen de la planificación */}
       <MonthlyPlanDetailHeader plan={plan} />
+
+      {/* Avance del mes — solo si hay semanas */}
+      {weeks.length > 0 && (
+        <MonthlyPlanProgressSummary weeks={weeks} materials={materials} />
+      )}
 
       {/* Sección documentos curriculares */}
       <section className="space-y-4">

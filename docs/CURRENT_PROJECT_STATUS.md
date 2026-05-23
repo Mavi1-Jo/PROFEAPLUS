@@ -8,6 +8,15 @@
 
 ## Planificación mensual — Diseño maestro
 
+**PROMPT 14.10 — Seguimiento del plan mensual:**
+- Agregado `MonthlyPlanProgressSummary`: métricas de semanas/materiales, barra de avance, textos docentes dinámicos.
+- `advanceMonthlyPlanWeekStatus`: acción segura para `generated→in_use` y `in_use→completed` con ownership check y validación de transición.
+- `MonthlyPlanWeekStatusActions`: botones "Marcar en uso" / "Marcar como completada" en el card de cada semana.
+- `MonthlyPlanWeeksMap` convertido a client component con filtro por estado (Todas / Propuestas / Aprobadas / Generadas / En uso / Completadas / Archivadas).
+- Corrección: materiales ahora se muestran también en estados `in_use` y `completed`.
+- Sin IA nueva, sin créditos nuevos, sin exportaciones.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
+
 **PROMPT 14.9A — Hardening ajuste IA materiales (auditoría):**
 - Auditoría completa del flujo de ajuste IA: catálogo, operation types, creditMode, refund, original preservado, seguridad.
 - Sin correcciones de código: implementación de 14.9 cumple todos los criterios sin cambios adicionales.

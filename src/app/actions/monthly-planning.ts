@@ -686,6 +686,52 @@ export async function setMonthlyPlanWeekStatus(
   return { ok: true, data: undefined };
 }
 
+export async function advanceMonthlyPlanWeekStatus(
+  weekId: string,
+  targetStatus: "in_use" | "completed"
+): Promise<ActionResult<void>> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  if (targetStatus !== "in_use" && targetStatus !== "completed") {
+    return { ok: false, error: "Transición no permitida." };
+  }
+
+  const { data: week } = await supabase
+    .from("monthly_plan_weeks")
+    .select("id, status, plan_id")
+    .eq("id", weekId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!week) return { ok: false, error: "Semana no encontrada o no autorizada." };
+
+  const ALLOWED_TRANSITIONS: Partial<Record<MonthlyPlanWeekStatus, MonthlyPlanWeekStatus>> = {
+    generated: "in_use",
+    in_use: "completed",
+  };
+
+  if (ALLOWED_TRANSITIONS[week.status as MonthlyPlanWeekStatus] !== targetStatus) {
+    return { ok: false, error: "Esta semana no puede avanzar a ese estado desde su estado actual." };
+  }
+
+  const { error } = await supabase
+    .from("monthly_plan_weeks")
+    .update({ status: targetStatus })
+    .eq("id", weekId)
+    .eq("user_id", user.id);
+
+  if (error) return { ok: false, error: "No se pudo actualizar el estado de la semana." };
+
+  revalidatePath("/app/planificacion-mensual");
+  revalidatePath(`/app/planificacion-mensual/${week.plan_id}`);
+  return { ok: true, data: undefined };
+}
+
 // ─── monthly_plan_weeks — AI análisis ─────────────────────────────────────────
 
 export async function analyzeMonthlyPlanDocument(

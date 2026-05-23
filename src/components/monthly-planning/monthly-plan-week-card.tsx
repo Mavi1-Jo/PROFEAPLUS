@@ -24,6 +24,7 @@ import type {
 import { MonthlyPlanWeekEditForm } from "./monthly-plan-week-edit-form";
 import { MonthlyPlanGenerateMaterialButton } from "./monthly-plan-generate-material-button";
 import { MonthlyPlanMaterialsList } from "./monthly-plan-materials-list";
+import { MonthlyPlanWeekStatusActions } from "./monthly-plan-week-status-actions";
 
 const WEEK_STATUS_LABELS: Record<MonthlyPlanWeekStatus, string> = {
   proposed: "Propuesta",
@@ -49,8 +50,6 @@ const EDITABLE_STATUSES: MonthlyPlanWeekStatus[] = ["proposed", "approved"];
 
 const LOCKED_NOTICE: Partial<Record<MonthlyPlanWeekStatus, string>> = {
   generating: "Generando materiales — no editable en este momento",
-  in_use: "Semana en uso — solo lectura",
-  completed: "Semana completada — solo lectura",
   archived: "Semana archivada — solo lectura",
 };
 
@@ -71,7 +70,11 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
   const isApproved = status === "approved";
   const isGenerating = status === "generating";
   const canGenerateMaterial = status === "approved" || status === "generated";
+  const showMaterials =
+    !["proposed", "generating", "archived"].includes(status) && materials.length > 0;
+  const showStatusActions = status === "generated" || status === "in_use";
   const lockedNotice = LOCKED_NOTICE[status];
+  const showFooter = !isEditing && (isApproved || lockedNotice || canApprove || showStatusActions);
 
   function handleApprove() {
     startApproveTransition(async () => {
@@ -206,28 +209,29 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
             </p>
           )}
 
+          {/* Botón de generar: solo en approved/generated */}
           {canGenerateMaterial && (
-            <div className="space-y-3">
-              <MonthlyPlanGenerateMaterialButton
-                weekId={week.id}
-                defaultMode={planCreditMode}
-              />
-              {materials.length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    Materiales generados ({materials.length})
-                  </p>
-                  <MonthlyPlanMaterialsList materials={materials} planCreditMode={planCreditMode} />
-                </div>
-              )}
+            <MonthlyPlanGenerateMaterialButton
+              weekId={week.id}
+              defaultMode={planCreditMode}
+            />
+          )}
+
+          {/* Lista de materiales: en cualquier estado activo que tenga materiales */}
+          {showMaterials && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-muted-foreground">
+                Materiales ({materials.length})
+              </p>
+              <MonthlyPlanMaterialsList materials={materials} planCreditMode={planCreditMode} />
             </div>
           )}
         </div>
       )}
 
-      {/* Footer: estado aprobado, aviso de bloqueo, o botón de aprobar */}
-      {!isEditing && (isApproved || lockedNotice || canApprove) && (
-        <div className="px-4 py-3 border-t flex items-center justify-between gap-3 bg-muted/10">
+      {/* Footer */}
+      {showFooter && (
+        <div className="px-4 py-3 border-t flex items-center justify-between gap-3 bg-muted/10 flex-wrap">
           <div>
             {isApproved && (
               <p className="text-xs text-green-700 flex items-center gap-1.5">
@@ -241,28 +245,38 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
                 {lockedNotice}
               </p>
             )}
+            {status === "completed" && (
+              <p className="text-xs text-emerald-700 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                Semana completada
+              </p>
+            )}
           </div>
 
-          {canApprove && (
-            <Button
-              type="button"
-              onClick={handleApprove}
-              disabled={isPendingApprove}
-              className="shrink-0 gap-1.5 text-xs h-8 ml-auto"
-            >
-              {isPendingApprove ? (
-                <>
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                  Aprobando...
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Aprobar semana
-                </>
-              )}
-            </Button>
-          )}
+          <div className="flex items-center gap-2 ml-auto">
+            {canApprove && (
+              <Button
+                type="button"
+                onClick={handleApprove}
+                disabled={isPendingApprove}
+                className="shrink-0 gap-1.5 text-xs h-8"
+              >
+                {isPendingApprove ? (
+                  <>
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Aprobando...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Aprobar semana
+                  </>
+                )}
+              </Button>
+            )}
+
+            {showStatusActions && <MonthlyPlanWeekStatusActions week={week} />}
+          </div>
         </div>
       )}
     </div>
