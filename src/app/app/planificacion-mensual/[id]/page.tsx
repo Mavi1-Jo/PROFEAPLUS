@@ -14,6 +14,7 @@ import { MonthlyPlanDocumentForm } from "@/components/monthly-planning/monthly-p
 import { MonthlyPlanDocumentsList } from "@/components/monthly-planning/monthly-plan-documents-list";
 import { MonthlyPlanAnalyzeButton } from "@/components/monthly-planning/monthly-plan-analyze-button";
 import { MonthlyPlanWeeksMap } from "@/components/monthly-planning/monthly-plan-weeks-map";
+import { MonthlyPlanBulkGenerateMaterialsPanel } from "@/components/monthly-planning/monthly-plan-bulk-generate-materials-panel";
 
 export const metadata: Metadata = {
   title: "Detalle de planificación | Profe A+",
@@ -154,6 +155,11 @@ export default async function MonthlyPlanDetailPage({
                 ({weeks.length})
               </span>
             </p>
+            <MonthlyPlanBulkGenerateMaterialsPanel
+              planId={plan.id}
+              weeks={weeks}
+              planCreditMode={plan.credit_mode}
+            />
             <MonthlyPlanWeeksMap
                 weeks={weeks}
                 materialsByWeekId={materialsByWeekId}

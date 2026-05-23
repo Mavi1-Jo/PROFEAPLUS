@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.10C-1)  
+**Fecha de revisión:** 2026-05-23 (PROMPT 14.10D)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -28,6 +28,14 @@
 ---
 
 ## Planificación mensual — Diseño maestro
+
+**PROMPT 14.10D — Contexto curso IA y generación multi-semana:**
+- `analyzeMonthlyPlanDocument` ahora carga contexto resumido del curso (estudiantes, alertas abiertas, tareas pendientes) cuando el plan tiene `course_id`, e incluye un bloque pedagógico seguro en el prompt IA. Sin diagnósticos, sin etiquetas, sin datos sensibles.
+- Nueva server action `generateMonthlyPlanSelectedWeeksMaterials`: prevalidación completa antes de cobrar, generación secuencial con un `runWithAiCredits` por semana, detiene en primer fallo, informa semanas generadas vs. pendiente.
+- Nuevo componente `MonthlyPlanBulkGenerateMaterialsPanel`: panel colapsable en página de detalle, solo muestra semanas `approved`/`generated`, selector de materiales (límite por modo), selector de modo IA, resumen de costo total visible (costo por semana × semanas), confirmación obligatoria sin toggle de desactivación.
+- Costo total = `monthly_planning_generate_week_materials` × cantidad de semanas. Sin nueva operación de catálogo.
+- Sin migraciones, sin nuevas operaciones de catálogo, sin producción tocada.
+- Build ✅, Lint ✅, TSC ✅ (2026-05-23).
 
 **PROMPT 14.10C — Corrección UX Planificación mensual:**
 - Agregada sección **Planificación** en sidebar desktop y mobile nav (grupo entre "Seguimiento" y "Materiales").

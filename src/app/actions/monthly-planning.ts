@@ -906,7 +906,7 @@ export async function analyzeMonthlyPlanDocument(
   // Obtener plan con ownership check
   const { data: plan } = await supabase
     .from("monthly_plans")
-    .select("id, subject, level, month_year, weeks_count, general_objective, inclusive_focus")
+    .select("id, subject, level, month_year, weeks_count, general_objective, inclusive_focus, course_id")
     .eq("id", planId)
     .eq("user_id", user.id)
     .single();
@@ -935,6 +935,46 @@ export async function analyzeMonthlyPlanDocument(
 
   const docText = doc.content_text.slice(0, 6000);
 
+  // Contexto del curso — carga paralela segura si hay course_id
+  let courseContextBlock = "";
+  if (plan.course_id) {
+    try {
+      const [studentsRes, alertsRes, tasksRes] = await Promise.all([
+        supabase
+          .from("students")
+          .select("id", { count: "exact", head: true })
+          .eq("course_id", plan.course_id),
+        supabase
+          .from("alerts")
+          .select("id", { count: "exact", head: true })
+          .eq("course_id", plan.course_id)
+          .eq("status", "open"),
+        supabase
+          .from("teacher_tasks")
+          .select("id", { count: "exact", head: true })
+          .eq("course_id", plan.course_id)
+          .eq("status", "open"),
+      ]);
+
+      const studentCount = studentsRes.count ?? 0;
+      const openAlerts = alertsRes.count ?? 0;
+      const pendingTasks = tasksRes.count ?? 0;
+
+      if (studentCount > 0 || openAlerts > 0 || pendingTasks > 0) {
+        courseContextBlock = `\nContexto resumido del curso:
+- Estudiantes registrados: ${studentCount}
+- Alertas abiertas: ${openAlerts}
+- Tareas pendientes del docente: ${pendingTasks}
+
+Instrucciones pedagógicas sobre el contexto del curso:
+Usa este contexto para proponer una progresión realista del mes. Si hay alertas abiertas o tareas pendientes, considera incluir momentos de revisión, práctica guiada y evaluación formativa. Mantén altas expectativas curriculares y evita diagnósticos o etiquetas sobre los estudiantes. El resultado siempre es una propuesta editable y validada por el docente.`;
+      }
+    } catch {
+      // Si falla el contexto del curso, continúa sin él — no bloquea el análisis
+      console.error("[monthly-planning] course context load failed");
+    }
+  }
+
   const modeSuffix =
     creditMode === "ahorro"
       ? "\n\nMODO AHORRO: Propuestas breves. Prioriza lo esencial, sé conciso en cada semana."
@@ -951,7 +991,7 @@ Datos de la planificación:
 - Cantidad de semanas: ${plan.weeks_count}
 - Objetivo general: ${plan.general_objective ?? "no especificado"}
 - Enfoque inclusivo: ${plan.inclusive_focus ? "Sí" : "No"}
-
+${courseContextBlock}
 Documento curricular del docente (fragmento):
 """
 ${docText}
@@ -959,7 +999,7 @@ ${docText}
 
 Instrucciones:
 - Propón exactamente ${plan.weeks_count} semana(s) de clases basadas en el documento.
-- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestas.
+- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.
 - Basa la propuesta en el documento entregado; no inventes contenidos ajenos.
 - Lenguaje claro, útil y orientado al docente chileno.
 - No incluir datos de estudiantes ni información sensible.
@@ -1419,6 +1459,122 @@ Reglas generales:
           : "No se pudo generar el paquete de materiales. Intenta nuevamente.",
     };
   }
+}
+
+// ─── monthly_plan_materials — generación multi-semana ──────────────────────────
+
+export async function generateMonthlyPlanSelectedWeeksMaterials(
+  planId: string,
+  input: {
+    weekIds: string[];
+    materialTypes: MonthlyPlanMaterialType[];
+    creditMode?: MonthlyPlanCreditMode;
+  }
+): Promise<
+  ActionResult<{
+    generatedWeekIds: string[];
+    failedWeekIds: string[];
+    materialIds: string[];
+    totalWeeksRequested: number;
+    totalWeeksGenerated: number;
+  }>
+> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "No autenticado" };
+
+  const creditMode = input.creditMode ?? "standard";
+  if (!isValidCreditMode(creditMode)) return { ok: false, error: "Modo de generación inválido." };
+
+  const weekIds = [...new Set(input.weekIds)];
+  if (weekIds.length === 0) return { ok: false, error: "Selecciona al menos una semana." };
+  if (weekIds.length > 5) return { ok: false, error: "Puedes seleccionar hasta 5 semanas a la vez." };
+
+  const materialTypes = [...new Set(input.materialTypes)];
+  if (materialTypes.length === 0) return { ok: false, error: "Selecciona al menos un tipo de material." };
+  if (materialTypes.some((t) => !ALLOWED_MATERIAL_TYPES.includes(t))) {
+    return { ok: false, error: "Uno o más tipos de material no son válidos." };
+  }
+  const maxAllowed = MAX_MATERIALS_BY_MODE[creditMode];
+  if (materialTypes.length > maxAllowed) {
+    const modeName =
+      creditMode === "ahorro" ? "Ahorro" : creditMode === "completo" ? "Completo" : "Estándar";
+    return { ok: false, error: `El modo ${modeName} permite hasta ${maxAllowed} materiales por semana.` };
+  }
+
+  // === PREVALIDACIÓN — antes de cualquier cobro ===
+
+  const { data: plan } = await supabase
+    .from("monthly_plans")
+    .select("id")
+    .eq("id", planId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!plan) return { ok: false, error: "Planificación no encontrada o no autorizada." };
+
+  const { data: weeks } = await supabase
+    .from("monthly_plan_weeks")
+    .select("id, status, week_number")
+    .eq("plan_id", planId)
+    .eq("user_id", user.id)
+    .in("id", weekIds);
+
+  if (!weeks || weeks.length !== weekIds.length) {
+    return { ok: false, error: "Una o más semanas no encontradas o no autorizadas." };
+  }
+
+  const BLOCKED_STATUSES: MonthlyPlanWeekStatus[] = [
+    "proposed",
+    "generating",
+    "in_use",
+    "completed",
+    "archived",
+  ];
+  const blockedWeeks = weeks.filter((w) => BLOCKED_STATUSES.includes(w.status as MonthlyPlanWeekStatus));
+  if (blockedWeeks.length > 0) {
+    const nums = blockedWeeks.map((w) => `Semana ${w.week_number}`).join(", ");
+    return {
+      ok: false,
+      error: `Las siguientes semanas no están disponibles para generar materiales: ${nums}.`,
+    };
+  }
+
+  // === GENERACIÓN SECUENCIAL — un cobro por semana, detiene en primer fallo ===
+  const generatedWeekIds: string[] = [];
+  const failedWeekIds: string[] = [];
+  const allMaterialIds: string[] = [];
+
+  for (const weekId of weekIds) {
+    const result = await generateMonthlyPlanWeekMaterials(weekId, { materialTypes, creditMode });
+    if (result.ok) {
+      generatedWeekIds.push(weekId);
+      allMaterialIds.push(...result.data.materialIds);
+    } else {
+      failedWeekIds.push(weekId);
+      break;
+    }
+  }
+
+  revalidatePath("/app/planificacion-mensual");
+  revalidatePath(`/app/planificacion-mensual/${planId}`);
+
+  if (generatedWeekIds.length === 0) {
+    return { ok: false, error: "No se pudo generar ningún paquete. Intenta nuevamente." };
+  }
+
+  return {
+    ok: true,
+    data: {
+      generatedWeekIds,
+      failedWeekIds,
+      materialIds: allMaterialIds,
+      totalWeeksRequested: weekIds.length,
+      totalWeeksGenerated: generatedWeekIds.length,
+    },
+  };
 }
 
 // ─── monthly_plan_materials — gestión de estado ─────────────────────────────────
