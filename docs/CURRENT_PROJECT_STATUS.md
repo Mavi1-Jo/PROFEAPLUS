@@ -36,6 +36,19 @@
 
 ---
 
+## Preparación de pruebas — Migración DB
+
+**PROMPT 15.1 — Migración DB, RLS y Storage para test prep:**
+- Archivo: `supabase/migrations/20260524000000_test_prep_module.sql` — creado localmente, no aplicado en STAGING/producción.
+- Storage bucket `test-prep-exports`: privado, 20 MB, pdf+docx, 4 políticas owner-only (`foldername[1] = auth.uid()::text`).
+- 4 tablas: `test_prep_documents`, `test_prep_questions`, `test_prep_exports`, `test_prep_share_links` — todas con RLS habilitado y política FOR ALL owner-only.
+- `test_prep_share_links.token_hash`: UNIQUE, SHA-256 — token raw nunca almacenado.
+- `test_prep_exports.storage_path`: UNIQUE index — previene duplicados de archivo.
+- Triggers `set_test_prep_documents_updated_at` y `set_test_prep_questions_updated_at` usando `public.set_updated_at()` existente.
+- Seed `ai_operation_catalog`: 6 operaciones con `on conflict (operation_type) do update set...`.
+- Validación estática: grep confirma tablas, RLS, triggers, políticas, índices, seed — ✅.
+- Producción no tocada. STAGING no tocado. No push.
+
 ## Preparación de pruebas — Diseño maestro
 
 **PROMPT 15.0 — Diseño maestro Preparación de pruebas:**
