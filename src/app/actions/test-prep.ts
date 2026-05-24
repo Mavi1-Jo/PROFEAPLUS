@@ -1458,6 +1458,11 @@ export async function suggestTestPrepBlueprint(
       weeksCount: monthlyContext?.weeks.length ?? 0,
     });
 
+    const blueprintModel =
+      process.env.GEMINI_MODEL_TEST_PREP_BLUEPRINT ||
+      process.env.GEMINI_MODEL ||
+      "gemini-2.5-flash";
+
     const { result: blueprint } = await runWithAiCredits({
       userId: user.id,
       operationType: "test_prep_suggest_blueprint",
@@ -1474,7 +1479,7 @@ export async function suggestTestPrepBlueprint(
         let aiText: string;
         try {
           const aiResult = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
+            model: blueprintModel,
             contents: [{ role: "user", parts: [{ text: prompt }] }],
           });
           aiText = aiResult.text ?? "";

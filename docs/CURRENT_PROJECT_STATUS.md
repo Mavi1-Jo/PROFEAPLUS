@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.4)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.4B)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -35,6 +35,13 @@
 - Checklist QA entregado en `docs/PROMPT_14_10B_MONTHLY_PLANNING_STAGING_QA_REPORT.md`.
 
 ---
+
+## Preparación de pruebas — Modelo Gemini configurable
+
+**PROMPT 15.4B — Modelo Gemini configurable para blueprint:**
+- `suggestTestPrepBlueprint` ahora usa `process.env.GEMINI_MODEL_TEST_PREP_BLUEPRINT || process.env.GEMINI_MODEL || "gemini-2.5-flash"`.
+- En Vercel Preview configurar `GEMINI_MODEL_TEST_PREP_BLUEPRINT=gemini-2.5-flash-lite` para pruebas más livianas.
+- Producción sin variable → usa `gemini-2.5-flash` (sin cambio). No push.
 
 ## Preparación de pruebas — QA Preview blueprint IA
 
