@@ -36,6 +36,19 @@
 
 ---
 
+## Preparación de pruebas — QA Preview blueprint IA
+
+**PROMPT 15.4A — QA Preview IA blueprint Preparación de pruebas:**
+- Deploy Preview: `https://profeaplus-bc3u0dir0-mavi-innovaitions-projects.vercel.app` — Build ✅, `target: null`.
+- Verificado por código: `suggestTestPrepBlueprint` con `runWithAiCredits`, refund automático, logs seguros, sin prompt/respuesta loggeados.
+- Verificado por código: `saveTestPrepBlueprint` no consume créditos, no llama Gemini.
+- Catálogo `test_prep_suggest_blueprint` confirmado en STAGING: activo, 60/100/180 créditos, ahorro+completo habilitados.
+- `GEMINI_API_KEY` y `AI_CREDITS_ENFORCEMENT_ENABLED` configurados en Vercel Preview.
+- Documento de prueba creado en STAGING: `d2566e31-886d-46db-82ac-9c149ed868da`.
+- No se generan preguntas finales, exports, storage ni share links — confirmado por código y DB.
+- Verificación manual de flujo real de generación pendiente (no bloqueante para 15.5).
+- Producción no tocada. No push.
+
 ## Preparación de pruebas — IA blueprint
 
 **PROMPT 15.4 — IA blueprint Preparación de pruebas:**
