@@ -38,6 +38,14 @@
 
 ## Preparación de pruebas — Migración DB
 
+**PROMPT 15.1B — Aplicación STAGING migración Preparación de pruebas:**
+- Aplicada migración `20260524000000_test_prep_module.sql` en STAGING `giasausvuiyuygmiriyn` vía `supabase db query --linked -f` — sin errores.
+- Verificadas 4 tablas `test_prep_*` con RLS=true y policy FOR ALL owner-only; todas vacías.
+- Bucket `test-prep-exports`: privado, 20 MB, pdf+docx — columnas extendidas soportadas por STAGING (riesgo 15.1A no se materializó).
+- 4 policies storage owner-only en `storage.objects`; `token_hash` presente, sin `token` raw.
+- 6 operaciones IA con créditos correctos (verificados contra diseño 15.0): `test_prep_suggest_blueprint` (60/100/180), `test_prep_generate_document` (280/520/950, premium), `test_prep_adjust_document` (100/200/350), `test_prep_regenerate_section` (120/240/420), `test_prep_answer_key_rebuild` (100/180/320), `test_prep_generate_variant` (160/300/520).
+- Producción `pajhtlpltxbaobkuxajm` no tocada. No push.
+
 **PROMPT 15.1A — Hardening migración Preparación de pruebas:**
 - Auditada migración local `20260524000000_test_prep_module.sql` — sin cambios, era correcta.
 - Corregidas 5 inconsistencias documentales en `PROMPT_15_1_TEST_PREP_DB_RLS_STORAGE_REPORT.md`: créditos `test_prep_generate_variant` (220/420/780 → 160/300/520), tipos de preguntas (español/inventados → 11 tipos correctos en inglés), `calculation_steps` (jsonb → text), `level` (NOT NULL → nullable), `source_week_ids` (nullable → NOT NULL DEFAULT '{}').
