@@ -10,8 +10,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { getTestPrepDocument } from "@/app/actions/test-prep";
+import type { TestPrepBlueprint } from "@/app/actions/test-prep";
 import { TestPrepStatusBadge, SOURCE_LABELS, DIFFICULTY_LABELS, QUESTION_TYPE_LABELS } from "@/components/test-prep/test-prep-status-badge";
 import { TestPrepDocumentEditForm } from "@/components/test-prep/test-prep-document-edit-form";
+import { TestPrepBlueprintPanel } from "@/components/test-prep/test-prep-blueprint-panel";
 
 export const metadata: Metadata = {
   title: "Detalle de material | Profe A+",
@@ -127,6 +129,14 @@ export default async function TestPrepDetailPage({
 
       {/* Edit form */}
       <TestPrepDocumentEditForm doc={doc} />
+
+      {/* Blueprint panel */}
+      <TestPrepBlueprintPanel
+        documentId={doc.id}
+        creditMode={doc.credit_mode}
+        status={doc.status}
+        blueprint={doc.blueprint_json as TestPrepBlueprint | null}
+      />
 
       {/* Contents info */}
       {(doc.contents_text || doc.objective_text) && (

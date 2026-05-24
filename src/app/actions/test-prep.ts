@@ -2,6 +2,10 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { GoogleGenAI } from "@google/genai";
+import { runWithAiCredits } from "@/lib/ai-credit-guard";
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -63,6 +67,14 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Un documento publicado no puede eliminarse directamente. Archívalo primero.",
   DOCUMENT_HAS_READY_EXPORTS:
     "El documento tiene archivos listos. Archívalo antes de eliminarlo para evitar archivos huérfanos.",
+  GEMINI_QUOTA_EXCEEDED:
+    "Gemini alcanzó un límite temporal de uso. Intenta nuevamente más tarde.",
+  GEMINI_UNAVAILABLE:
+    "Gemini no está disponible temporalmente. Intenta nuevamente en unos minutos.",
+  TEST_PREP_BLUEPRINT_GENERATION_FAILED:
+    "No pudimos generar una estructura válida. Intenta nuevamente.",
+  TEST_PREP_BLUEPRINT_SAVE_FAILED:
+    "No pudimos guardar la estructura generada. Intenta nuevamente.",
   UNKNOWN_ERROR: "Ocurrió un error inesperado. Intenta nuevamente.",
 };
 
@@ -213,6 +225,51 @@ export type CreateTestPrepDocumentInput = {
   total_points?: number | null;
 };
 
+export type TestPrepBlueprintSection = {
+  section_id: string;
+  order_index: number;
+  title: string;
+  question_type: TestPrepQuestionType;
+  topic: string;
+  skill: string;
+  question_count: number;
+  points_per_question: number;
+  difficulty: "easy" | "medium" | "hard";
+  instructions: string;
+  answer_expectation: string;
+  requires_calculation_steps: boolean;
+};
+
+export type TestPrepBlueprint = {
+  version: 1;
+  generated_at: string;
+  source_summary: {
+    source_type: "manual" | "monthly_plan" | "reinforcement" | "evaluation";
+    subject: string;
+    level: string | null;
+    course_name?: string | null;
+    used_monthly_plan?: boolean;
+    selected_weeks_count?: number;
+    source_quality_notes?: string[];
+  };
+  material_goal: string;
+  estimated_total_questions: number;
+  estimated_total_points: number | null;
+  difficulty: "easy" | "mixed" | "hard";
+  include_answers: boolean;
+  recommended_duration_minutes?: number | null;
+  sections: TestPrepBlueprintSection[];
+  answer_key_plan: {
+    include_answer_key: boolean;
+    explanation_level: "brief" | "clear" | "detailed";
+    include_calculation_steps: boolean;
+    include_study_tips: boolean;
+  };
+  study_recommendations: string[];
+  teacher_review_checklist: string[];
+  quality_notes: string[];
+};
+
 export type UpdateTestPrepDocumentInput = {
   title?: string;
   subject?: string;
@@ -344,6 +401,411 @@ function resolveErrorCode(err: unknown): string {
 function safeError(err: unknown): ActionResult<never> {
   const code = resolveErrorCode(err);
   return { ok: false, error: ERROR_MESSAGES[code] ?? ERROR_MESSAGES.UNKNOWN_ERROR, code };
+}
+
+// ─── BLUEPRINT HELPERS ────────────────────────────────────────────────────────
+
+function compactText(value: string | null | undefined, max: number): string {
+  if (!value) return "";
+  const trimmed = value.trim();
+  return trimmed.length <= max ? trimmed : trimmed.slice(0, max) + "…";
+}
+
+function extractJsonObjectFromAiText(text: string): unknown {
+  const cleaned = text
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  }
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  }
+}
+
+function normalizeBlueprintSection(value: unknown, index: number): TestPrepBlueprintSection {
+  if (!value || typeof value !== "object") throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  const s = value as Record<string, unknown>;
+  const qt =
+    typeof s.question_type === "string" &&
+    (TEST_PREP_QUESTION_TYPES as readonly string[]).includes(s.question_type)
+      ? (s.question_type as TestPrepQuestionType)
+      : "alternatives";
+  const diff =
+    typeof s.difficulty === "string" && ["easy", "medium", "hard"].includes(s.difficulty)
+      ? (s.difficulty as "easy" | "medium" | "hard")
+      : "medium";
+  return {
+    section_id:
+      typeof s.section_id === "string" ? s.section_id : `section_${index + 1}`,
+    order_index: typeof s.order_index === "number" ? s.order_index : index,
+    title:
+      typeof s.title === "string" ? s.title.slice(0, 200) : `Sección ${index + 1}`,
+    question_type: qt,
+    topic: typeof s.topic === "string" ? s.topic.slice(0, 500) : "",
+    skill: typeof s.skill === "string" ? s.skill.slice(0, 500) : "",
+    question_count:
+      typeof s.question_count === "number" && s.question_count > 0
+        ? Math.min(Math.round(s.question_count), 40)
+        : 5,
+    points_per_question:
+      typeof s.points_per_question === "number" && s.points_per_question >= 0
+        ? s.points_per_question
+        : 1,
+    difficulty: diff,
+    instructions:
+      typeof s.instructions === "string" ? s.instructions.slice(0, 1000) : "",
+    answer_expectation:
+      typeof s.answer_expectation === "string"
+        ? s.answer_expectation.slice(0, 1000)
+        : "",
+    requires_calculation_steps:
+      typeof s.requires_calculation_steps === "boolean"
+        ? s.requires_calculation_steps
+        : false,
+  };
+}
+
+function validateTestPrepBlueprint(value: unknown): TestPrepBlueprint {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  }
+  const v = value as Record<string, unknown>;
+
+  if (v.version !== 1) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  if (typeof v.material_goal !== "string" || !v.material_goal.trim()) {
+    throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  }
+  if (typeof v.estimated_total_questions !== "number" || v.estimated_total_questions < 1) {
+    throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  }
+  if (!Array.isArray(v.sections) || v.sections.length === 0) {
+    throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  }
+
+  const rawSrc = (v.source_summary ?? {}) as Record<string, unknown>;
+  const rawAkp = (v.answer_key_plan ?? {}) as Record<string, unknown>;
+  const diffVal =
+    typeof v.difficulty === "string" && ["easy", "mixed", "hard"].includes(v.difficulty)
+      ? (v.difficulty as "easy" | "mixed" | "hard")
+      : "mixed";
+  const explLevel =
+    typeof rawAkp.explanation_level === "string" &&
+    ["brief", "clear", "detailed"].includes(rawAkp.explanation_level as string)
+      ? (rawAkp.explanation_level as "brief" | "clear" | "detailed")
+      : "clear";
+
+  return {
+    version: 1,
+    generated_at:
+      typeof v.generated_at === "string" ? v.generated_at : new Date().toISOString(),
+    source_summary: {
+      source_type:
+        typeof rawSrc.source_type === "string"
+          ? (rawSrc.source_type as TestPrepBlueprint["source_summary"]["source_type"])
+          : "manual",
+      subject: typeof rawSrc.subject === "string" ? rawSrc.subject : "",
+      level:
+        typeof rawSrc.level === "string" ? rawSrc.level : null,
+      course_name:
+        typeof rawSrc.course_name === "string" ? rawSrc.course_name : null,
+      used_monthly_plan:
+        typeof rawSrc.used_monthly_plan === "boolean"
+          ? rawSrc.used_monthly_plan
+          : false,
+      selected_weeks_count:
+        typeof rawSrc.selected_weeks_count === "number"
+          ? rawSrc.selected_weeks_count
+          : undefined,
+      source_quality_notes: Array.isArray(rawSrc.source_quality_notes)
+        ? (rawSrc.source_quality_notes as unknown[])
+            .filter((x) => typeof x === "string")
+            .slice(0, 5) as string[]
+        : [],
+    },
+    material_goal: (v.material_goal as string).slice(0, 2000),
+    estimated_total_questions: Math.min(Math.round(v.estimated_total_questions as number), 80),
+    estimated_total_points:
+      typeof v.estimated_total_points === "number" ? v.estimated_total_points : null,
+    difficulty: diffVal,
+    include_answers:
+      typeof v.include_answers === "boolean" ? v.include_answers : false,
+    recommended_duration_minutes:
+      typeof v.recommended_duration_minutes === "number"
+        ? v.recommended_duration_minutes
+        : null,
+    sections: (v.sections as unknown[]).slice(0, 12).map((s, i) =>
+      normalizeBlueprintSection(s, i)
+    ),
+    answer_key_plan: {
+      include_answer_key:
+        typeof rawAkp.include_answer_key === "boolean"
+          ? rawAkp.include_answer_key
+          : false,
+      explanation_level: explLevel,
+      include_calculation_steps:
+        typeof rawAkp.include_calculation_steps === "boolean"
+          ? rawAkp.include_calculation_steps
+          : false,
+      include_study_tips:
+        typeof rawAkp.include_study_tips === "boolean"
+          ? rawAkp.include_study_tips
+          : false,
+    },
+    study_recommendations: Array.isArray(v.study_recommendations)
+      ? (v.study_recommendations as unknown[])
+          .filter((x) => typeof x === "string")
+          .slice(0, 8) as string[]
+      : [],
+    teacher_review_checklist: Array.isArray(v.teacher_review_checklist)
+      ? (v.teacher_review_checklist as unknown[])
+          .filter((x) => typeof x === "string")
+          .slice(0, 10) as string[]
+      : [],
+    quality_notes: Array.isArray(v.quality_notes)
+      ? (v.quality_notes as unknown[])
+          .filter((x) => typeof x === "string")
+          .slice(0, 6) as string[]
+      : [],
+  };
+}
+
+function getBlueprintQuestionRangeByMode(mode: TestPrepCreditMode): {
+  min: number;
+  max: number;
+  typesMin: number;
+  typesMax: number;
+  detail: string;
+} {
+  if (mode === "ahorro")
+    return { min: 10, max: 12, typesMin: 2, typesMax: 3, detail: "breve" };
+  if (mode === "completo")
+    return { min: 30, max: 40, typesMin: 4, typesMax: 7, detail: "detallado" };
+  return { min: 18, max: 25, typesMin: 3, typesMax: 5, detail: "claro" };
+}
+
+function getExplanationLevelByMode(mode: TestPrepCreditMode): "brief" | "clear" | "detailed" {
+  if (mode === "ahorro") return "brief";
+  if (mode === "completo") return "detailed";
+  return "clear";
+}
+
+type MonthlyWeekContext = {
+  week_number: number;
+  week_label: string | null;
+  status: string;
+  proposed_objectives: string | null;
+  proposed_content: string | null;
+  proposed_activities: string | null;
+};
+
+async function getMonthlyPlanContextForBlueprint(
+  supabase: Db,
+  userId: string,
+  planId: string,
+  weekIds: string[]
+): Promise<{
+  planSubject: string;
+  planLevel: string | null;
+  weeks: MonthlyWeekContext[];
+  qualityNotes: string[];
+}> {
+  const { data: plan } = await supabase
+    .from("monthly_plans")
+    .select("subject, level")
+    .eq("id", planId)
+    .eq("user_id", userId)
+    .single();
+
+  const { data: weeks } = await supabase
+    .from("monthly_plan_weeks")
+    .select(
+      "week_number, week_label, status, proposed_objectives, proposed_content, proposed_activities"
+    )
+    .in("id", weekIds)
+    .eq("plan_id", planId)
+    .eq("user_id", userId)
+    .order("week_number", { ascending: true });
+
+  const qualityNotes: string[] = [];
+  const safeWeeks = (weeks ?? []) as MonthlyWeekContext[];
+
+  for (const w of safeWeeks) {
+    if (!w.proposed_content && !w.proposed_objectives) {
+      qualityNotes.push(
+        `La semana ${w.week_number} no tiene contenidos registrados. La IA usará datos del documento para inferir su alcance.`
+      );
+    }
+    if (w.status === "proposed") {
+      qualityNotes.push(
+        `La semana ${w.week_number} aún podría requerir validación docente antes de usarla como base definitiva.`
+      );
+    }
+  }
+
+  return {
+    planSubject: plan?.subject ?? "",
+    planLevel: plan?.level ?? null,
+    weeks: safeWeeks,
+    qualityNotes,
+  };
+}
+
+function buildTestPrepBlueprintPrompt(args: {
+  doc: {
+    title: string;
+    subject: string;
+    level: string | null;
+    source_type: string;
+    question_types: string[];
+    difficulty: string;
+    include_answers: boolean;
+    total_questions: number | null;
+    total_points: number | null;
+    contents_text: string | null;
+    objective_text: string | null;
+    skills_text: string | null;
+    instructions_text: string | null;
+    study_tips_text: string | null;
+  };
+  courseName: string | null;
+  monthlyContext: { planSubject: string; planLevel: string | null; weeks: MonthlyWeekContext[]; qualityNotes: string[] } | null;
+  creditMode: TestPrepCreditMode;
+}): string {
+  const { doc, courseName, monthlyContext, creditMode } = args;
+  const range = getBlueprintQuestionRangeByMode(creditMode);
+  const explLevel = getExplanationLevelByMode(creditMode);
+
+  const qtList = doc.question_types.length
+    ? doc.question_types.join(", ")
+    : "alternativas";
+
+  const questionHint = doc.total_questions
+    ? `El docente indicó ${doc.total_questions} preguntas. Úsalo como referencia.`
+    : `Sugiere entre ${range.min} y ${range.max} preguntas en total.`;
+
+  const pointsHint = doc.total_points
+    ? `El puntaje total indicado es ${doc.total_points} puntos. Distribúyelos entre las secciones.`
+    : "Define un puntaje razonable por pregunta según el tipo.";
+
+  let weeksBlock = "";
+  if (monthlyContext && monthlyContext.weeks.length > 0) {
+    const parts = monthlyContext.weeks
+      .slice(0, 6)
+      .map(
+        (w) =>
+          `Semana ${w.week_number}${w.week_label ? ` (${w.week_label})` : ""}:\n` +
+          (w.proposed_objectives
+            ? `  Objetivos: ${compactText(w.proposed_objectives, 300)}\n`
+            : "") +
+          (w.proposed_content
+            ? `  Contenidos: ${compactText(w.proposed_content, 400)}\n`
+            : "") +
+          (w.proposed_activities
+            ? `  Actividades: ${compactText(w.proposed_activities, 200)}\n`
+            : "")
+      )
+      .join("\n");
+    weeksBlock = `\nCONTEXTO DE SEMANAS DE PLANIFICACIÓN MENSUAL:\n${parts}`;
+  }
+
+  const qualityWarning =
+    monthlyContext?.qualityNotes.length
+      ? `\nADVERTENCIAS DE CALIDAD DE FUENTE:\n${monthlyContext.qualityNotes.map((n) => `- ${n}`).join("\n")}`
+      : "";
+
+  const modeDesc =
+    creditMode === "ahorro"
+      ? "Genera un blueprint breve y conciso. Usa 2–3 tipos de preguntas y pocas secciones."
+      : creditMode === "completo"
+      ? "Genera un blueprint robusto y detallado. Usa 4–7 tipos de preguntas con mayor cobertura pedagógica, checklist docente detallado y recomendaciones de estudio."
+      : "Genera un blueprint balanceado. Usa 3–5 tipos de preguntas con buena distribución de habilidades.";
+
+  const jsonSchema = `{
+  "version": 1,
+  "generated_at": "<ISO string>",
+  "source_summary": {
+    "source_type": "${doc.source_type}",
+    "subject": "<string>",
+    "level": "<string|null>",
+    "course_name": "<string|null>",
+    "used_monthly_plan": <boolean>,
+    "selected_weeks_count": <number|null>,
+    "source_quality_notes": ["<string>", ...]
+  },
+  "material_goal": "<descripción del objetivo del material en 1-2 oraciones>",
+  "estimated_total_questions": <number ${range.min}–${range.max}>,
+  "estimated_total_points": <number|null>,
+  "difficulty": "${doc.difficulty}",
+  "include_answers": ${doc.include_answers},
+  "recommended_duration_minutes": <number|null>,
+  "sections": [
+    {
+      "section_id": "s1",
+      "order_index": 0,
+      "title": "<título de la sección>",
+      "question_type": "<uno de: ${qtList}>",
+      "topic": "<tema específico que cubre esta sección>",
+      "skill": "<habilidad cognitiva que se evalúa>",
+      "question_count": <number>,
+      "points_per_question": <number>,
+      "difficulty": "<easy|medium|hard>",
+      "instructions": "<instrucción breve para el estudiante>",
+      "answer_expectation": "<qué se espera de la respuesta del estudiante>",
+      "requires_calculation_steps": <boolean>
+    }
+  ],
+  "answer_key_plan": {
+    "include_answer_key": ${doc.include_answers},
+    "explanation_level": "${explLevel}",
+    "include_calculation_steps": <boolean>,
+    "include_study_tips": <boolean>
+  },
+  "study_recommendations": ["<consejo de estudio>", ...],
+  "teacher_review_checklist": ["<ítem a revisar>", ...],
+  "quality_notes": ["<observación de calidad>", ...]
+}`;
+
+  return `Eres un asistente pedagógico para docentes de colegios chilenos. Tu tarea es generar SOLO el blueprint (estructura) de un material de preparación de prueba. NO generes las preguntas finales. NO generes respuestas completas. NO inventes ni incluyas datos de estudiantes. NO diagnostiques estudiantes.
+
+Responde SOLO JSON válido. Sin markdown. Sin bloque \`\`\`json. Sin texto antes ni después del JSON.
+
+DATOS DEL MATERIAL:
+- Título: ${doc.title}
+- Asignatura: ${doc.subject}${doc.level ? ` — Nivel: ${doc.level}` : ""}${courseName ? ` — Curso: ${courseName}` : ""}
+- Fuente: ${doc.source_type === "monthly_plan" ? "Planificación mensual" : "Contenidos manuales"}
+- Tipos de preguntas seleccionados: ${qtList}
+- Dificultad: ${doc.difficulty}
+- Incluir respuestas al final: ${doc.include_answers ? "Sí" : "No"}
+${questionHint}
+${pointsHint}
+
+${doc.contents_text ? `CONTENIDOS A EVALUAR:\n${compactText(doc.contents_text, 3000)}` : ""}
+${doc.objective_text ? `\nOBJETIVO DE APRENDIZAJE:\n${compactText(doc.objective_text, 800)}` : ""}
+${doc.skills_text ? `\nHABILIDADES:\n${compactText(doc.skills_text, 800)}` : ""}
+${doc.instructions_text ? `\nINSTRUCCIONES BASE:\n${compactText(doc.instructions_text, 800)}` : ""}
+${weeksBlock}
+${qualityWarning}
+
+MODO DE GENERACIÓN: ${creditMode.toUpperCase()} — ${modeDesc}
+
+REGLAS PEDAGÓGICAS OBLIGATORIAS:
+- Solo usa los tipos de preguntas seleccionados por el docente. Si la lista incluye "mixed", puedes combinar tipos a criterio pedagógico.
+- Distribuye las preguntas entre secciones temáticas coherentes.
+- Diversifica habilidades cognitivas (recordar, comprender, aplicar, analizar).
+- Si el contenido es insuficiente, agrega advertencias en quality_notes y sugiere una estructura razonable.
+- Los cálculos paso a paso solo si la asignatura/contenido lo requiere (matemáticas, ciencias, etc.).
+- Enfoque escolar chileno: lenguaje claro, directo, adecuado para docentes.
+- NO diagnostiques estudiantes, NO incluyas nombres, NO uses datos privados.
+
+ESTRUCTURA JSON ESPERADA:
+${jsonSchema}`;
 }
 
 // ─── SERVER ACTIONS ───────────────────────────────────────────────────────────
@@ -900,6 +1362,251 @@ export async function duplicateTestPrepDocument(
 
     revalidatePath("/app/preparacion-pruebas");
     return { ok: true, data: { id: newDoc.id } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+export async function suggestTestPrepBlueprint(
+  documentId: string,
+  input?: { creditMode?: TestPrepCreditMode }
+): Promise<ActionResult<{ documentId: string; blueprint: TestPrepBlueprint }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select(
+        "id, title, subject, level, course_id, source_type, source_plan_id, source_week_ids, contents_text, objective_text, skills_text, instructions_text, study_tips_text, question_types, difficulty, include_answers, total_questions, total_points, credit_mode, status"
+      )
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+    if (doc.status === "archived") throw new Error("DOCUMENT_ARCHIVED");
+    if (doc.status === "published") throw new Error("DOCUMENT_PUBLISHED_CANNOT_EDIT");
+
+    const rawMode = input?.creditMode ?? (doc.credit_mode as TestPrepCreditMode) ?? "standard";
+    const creditMode: TestPrepCreditMode =
+      (TEST_PREP_CREDIT_MODES as readonly string[]).includes(rawMode)
+        ? (rawMode as TestPrepCreditMode)
+        : "standard";
+
+    // Resolve course name
+    let courseName: string | null = null;
+    if (doc.course_id) {
+      const { data: course } = await supabase
+        .from("courses")
+        .select("name")
+        .eq("id", doc.course_id as string)
+        .eq("user_id", user.id)
+        .single();
+      courseName = course?.name ?? null;
+    }
+
+    // Collect monthly plan context if applicable
+    let monthlyContext: Awaited<ReturnType<typeof getMonthlyPlanContextForBlueprint>> | null = null;
+    if (doc.source_type === "monthly_plan" && doc.source_plan_id && Array.isArray(doc.source_week_ids) && (doc.source_week_ids as string[]).length > 0) {
+      monthlyContext = await getMonthlyPlanContextForBlueprint(
+        supabase,
+        user.id,
+        doc.source_plan_id as string,
+        doc.source_week_ids as string[]
+      );
+    }
+
+    console.info("[test-prep] TEST_PREP_BLUEPRINT_START", {
+      code: "TEST_PREP_BLUEPRINT_START",
+      documentId,
+      sourceType: doc.source_type,
+      creditMode,
+      hasMonthlyPlan: !!monthlyContext,
+    });
+
+    const prompt = buildTestPrepBlueprintPrompt({
+      doc: {
+        title: doc.title as string,
+        subject: doc.subject as string,
+        level: doc.level as string | null,
+        source_type: doc.source_type as string,
+        question_types: (doc.question_types as string[]) ?? [],
+        difficulty: doc.difficulty as string,
+        include_answers: doc.include_answers as boolean,
+        total_questions: doc.total_questions as number | null,
+        total_points: doc.total_points as number | null,
+        contents_text: doc.contents_text as string | null,
+        objective_text: doc.objective_text as string | null,
+        skills_text: doc.skills_text as string | null,
+        instructions_text: doc.instructions_text as string | null,
+        study_tips_text: doc.study_tips_text as string | null,
+      },
+      courseName,
+      monthlyContext,
+      creditMode,
+    });
+
+    console.info("[test-prep] TEST_PREP_BLUEPRINT_CONTEXT_READY", {
+      code: "TEST_PREP_BLUEPRINT_CONTEXT_READY",
+      documentId,
+      creditMode,
+      hasMonthlyPlan: !!monthlyContext,
+      weeksCount: monthlyContext?.weeks.length ?? 0,
+    });
+
+    const { result: blueprint } = await runWithAiCredits({
+      userId: user.id,
+      operationType: "test_prep_suggest_blueprint",
+      legacyEventType: "test_prep_suggest_blueprint",
+      mode: creditMode,
+      metadata: {
+        module: "Preparación de pruebas",
+        section: "Blueprint",
+        action: "suggest_blueprint",
+        documentId,
+      },
+      execute: async () => {
+        // Gemini call
+        let aiText: string;
+        try {
+          const aiResult = await ai.models.generateContent({
+            model: "gemini-2.5-flash",
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+          });
+          aiText = aiResult.text ?? "";
+        } catch (err) {
+          const isQuotaError =
+            err instanceof Error &&
+            /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(err.message);
+          const isUnavailable =
+            err instanceof Error && /503|unavailable/i.test(err.message);
+          console.error("[test-prep] TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED", {
+            code: "TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED",
+            documentId,
+            errorName: err instanceof Error ? err.name : "Unknown",
+            errorStatus: (err as { status?: unknown }).status,
+            isQuotaError,
+            isUnavailable,
+          });
+          if (isQuotaError) throw new Error("GEMINI_QUOTA_EXCEEDED");
+          if (isUnavailable) throw new Error("GEMINI_UNAVAILABLE");
+          throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+        }
+
+        if (!aiText || !aiText.trim()) {
+          console.error("[test-prep] TEST_PREP_BLUEPRINT_EMPTY_RESPONSE", { documentId });
+          throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+        }
+
+        // Parse JSON
+        let rawJson: unknown;
+        try {
+          rawJson = extractJsonObjectFromAiText(aiText);
+        } catch {
+          console.error("[test-prep] TEST_PREP_BLUEPRINT_JSON_EXTRACT_FAILED", {
+            documentId,
+            responseLength: aiText.length,
+          });
+          throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+        }
+
+        // Validate and normalize schema
+        let validated: TestPrepBlueprint;
+        try {
+          validated = validateTestPrepBlueprint(rawJson);
+        } catch {
+          console.error("[test-prep] TEST_PREP_BLUEPRINT_SCHEMA_INVALID", {
+            documentId,
+          });
+          throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+        }
+
+        // Save to DB
+        const { error: updateError } = await supabase
+          .from("test_prep_documents")
+          .update({
+            blueprint_json: validated as unknown as Record<string, unknown>,
+            status: "blueprint_ready",
+          })
+          .eq("id", documentId)
+          .eq("user_id", user.id);
+
+        if (updateError) {
+          console.error("[test-prep] TEST_PREP_BLUEPRINT_DB_UPDATE_FAILED", {
+            documentId,
+          });
+          throw new Error("TEST_PREP_BLUEPRINT_SAVE_FAILED");
+        }
+
+        console.info("[test-prep] TEST_PREP_BLUEPRINT_SUCCESS", {
+          code: "TEST_PREP_BLUEPRINT_SUCCESS",
+          documentId,
+          sectionsCount: validated.sections.length,
+          totalQuestions: validated.estimated_total_questions,
+        });
+
+        return validated;
+      },
+    });
+
+    revalidatePath("/app/preparacion-pruebas");
+    revalidatePath(`/app/preparacion-pruebas/${documentId}`);
+    return { ok: true, data: { documentId, blueprint } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+export async function saveTestPrepBlueprint(
+  documentId: string,
+  blueprint: unknown
+): Promise<ActionResult<{ documentId: string; blueprint: TestPrepBlueprint }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select("id, status")
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+    if (doc.status === "archived") throw new Error("DOCUMENT_ARCHIVED");
+    if (doc.status === "published") throw new Error("DOCUMENT_PUBLISHED_CANNOT_EDIT");
+
+    // Validate schema before saving
+    let validated: TestPrepBlueprint;
+    try {
+      validated = validateTestPrepBlueprint(blueprint);
+    } catch {
+      throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+    }
+
+    const newStatus = doc.status === "draft" ? "blueprint_ready" : doc.status;
+
+    const { error: updateError } = await supabase
+      .from("test_prep_documents")
+      .update({
+        blueprint_json: validated as unknown as Record<string, unknown>,
+        status: newStatus,
+      })
+      .eq("id", documentId)
+      .eq("user_id", user.id);
+
+    if (updateError) throw new Error("TEST_PREP_BLUEPRINT_SAVE_FAILED");
+
+    revalidatePath("/app/preparacion-pruebas");
+    revalidatePath(`/app/preparacion-pruebas/${documentId}`);
+    return { ok: true, data: { documentId, blueprint: validated } };
   } catch (err) {
     return safeError(err);
   }

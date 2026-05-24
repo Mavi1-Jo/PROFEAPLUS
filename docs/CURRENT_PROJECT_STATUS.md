@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.3A)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.4)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -35,6 +35,16 @@
 - Checklist QA entregado en `docs/PROMPT_14_10B_MONTHLY_PLANNING_STAGING_QA_REPORT.md`.
 
 ---
+
+## Preparación de pruebas — IA blueprint
+
+**PROMPT 15.4 — IA blueprint Preparación de pruebas:**
+- Implementada acción `suggestTestPrepBlueprint` con Créditos IA `test_prep_suggest_blueprint` (Ahorro 60 / Estándar 100 / Completo 180).
+- Implementado guardado manual `saveTestPrepBlueprint` sin consumo de créditos.
+- Blueprint se guarda en `test_prep_documents.blueprint_json` y cambia estado a `blueprint_ready`.
+- UI integrada en detalle `/app/preparacion-pruebas/[id]`: `TestPrepBlueprintPanel`, `TestPrepBlueprintGenerateButton`, `TestPrepBlueprintEditor`.
+- No se generan preguntas finales todavía. No storage, no exports, no share links.
+- Lint 0 errores, TypeScript 0 errores, Build ✅. Producción no tocada. No push.
 
 ## Preparación de pruebas — QA Preview
 
