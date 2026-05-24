@@ -61,11 +61,12 @@ Crear la migración SQL local completa para el módulo "Preparación de pruebas"
 | `id` | uuid PK | `gen_random_uuid()` |
 | `user_id` | uuid FK auth.users | NOT NULL, cascade delete |
 | `title` | text | NOT NULL |
-| `subject`, `level` | text | NOT NULL |
+| `subject` | text | NOT NULL |
+| `level` | text | nullable |
 | `course_id` | uuid FK courses | nullable |
 | `source_type` | text | check: `manual/monthly_plan/reinforcement/evaluation` |
 | `source_plan_id` | uuid FK monthly_plans | nullable |
-| `source_week_ids` | uuid[] | nullable — semanas seleccionadas del plan |
+| `source_week_ids` | uuid[] | NOT NULL DEFAULT '{}' — semanas seleccionadas del plan |
 | `source_reinforcement_id`, `source_evaluation_id` | uuid | nullable — futuros módulos |
 | `contents_text` | text | contenido a evaluar |
 | `objective_text` | text | objetivo de la prueba |
@@ -95,11 +96,11 @@ Crear la migración SQL local completa para el módulo "Preparación de pruebas"
 | `question_number` | int | `> 0`, NOT NULL |
 | `section_label` | text | sección de la prueba |
 | `question_text` | text | NOT NULL |
-| `question_type` | text | check: 11 tipos (alternativas/verdadero_falso/desarrollo/completion/matching/ordering/calculation/diagram/comprehension/essay/case_analysis) |
+| `question_type` | text | check: 11 tipos (`alternatives`, `true_false`, `matching`, `fill_blank`, `short_answer`, `long_answer`, `problem_solving`, `calculation`, `reading_comprehension`, `case_analysis`, `mixed`) |
 | `options` | jsonb | para preguntas de selección múltiple |
 | `correct_answer` | text | |
 | `explanation` | text | explicación pedagógica |
-| `calculation_steps` | jsonb | pasos detallados para matemáticas |
+| `calculation_steps` | text | pasos numerados para `calculation`/`problem_solving` (texto libre, más simple para export DOCX/PDF) |
 | `difficulty` | text | check: `easy/medium/hard` |
 | `topic` | text | tema específico |
 | `skill` | text | habilidad/destreza evaluada |
@@ -182,7 +183,7 @@ Crear la migración SQL local completa para el módulo "Preparación de pruebas"
 | `test_prep_adjust_document` | Ajustar prueba existente | 100 / 200 / 350 |
 | `test_prep_regenerate_section` | Regenerar sección de prueba | 120 / 240 / 420 |
 | `test_prep_answer_key_rebuild` | Reconstruir pauta de corrección | 100 / 180 / 320 |
-| `test_prep_generate_variant` | Generar variante B de prueba | 220 / 420 / 780 |
+| `test_prep_generate_variant` | Generar variante B de prueba | 160 / 300 / 520 |
 
 Estrategia: `on conflict (operation_type) do update set display_name = excluded.display_name, credits_min = excluded.credits_min, ...` — idempotente, actualiza sin duplicar.
 

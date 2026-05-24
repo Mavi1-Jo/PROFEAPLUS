@@ -38,6 +38,13 @@
 
 ## Preparación de pruebas — Migración DB
 
+**PROMPT 15.1A — Hardening migración Preparación de pruebas:**
+- Auditada migración local `20260524000000_test_prep_module.sql` — sin cambios, era correcta.
+- Corregidas 5 inconsistencias documentales en `PROMPT_15_1_TEST_PREP_DB_RLS_STORAGE_REPORT.md`: créditos `test_prep_generate_variant` (220/420/780 → 160/300/520), tipos de preguntas (español/inventados → 11 tipos correctos en inglés), `calculation_steps` (jsonb → text), `level` (NOT NULL → nullable), `source_week_ids` (nullable → NOT NULL DEFAULT '{}').
+- Verificada matriz IA, tipos de preguntas, RLS owner-only en 4 tablas, bucket privado, políticas storage, share links solo con `token_hash`.
+- Riesgo documentado: `file_size_limit`/`allowed_mime_types` — verificar al aplicar en STAGING.
+- Todavía no aplicada en STAGING ni producción. No push.
+
 **PROMPT 15.1 — Migración DB, RLS y Storage para test prep:**
 - Archivo: `supabase/migrations/20260524000000_test_prep_module.sql` — creado localmente, no aplicado en STAGING/producción.
 - Storage bucket `test-prep-exports`: privado, 20 MB, pdf+docx, 4 políticas owner-only (`foldername[1] = auth.uid()::text`).
