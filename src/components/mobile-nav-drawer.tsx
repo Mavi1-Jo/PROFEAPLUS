@@ -37,6 +37,7 @@ import {
   ChevronDown,
   Menu,
   X,
+  FileQuestion,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -102,6 +103,7 @@ const mainGroups: NavGroup[] = [
     items: [
       { name: "Recursos pedagógicos", href: "/app/recursos", icon: Library },
       { name: "Documentos escolares", href: "/app/documentos-institucionales", icon: FileStack },
+      { name: "Preparación de pruebas", href: "/app/preparacion-pruebas", icon: FileQuestion },
     ],
   },
   {

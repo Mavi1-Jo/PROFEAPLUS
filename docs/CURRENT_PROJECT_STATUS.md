@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.0)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.3)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -35,6 +35,18 @@
 - Checklist QA entregado en `docs/PROMPT_14_10B_MONTHLY_PLANNING_STAGING_QA_REPORT.md`.
 
 ---
+
+## Preparación de pruebas — UI Wizard y biblioteca
+
+**PROMPT 15.3 — UI Wizard, biblioteca y navegación Preparación de pruebas:**
+- Página `/app/preparacion-pruebas` (Server Component): wizard + biblioteca de materiales. Auth gate vía `AuthModalTrigger` para usuarios no autenticados.
+- Página `/app/preparacion-pruebas/[id]` (Server Component): detalle del material — header, contenidos, preguntas, exports. Secciones de IA y exportación con placeholder "próximamente".
+- Wizard 4 pasos (`TestPrepWizard`): Fuente (manual/desde planificación con semanas multi-select), Curso y asignatura, Contenidos y preguntas (tipos toggle, dificultad, puntajes, modo IA), Revisión y creación.
+- `TestPrepDocumentCard`: card con confirmation inline para archivar/eliminar, badge de estado, dificultad, fuente, preguntas.
+- `TestPrepDocumentList`, `TestPrepEmptyState`, `TestPrepStatusBadge` — biblioteca completa.
+- Navegación: "Preparación de pruebas" añadido al grupo Materiales en sidebar desktop y mobile nav.
+- `TestPrepDocumentSummary` corregido: añadido campo `difficulty`; SELECT en `getTestPrepDocuments` actualizado.
+- Lint 0 errores, TypeScript 0 errores, Build ✅ 51 páginas. No push.
 
 ## Preparación de pruebas — Server actions
 

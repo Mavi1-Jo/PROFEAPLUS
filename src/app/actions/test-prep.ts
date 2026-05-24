@@ -124,6 +124,7 @@ export type TestPrepDocumentSummary = Pick<
   | "source_type"
   | "status"
   | "credit_mode"
+  | "difficulty"
   | "total_questions"
   | "include_answers"
   | "created_at"
@@ -401,7 +402,7 @@ export async function getTestPrepDocuments(filters?: {
   let query = supabase
     .from("test_prep_documents")
     .select(
-      "id, user_id, title, subject, level, course_id, source_type, status, credit_mode, total_questions, include_answers, created_at, updated_at"
+      "id, user_id, title, subject, level, course_id, source_type, status, credit_mode, difficulty, total_questions, include_answers, created_at, updated_at"
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
