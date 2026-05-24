@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-23 (PROMPT 14.10E-1)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.0)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -33,6 +33,23 @@
 - Producción (`pajhtlpltxbaobkuxajm`) — NO TOCADA.
 - Deploy Vercel Preview: `https://profeaplus-f6vo4m1fi-mavi-innovaitions-projects.vercel.app` — build ✅ 49 páginas.
 - Checklist QA entregado en `docs/PROMPT_14_10B_MONTHLY_PLANNING_STAGING_QA_REPORT.md`.
+
+---
+
+## Preparación de pruebas — Diseño maestro
+
+**PROMPT 15.0 — Diseño maestro Preparación de pruebas:**
+- Diseñado nuevo módulo `Preparación de pruebas` — grupo `Materiales` en sidebar, primera posición.
+- Rutas: `/app/preparacion-pruebas`, `/app/preparacion-pruebas/[id]`, `/compartir/material/[token]`.
+- Flujo A (con planificación mensual): toma objetivos/contenidos de semanas seleccionadas.
+- Flujo B (sin planificación): entrada manual de asignatura/nivel/contenidos.
+- Documento final con preguntas por sección, respuestas al final por defecto, cálculos paso a paso.
+- Matriz de Créditos IA: `test_prep_suggest_blueprint` (60/100/180), `test_prep_generate_document` (280/520/950), `test_prep_adjust_document` (100/200/350), `test_prep_regenerate_section` (120/240/420), `test_prep_answer_key_rebuild` (100/180/320).
+- Biblioteca interna: 4 tablas (`test_prep_documents`, `test_prep_questions`, `test_prep_exports`, `test_prep_share_links`), Supabase Storage privado en MVP, interfaz `StorageProvider` para migrar a R2.
+- Share links: token SHA-256, expiración por plan (7/30/90/fin-año-escolar), revocación, alumno sin cuenta.
+- Retención: Free 3 docs/7 días; Aula 50 docs/90 días; Avanza 200 docs/12 meses; Potencia 500 docs/24 meses.
+- Plan implementación: PROMPT 15.1 (migración) → 15.2 (actions) → 15.3 (UI) → 15.4-15.5 (IA) → 15.6 (export) → 15.7 (links) → 15.8 (integraciones) → 15.9 (QA).
+- No se tocó código funcional. No push. Producción no tocada.
 
 ---
 
