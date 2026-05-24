@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.3)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.3A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -35,6 +35,16 @@
 - Checklist QA entregado en `docs/PROMPT_14_10B_MONTHLY_PLANNING_STAGING_QA_REPORT.md`.
 
 ---
+
+## Preparación de pruebas — QA Preview
+
+**PROMPT 15.3A — QA Preview Preparación de pruebas:**
+- Deploy Preview realizado: `https://profeaplus-2o6af37z9-mavi-innovaitions-projects.vercel.app` — Build ✅, `target: null`.
+- Verificada navegación en Materiales (código): sidebar desktop + mobile nav — "Preparación de pruebas" con `FileQuestion`.
+- Verificado wizard, biblioteca, detalle y acciones base (análisis estático — requiere verificación manual con cuenta STAGING).
+- Bug detectado y corregido: formulario de edición ausente en detalle → añadido `TestPrepDocumentEditForm` (toggle colapsable, todos los campos editables, `updateTestPrepDocument`).
+- Sin IA, sin storage, sin exports, sin share links.
+- Lint 0 errores, TypeScript 0 errores, Build ✅. Producción no tocada. No push.
 
 ## Preparación de pruebas — UI Wizard y biblioteca
 

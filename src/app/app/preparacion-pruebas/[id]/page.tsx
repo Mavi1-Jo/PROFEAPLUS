@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { getTestPrepDocument } from "@/app/actions/test-prep";
 import { TestPrepStatusBadge, SOURCE_LABELS, DIFFICULTY_LABELS, QUESTION_TYPE_LABELS } from "@/components/test-prep/test-prep-status-badge";
+import { TestPrepDocumentEditForm } from "@/components/test-prep/test-prep-document-edit-form";
 
 export const metadata: Metadata = {
   title: "Detalle de material | Profe A+",
@@ -123,6 +124,9 @@ export default async function TestPrepDetailPage({
           </div>
         )}
       </div>
+
+      {/* Edit form */}
+      <TestPrepDocumentEditForm doc={doc} />
 
       {/* Contents info */}
       {(doc.contents_text || doc.objective_text) && (
