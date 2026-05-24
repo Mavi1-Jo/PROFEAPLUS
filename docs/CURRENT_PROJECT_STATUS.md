@@ -36,6 +36,16 @@
 
 ---
 
+## Preparación de pruebas — Server actions
+
+**PROMPT 15.2 — Server actions CRUD Preparación de pruebas:**
+- Implementadas 8 server actions en `src/app/actions/test-prep.ts`.
+- CRUD completo de `test_prep_documents`: `getTestPrepCreationContext`, `getTestPrepDocuments`, `getTestPrepDocument`, `createTestPrepDocument`, `updateTestPrepDocument`, `archiveTestPrepDocument`, `deleteTestPrepDocument`, `duplicateTestPrepDocument`.
+- Contexto de creación con cursos/planificaciones activas/semanas aprobadas del usuario.
+- Ownership explícito: `assertCourseOwnership`, `assertMonthlyPlanOwnership`, `assertMonthlyWeeksOwnership` — doble defensa con RLS.
+- Sin IA, sin storage, sin exports funcionales, sin share links, sin UI todavía.
+- Lint 0 errores, TypeScript 0 errores, Build ✅ 49 páginas. No push.
+
 ## Preparación de pruebas — Migración DB
 
 **PROMPT 15.1B — Aplicación STAGING migración Preparación de pruebas:**
