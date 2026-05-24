@@ -71,6 +71,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Gemini alcanzó un límite temporal de uso. Intenta nuevamente más tarde.",
   GEMINI_UNAVAILABLE:
     "Gemini no está disponible temporalmente. Intenta nuevamente en unos minutos.",
+  GEMINI_MODEL_NOT_FOUND:
+    "El modelo de IA configurado no está disponible. Contacta soporte.",
   TEST_PREP_BLUEPRINT_GENERATION_FAILED:
     "No pudimos generar una estructura válida. Intenta nuevamente.",
   TEST_PREP_BLUEPRINT_SAVE_FAILED:
@@ -412,18 +414,19 @@ function compactText(value: string | null | undefined, max: number): string {
 }
 
 function extractJsonObjectFromAiText(text: string): unknown {
-  const cleaned = text
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/i, "")
-    .replace(/```$/i, "")
+  // Strip all markdown code fences (```json ... ``` or ``` ... ```)
+  const stripped = text
+    .replace(/```json\s*/gi, "")
+    .replace(/```\s*/gi, "")
     .trim();
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
+  const start = stripped.indexOf("{");
+  const end = stripped.lastIndexOf("}");
   if (start === -1 || end === -1 || end <= start) {
     throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
   }
+  const candidate = stripped.slice(start, end + 1);
   try {
-    return JSON.parse(cleaned.slice(start, end + 1));
+    return JSON.parse(candidate);
   } catch {
     throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
   }
@@ -478,11 +481,21 @@ function validateTestPrepBlueprint(value: unknown): TestPrepBlueprint {
   }
   const v = value as Record<string, unknown>;
 
-  if (v.version !== 1) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  // Accept version 1 as number or string "1"
+  const version = v.version === 1 || v.version === "1" ? 1 : v.version;
+  if (version !== 1) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+
   if (typeof v.material_goal !== "string" || !v.material_goal.trim()) {
     throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
   }
-  if (typeof v.estimated_total_questions !== "number" || v.estimated_total_questions < 1) {
+  // estimated_total_questions: accept numeric string as fallback
+  const totalQ =
+    typeof v.estimated_total_questions === "number"
+      ? v.estimated_total_questions
+      : typeof v.estimated_total_questions === "string"
+      ? parseInt(v.estimated_total_questions as string, 10)
+      : 0;
+  if (!Number.isFinite(totalQ) || totalQ < 1) {
     throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
   }
   if (!Array.isArray(v.sections) || v.sections.length === 0) {
@@ -530,7 +543,7 @@ function validateTestPrepBlueprint(value: unknown): TestPrepBlueprint {
         : [],
     },
     material_goal: (v.material_goal as string).slice(0, 2000),
-    estimated_total_questions: Math.min(Math.round(v.estimated_total_questions as number), 80),
+    estimated_total_questions: Math.min(Math.round(totalQ), 80),
     estimated_total_points:
       typeof v.estimated_total_points === "number" ? v.estimated_total_points : null,
     difficulty: diffVal,
@@ -772,7 +785,11 @@ function buildTestPrepBlueprintPrompt(args: {
   "quality_notes": ["<observación de calidad>", ...]
 }`;
 
-  return `Eres un asistente pedagógico para docentes de colegios chilenos. Tu tarea es generar SOLO el blueprint (estructura) de un material de preparación de prueba. NO generes las preguntas finales. NO generes respuestas completas. NO inventes ni incluyas datos de estudiantes. NO diagnostiques estudiantes.
+  return `IMPORTANTE: Tu respuesta debe ser ÚNICAMENTE el objeto JSON, sin ningún texto adicional, sin explicaciones, sin markdown, sin bloques de código, sin \`\`\`json, sin \`\`\`. Solo el JSON puro comenzando con { y terminando con }. Si agregas cualquier texto fuera del JSON, la respuesta será rechazada.
+
+Eres un asistente pedagógico para docentes de colegios chilenos. Tu tarea es generar SOLO el blueprint (estructura) de un material de preparación de prueba. NO generes las preguntas finales. NO generes respuestas completas. NO inventes ni incluyas datos de estudiantes. NO diagnostiques estudiantes.
+
+El campo "version" DEBE ser el número entero 1 (no string, no null).
 
 Responde SOLO JSON válido. Sin markdown. Sin bloque \`\`\`json. Sin texto antes ni después del JSON.
 
@@ -1428,6 +1445,17 @@ export async function suggestTestPrepBlueprint(
       hasMonthlyPlan: !!monthlyContext,
     });
 
+    const blueprintModel =
+      process.env.GEMINI_MODEL_TEST_PREP_BLUEPRINT ||
+      process.env.GEMINI_MODEL ||
+      "gemini-2.5-flash";
+
+    console.info("[test-prep] TEST_PREP_BLUEPRINT_MODEL_SELECTED", {
+      code: "TEST_PREP_BLUEPRINT_MODEL_SELECTED",
+      documentId,
+      modelFamily: blueprintModel,
+    });
+
     const prompt = buildTestPrepBlueprintPrompt({
       doc: {
         title: doc.title as string,
@@ -1458,11 +1486,6 @@ export async function suggestTestPrepBlueprint(
       weeksCount: monthlyContext?.weeks.length ?? 0,
     });
 
-    const blueprintModel =
-      process.env.GEMINI_MODEL_TEST_PREP_BLUEPRINT ||
-      process.env.GEMINI_MODEL ||
-      "gemini-2.5-flash";
-
     const { result: blueprint } = await runWithAiCredits({
       userId: user.id,
       operationType: "test_prep_suggest_blueprint",
@@ -1484,21 +1507,23 @@ export async function suggestTestPrepBlueprint(
           });
           aiText = aiResult.text ?? "";
         } catch (err) {
-          const isQuotaError =
-            err instanceof Error &&
-            /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(err.message);
-          const isUnavailable =
-            err instanceof Error && /503|unavailable/i.test(err.message);
+          const errMsg = err instanceof Error ? err.message : String(err);
+          const isQuotaError = /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(errMsg);
+          const isUnavailable = /503|unavailable/i.test(errMsg);
+          const isModelNotFound = /404|NOT_FOUND|model.*not.*found|invalid.*model/i.test(errMsg);
           console.error("[test-prep] TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED", {
             code: "TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED",
             documentId,
+            modelFamily: blueprintModel,
             errorName: err instanceof Error ? err.name : "Unknown",
             errorStatus: (err as { status?: unknown }).status,
             isQuotaError,
             isUnavailable,
+            isModelNotFound,
           });
           if (isQuotaError) throw new Error("GEMINI_QUOTA_EXCEEDED");
           if (isUnavailable) throw new Error("GEMINI_UNAVAILABLE");
+          if (isModelNotFound) throw new Error("GEMINI_MODEL_NOT_FOUND");
           throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
         }
 
@@ -1507,14 +1532,32 @@ export async function suggestTestPrepBlueprint(
           throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
         }
 
+        const trimmedResponse = aiText.trim();
+        console.info("[test-prep] TEST_PREP_BLUEPRINT_GEMINI_RESPONSE_RECEIVED", {
+          code: "TEST_PREP_BLUEPRINT_GEMINI_RESPONSE_RECEIVED",
+          documentId,
+          responseLength: trimmedResponse.length,
+          firstChar: trimmedResponse[0],
+          lastChar: trimmedResponse[trimmedResponse.length - 1],
+          hasJsonFence: trimmedResponse.includes("```"),
+          hasOpeningBrace: trimmedResponse.includes("{"),
+          hasClosingBrace: trimmedResponse.includes("}"),
+        });
+
         // Parse JSON
         let rawJson: unknown;
         try {
           rawJson = extractJsonObjectFromAiText(aiText);
         } catch {
           console.error("[test-prep] TEST_PREP_BLUEPRINT_JSON_EXTRACT_FAILED", {
+            code: "TEST_PREP_BLUEPRINT_JSON_EXTRACT_FAILED",
             documentId,
-            responseLength: aiText.length,
+            responseLength: trimmedResponse.length,
+            firstChar: trimmedResponse[0],
+            lastChar: trimmedResponse[trimmedResponse.length - 1],
+            hasJsonFence: trimmedResponse.includes("```"),
+            hasOpeningBrace: trimmedResponse.includes("{"),
+            hasClosingBrace: trimmedResponse.includes("}"),
           });
           throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
         }
@@ -1523,9 +1566,17 @@ export async function suggestTestPrepBlueprint(
         let validated: TestPrepBlueprint;
         try {
           validated = validateTestPrepBlueprint(rawJson);
-        } catch {
+        } catch (schemaErr) {
+          const raw = rawJson as Record<string, unknown>;
           console.error("[test-prep] TEST_PREP_BLUEPRINT_SCHEMA_INVALID", {
+            code: "TEST_PREP_BLUEPRINT_SCHEMA_INVALID",
             documentId,
+            schemaErrorMessage: schemaErr instanceof Error ? schemaErr.message : "unknown",
+            hasVersion: "version" in (raw ?? {}),
+            versionValue: (raw ?? {}).version,
+            hasMaterialGoal: typeof (raw ?? {}).material_goal === "string",
+            sectionsCount: Array.isArray((raw ?? {}).sections) ? (raw as Record<string, unknown[]>).sections.length : -1,
+            hasEstimatedTotalQuestions: typeof (raw ?? {}).estimated_total_questions === "number",
           });
           throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
         }

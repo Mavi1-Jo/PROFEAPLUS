@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.4B)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.4C)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -35,6 +35,25 @@
 - Checklist QA entregado en `docs/PROMPT_14_10B_MONTHLY_PLANNING_STAGING_QA_REPORT.md`.
 
 ---
+
+## Preparación de pruebas — Hardening diagnóstico blueprint IA
+
+**PROMPT 15.4C — Diagnóstico y hardening error blueprint:**
+- Síntoma: generación fallaba con "No pudimos generar una estructura válida" en Preview.
+- Causa probable: `GEMINI_MODEL_TEST_PREP_BLUEPRINT=gemini-2.5-flash-lite` no es un model ID válido.
+- Evidencia: ledger muestra `reserve → refund` sin `commit` (error en `execute()`, refund automático).
+- Correcciones en `suggestTestPrepBlueprint`:
+  - Nuevo error code `GEMINI_MODEL_NOT_FOUND` con mensaje claro al usuario.
+  - Detección `isModelNotFound` (`/404|NOT_FOUND|model.*not.*found|invalid.*model/i`) en GEMINI_CALL_FAILED.
+  - Log `TEST_PREP_BLUEPRINT_MODEL_SELECTED` — confirma qué modelo se usó antes del call.
+  - Log `TEST_PREP_BLUEPRINT_GEMINI_RESPONSE_RECEIVED` — metadatos seguros de respuesta (sin contenido).
+  - Logs `JSON_EXTRACT_FAILED` y `SCHEMA_INVALID` enriquecidos con diagnóstico de campos.
+  - `extractJsonObjectFromAiText`: regex global para strips de fences múltiples.
+  - `validateTestPrepBlueprint`: tolera `version = "1"` (string) y `estimated_total_questions` como string numérico.
+  - Prompt reforzado con instrucción explícita JSON-only al inicio y al final.
+- Deploy Preview: `https://profeaplus-c6begq2be-mavi-innovaitions-projects.vercel.app` — target: null ✅.
+- Acción pendiente: cambiar `GEMINI_MODEL_TEST_PREP_BLUEPRINT` a modelo válido (ej. `gemini-2.0-flash-lite`) o eliminar var para usar fallback `gemini-2.5-flash`.
+- Producción no tocada. No push.
 
 ## Preparación de pruebas — Modelo Gemini configurable
 
