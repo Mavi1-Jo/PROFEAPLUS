@@ -1,8 +1,19 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-25 (PROMPT 15.8A)  
+**Fecha de revisión:** 2026-05-25 (PROMPT 15.8B)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+## UX Auth — Aviso sutil y modal login (PROMPT 15.8B)
+
+**PROMPT 15.8B — Aviso sutil y modal de login:**
+- Se reemplazó el aviso grande de sesión por una píldora compacta y sutil (`w-fit`, alineada a la derecha, colores neutros).
+- El botón `Iniciar sesión` del aviso superior abre el modal de login (`AuthModalTrigger mode="login"`), no redirige a `/login`.
+- Componente convertido a `"use client"` para reutilizar `AuthModalTrigger` existente.
+- El aviso sigue apareciendo solo cuando no hay sesión activa y desaparece cuando `isAuthenticated=true`.
+- Producción no tocada. No push.
 
 ---
 
