@@ -1,10 +1,21 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-25 (PROMPT 15.8)  
+**Fecha de revisión:** 2026-05-25 (PROMPT 15.8A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+
+## UX Auth — Aviso visible de sesión (PROMPT 15.8A)
+
+**PROMPT 15.8A — Aviso visible de sesión y limpieza de CTAs:**
+- Agregado aviso superior sutil `UnauthenticatedSessionNotice` en `app/layout.tsx` — visible en toda ruta `/app/*` cuando no hay sesión activa.
+- El aviso dice "Estás navegando sin sesión." con botón `[→ Iniciar sesión]` → `/login`. Desaparece automáticamente al estar autenticado (`isAuthenticated=true` → `null`).
+- Estilo amber sutil, no invasivo, no bloquea contenido, no abre modal automáticamente.
+- Auditoría confirmó: todos los `AuthModalTrigger` en `/app/*` ya estaban dentro de `{!user && ...}` — sin cambios adicionales necesarios.
+- `PublicAppEmptyState` definido pero no usado — sin cambios.
+- No usa `getSession()`, no service role, no auth nueva. Reutiliza `!!adminAccess.email` ya existente en layout.
+- Producción no tocada. No push.
 
 ## UX Auth — Botón Iniciar sesión global (PROMPT 15.8)
 
