@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.4D)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.4E)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -35,6 +35,18 @@
 - Checklist QA entregado en `docs/PROMPT_14_10B_MONTHLY_PLANNING_STAGING_QA_REPORT.md`.
 
 ---
+
+## Preparación de pruebas — Sanitización GEMINI_API_KEY
+
+**PROMPT 15.4E — Sanitización de API key con BOM:**
+- Causa confirmada: `GEMINI_API_KEY` tenía BOM (`﻿`, U+FEFF) al inicio — copiada desde editor con UTF-8 BOM (ej. Notepad Windows).
+- SDK TypeError: `Cannot convert argument to a ByteString because the character at index 0 has a value of 65279 which is greater than 255.`
+- REST fallback 400: `API key not valid. Please pass a valid API key.`
+- Fix: helper `getCleanGeminiApiKey()` elimina BOM y whitespace antes de usar la key — aplicado al init del SDK y al fallback REST.
+- Log seguro `TEST_PREP_GEMINI_KEY_SANITIZED`: indica `hasKey` y `removedBomOrWhitespace` (booleanos, sin valor de key).
+- Deploy Preview: `https://profeaplus-62n0emu8j-mavi-innovaitions-projects.vercel.app` — target: null ✅.
+- QA real pendiente: generar blueprint en browser → verificar `has_blueprint = true` en STAGING.
+- Producción no tocada. No push.
 
 ## Preparación de pruebas — Fix TypeError SDK Gemini en blueprint
 

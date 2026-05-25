@@ -5,7 +5,13 @@ import { revalidatePath } from "next/cache";
 import { GoogleGenAI } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+function getCleanGeminiApiKey(): string | undefined {
+  const raw = process.env.GEMINI_API_KEY;
+  if (!raw) return undefined;
+  return raw.replace(/^﻿/, "").replace(/﻿/g, "").trim();
+}
+
+const ai = new GoogleGenAI({ apiKey: getCleanGeminiApiKey() });
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -889,7 +895,14 @@ async function generateGeminiTextForTestPrepBlueprint(args: {
   }
 
   // REST fallback: direct Gemini API call bypassing SDK
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = getCleanGeminiApiKey();
+  console.info("[test-prep] TEST_PREP_GEMINI_KEY_SANITIZED", {
+    code: "TEST_PREP_GEMINI_KEY_SANITIZED",
+    hasKey: Boolean(apiKey),
+    removedBomOrWhitespace: Boolean(
+      process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== apiKey,
+    ),
+  });
   if (!apiKey) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(args.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
