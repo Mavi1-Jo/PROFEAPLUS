@@ -1,6 +1,6 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.4C)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.4D)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
@@ -35,6 +35,20 @@
 - Checklist QA entregado en `docs/PROMPT_14_10B_MONTHLY_PLANNING_STAGING_QA_REPORT.md`.
 
 ---
+
+## Preparación de pruebas — Fix TypeError SDK Gemini en blueprint
+
+**PROMPT 15.4D — Fix TypeError SDK Gemini:**
+- Síntoma: `TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED` con `errorName: TypeError`, `errorStatus: undefined`, `isModelNotFound: false`, `isQuotaError: false`.
+- Auditoría: todas las acciones Gemini que funcionan usan `config: { responseMimeType, responseSchema }`. Test-prep no usaba `config`.
+- Fix: nuevo helper `generateGeminiTextForTestPrepBlueprint` con dos capas:
+  - SDK con `contents: args.prompt` (string simple — evita transformación Content array).
+  - REST fallback directo a Gemini API solo si SDK lanza TypeError.
+- Logging enriquecido: `errorMessage` (240 chars), `stackTop` (2 líneas), `isTypeError`, log `SDK_TYPEERROR_FALLBACK`.
+- Nuevo error code `GEMINI_QUOTA_OR_RATE_LIMIT` para REST fallback 429.
+- Deploy Preview: `https://profeaplus-ftpiioclm-mavi-innovaitions-projects.vercel.app` — target: null ✅.
+- QA real pendiente: generar blueprint en browser, verificar `has_blueprint = true` en STAGING.
+- Producción no tocada. No push.
 
 ## Preparación de pruebas — Hardening diagnóstico blueprint IA
 

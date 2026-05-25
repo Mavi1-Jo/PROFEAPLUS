@@ -73,6 +73,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Gemini no está disponible temporalmente. Intenta nuevamente en unos minutos.",
   GEMINI_MODEL_NOT_FOUND:
     "El modelo de IA configurado no está disponible. Contacta soporte.",
+  GEMINI_QUOTA_OR_RATE_LIMIT:
+    "Gemini alcanzó un límite temporal de uso. Intenta nuevamente más tarde.",
   TEST_PREP_BLUEPRINT_GENERATION_FAILED:
     "No pudimos generar una estructura válida. Intenta nuevamente.",
   TEST_PREP_BLUEPRINT_SAVE_FAILED:
@@ -825,6 +827,122 @@ ESTRUCTURA JSON ESPERADA:
 ${jsonSchema}`;
 }
 
+// ─── GEMINI HELPER ────────────────────────────────────────────────────────────
+
+async function generateGeminiTextForTestPrepBlueprint(args: {
+  model: string;
+  prompt: string;
+  documentId: string;
+  creditMode: TestPrepCreditMode;
+}): Promise<string> {
+  // Try SDK with simple string contents first — avoids Content array TypeError
+  try {
+    const aiResult = await ai.models.generateContent({
+      model: args.model,
+      contents: args.prompt,
+    });
+    const text =
+      typeof aiResult.text === "string"
+        ? aiResult.text
+        : aiResult.candidates?.[0]?.content?.parts
+            ?.map((part) => (typeof (part as { text?: unknown }).text === "string" ? (part as { text: string }).text : ""))
+            .join("")
+            .trim();
+    if (text) return text;
+    // Fall through to REST fallback if SDK returned empty
+  } catch (sdkErr) {
+    const sdkErrMsg = sdkErr instanceof Error ? sdkErr.message : String(sdkErr);
+    const safeErrorMessage = sdkErrMsg.slice(0, 240);
+    const safeStackTop =
+      sdkErr instanceof Error && sdkErr.stack
+        ? sdkErr.stack.split("\n").slice(0, 2).join(" | ").slice(0, 300)
+        : null;
+    const isTypeError = sdkErr instanceof TypeError;
+    const isQuotaError = /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(sdkErrMsg);
+    const isUnavailable = /503|unavailable/i.test(sdkErrMsg);
+    const isModelNotFound = /404|NOT_FOUND|model.*not.*found|invalid.*model/i.test(sdkErrMsg);
+
+    console.error("[test-prep] TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED", {
+      code: "TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED",
+      documentId: args.documentId,
+      modelFamily: args.model,
+      errorName: sdkErr instanceof Error ? sdkErr.name : typeof sdkErr,
+      errorMessage: safeErrorMessage,
+      stackTop: safeStackTop,
+      isTypeError,
+      isQuotaError,
+      isUnavailable,
+      isModelNotFound,
+    });
+
+    if (isQuotaError) throw new Error("GEMINI_QUOTA_EXCEEDED");
+    if (isUnavailable) throw new Error("GEMINI_UNAVAILABLE");
+    if (isModelNotFound) throw new Error("GEMINI_MODEL_NOT_FOUND");
+    if (!isTypeError) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+
+    // Only reaches here on TypeError — fall through to REST fallback
+    console.info("[test-prep] TEST_PREP_BLUEPRINT_SDK_TYPEERROR_FALLBACK", {
+      code: "TEST_PREP_BLUEPRINT_SDK_TYPEERROR_FALLBACK",
+      documentId: args.documentId,
+      modelFamily: args.model,
+    });
+  }
+
+  // REST fallback: direct Gemini API call bypassing SDK
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(args.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: args.prompt }] }],
+      generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+    }),
+  });
+
+  if (!res.ok) {
+    const status = res.status;
+    let safeBody = "";
+    try {
+      const body = (await res.json()) as {
+        error?: { code?: unknown; status?: unknown; message?: unknown };
+      };
+      safeBody = JSON.stringify({
+        code: body?.error?.code,
+        status: body?.error?.status,
+        message: String(body?.error?.message ?? "").slice(0, 180),
+      });
+    } catch {
+      safeBody = "non-json-error";
+    }
+    console.error("[test-prep] TEST_PREP_BLUEPRINT_REST_FALLBACK_FAILED", {
+      code: "TEST_PREP_BLUEPRINT_REST_FALLBACK_FAILED",
+      documentId: args.documentId,
+      modelFamily: args.model,
+      status,
+      safeBody,
+    });
+    if (status === 429) throw new Error("GEMINI_QUOTA_OR_RATE_LIMIT");
+    if (status === 503) throw new Error("GEMINI_UNAVAILABLE");
+    if (status === 404) throw new Error("GEMINI_MODEL_NOT_FOUND");
+    throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  }
+
+  const json = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }>;
+  };
+  const text = json?.candidates?.[0]?.content?.parts
+    ?.map((part) => (typeof part.text === "string" ? part.text : ""))
+    .join("")
+    .trim();
+
+  if (!text) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  return text;
+}
+
 // ─── SERVER ACTIONS ───────────────────────────────────────────────────────────
 
 export async function getTestPrepCreationContext(): Promise<
@@ -1498,34 +1616,13 @@ export async function suggestTestPrepBlueprint(
         documentId,
       },
       execute: async () => {
-        // Gemini call
-        let aiText: string;
-        try {
-          const aiResult = await ai.models.generateContent({
-            model: blueprintModel,
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-          });
-          aiText = aiResult.text ?? "";
-        } catch (err) {
-          const errMsg = err instanceof Error ? err.message : String(err);
-          const isQuotaError = /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(errMsg);
-          const isUnavailable = /503|unavailable/i.test(errMsg);
-          const isModelNotFound = /404|NOT_FOUND|model.*not.*found|invalid.*model/i.test(errMsg);
-          console.error("[test-prep] TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED", {
-            code: "TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED",
-            documentId,
-            modelFamily: blueprintModel,
-            errorName: err instanceof Error ? err.name : "Unknown",
-            errorStatus: (err as { status?: unknown }).status,
-            isQuotaError,
-            isUnavailable,
-            isModelNotFound,
-          });
-          if (isQuotaError) throw new Error("GEMINI_QUOTA_EXCEEDED");
-          if (isUnavailable) throw new Error("GEMINI_UNAVAILABLE");
-          if (isModelNotFound) throw new Error("GEMINI_MODEL_NOT_FOUND");
-          throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
-        }
+        // Gemini call via resilient helper (SDK + REST fallback)
+        const aiText = await generateGeminiTextForTestPrepBlueprint({
+          model: blueprintModel,
+          prompt,
+          documentId,
+          creditMode,
+        });
 
         if (!aiText || !aiText.trim()) {
           console.error("[test-prep] TEST_PREP_BLUEPRINT_EMPTY_RESPONSE", { documentId });
