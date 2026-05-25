@@ -1,8 +1,32 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.6)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.7A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+## Preparación de pruebas — Hardening Share Links
+
+**PROMPT 15.7A — Hardening Share Links Test Prep:**
+- Removido `createServiceClient()` de rutas públicas `/compartir/material/[token]` y `/api/public/test-prep/[token]`.
+- Creada migración local propuesta `20260524000001_test_prep_public_share_rpc.sql` con RPC `SECURITY DEFINER` para `profea_resolve_test_prep_share_link` y `profea_record_test_prep_share_download` (grant a `anon`). **No aplicada a STAGING.**
+- Página pública usa `createClient()` + `supabase.rpc(...)` — muestra error claro si RPC no está activa.
+- Endpoint de descarga bloqueado (503) hasta definir mecanismo de firma de Storage sin service role.
+- Actions privadas (crear/listar/revocar links) mantienen auth + RLS owner-only.
+- Dos bloqueos pendientes: (A) aplicar migración RPC en STAGING; (B) decidir mecanismo de signed URL para descarga pública.
+- Producción no tocada. No push.
+
+## Preparación de pruebas — Share Links (PROMPT 15.7, base)
+
+**PROMPT 15.7 — Share links Preparación de pruebas:**
+- Implementada base de links seguros para estudiantes.
+- Token `crypto.randomBytes(32)`, solo `token_hash` guardado en DB.
+- Actions privadas: `createTestPrepShareLink`, `revokeTestPrepShareLink` (via `getTestPrepDocument`).
+- UI `TestPrepSharePanel` — crear/copiar/revocar links.
+- No consume Créditos IA. No Gemini. No storage_path expuesto.
+- Ruta pública y descarga en proceso de hardening (ver 15.7A).
+- Producción no tocada. No push.
 
 ---
 

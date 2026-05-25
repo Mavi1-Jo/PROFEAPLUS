@@ -1,111 +1,89 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createClient } from "@/lib/supabase/server";
 
-// service role is used here intentionally:
-// - the download route has no user session (public, unauthenticated)
-// - the storage bucket is private (cannot be made public)
-// - this is the only viable alternative to bypassing RLS for token validation
-//   and signed URL generation
+// ARCHITECTURE NOTE (PROMPT 15.7A):
+//
+// Generating signed URLs for private Storage objects requires a Supabase
+// client with a JWT that has permission to sign those objects (owner OR
+// service role). In a public/unauthenticated context, neither is available
+// without additional infrastructure.
+//
+// This endpoint is intentionally blocked (503) until one of these
+// architectural decisions is made and authorized:
+//
+//   A) service_role allowed explicitly for this endpoint only (minimal scope)
+//   B) pre-signed URL generated at link-creation time and stored in DB
+//   C) dedicated Supabase Edge Function with service-role internally scoped
+//
+// The RPC profea_resolve_test_prep_share_link handles token validation
+// (anon role, SECURITY DEFINER) once the migration is applied.
+//
+// See: supabase/migrations/20260524000001_test_prep_public_share_rpc.sql
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function safeErrorInfo(error: unknown) {
-  return {
-    name: error instanceof Error ? error.name : "UnknownError",
-    message: error instanceof Error ? error.message : String(error),
-  };
-}
+type RpcRow = {
+  link_id: string;
+  document_title: string;
+  subject: string;
+  level: string | null;
+  export_id: string;
+  storage_bucket: string;
+  storage_path: string;
+  expires_at: string | null;
+  download_count: number;
+};
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ token: string }> }
 ) {
-  try {
-    const { token } = await params;
+  const { token } = await params;
 
-    if (!token || token.length < 10) {
-      return new NextResponse("Link no válido.", { status: 400 });
-    }
+  if (!token || token.length < 10) {
+    return new NextResponse("Link no válido.", { status: 400 });
+  }
 
-    const tokenHash = hashToken(decodeURIComponent(token));
+  const tokenHash = hashToken(decodeURIComponent(token));
 
-    // service role: validates link and gets export details without user auth
-    const supabase = createServiceClient();
+  // uses anon client — requires profea_resolve_test_prep_share_link RPC
+  const supabase = await createClient();
 
-    const { data: link, error: linkError } = await supabase
-      .from("test_prep_share_links")
-      .select(
-        "id, revoked_at, expires_at, export_id, document_id, download_count"
-      )
-      .eq("token_hash", tokenHash)
-      .maybeSingle();
+  const { data, error } = await supabase.rpc(
+    "profea_resolve_test_prep_share_link",
+    { p_token_hash: tokenHash }
+  );
 
-    if (linkError || !link) {
-      return new NextResponse("Link no encontrado.", { status: 404 });
-    }
-
-    if (link.revoked_at) {
-      return new NextResponse("Este link ha sido revocado.", { status: 410 });
-    }
-
-    if (link.expires_at && new Date(link.expires_at as string) < new Date()) {
-      return new NextResponse("Este link ha expirado.", { status: 410 });
-    }
-
-    if (!link.export_id) {
-      return new NextResponse("No hay archivo asociado a este link.", {
-        status: 404,
-      });
-    }
-
-    const { data: exp, error: expError } = await supabase
-      .from("test_prep_exports")
-      .select("id, status, storage_bucket, storage_path, deleted_at")
-      .eq("id", link.export_id as string)
-      .maybeSingle();
-
+  if (error) {
     if (
-      expError ||
-      !exp ||
-      exp.deleted_at ||
-      exp.status !== "ready"
+      error.message.includes("function") ||
+      error.message.includes("does not exist") ||
+      error.code === "42883"
     ) {
-      return new NextResponse("El archivo no está disponible.", {
-        status: 404,
-      });
-    }
-
-    const { data: signedData, error: signError } = await supabase.storage
-      .from(exp.storage_bucket as string)
-      .createSignedUrl(exp.storage_path as string, 120);
-
-    if (signError || !signedData?.signedUrl) {
-      console.error("[PUBLIC_TEST_PREP_DOWNLOAD_SIGN_FAILED]", safeErrorInfo(signError));
       return new NextResponse(
-        "No se pudo generar el enlace de descarga. Intenta nuevamente.",
-        { status: 500 }
+        "Descarga pública pendiente de activación segura. La función segura no está activa todavía. Contacta al administrador.",
+        { status: 503 }
       );
     }
+    return new NextResponse("Link no encontrado.", { status: 404 });
+  }
 
-    // update download_count and last_accessed_at (non-blocking, best-effort)
-    supabase
-      .from("test_prep_share_links")
-      .update({
-        download_count: ((link.download_count as number) ?? 0) + 1,
-        last_accessed_at: new Date().toISOString(),
-      })
-      .eq("id", link.id as string)
-      .then(() => {});
-
-    return NextResponse.redirect(signedData.signedUrl);
-  } catch (err) {
-    console.error("[PUBLIC_TEST_PREP_DOWNLOAD_ERROR]", safeErrorInfo(err));
+  const rows = data as RpcRow[] | null;
+  if (!rows || rows.length === 0) {
     return new NextResponse(
-      "No se pudo procesar la descarga. Intenta nuevamente.",
-      { status: 500 }
+      "Link no encontrado, expirado o revocado.",
+      { status: 404 }
     );
   }
+
+  // RPC validated the link. Signed URL generation is pending a secure
+  // mechanism that does not require service_role in this public context.
+  // Return 503 until the decision is made and implemented.
+  return new NextResponse(
+    "Descarga pública pendiente de activación segura. El mecanismo de firma de archivos requiere configuración adicional. Contacta al administrador.",
+    { status: 503 }
+  );
 }
