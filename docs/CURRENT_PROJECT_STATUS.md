@@ -1,8 +1,24 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.4E)  
+**Fecha de revisión:** 2026-05-25 (PROMPT 15.5)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+## Preparación de pruebas — IA preguntas finales
+
+**PROMPT 15.5 — IA preguntas finales Preparación de pruebas:**
+- Implementada acción `generateTestPrepQuestions` con Créditos IA `test_prep_generate_document` (280/520/950 cr).
+- Genera preguntas finales desde `blueprint_json` aprobado, con respuestas correctas, explicaciones y pasos de cálculo cuando corresponde.
+- Inserta preguntas en `test_prep_questions` y actualiza documento a `status = generated`.
+- Implementado `updateTestPrepQuestion` y `deleteTestPrepQuestion` para edición/eliminación manual sin costo de créditos.
+- UI: `TestPrepQuestionsPanel`, `TestPrepGenerateQuestionsButton` (selector modo, estimado, confirmación, guard de reemplazo), `TestPrepQuestionCard`, `TestPrepQuestionEditForm`.
+- Compuerta blueprint verificada: `has_blueprint=true`, `sections_count=4`, `status=blueprint_ready`.
+- Commit `f3be4d5`. Deploy Preview `https://profeaplus-6rstlwqe5-mavi-innovaitions-projects.vercel.app`.
+- QA real pendiente: generar preguntas en browser, verificar `status=generated` y `questions_count > 0` en STAGING.
+- No se implementa export DOCX/PDF, Storage, share links todavía.
+- Producción no tocada. No push.
 
 ---
 
