@@ -15,6 +15,7 @@ import type { TestPrepBlueprint, TestPrepCreditMode, TestPrepDocumentStatus } fr
 import { QUESTION_TYPE_LABELS, DIFFICULTY_LABELS } from "./test-prep-status-badge";
 import { TestPrepBlueprintGenerateButton } from "./test-prep-blueprint-generate-button";
 import { TestPrepBlueprintEditor } from "./test-prep-blueprint-editor";
+import { TestPrepManualBlueprintButton } from "./test-prep-manual-blueprint-button";
 
 const DIFFICULTY_SECTION_LABELS: Record<string, string> = {
   easy: "Fácil",
@@ -70,10 +71,13 @@ export function TestPrepBlueprintPanel({
           </div>
 
           {canGenerate && (
-            <TestPrepBlueprintGenerateButton
-              documentId={documentId}
-              defaultMode={creditMode}
-            />
+            <div className="space-y-2">
+              <TestPrepBlueprintGenerateButton
+                documentId={documentId}
+                defaultMode={creditMode}
+              />
+              <TestPrepManualBlueprintButton documentId={documentId} />
+            </div>
           )}
 
           {!canGenerate && (

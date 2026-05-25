@@ -1727,6 +1727,214 @@ export async function suggestTestPrepBlueprint(
   }
 }
 
+// ─── MANUAL BLUEPRINT HELPERS ─────────────────────────────────────────────────
+
+function isMathLikeSubject(subject: string | null | undefined): boolean {
+  if (!subject) return false;
+  return /matemátic|física|química|cálculo|álgebra|geometría|estadística|ciencias?/i.test(subject);
+}
+
+function normalizeManualQuestionTypes(value: unknown): TestPrepQuestionType[] {
+  const raw = Array.isArray(value) ? (value as unknown[]) : [];
+  const mapped = raw
+    .filter((v): v is string => typeof v === "string")
+    .map((v): string => {
+      if (v === "multiple_choice") return "alternatives";
+      if (v === "verdadero_falso" || v === "true_false_question") return "true_false";
+      return v;
+    })
+    .filter((v): v is TestPrepQuestionType =>
+      (TEST_PREP_QUESTION_TYPES as readonly string[]).includes(v)
+    );
+  const unique = [...new Set(mapped)];
+  if (unique.length === 0) return ["alternatives", "short_answer", "reading_comprehension"];
+  return unique.slice(0, 4);
+}
+
+function distributeQuestionsAcrossSections(total: number, count: number): number[] {
+  if (count === 0) return [];
+  const base = Math.floor(total / count);
+  const remainder = total - base * count;
+  return Array.from({ length: count }, (_, i) => (i === 0 ? base + remainder : base));
+}
+
+function inferManualSectionTitle(type: TestPrepQuestionType, index: number): string {
+  const titles: Record<TestPrepQuestionType, string> = {
+    alternatives: "Selección múltiple",
+    true_false: "Verdadero o falso",
+    matching: "Relacionar columnas",
+    fill_blank: "Completar espacios",
+    short_answer: "Preguntas de respuesta corta",
+    long_answer: "Desarrollo",
+    problem_solving: "Resolución de problemas",
+    calculation: "Cálculo",
+    reading_comprehension: "Comprensión lectora",
+    case_analysis: "Análisis de caso",
+    mixed: "Sección mixta",
+  };
+  return titles[type] ?? `Sección ${index + 1}`;
+}
+
+function inferManualSkill(type: TestPrepQuestionType): string {
+  const skills: Partial<Record<TestPrepQuestionType, string>> = {
+    alternatives: "Reconocer y seleccionar la alternativa correcta",
+    true_false: "Evaluar la veracidad de afirmaciones",
+    matching: "Relacionar conceptos con sus definiciones",
+    fill_blank: "Completar información en contexto",
+    short_answer: "Explicar y sintetizar conceptos clave",
+    long_answer: "Elaborar y fundamentar respuestas",
+    problem_solving: "Aplicar conocimientos para resolver problemas",
+    calculation: "Resolver operaciones y cálculos numéricos",
+    reading_comprehension: "Comprender e interpretar textos",
+    case_analysis: "Analizar situaciones y aplicar criterios",
+    mixed: "Demostrar comprensión integral de los contenidos",
+  };
+  return skills[type] ?? "Demostrar comprensión de los contenidos";
+}
+
+function buildManualTestPrepBlueprint(doc: TestPrepDocument): TestPrepBlueprint {
+  const now = new Date().toISOString();
+  const types = normalizeManualQuestionTypes(doc.question_types);
+
+  const totalQ =
+    doc.total_questions && doc.total_questions > 0
+      ? doc.total_questions
+      : doc.credit_mode === "ahorro"
+      ? 12
+      : doc.credit_mode === "completo"
+      ? 30
+      : 20;
+
+  const counts = distributeQuestionsAcrossSections(totalQ, types.length);
+  const isMath = isMathLikeSubject(doc.subject);
+  const ptsPerQ =
+    doc.total_points && doc.total_points > 0
+      ? Math.round((doc.total_points / totalQ) * 10) / 10
+      : 1;
+
+  const sectionDiff: "easy" | "medium" | "hard" =
+    doc.difficulty === "easy" ? "easy" : doc.difficulty === "hard" ? "hard" : "medium";
+
+  const firstContentLine = doc.contents_text
+    ? doc.contents_text.trim().split("\n")[0]?.trim().slice(0, 200) || doc.subject
+    : doc.subject;
+
+  const sections: TestPrepBlueprintSection[] = types.map((type, i) => ({
+    section_id: `s${i + 1}`,
+    order_index: i,
+    title: inferManualSectionTitle(type, i),
+    question_type: type,
+    topic: firstContentLine,
+    skill: inferManualSkill(type),
+    question_count: counts[i] ?? 5,
+    points_per_question: ptsPerQ,
+    difficulty: sectionDiff,
+    instructions: `${inferManualSectionTitle(type, i)} — responde según las instrucciones de cada pregunta.`,
+    answer_expectation:
+      ["alternatives", "true_false", "matching", "fill_blank"].includes(type)
+        ? "Respuesta única y precisa."
+        : "Respuesta elaborada con argumentos basados en los contenidos.",
+    requires_calculation_steps:
+      isMath && (type === "calculation" || type === "problem_solving"),
+  }));
+
+  const materialGoal = doc.objective_text
+    ? doc.objective_text.slice(0, 500).trim()
+    : `Evaluar los contenidos de ${doc.subject}${doc.level ? ` para ${doc.level}` : ""}.`;
+
+  return {
+    version: 1,
+    generated_at: now,
+    source_summary: {
+      source_type: doc.source_type as TestPrepBlueprint["source_summary"]["source_type"],
+      subject: doc.subject,
+      level: doc.level,
+      used_monthly_plan: doc.source_type === "monthly_plan",
+      selected_weeks_count: doc.source_week_ids?.length ?? 0,
+      source_quality_notes: [
+        "Estructura generada manualmente. Revisa y ajusta las secciones según tus necesidades.",
+      ],
+    },
+    material_goal: materialGoal,
+    estimated_total_questions: totalQ,
+    estimated_total_points: doc.total_points ?? null,
+    difficulty: doc.difficulty as "easy" | "mixed" | "hard",
+    include_answers: doc.include_answers,
+    recommended_duration_minutes: null,
+    sections,
+    answer_key_plan: {
+      include_answer_key: doc.include_answers,
+      explanation_level: "clear",
+      include_calculation_steps: isMath,
+      include_study_tips: false,
+    },
+    study_recommendations: doc.study_tips_text
+      ? [doc.study_tips_text.slice(0, 300).trim()]
+      : [],
+    teacher_review_checklist: [
+      "Verificar que los tipos de preguntas coincidan con los objetivos del material.",
+      "Ajustar la distribución de preguntas entre secciones si es necesario.",
+      "Revisar el nivel de dificultad de cada sección.",
+    ],
+    quality_notes: [
+      "Esta estructura fue creada manualmente. Puedes editarla o regenerarla con IA en cualquier momento.",
+    ],
+  };
+}
+
+export async function createManualTestPrepBlueprint(
+  documentId: string
+): Promise<ActionResult<{ documentId: string; blueprint: TestPrepBlueprint }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select("*")
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+    if (doc.status === "archived") throw new Error("DOCUMENT_ARCHIVED");
+    if (doc.status === "published") throw new Error("DOCUMENT_PUBLISHED_CANNOT_EDIT");
+
+    const raw = buildManualTestPrepBlueprint(doc as TestPrepDocument);
+    const validated = validateTestPrepBlueprint(raw);
+
+    const newStatus: TestPrepDocumentStatus =
+      doc.status === "draft" ? "blueprint_ready" : (doc.status as TestPrepDocumentStatus);
+
+    const { error: updateError } = await supabase
+      .from("test_prep_documents")
+      .update({
+        blueprint_json: validated as unknown as Record<string, unknown>,
+        status: newStatus,
+      })
+      .eq("id", documentId)
+      .eq("user_id", user.id);
+
+    if (updateError) throw new Error("TEST_PREP_BLUEPRINT_SAVE_FAILED");
+
+    console.info("[test-prep] TEST_PREP_MANUAL_BLUEPRINT_CREATED", {
+      code: "TEST_PREP_MANUAL_BLUEPRINT_CREATED",
+      documentId,
+      sectionsCount: validated.sections.length,
+      totalQuestions: validated.estimated_total_questions,
+    });
+
+    revalidatePath("/app/preparacion-pruebas");
+    revalidatePath(`/app/preparacion-pruebas/${documentId}`);
+    return { ok: true, data: { documentId, blueprint: validated } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
 export async function saveTestPrepBlueprint(
   documentId: string,
   blueprint: unknown
