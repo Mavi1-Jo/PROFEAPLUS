@@ -85,6 +85,16 @@ const ERROR_MESSAGES: Record<string, string> = {
     "No pudimos generar una estructura válida. Intenta nuevamente.",
   TEST_PREP_BLUEPRINT_SAVE_FAILED:
     "No pudimos guardar la estructura generada. Intenta nuevamente.",
+  NO_BLUEPRINT_FOR_GENERATION:
+    "Primero genera o guarda una estructura del material antes de generar preguntas.",
+  QUESTIONS_ALREADY_EXIST:
+    "Este documento ya tiene preguntas generadas. Para regenerar, usa la opción de reemplazo.",
+  TEST_PREP_QUESTIONS_GENERATION_FAILED:
+    "No pudimos generar las preguntas. Intenta nuevamente.",
+  TEST_PREP_QUESTIONS_SAVE_FAILED:
+    "No pudimos guardar las preguntas generadas. Intenta nuevamente.",
+  QUESTION_NOT_FOUND:
+    "La pregunta no fue encontrada o no tienes acceso.",
   UNKNOWN_ERROR: "Ocurrió un error inesperado. Intenta nuevamente.",
 };
 
@@ -278,6 +288,34 @@ export type TestPrepBlueprint = {
   study_recommendations: string[];
   teacher_review_checklist: string[];
   quality_notes: string[];
+};
+
+type GeneratedTestPrepQuestion = {
+  order_index: number;
+  question_number: number;
+  section_label: string | null;
+  question_text: string;
+  question_type: TestPrepQuestionType;
+  options: unknown | null;
+  correct_answer: string;
+  explanation: string;
+  calculation_steps: string | null;
+  difficulty: "easy" | "medium" | "hard";
+  topic: string | null;
+  skill: string | null;
+  points: number;
+};
+
+type GeneratedTestPrepQuestionsPayload = {
+  version: 1;
+  document_title: string;
+  subject: string;
+  level: string | null;
+  total_questions: number;
+  total_points: number;
+  student_instructions: string;
+  answer_key_title: string;
+  questions: GeneratedTestPrepQuestion[];
 };
 
 export type UpdateTestPrepDocumentInput = {
@@ -833,6 +871,229 @@ ESTRUCTURA JSON ESPERADA:
 ${jsonSchema}`;
 }
 
+// ─── QUESTIONS HELPERS ────────────────────────────────────────────────────────
+
+function getQuestionRangeByMode(mode: TestPrepCreditMode): { min: number; max: number } {
+  if (mode === "ahorro") return { min: 10, max: 12 };
+  if (mode === "completo") return { min: 30, max: 40 };
+  return { min: 18, max: 25 };
+}
+
+function buildTestPrepQuestionsPrompt(args: {
+  doc: {
+    title: string;
+    subject: string;
+    level: string | null;
+    difficulty: string;
+    include_answers: boolean;
+    contents_text: string | null;
+    objective_text: string | null;
+    skills_text: string | null;
+    instructions_text: string | null;
+    study_tips_text: string | null;
+  };
+  blueprint: TestPrepBlueprint;
+  creditMode: TestPrepCreditMode;
+  monthlyContext: { weeks: MonthlyWeekContext[] } | null;
+}): string {
+  const { doc, blueprint, creditMode, monthlyContext } = args;
+  const range = getQuestionRangeByMode(creditMode);
+  const explLevel = getExplanationLevelByMode(creditMode);
+
+  const sectionsBlock = blueprint.sections
+    .map(
+      (s, i) =>
+        `Sección ${i + 1}: "${s.title}" — ${s.question_count} pregunta${s.question_count !== 1 ? "s" : ""}, ` +
+        `tipo: ${s.question_type}, tema: "${s.topic}", habilidad: "${s.skill}", ` +
+        `dificultad: ${s.difficulty}, ${s.points_per_question} pt${s.points_per_question !== 1 ? "s" : ""}/pregunta.` +
+        (s.instructions ? ` Instrucción: "${s.instructions.slice(0, 200)}"` : "") +
+        (s.requires_calculation_steps ? " Requiere pasos de cálculo." : "")
+    )
+    .join("\n");
+
+  const modeHint =
+    creditMode === "ahorro"
+      ? `Genera entre ${range.min} y ${range.max} preguntas en total. Sintetiza las secciones del blueprint si es necesario.`
+      : creditMode === "completo"
+      ? `Genera entre ${range.min} y ${range.max} preguntas siguiendo el blueprint fielmente. Mayor detalle y variedad.`
+      : `Genera entre ${range.min} y ${range.max} preguntas en total siguiendo el blueprint.`;
+
+  const explanationHint =
+    explLevel === "brief"
+      ? "Las explicaciones deben ser breves (1–2 oraciones)."
+      : explLevel === "detailed"
+      ? "Las explicaciones deben ser detalladas con fundamentos y ejemplos cuando corresponda."
+      : "Las explicaciones deben ser claras y suficientes para que el estudiante entienda.";
+
+  let weeksBlock = "";
+  if (monthlyContext && monthlyContext.weeks.length > 0) {
+    const parts = monthlyContext.weeks
+      .slice(0, 4)
+      .map(
+        (w) =>
+          `Semana ${w.week_number}: ${compactText(w.proposed_objectives, 200) || ""} / ${compactText(w.proposed_content, 200) || ""}`
+      )
+      .join("\n");
+    weeksBlock = `\nCONTEXTO SEMANAS:\n${parts}`;
+  }
+
+  return `IMPORTANTE: Responde SOLO JSON válido. Sin markdown. Sin bloque \`\`\`json. Sin texto antes ni después del JSON.
+
+Eres un asistente pedagógico para docentes chilenos. Genera las preguntas FINALES de un material de evaluación siguiendo la estructura aprobada (blueprint).
+
+DATOS DEL MATERIAL:
+- Título: ${doc.title}
+- Asignatura: ${doc.subject}${doc.level ? ` — Nivel: ${doc.level}` : ""}
+- Objetivo: ${compactText(doc.objective_text, 400) || "(no especificado)"}
+- Dificultad: ${doc.difficulty}
+- Incluir clave de respuestas: ${doc.include_answers ? "Sí" : "No"}
+${doc.contents_text ? `\nCONTENIDOS:\n${compactText(doc.contents_text, 1800)}` : ""}
+${doc.skills_text ? `\nHABILIDADES:\n${compactText(doc.skills_text, 400)}` : ""}
+${doc.instructions_text ? `\nINSTRUCCIONES:\n${compactText(doc.instructions_text, 400)}` : ""}
+${weeksBlock}
+
+BLUEPRINT APROBADO:
+Objetivo del material: ${blueprint.material_goal}
+${sectionsBlock}
+
+MODO ${creditMode.toUpperCase()}: ${modeHint}
+${explanationHint}
+
+REGLAS OBLIGATORIAS:
+- Sigue el orden de secciones del blueprint. Usa section_label = título exacto de la sección.
+- Para "alternatives": 4 opciones label A/B/C/D en el campo options.
+- Para "true_false": 2 opciones label V/F.
+- Para otros tipos: options = null.
+- correct_answer siempre obligatorio y explícito (indica la letra si es alternativa).
+- explanation siempre obligatorio.
+- calculation_steps obligatorio cuando question_type es "calculation" o "problem_solving" o la sección requiere pasos. En otros casos: null.
+- question_number inicia en 1, order_index en 0.
+- Usa español escolar chileno. Sin datos de estudiantes reales.
+
+ESTRUCTURA JSON ESPERADA:
+{
+  "version": 1,
+  "document_title": "${doc.title.replace(/"/g, '\\"')}",
+  "subject": "${doc.subject.replace(/"/g, '\\"')}",
+  "level": ${doc.level ? `"${doc.level}"` : "null"},
+  "total_questions": <número>,
+  "total_points": <número>,
+  "student_instructions": "<instrucción general para el estudiante>",
+  "answer_key_title": "Clave de respuestas",
+  "questions": [
+    {
+      "order_index": 0,
+      "question_number": 1,
+      "section_label": "<título de la sección>",
+      "question_text": "<texto>",
+      "question_type": "<tipo>",
+      "options": [{"label": "A", "text": "..."},...] o null,
+      "correct_answer": "<respuesta>",
+      "explanation": "<explicación>",
+      "calculation_steps": "<pasos>" o null,
+      "difficulty": "<easy|medium|hard>",
+      "topic": "<tema>",
+      "skill": "<habilidad>",
+      "points": <número>
+    }
+  ]
+}
+
+Responde SOLO JSON válido. Sin markdown. Sin texto adicional.`;
+}
+
+function normalizeGeneratedQuestion(value: unknown, index: number): GeneratedTestPrepQuestion {
+  if (!value || typeof value !== "object") {
+    throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+  }
+  const q = value as Record<string, unknown>;
+
+  const qt =
+    typeof q.question_type === "string" &&
+    (TEST_PREP_QUESTION_TYPES as readonly string[]).includes(q.question_type)
+      ? (q.question_type as TestPrepQuestionType)
+      : "short_answer";
+
+  const diff =
+    typeof q.difficulty === "string" && ["easy", "medium", "hard"].includes(q.difficulty)
+      ? (q.difficulty as "easy" | "medium" | "hard")
+      : "medium";
+
+  const questionText = typeof q.question_text === "string" ? q.question_text.trim() : "";
+  if (!questionText) throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+
+  const correctAnswer = typeof q.correct_answer === "string" ? q.correct_answer.trim() : "";
+  if (!correctAnswer) throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+
+  const explanation = typeof q.explanation === "string" ? q.explanation.trim() : "";
+
+  return {
+    order_index: typeof q.order_index === "number" ? q.order_index : index,
+    question_number: typeof q.question_number === "number" ? q.question_number : index + 1,
+    section_label: typeof q.section_label === "string" ? q.section_label.slice(0, 200) : null,
+    question_text: questionText.slice(0, 3000),
+    question_type: qt,
+    options: q.options ?? null,
+    correct_answer: correctAnswer.slice(0, 2000),
+    explanation: explanation.slice(0, 3000),
+    calculation_steps:
+      typeof q.calculation_steps === "string" ? q.calculation_steps.slice(0, 3000) : null,
+    difficulty: diff,
+    topic: typeof q.topic === "string" ? q.topic.slice(0, 500) : null,
+    skill: typeof q.skill === "string" ? q.skill.slice(0, 500) : null,
+    points:
+      typeof q.points === "number" && q.points >= 0 ? Math.min(Math.round(q.points * 10) / 10, 20) : 1,
+  };
+}
+
+function validateGeneratedQuestionsPayload(value: unknown): GeneratedTestPrepQuestionsPayload {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+  }
+  const v = value as Record<string, unknown>;
+
+  const version = v.version === 1 || v.version === "1" ? 1 : v.version;
+  if (version !== 1) throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+
+  if (!Array.isArray(v.questions) || v.questions.length === 0) {
+    throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+  }
+
+  const questions = (v.questions as unknown[])
+    .slice(0, 60)
+    .map((q, i) => normalizeGeneratedQuestion(q, i));
+
+  const totalQ =
+    typeof v.total_questions === "number"
+      ? v.total_questions
+      : typeof v.total_questions === "string"
+      ? parseInt(v.total_questions as string, 10)
+      : questions.length;
+
+  const totalPts =
+    typeof v.total_points === "number"
+      ? v.total_points
+      : typeof v.total_points === "string"
+      ? parseFloat(v.total_points as string)
+      : questions.reduce((s, q) => s + q.points, 0);
+
+  return {
+    version: 1,
+    document_title: typeof v.document_title === "string" ? v.document_title : "",
+    subject: typeof v.subject === "string" ? v.subject : "",
+    level: typeof v.level === "string" ? v.level : null,
+    total_questions: Number.isFinite(totalQ) ? Math.max(1, Math.min(totalQ, 60)) : questions.length,
+    total_points: Number.isFinite(totalPts) ? totalPts : questions.reduce((s, q) => s + q.points, 0),
+    student_instructions:
+      typeof v.student_instructions === "string" ? v.student_instructions.slice(0, 1000) : "",
+    answer_key_title:
+      typeof v.answer_key_title === "string"
+        ? v.answer_key_title.slice(0, 200)
+        : "Clave de respuestas",
+    questions,
+  };
+}
+
 // ─── GEMINI HELPER ────────────────────────────────────────────────────────────
 
 async function generateGeminiTextForTestPrepBlueprint(args: {
@@ -953,6 +1214,114 @@ async function generateGeminiTextForTestPrepBlueprint(args: {
     .trim();
 
   if (!text) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
+  return text;
+}
+
+async function generateGeminiTextForTestPrepQuestions(args: {
+  model: string;
+  prompt: string;
+  documentId: string;
+  creditMode: TestPrepCreditMode;
+}): Promise<string> {
+  try {
+    const aiResult = await ai.models.generateContent({
+      model: args.model,
+      contents: args.prompt,
+    });
+    const text =
+      typeof aiResult.text === "string"
+        ? aiResult.text
+        : aiResult.candidates?.[0]?.content?.parts
+            ?.map((part) =>
+              typeof (part as { text?: unknown }).text === "string"
+                ? (part as { text: string }).text
+                : ""
+            )
+            .join("")
+            .trim();
+    if (text) return text;
+  } catch (sdkErr) {
+    const sdkErrMsg = sdkErr instanceof Error ? sdkErr.message : String(sdkErr);
+    const isTypeError = sdkErr instanceof TypeError;
+    const isQuotaError = /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(sdkErrMsg);
+    const isUnavailable = /503|unavailable/i.test(sdkErrMsg);
+    const isModelNotFound = /404|NOT_FOUND|model.*not.*found|invalid.*model/i.test(sdkErrMsg);
+
+    console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_GEMINI_CALL_FAILED", {
+      code: "TEST_PREP_GENERATE_QUESTIONS_GEMINI_CALL_FAILED",
+      documentId: args.documentId,
+      modelFamily: args.model,
+      errorName: sdkErr instanceof Error ? sdkErr.name : typeof sdkErr,
+      errorMessage: sdkErrMsg.slice(0, 240),
+      isTypeError,
+      isQuotaError,
+      isUnavailable,
+      isModelNotFound,
+    });
+
+    if (isQuotaError) throw new Error("GEMINI_QUOTA_EXCEEDED");
+    if (isUnavailable) throw new Error("GEMINI_UNAVAILABLE");
+    if (isModelNotFound) throw new Error("GEMINI_MODEL_NOT_FOUND");
+    if (!isTypeError) throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+
+    console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_SDK_TYPEERROR_FALLBACK", {
+      code: "TEST_PREP_GENERATE_QUESTIONS_SDK_TYPEERROR_FALLBACK",
+      documentId: args.documentId,
+      modelFamily: args.model,
+    });
+  }
+
+  // REST fallback
+  const apiKey = getCleanGeminiApiKey();
+  if (!apiKey) throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(args.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: args.prompt }] }],
+      generationConfig: { temperature: 0.3, responseMimeType: "application/json" },
+    }),
+  });
+
+  if (!res.ok) {
+    const status = res.status;
+    let safeBody = "";
+    try {
+      const body = (await res.json()) as {
+        error?: { code?: unknown; status?: unknown; message?: unknown };
+      };
+      safeBody = JSON.stringify({
+        code: body?.error?.code,
+        status: body?.error?.status,
+        message: String(body?.error?.message ?? "").slice(0, 180),
+      });
+    } catch {
+      safeBody = "non-json-error";
+    }
+    console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_REST_FALLBACK_FAILED", {
+      code: "TEST_PREP_GENERATE_QUESTIONS_REST_FALLBACK_FAILED",
+      documentId: args.documentId,
+      modelFamily: args.model,
+      status,
+      safeBody,
+    });
+    if (status === 429) throw new Error("GEMINI_QUOTA_OR_RATE_LIMIT");
+    if (status === 503) throw new Error("GEMINI_UNAVAILABLE");
+    if (status === 404) throw new Error("GEMINI_MODEL_NOT_FOUND");
+    throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+  }
+
+  const json = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }>;
+  };
+  const text = json?.candidates?.[0]?.content?.parts
+    ?.map((part) => (typeof part.text === "string" ? part.text : ""))
+    .join("")
+    .trim();
+
+  if (!text) throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
   return text;
 }
 
@@ -1981,6 +2350,392 @@ export async function saveTestPrepBlueprint(
     revalidatePath("/app/preparacion-pruebas");
     revalidatePath(`/app/preparacion-pruebas/${documentId}`);
     return { ok: true, data: { documentId, blueprint: validated } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+export async function generateTestPrepQuestions(
+  documentId: string,
+  input?: { creditMode?: TestPrepCreditMode; replaceExisting?: boolean }
+): Promise<ActionResult<{ documentId: string; questionsCount: number }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select("*")
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+    if (doc.status === "archived") throw new Error("DOCUMENT_ARCHIVED");
+    if (doc.status === "published") throw new Error("DOCUMENT_PUBLISHED_CANNOT_EDIT");
+    if (!doc.blueprint_json) throw new Error("NO_BLUEPRINT_FOR_GENERATION");
+
+    let blueprint: TestPrepBlueprint;
+    try {
+      blueprint = validateTestPrepBlueprint(doc.blueprint_json);
+    } catch {
+      throw new Error("NO_BLUEPRINT_FOR_GENERATION");
+    }
+
+    const rawMode = input?.creditMode ?? (doc.credit_mode as TestPrepCreditMode) ?? "standard";
+    const creditMode: TestPrepCreditMode = (TEST_PREP_CREDIT_MODES as readonly string[]).includes(
+      rawMode
+    )
+      ? (rawMode as TestPrepCreditMode)
+      : "standard";
+
+    const replaceExisting = input?.replaceExisting === true;
+
+    const { data: existingQuestions } = await supabase
+      .from("test_prep_questions")
+      .select("id")
+      .eq("document_id", documentId)
+      .eq("user_id", user.id)
+      .limit(1);
+
+    if (existingQuestions && existingQuestions.length > 0 && !replaceExisting) {
+      throw new Error("QUESTIONS_ALREADY_EXIST");
+    }
+
+    const questionsModel =
+      process.env.GEMINI_MODEL_TEST_PREP_QUESTIONS ||
+      process.env.GEMINI_MODEL_TEST_PREP_BLUEPRINT ||
+      process.env.GEMINI_MODEL ||
+      "gemini-2.5-flash";
+
+    console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_START", {
+      code: "TEST_PREP_GENERATE_QUESTIONS_START",
+      documentId,
+      creditMode,
+      sourceType: doc.source_type,
+      hasBlueprint: true,
+      sectionsCount: blueprint.sections.length,
+    });
+
+    console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_MODEL_SELECTED", {
+      code: "TEST_PREP_GENERATE_QUESTIONS_MODEL_SELECTED",
+      documentId,
+      modelFamily: questionsModel,
+    });
+
+    let monthlyContext: Awaited<
+      ReturnType<typeof getMonthlyPlanContextForBlueprint>
+    > | null = null;
+    if (
+      doc.source_type === "monthly_plan" &&
+      doc.source_plan_id &&
+      Array.isArray(doc.source_week_ids) &&
+      (doc.source_week_ids as string[]).length > 0
+    ) {
+      monthlyContext = await getMonthlyPlanContextForBlueprint(
+        supabase,
+        user.id,
+        doc.source_plan_id as string,
+        doc.source_week_ids as string[]
+      );
+    }
+
+    const prompt = buildTestPrepQuestionsPrompt({
+      doc: {
+        title: doc.title as string,
+        subject: doc.subject as string,
+        level: doc.level as string | null,
+        difficulty: doc.difficulty as string,
+        include_answers: doc.include_answers as boolean,
+        contents_text: doc.contents_text as string | null,
+        objective_text: doc.objective_text as string | null,
+        skills_text: doc.skills_text as string | null,
+        instructions_text: doc.instructions_text as string | null,
+        study_tips_text: doc.study_tips_text as string | null,
+      },
+      blueprint,
+      creditMode,
+      monthlyContext,
+    });
+
+    console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_CONTEXT_READY", {
+      code: "TEST_PREP_GENERATE_QUESTIONS_CONTEXT_READY",
+      documentId,
+      creditMode,
+      sectionsCount: blueprint.sections.length,
+      hasMonthlyPlan: !!monthlyContext,
+      replaceExisting,
+    });
+
+    const { result: questionsCount } = await runWithAiCredits({
+      userId: user.id,
+      operationType: "test_prep_generate_document",
+      legacyEventType: "test_prep_generate_document",
+      mode: creditMode,
+      metadata: {
+        module: "Preparación de pruebas",
+        section: "Preguntas",
+        action: "generate_questions",
+        documentId,
+      },
+      execute: async () => {
+        const aiText = await generateGeminiTextForTestPrepQuestions({
+          model: questionsModel,
+          prompt,
+          documentId,
+          creditMode,
+        });
+
+        if (!aiText || !aiText.trim()) {
+          console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_EMPTY_RESPONSE", {
+            code: "TEST_PREP_GENERATE_QUESTIONS_EMPTY_RESPONSE",
+            documentId,
+          });
+          throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+        }
+
+        console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_RESPONSE_RECEIVED", {
+          code: "TEST_PREP_GENERATE_QUESTIONS_RESPONSE_RECEIVED",
+          documentId,
+          responseLength: aiText.trim().length,
+          hasOpeningBrace: aiText.includes("{"),
+          hasClosingBrace: aiText.includes("}"),
+        });
+
+        let rawJson: unknown;
+        try {
+          rawJson = extractJsonObjectFromAiText(aiText);
+        } catch {
+          console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_JSON_EXTRACT_FAILED", {
+            code: "TEST_PREP_GENERATE_QUESTIONS_JSON_EXTRACT_FAILED",
+            documentId,
+            responseLength: aiText.trim().length,
+          });
+          throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+        }
+
+        let validated: GeneratedTestPrepQuestionsPayload;
+        try {
+          validated = validateGeneratedQuestionsPayload(rawJson);
+        } catch (schemaErr) {
+          console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_SCHEMA_INVALID", {
+            code: "TEST_PREP_GENERATE_QUESTIONS_SCHEMA_INVALID",
+            documentId,
+            schemaErrorMessage: schemaErr instanceof Error ? schemaErr.message : "unknown",
+          });
+          throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
+        }
+
+        if (replaceExisting) {
+          await supabase
+            .from("test_prep_questions")
+            .delete()
+            .eq("document_id", documentId)
+            .eq("user_id", user.id);
+        }
+
+        const rows = validated.questions.map((q) => ({
+          document_id: documentId,
+          user_id: user.id,
+          order_index: q.order_index,
+          question_number: q.question_number,
+          section_label: q.section_label,
+          question_text: q.question_text,
+          question_type: q.question_type,
+          options: q.options,
+          correct_answer: q.correct_answer,
+          explanation: q.explanation,
+          calculation_steps: q.calculation_steps,
+          difficulty: q.difficulty,
+          topic: q.topic,
+          skill: q.skill,
+          points: q.points,
+        }));
+
+        const { error: insertError } = await supabase
+          .from("test_prep_questions")
+          .insert(rows);
+
+        if (insertError) {
+          console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_DB_INSERT_FAILED", {
+            code: "TEST_PREP_GENERATE_QUESTIONS_DB_INSERT_FAILED",
+            documentId,
+            questionsCount: rows.length,
+          });
+          throw new Error("TEST_PREP_QUESTIONS_SAVE_FAILED");
+        }
+
+        const realTotal = validated.questions.length;
+        const realPoints = validated.questions.reduce((s, q) => s + q.points, 0);
+
+        const { error: updateError } = await supabase
+          .from("test_prep_documents")
+          .update({ status: "generated", total_questions: realTotal, total_points: realPoints })
+          .eq("id", documentId)
+          .eq("user_id", user.id);
+
+        if (updateError) {
+          console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_DB_INSERT_FAILED", {
+            code: "TEST_PREP_GENERATE_QUESTIONS_DB_INSERT_FAILED",
+            documentId,
+            message: "document status update failed",
+          });
+          throw new Error("TEST_PREP_QUESTIONS_SAVE_FAILED");
+        }
+
+        console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_SUCCESS", {
+          code: "TEST_PREP_GENERATE_QUESTIONS_SUCCESS",
+          documentId,
+          questionsCount: realTotal,
+          creditMode,
+        });
+
+        return realTotal;
+      },
+    });
+
+    revalidatePath("/app/preparacion-pruebas");
+    revalidatePath(`/app/preparacion-pruebas/${documentId}`);
+    return { ok: true, data: { documentId, questionsCount } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+export async function updateTestPrepQuestion(
+  questionId: string,
+  input: {
+    question_text?: string;
+    options?: unknown;
+    correct_answer?: string;
+    explanation?: string;
+    calculation_steps?: string | null;
+    points?: number;
+  }
+): Promise<ActionResult<{ questionId: string }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: q, error: fetchError } = await supabase
+      .from("test_prep_questions")
+      .select("id, document_id, user_id")
+      .eq("id", questionId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (fetchError || !q) throw new Error("QUESTION_NOT_FOUND");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select("id, status")
+      .eq("id", q.document_id as string)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+    if (doc.status === "archived") throw new Error("DOCUMENT_ARCHIVED");
+    if (doc.status === "published") throw new Error("DOCUMENT_PUBLISHED_CANNOT_EDIT");
+
+    const updates: Record<string, unknown> = {};
+
+    if (input.question_text !== undefined) {
+      const t = typeof input.question_text === "string" ? input.question_text.trim() : "";
+      if (!t || t.length > 3000) throw new Error("INVALID_INPUT");
+      updates.question_text = t;
+    }
+    if (input.options !== undefined) {
+      updates.options = input.options;
+    }
+    if (input.correct_answer !== undefined) {
+      const a = typeof input.correct_answer === "string" ? input.correct_answer.trim() : "";
+      if (!a || a.length > 2000) throw new Error("INVALID_INPUT");
+      updates.correct_answer = a;
+    }
+    if (input.explanation !== undefined) {
+      const e = typeof input.explanation === "string" ? input.explanation.trim() : "";
+      if (e.length > 3000) throw new Error("INVALID_INPUT");
+      updates.explanation = e;
+    }
+    if (input.calculation_steps !== undefined) {
+      if (input.calculation_steps !== null) {
+        const s = input.calculation_steps.trim();
+        if (s.length > 3000) throw new Error("INVALID_INPUT");
+        updates.calculation_steps = s || null;
+      } else {
+        updates.calculation_steps = null;
+      }
+    }
+    if (input.points !== undefined) {
+      if (typeof input.points !== "number" || input.points < 0 || input.points > 20) {
+        throw new Error("INVALID_INPUT");
+      }
+      updates.points = input.points;
+    }
+
+    if (Object.keys(updates).length === 0) return { ok: true, data: { questionId } };
+
+    const { error } = await supabase
+      .from("test_prep_questions")
+      .update(updates)
+      .eq("id", questionId)
+      .eq("user_id", user.id);
+
+    if (error) throw new Error("UNKNOWN_ERROR");
+
+    revalidatePath(`/app/preparacion-pruebas/${q.document_id as string}`);
+    return { ok: true, data: { questionId } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+export async function deleteTestPrepQuestion(
+  questionId: string
+): Promise<ActionResult<{ questionId: string }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: q, error: fetchError } = await supabase
+      .from("test_prep_questions")
+      .select("id, document_id, user_id")
+      .eq("id", questionId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (fetchError || !q) throw new Error("QUESTION_NOT_FOUND");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select("id, status")
+      .eq("id", q.document_id as string)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+    if (doc.status === "archived") throw new Error("DOCUMENT_ARCHIVED");
+    if (doc.status === "published") throw new Error("DOCUMENT_PUBLISHED_CANNOT_EDIT");
+
+    const { error } = await supabase
+      .from("test_prep_questions")
+      .delete()
+      .eq("id", questionId)
+      .eq("user_id", user.id);
+
+    if (error) throw new Error("UNKNOWN_ERROR");
+
+    revalidatePath(`/app/preparacion-pruebas/${q.document_id as string}`);
+    return { ok: true, data: { questionId } };
   } catch (err) {
     return safeError(err);
   }

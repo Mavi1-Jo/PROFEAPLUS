@@ -7,13 +7,13 @@ import {
   BookOpen,
   ListChecks,
   FileOutput,
-  Sparkles,
 } from "lucide-react";
 import { getTestPrepDocument } from "@/app/actions/test-prep";
 import type { TestPrepBlueprint } from "@/app/actions/test-prep";
 import { TestPrepStatusBadge, SOURCE_LABELS, DIFFICULTY_LABELS, QUESTION_TYPE_LABELS } from "@/components/test-prep/test-prep-status-badge";
 import { TestPrepDocumentEditForm } from "@/components/test-prep/test-prep-document-edit-form";
 import { TestPrepBlueprintPanel } from "@/components/test-prep/test-prep-blueprint-panel";
+import { TestPrepQuestionsPanel } from "@/components/test-prep/test-prep-questions-panel";
 
 export const metadata: Metadata = {
   title: "Detalle de material | Profe A+",
@@ -138,6 +138,15 @@ export default async function TestPrepDetailPage({
         blueprint={doc.blueprint_json as TestPrepBlueprint | null}
       />
 
+      {/* Questions panel */}
+      <TestPrepQuestionsPanel
+        documentId={doc.id}
+        creditMode={doc.credit_mode}
+        status={doc.status}
+        blueprint={doc.blueprint_json as TestPrepBlueprint | null}
+        questions={doc.questions}
+      />
+
       {/* Contents info */}
       {(doc.contents_text || doc.objective_text) && (
         <section className="space-y-3">
@@ -158,52 +167,6 @@ export default async function TestPrepDetailPage({
           </div>
         </section>
       )}
-
-      {/* Questions section */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-            <ListChecks className="w-4 h-4" />
-            Preguntas
-            {doc.questions.length > 0 && (
-              <span className="text-muted-foreground font-normal">({doc.questions.length})</span>
-            )}
-          </h2>
-          {doc.status !== "archived" && doc.status !== "published" && (
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground border rounded-full px-2.5 py-0.5">
-              <Sparkles className="w-3 h-3" />
-              Generación IA — próximamente
-            </span>
-          )}
-        </div>
-
-        {doc.questions.length === 0 ? (
-          <div className="border rounded-xl bg-muted/20 p-6 text-center space-y-2">
-            <ListChecks className="w-8 h-8 text-muted-foreground/30 mx-auto" />
-            <p className="text-sm font-medium text-foreground">Sin preguntas todavía</p>
-            <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-              La generación de preguntas con IA estará disponible próximamente.
-            </p>
-          </div>
-        ) : (
-          <div className="border rounded-xl bg-card divide-y">
-            {doc.questions.map((q, i) => (
-              <div key={q.id} className="p-4 space-y-1.5">
-                <div className="flex items-start gap-2">
-                  <span className="text-xs text-muted-foreground font-mono shrink-0 mt-0.5">
-                    {i + 1}.
-                  </span>
-                  <p className="text-sm text-foreground">{q.question_text}</p>
-                </div>
-                <div className="flex flex-wrap gap-2 ml-5 text-[11px] text-muted-foreground">
-                  <span>{QUESTION_TYPE_LABELS[q.question_type] ?? q.question_type}</span>
-                  {q.points > 0 && <span>{q.points} pt{q.points !== 1 ? "s" : ""}</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
 
       {/* Exports section */}
       <section className="space-y-3">
