@@ -15,6 +15,7 @@ import type {
   TestPrepDocumentStatus,
 } from "@/app/actions/test-prep";
 import { TestPrepGenerateQuestionsButton } from "./test-prep-generate-questions-button";
+import { TestPrepManualQuestionsButton } from "./test-prep-manual-questions-button";
 import { TestPrepQuestionCard } from "./test-prep-question-card";
 
 interface TestPrepQuestionsPanelProps {
@@ -105,11 +106,17 @@ export function TestPrepQuestionsPanel({
           </div>
 
           {canGenerate ? (
-            <TestPrepGenerateQuestionsButton
-              documentId={documentId}
-              defaultMode={creditMode}
-              hasExistingQuestions={false}
-            />
+            <div className="space-y-3">
+              <TestPrepGenerateQuestionsButton
+                documentId={documentId}
+                defaultMode={creditMode}
+                hasExistingQuestions={false}
+              />
+              <TestPrepManualQuestionsButton
+                documentId={documentId}
+                hasExistingQuestions={false}
+              />
+            </div>
           ) : (
             <p className="text-xs text-muted-foreground">
               {status === "archived" || status === "published"

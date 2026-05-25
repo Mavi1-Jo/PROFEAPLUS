@@ -1,12 +1,22 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-25 (PROMPT 15.5)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.5A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
-## Preparación de pruebas — IA preguntas finales
+## Preparación de pruebas — Preguntas manuales base
+
+**PROMPT 15.5A — Preguntas manuales base Preparación de pruebas:**
+- Implementada acción `createManualTestPrepQuestions` — crea 8–12 preguntas base editables desde `blueprint_json` sin Gemini, sin créditos IA.
+- Inserta en `test_prep_questions`, actualiza documento a `status = generated`, `revalidatePath`.
+- UI: `TestPrepManualQuestionsButton` — botón con confirmación inline, `useTransition`, `router.refresh()`, sin créditos.
+- Panel `TestPrepQuestionsPanel` actualizado — muestra botón manual bajo botón IA en estado "sin preguntas".
+- Objetivo: desbloquear PROMPT 15.6 (exportación DOCX) — doc en `status=blueprint_ready`, `questions_count=0`.
+- Deploy Preview `https://profeaplus-leomz7c8v-mavi-innovaitions-projects.vercel.app`. `target=null`.
+- QA pendiente: presionar botón en browser, verificar `status=generated` y `questions_count >= 8` en STAGING.
+- Producción no tocada. No push.
 
 **PROMPT 15.5 — IA preguntas finales Preparación de pruebas:**
 - Implementada acción `generateTestPrepQuestions` con Créditos IA `test_prep_generate_document` (280/520/950 cr).

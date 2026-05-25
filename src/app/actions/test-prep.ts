@@ -2096,7 +2096,7 @@ export async function suggestTestPrepBlueprint(
   }
 }
 
-// ─── MANUAL BLUEPRINT HELPERS ─────────────────────────────────────────────────
+// ─── MANUAL BLUEPRINT & QUESTIONS HELPERS ────────────────────────────────────
 
 function isMathLikeSubject(subject: string | null | undefined): boolean {
   if (!subject) return false;
@@ -2299,6 +2299,269 @@ export async function createManualTestPrepBlueprint(
     revalidatePath("/app/preparacion-pruebas");
     revalidatePath(`/app/preparacion-pruebas/${documentId}`);
     return { ok: true, data: { documentId, blueprint: validated } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+// ─── MANUAL QUESTIONS HELPERS ─────────────────────────────────────────────────
+
+function buildManualOptions(questionType: TestPrepQuestionType): unknown | null {
+  if (questionType === "alternatives") {
+    return [
+      { label: "A", text: "Opción A — editar con la respuesta correcta según el contenido trabajado" },
+      { label: "B", text: "Opción B — distractor relacionado al tema" },
+      { label: "C", text: "Opción C — distractor relacionado al tema" },
+      { label: "D", text: "Opción D — distractor relacionado al tema" },
+    ];
+  }
+  if (questionType === "true_false") {
+    return [
+      { label: "V", text: "Verdadero" },
+      { label: "F", text: "Falso" },
+    ];
+  }
+  return null;
+}
+
+function buildManualCorrectAnswer(questionType: TestPrepQuestionType): string {
+  if (questionType === "alternatives") return "A";
+  if (questionType === "true_false") return "Verdadero";
+  if (questionType === "matching") return "Relacionar cada concepto con su definición según lo trabajado en clases.";
+  if (questionType === "fill_blank") return "Respuesta esperada según el contenido — editar antes de usar.";
+  if (questionType === "calculation") return "Ver pasos de cálculo abajo.";
+  if (questionType === "problem_solving") return "Ver desarrollo paso a paso abajo.";
+  return "Respuesta modelo — editar antes de usar.";
+}
+
+function buildManualQuestionText(
+  questionType: TestPrepQuestionType,
+  topic: string,
+  index: number
+): string {
+  const topicText = topic ? ` sobre "${topic.slice(0, 60)}"` : "";
+  const num = index + 1;
+  if (questionType === "alternatives") {
+    return `Pregunta de selección múltiple ${num}${topicText}. ¿Cuál de las siguientes alternativas es correcta?`;
+  }
+  if (questionType === "true_false") {
+    return `Afirmación ${num}${topicText}: La siguiente afirmación es verdadera o falsa. [Editar con afirmación real basada en el contenido trabajado]`;
+  }
+  if (questionType === "matching") {
+    return `Relaciona los conceptos de la columna izquierda con sus definiciones de la columna derecha${topicText}. [Editar con pares reales]`;
+  }
+  if (questionType === "fill_blank") {
+    return `Completa el espacio en blanco${topicText}: La idea principal es _____________. [Editar con texto real]`;
+  }
+  if (questionType === "short_answer") {
+    return `Explica brevemente${topicText}: ¿Cuál es la idea o concepto más importante que aprendiste? Justifica con al menos una razón.`;
+  }
+  if (questionType === "long_answer") {
+    return `Desarrollo ${num}${topicText}: Analiza y fundamenta con argumentos basados en el contenido trabajado. [Editar con pregunta específica]`;
+  }
+  if (questionType === "problem_solving") {
+    return `Problema ${num}${topicText}: Resuelve el siguiente problema mostrando todos los pasos de tu razonamiento. [Editar con problema real]`;
+  }
+  if (questionType === "calculation") {
+    return `Cálculo ${num}${topicText}: Resuelve la siguiente operación mostrando los pasos. [Editar con operación real]`;
+  }
+  if (questionType === "reading_comprehension") {
+    return `Lee el texto o ejemplo trabajado en clases${topicText}. ¿Qué información importante puedes identificar y por qué es relevante?`;
+  }
+  if (questionType === "case_analysis") {
+    return `Analiza la siguiente situación${topicText} y aplica los criterios estudiados para dar una respuesta fundamentada. [Editar con caso real]`;
+  }
+  return `Pregunta ${num}${topicText}. [Editar con pregunta específica]`;
+}
+
+function buildManualExplanation(
+  questionType: TestPrepQuestionType,
+  section: TestPrepBlueprintSection
+): string {
+  const skill = section.skill ? ` La habilidad evaluada es: ${section.skill.slice(0, 100)}.` : "";
+  if (questionType === "alternatives") {
+    return `La opción A es la respuesta correcta.${skill} Editar esta explicación con el fundamento basado en el contenido trabajado.`;
+  }
+  if (questionType === "true_false") {
+    return `La afirmación es verdadera.${skill} Editar esta explicación indicando por qué es verdadera o falsa según el contenido.`;
+  }
+  if (questionType === "calculation" || questionType === "problem_solving") {
+    return `Ver los pasos de cálculo abajo.${skill} Editar con el desarrollo completo del problema.`;
+  }
+  return `Respuesta basada en el contenido trabajado.${skill} Editar con la explicación pedagógica correcta antes de usar el documento.`;
+}
+
+function buildManualCalculationSteps(
+  questionType: TestPrepQuestionType,
+  section: TestPrepBlueprintSection,
+  subject: string | null
+): string | null {
+  if (!section.requires_calculation_steps && !isMathLikeSubject(subject)) return null;
+  if (questionType !== "calculation" && questionType !== "problem_solving") return null;
+  return "1. Identificar los datos del problema.\n2. Elegir la operación o procedimiento adecuado.\n3. Desarrollar paso a paso mostrando el trabajo.\n4. Verificar que la respuesta sea coherente con la pregunta.\n[Editar con el desarrollo real del problema]";
+}
+
+type ManualQuestionRow = {
+  document_id: string;
+  user_id: string;
+  order_index: number;
+  question_number: number;
+  section_label: string | null;
+  question_text: string;
+  question_type: TestPrepQuestionType;
+  options: unknown | null;
+  correct_answer: string;
+  explanation: string;
+  calculation_steps: string | null;
+  difficulty: "easy" | "medium" | "hard";
+  topic: string | null;
+  skill: string | null;
+  points: number;
+};
+
+function buildManualTestPrepQuestionsFromBlueprint(args: {
+  blueprint: TestPrepBlueprint;
+  documentId: string;
+  userId: string;
+  subject: string | null;
+}): ManualQuestionRow[] {
+  const { blueprint, documentId, userId, subject } = args;
+  const rows: ManualQuestionRow[] = [];
+  let orderIndex = 0;
+  let questionNumber = 1;
+
+  // Target: 8–12 questions spread across sections, max 3 per section
+  const totalSections = blueprint.sections.length;
+  const totalTarget = Math.min(12, Math.max(8, totalSections * 2));
+  const perSection = Math.max(1, Math.min(3, Math.floor(totalTarget / totalSections)));
+
+  for (const section of blueprint.sections) {
+    const sectionCount = Math.min(perSection, section.question_count, 3);
+    const diff: "easy" | "medium" | "hard" =
+      section.difficulty === "easy"
+        ? "easy"
+        : section.difficulty === "hard"
+        ? "hard"
+        : "medium";
+
+    // For "mixed" type, rotate through sensible types
+    const mixedTypes: TestPrepQuestionType[] = [
+      "alternatives",
+      "true_false",
+      "short_answer",
+      "reading_comprehension",
+    ];
+
+    for (let i = 0; i < sectionCount; i++) {
+      const effectiveType: TestPrepQuestionType =
+        section.question_type === "mixed"
+          ? (mixedTypes[i % mixedTypes.length] as TestPrepQuestionType)
+          : section.question_type;
+
+      rows.push({
+        document_id: documentId,
+        user_id: userId,
+        order_index: orderIndex,
+        question_number: questionNumber,
+        section_label: section.title,
+        question_text: buildManualQuestionText(effectiveType, section.topic, i),
+        question_type: effectiveType,
+        options: buildManualOptions(effectiveType),
+        correct_answer: buildManualCorrectAnswer(effectiveType),
+        explanation: buildManualExplanation(effectiveType, section),
+        calculation_steps: buildManualCalculationSteps(effectiveType, section, subject),
+        difficulty: diff,
+        topic: section.topic || null,
+        skill: section.skill || null,
+        points: section.points_per_question > 0 ? section.points_per_question : 1,
+      });
+
+      orderIndex++;
+      questionNumber++;
+    }
+  }
+
+  return rows;
+}
+
+export async function createManualTestPrepQuestions(
+  documentId: string,
+  input?: { replaceExisting?: boolean }
+): Promise<ActionResult<{ documentId: string; questionsCount: number }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select("id, status, blueprint_json, subject")
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+    if (doc.status === "archived") throw new Error("DOCUMENT_ARCHIVED");
+    if (doc.status === "published") throw new Error("DOCUMENT_PUBLISHED_CANNOT_EDIT");
+    if (!doc.blueprint_json) throw new Error("NO_BLUEPRINT_FOR_GENERATION");
+
+    let blueprint: TestPrepBlueprint;
+    try {
+      blueprint = validateTestPrepBlueprint(doc.blueprint_json);
+    } catch {
+      throw new Error("NO_BLUEPRINT_FOR_GENERATION");
+    }
+
+    const replaceExisting = input?.replaceExisting === true;
+
+    const { data: existingQuestions } = await supabase
+      .from("test_prep_questions")
+      .select("id")
+      .eq("document_id", documentId)
+      .eq("user_id", user.id)
+      .limit(1);
+
+    if (existingQuestions && existingQuestions.length > 0 && !replaceExisting) {
+      throw new Error("QUESTIONS_ALREADY_EXIST");
+    }
+
+    const rows = buildManualTestPrepQuestionsFromBlueprint({
+      blueprint,
+      documentId,
+      userId: user.id,
+      subject: doc.subject as string | null,
+    });
+
+    if (replaceExisting) {
+      await supabase
+        .from("test_prep_questions")
+        .delete()
+        .eq("document_id", documentId)
+        .eq("user_id", user.id);
+    }
+
+    const { error: insertError } = await supabase
+      .from("test_prep_questions")
+      .insert(rows);
+
+    if (insertError) throw new Error("TEST_PREP_QUESTIONS_SAVE_FAILED");
+
+    const realTotal = rows.length;
+    const realPoints = rows.reduce((s, q) => s + q.points, 0);
+
+    const { error: updateError } = await supabase
+      .from("test_prep_documents")
+      .update({ status: "generated", total_questions: realTotal, total_points: realPoints })
+      .eq("id", documentId)
+      .eq("user_id", user.id);
+
+    if (updateError) throw new Error("TEST_PREP_QUESTIONS_SAVE_FAILED");
+
+    revalidatePath("/app/preparacion-pruebas");
+    revalidatePath(`/app/preparacion-pruebas/${documentId}`);
+    return { ok: true, data: { documentId, questionsCount: realTotal } };
   } catch (err) {
     return safeError(err);
   }
