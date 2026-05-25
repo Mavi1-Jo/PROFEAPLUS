@@ -1,8 +1,20 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-25 (PROMPT 15.8C)  
+**Fecha de revisión:** 2026-05-25 (PROMPT 15.8D)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+## UX Auth — Fix click aviso sesión modal login (PROMPT 15.8D)
+
+**PROMPT 15.8D — Fix click aviso sesión modal login:**
+- Corregido el click del aviso fixed de usuario sin sesión — `Iniciar sesión` ahora abre el modal de login existente.
+- Causa raíz: `pointer-events-none` + `max-w` en wrapper creaban área invisible frágil; `AuthModalTrigger` como intermediario añadía fragilidad extra.
+- Solución: `useAuthModal()` directo en el componente + `<button onClick={() => openModal("login")}>` + `w-fit` en wrapper (tamaño exacto de la píldora, sin área invisible que bloquee clics).
+- No redirige a `/login`. No se crea sistema auth nuevo. Posición `fixed` preservada.
+- El aviso desaparece al estar autenticado (`return null`).
+- Producción no tocada. No push.
 
 ---
 
