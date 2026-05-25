@@ -1,10 +1,21 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-25 (PROMPT 15.8B)  
+**Fecha de revisión:** 2026-05-25 (PROMPT 15.8C)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+
+## UX Auth — Aviso de sesión como overlay fijo (PROMPT 15.8C)
+
+**PROMPT 15.8C — Aviso de sesión como overlay fijo:**
+- El aviso de usuario sin sesión ya no ocupa espacio del layout — convertido a `fixed`.
+- Desktop: `top-4 right-16 z-40` — a la izquierda del botón de modo oscuro (`w-9` en `right-4 z-50`).
+- Mobile: `top-16 right-3` — justo bajo el header mobile (`h-14` = 56px), sin interferir con ModeToggle ni menú.
+- `pointer-events-none` en el wrapper outer, `pointer-events-auto` en la píldora — no bloquea clics sobre el contenido.
+- El botón `Iniciar sesión` sigue abriendo el modal de login (`AuthModalTrigger mode="login"`).
+- Desaparece cuando el usuario está autenticado (`return null`).
+- Producción no tocada. No push.
 
 ## UX Auth — Aviso sutil y modal login (PROMPT 15.8B)
 
