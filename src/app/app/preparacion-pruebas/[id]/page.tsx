@@ -14,6 +14,7 @@ import { TestPrepDocumentEditForm } from "@/components/test-prep/test-prep-docum
 import { TestPrepBlueprintPanel } from "@/components/test-prep/test-prep-blueprint-panel";
 import { TestPrepQuestionsPanel } from "@/components/test-prep/test-prep-questions-panel";
 import { TestPrepExportPanel } from "@/components/test-prep/test-prep-export-panel";
+import { TestPrepSharePanel } from "@/components/test-prep/test-prep-share-panel";
 
 export const metadata: Metadata = {
   title: "Detalle de material | Profe A+",
@@ -174,6 +175,15 @@ export default async function TestPrepDetailPage({
         status={doc.status}
         hasQuestions={doc.questions.length > 0}
         exports={doc.exports}
+      />
+
+      {/* Share links */}
+      <TestPrepSharePanel
+        documentId={doc.id}
+        status={doc.status}
+        hasQuestions={doc.questions.length > 0}
+        hasReadyExport={doc.exports.some((e) => e.status === "ready")}
+        shareLinks={doc.shareLinks}
       />
     </div>
   );

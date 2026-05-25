@@ -6,6 +6,7 @@ import { GoogleGenAI } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { buildTestPrepDocxBuffer } from "@/lib/test-prep-docx";
 import { sanitizeFilename } from "@/lib/export/document-export";
+import crypto from "crypto";
 
 function getCleanGeminiApiKey(): string | undefined {
   const raw = process.env.GEMINI_API_KEY;
@@ -195,9 +196,24 @@ export type TestPrepExportSummary = {
   expires_at: string | null;
 };
 
+export type TestPrepShareLinkSummary = {
+  id: string;
+  document_id: string;
+  export_id: string | null;
+  label: string | null;
+  allowed_formats: string[];
+  expires_at: string | null;
+  revoked_at: string | null;
+  download_count: number;
+  created_at: string;
+  last_accessed_at: string | null;
+  share_status: "active" | "expired" | "revoked";
+};
+
 export type TestPrepDocumentDetail = TestPrepDocument & {
   questions: TestPrepQuestion[];
   exports: TestPrepExportSummary[];
+  shareLinks: TestPrepShareLinkSummary[];
 };
 
 export type TestPrepCreationContext = {
@@ -1415,7 +1431,7 @@ export async function getTestPrepDocument(
 
   if (docError || !doc) return safeError(new Error("DOCUMENT_NOT_FOUND"));
 
-  const [questionsRes, exportsRes] = await Promise.all([
+  const [questionsRes, exportsRes, shareLinksRes] = await Promise.all([
     supabase
       .from("test_prep_questions")
       .select("*")
@@ -1429,7 +1445,38 @@ export async function getTestPrepDocument(
       .eq("user_id", user.id)
       .is("deleted_at", null)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("test_prep_share_links")
+      .select(
+        "id, document_id, export_id, label, allowed_formats, expires_at, revoked_at, download_count, created_at, last_accessed_at"
+      )
+      .eq("document_id", documentId)
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false }),
   ]);
+
+  const rawLinks = (shareLinksRes.data ?? []) as Array<{
+    id: string;
+    document_id: string;
+    export_id: string | null;
+    label: string | null;
+    allowed_formats: string[];
+    expires_at: string | null;
+    revoked_at: string | null;
+    download_count: number;
+    created_at: string;
+    last_accessed_at: string | null;
+  }>;
+
+  const now = new Date();
+  const shareLinks: TestPrepShareLinkSummary[] = rawLinks.map((l) => ({
+    ...l,
+    share_status: l.revoked_at
+      ? "revoked"
+      : l.expires_at && new Date(l.expires_at) < now
+        ? "expired"
+        : "active",
+  }));
 
   return {
     ok: true,
@@ -1437,6 +1484,7 @@ export async function getTestPrepDocument(
       ...(doc as TestPrepDocument),
       questions: (questionsRes.data ?? []) as TestPrepQuestion[],
       exports: (exportsRes.data ?? []) as TestPrepExportSummary[],
+      shareLinks,
     },
   };
 }
@@ -3128,6 +3176,191 @@ export async function exportTestPrepDocumentDocx(
 
     revalidatePath(`/app/preparacion-pruebas/${documentId}`);
     return { ok: true, data: { exportId: exportRow.id as string, filename } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+// ─── SHARE LINKS ──────────────────────────────────────────────────────────────
+
+function createShareToken(): string {
+  return crypto.randomBytes(32).toString("base64url");
+}
+
+function hashShareToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function getShareBaseUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    process.env.APP_URL ??
+    "https://profeaplus.com"
+  ).replace(/\/$/, "");
+}
+
+export async function createTestPrepShareLink(input: {
+  documentId: string;
+  exportId?: string;
+  expiresInDays?: number;
+}): Promise<
+  ActionResult<{ linkId: string; shareUrl: string; expiresAt: string | null }>
+> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select("id, status, user_id")
+      .eq("id", input.documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+
+    if (!["generated", "reviewed"].includes(doc.status as string)) {
+      return {
+        ok: false,
+        error:
+          "El material debe tener preguntas generadas antes de crear un link.",
+        code: "DOCUMENT_NOT_READY_FOR_SHARE",
+      };
+    }
+
+    const { count: qCount } = await supabase
+      .from("test_prep_questions")
+      .select("id", { count: "exact", head: true })
+      .eq("document_id", input.documentId)
+      .eq("user_id", user.id);
+
+    if (!qCount || qCount === 0) {
+      return {
+        ok: false,
+        error:
+          "El material no tiene preguntas. Genera las preguntas primero.",
+        code: "NO_QUESTIONS_TO_SHARE",
+      };
+    }
+
+    let exportId: string;
+
+    if (input.exportId) {
+      const { data: exp, error: expError } = await supabase
+        .from("test_prep_exports")
+        .select("id, status")
+        .eq("id", input.exportId)
+        .eq("document_id", input.documentId)
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .single();
+
+      if (expError || !exp || exp.status !== "ready") {
+        return {
+          ok: false,
+          error:
+            "El DOCX indicado no está disponible. Genera un DOCX antes de crear un link.",
+          code: "EXPORT_NOT_READY",
+        };
+      }
+      exportId = exp.id as string;
+    } else {
+      const { data: latestExp, error: latestError } = await supabase
+        .from("test_prep_exports")
+        .select("id, status")
+        .eq("document_id", input.documentId)
+        .eq("user_id", user.id)
+        .eq("format", "docx")
+        .eq("status", "ready")
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
+
+      if (latestError || !latestExp) {
+        return {
+          ok: false,
+          error:
+            "Primero genera un DOCX antes de crear un link para estudiantes.",
+          code: "NO_EXPORT_READY",
+        };
+      }
+      exportId = latestExp.id as string;
+    }
+
+    const token = createShareToken();
+    const tokenHash = hashShareToken(token);
+    const days = input.expiresInDays ?? 14;
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+
+    const { data: link, error: insertError } = await supabase
+      .from("test_prep_share_links")
+      .insert({
+        document_id: input.documentId,
+        user_id: user.id,
+        export_id: exportId,
+        token_hash: tokenHash,
+        allowed_formats: ["docx"],
+        expires_at: expiresAt,
+        download_count: 0,
+      })
+      .select("id")
+      .single();
+
+    if (insertError || !link) {
+      console.error("[TEST_PREP_SHARE_LINK_INSERT_FAILED]", {
+        code: insertError?.message,
+      });
+      throw new Error("UNKNOWN_ERROR");
+    }
+
+    const shareUrl = `${getShareBaseUrl()}/compartir/material/${token}`;
+
+    revalidatePath(`/app/preparacion-pruebas/${input.documentId}`);
+    return {
+      ok: true,
+      data: { linkId: link.id as string, shareUrl, expiresAt },
+    };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+export async function revokeTestPrepShareLink(
+  linkId: string
+): Promise<ActionResult<{ linkId: string }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: link, error: fetchError } = await supabase
+      .from("test_prep_share_links")
+      .select("id, document_id, user_id, revoked_at")
+      .eq("id", linkId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (fetchError || !link) throw new Error("SHARE_LINK_NOT_FOUND");
+    if (link.revoked_at) {
+      return { ok: false, error: "Este link ya fue revocado.", code: "ALREADY_REVOKED" };
+    }
+
+    const { error } = await supabase
+      .from("test_prep_share_links")
+      .update({ revoked_at: new Date().toISOString() })
+      .eq("id", linkId)
+      .eq("user_id", user.id);
+
+    if (error) throw new Error("UNKNOWN_ERROR");
+
+    revalidatePath(`/app/preparacion-pruebas/${link.document_id as string}`);
+    return { ok: true, data: { linkId } };
   } catch (err) {
     return safeError(err);
   }
