@@ -6,7 +6,6 @@ import {
   Calendar,
   BookOpen,
   ListChecks,
-  FileOutput,
 } from "lucide-react";
 import { getTestPrepDocument } from "@/app/actions/test-prep";
 import type { TestPrepBlueprint } from "@/app/actions/test-prep";
@@ -14,6 +13,7 @@ import { TestPrepStatusBadge, SOURCE_LABELS, DIFFICULTY_LABELS, QUESTION_TYPE_LA
 import { TestPrepDocumentEditForm } from "@/components/test-prep/test-prep-document-edit-form";
 import { TestPrepBlueprintPanel } from "@/components/test-prep/test-prep-blueprint-panel";
 import { TestPrepQuestionsPanel } from "@/components/test-prep/test-prep-questions-panel";
+import { TestPrepExportPanel } from "@/components/test-prep/test-prep-export-panel";
 
 export const metadata: Metadata = {
   title: "Detalle de material | Profe A+",
@@ -169,50 +169,12 @@ export default async function TestPrepDetailPage({
       )}
 
       {/* Exports section */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-            <FileOutput className="w-4 h-4" />
-            Exportaciones
-            {doc.exports.length > 0 && (
-              <span className="text-muted-foreground font-normal">({doc.exports.length})</span>
-            )}
-          </h2>
-          {doc.status !== "archived" && (
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground border rounded-full px-2.5 py-0.5">
-              <FileOutput className="w-3 h-3" />
-              Exportar — próximamente
-            </span>
-          )}
-        </div>
-
-        {doc.exports.length === 0 ? (
-          <div className="border rounded-xl bg-muted/20 p-6 text-center space-y-2">
-            <FileOutput className="w-8 h-8 text-muted-foreground/30 mx-auto" />
-            <p className="text-sm font-medium text-foreground">Sin exportaciones</p>
-            <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-              La exportación a DOCX y PDF estará disponible próximamente.
-            </p>
-          </div>
-        ) : (
-          <div className="border rounded-xl bg-card divide-y">
-            {doc.exports.map((exp) => (
-              <div key={exp.id} className="px-4 py-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium uppercase">{exp.format}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(exp.created_at).toLocaleDateString("es-CL", {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </span>
-                </div>
-                <span className="text-xs text-muted-foreground">{exp.status}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <TestPrepExportPanel
+        documentId={doc.id}
+        status={doc.status}
+        hasQuestions={doc.questions.length > 0}
+        exports={doc.exports}
+      />
     </div>
   );
 }

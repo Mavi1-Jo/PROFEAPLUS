@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
+import { buildTestPrepDocxBuffer } from "@/lib/test-prep-docx";
+import { sanitizeFilename } from "@/lib/export/document-export";
 
 function getCleanGeminiApiKey(): string | undefined {
   const raw = process.env.GEMINI_API_KEY;
@@ -2999,6 +3001,133 @@ export async function deleteTestPrepQuestion(
 
     revalidatePath(`/app/preparacion-pruebas/${q.document_id as string}`);
     return { ok: true, data: { questionId } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+// ─── EXPORT ───────────────────────────────────────────────────────────────────
+
+export async function exportTestPrepDocumentDocx(
+  documentId: string
+): Promise<ActionResult<{ exportId: string; filename: string }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select(
+        "id, user_id, title, subject, level, instructions_text, study_tips_text, include_answers, total_questions, total_points, status, created_at"
+      )
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+
+    if (!["generated", "reviewed"].includes(doc.status as string)) {
+      return {
+        ok: false,
+        error:
+          "El material debe tener preguntas generadas antes de exportar. Genera las preguntas primero.",
+        code: "DOCUMENT_NOT_READY_FOR_EXPORT",
+      };
+    }
+
+    const { data: questions, error: qError } = await supabase
+      .from("test_prep_questions")
+      .select(
+        "id, order_index, question_number, section_label, question_text, question_type, options, correct_answer, explanation, calculation_steps, points"
+      )
+      .eq("document_id", documentId)
+      .eq("user_id", user.id)
+      .order("order_index", { ascending: true });
+
+    if (qError || !questions || questions.length === 0) {
+      return {
+        ok: false,
+        error:
+          "Este material no tiene preguntas. Genera las preguntas primero.",
+        code: "NO_QUESTIONS_TO_EXPORT",
+      };
+    }
+
+    const buffer = await buildTestPrepDocxBuffer({
+      document: {
+        title: doc.title as string,
+        subject: doc.subject as string,
+        level: (doc.level as string | null) ?? null,
+        instructions_text: (doc.instructions_text as string | null) ?? null,
+        study_tips_text: (doc.study_tips_text as string | null) ?? null,
+        include_answers: (doc.include_answers as boolean) ?? false,
+        total_questions: (doc.total_questions as number | null) ?? null,
+        total_points: (doc.total_points as number | null) ?? null,
+        created_at: doc.created_at as string,
+      },
+      questions: questions as {
+        order_index: number;
+        question_number: number;
+        section_label: string | null;
+        question_text: string;
+        question_type: string;
+        options: unknown;
+        correct_answer: string | null;
+        explanation: string | null;
+        calculation_steps: string | null;
+        points: number;
+      }[],
+    });
+
+    const slug = sanitizeFilename(doc.title as string);
+    const ts = new Date()
+      .toISOString()
+      .replace(/[-:T]/g, "")
+      .slice(0, 12);
+    const filename = `preparacion-prueba-${slug}-${ts}.docx`;
+    const storagePath = `${user.id}/${documentId}/${filename}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("test-prep-exports")
+      .upload(storagePath, buffer, {
+        contentType:
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error("[TEST_PREP_EXPORT_UPLOAD_FAILED]", {
+        code: uploadError.message,
+      });
+      throw new Error("TEST_PREP_EXPORT_UPLOAD_FAILED");
+    }
+
+    const { data: exportRow, error: insertError } = await supabase
+      .from("test_prep_exports")
+      .insert({
+        document_id: documentId,
+        user_id: user.id,
+        format: "docx",
+        storage_bucket: "test-prep-exports",
+        storage_path: storagePath,
+        file_size_bytes: buffer.byteLength,
+        status: "ready",
+      })
+      .select("id")
+      .single();
+
+    if (insertError || !exportRow) {
+      console.error("[TEST_PREP_EXPORT_DB_INSERT_FAILED]", {
+        code: insertError?.message,
+      });
+      throw new Error("UNKNOWN_ERROR");
+    }
+
+    revalidatePath(`/app/preparacion-pruebas/${documentId}`);
+    return { ok: true, data: { exportId: exportRow.id as string, filename } };
   } catch (err) {
     return safeError(err);
   }
