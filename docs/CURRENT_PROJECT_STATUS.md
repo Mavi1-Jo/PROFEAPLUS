@@ -1,12 +1,23 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.5A)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.6)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
-## Preparación de pruebas — Preguntas manuales base
+## Preparación de pruebas — Exportación DOCX
+
+**PROMPT 15.6 — Exportación DOCX Preparación de pruebas:**
+- Implementada exportación DOCX desde preguntas generadas — sin Créditos IA, sin Gemini.
+- Builder DOCX en `src/lib/test-prep-docx.ts` — título, instrucciones, preguntas por sección, alternativas, clave de respuestas al final.
+- Action `exportTestPrepDocumentDocx` — valida status `generated|reviewed`, carga preguntas, genera buffer, sube a Storage privado `test-prep-exports`, registra en `test_prep_exports`.
+- API route segura `/api/exports/test-prep/[id]` — ownership, signed URL 60s, redirect.
+- UI `TestPrepExportPanel` — botón "Generar DOCX", lista de exports, descarga, sin exposición de storage_path.
+- Commit `f664b1a`. Deploy Preview `https://profeaplus-q9hn19fd8-mavi-innovaitions-projects.vercel.app`. `target=null`.
+- QA pendiente: primero crear preguntas manuales (botón en preview 15.5A), luego generar DOCX y descargar.
+- No implementa PDF, share links ni ruta pública.
+- Producción no tocada. No push.
 
 **PROMPT 15.5A — Preguntas manuales base Preparación de pruebas:**
 - Implementada acción `createManualTestPrepQuestions` — crea 8–12 preguntas base editables desde `blueprint_json` sin Gemini, sin créditos IA.
