@@ -1,20 +1,30 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.7A)  
+**Fecha de revisión:** 2026-05-24 (PROMPT 15.7B)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
 
-## Preparación de pruebas — Hardening Share Links
+## Preparación de pruebas — Share Links Públicos (PROMPT 15.7B)
+
+**PROMPT 15.7B — RPC STAGING + signer mínimo share links:**
+- Migración `20260524000001_test_prep_public_share_rpc.sql` aplicada a STAGING vía `npx supabase db query --linked --file`. **No `supabase db push`.** Producción no tocada.
+- RPC `profea_resolve_test_prep_share_link` y `profea_record_test_prep_share_download` confirmadas en STAGING con grants `anon + authenticated`. ✅
+- Endpoint `/api/public/test-prep/[token]` implementado: (1) valida token con RPC anon, (2) usa `createServiceClient()` SOLO para `createSignedUrl(120s)` de Storage privado, (3) registra descarga best-effort, (4) redirige a signed URL.
+- `createServiceClient()` NO se usa en página pública `/compartir/material/[token]`. SOLO en API route de descarga, después de validación RPC.
+- `SUPABASE_SERVICE_ROLE_KEY` confirmada en Vercel Preview (Encrypted). Sin cambios requeridos.
+- Commit `ac67b11`. Deploy Preview `https://profeaplus-8og2pecqh-mavi-innovaitions-projects.vercel.app`. `target=null`.
+- QA manual pendiente (5 pasos): preguntas manuales → DOCX → share link → incógnito descarga → revocar.
+- Producción no tocada. No push.
+
+## Preparación de pruebas — Hardening Share Links (PROMPT 15.7A)
 
 **PROMPT 15.7A — Hardening Share Links Test Prep:**
 - Removido `createServiceClient()` de rutas públicas `/compartir/material/[token]` y `/api/public/test-prep/[token]`.
-- Creada migración local propuesta `20260524000001_test_prep_public_share_rpc.sql` con RPC `SECURITY DEFINER` para `profea_resolve_test_prep_share_link` y `profea_record_test_prep_share_download` (grant a `anon`). **No aplicada a STAGING.**
+- Creada migración local `20260524000001_test_prep_public_share_rpc.sql` con RPC `SECURITY DEFINER` para validación de token. Aplicada en PROMPT 15.7B.
 - Página pública usa `createClient()` + `supabase.rpc(...)` — muestra error claro si RPC no está activa.
-- Endpoint de descarga bloqueado (503) hasta definir mecanismo de firma de Storage sin service role.
 - Actions privadas (crear/listar/revocar links) mantienen auth + RLS owner-only.
-- Dos bloqueos pendientes: (A) aplicar migración RPC en STAGING; (B) decidir mecanismo de signed URL para descarga pública.
 - Producción no tocada. No push.
 
 ## Preparación de pruebas — Share Links (PROMPT 15.7, base)
