@@ -38,6 +38,7 @@ import {
   Menu,
   X,
   FileQuestion,
+  LogIn,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -365,7 +366,18 @@ export function MobileNavDrawer({
                   <span className="font-medium">Conoce Profe A+</span>
                 </Link>
                 <div className="pt-1">
-                  <LogoutButton />
+                  {isAuthenticated ? (
+                    <LogoutButton />
+                  ) : (
+                    <Link
+                      href="/login"
+                      onClick={() => setOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-primary border border-primary/20 hover:bg-primary/5 transition-colors w-full"
+                    >
+                      <LogIn className="w-4 h-4 shrink-0" />
+                      <span>Iniciar sesión</span>
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>

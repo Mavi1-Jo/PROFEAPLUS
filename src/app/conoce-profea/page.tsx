@@ -190,7 +190,7 @@ export default function ConocePROFEAPage() {
             >
               <PlayCircle className="w-4 h-4" /> Ver demo
             </Link>
-            <AuthModalTrigger mode="login" className="hidden sm:block text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap">
+            <AuthModalTrigger mode="login" className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap">
               Iniciar sesión
             </AuthModalTrigger>
             <AuthModalTrigger mode="signup" className="text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg transition-all hover:shadow-lg hover:shadow-indigo-500/25 whitespace-nowrap">

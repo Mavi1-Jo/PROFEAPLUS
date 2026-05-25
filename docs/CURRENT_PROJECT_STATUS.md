@@ -1,10 +1,21 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-24 (PROMPT 15.7B)  
+**Fecha de revisión:** 2026-05-25 (PROMPT 15.8)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+
+## UX Auth — Botón Iniciar sesión global (PROMPT 15.8)
+
+**PROMPT 15.8 — Botón Iniciar sesión según estado auth:**
+- Agregado botón visible `Iniciar sesión` cuando no existe sesión activa en `AppSidebar` (desktop) y `MobileNavDrawer` (mobile), usando prop `isAuthenticated` ya existente — sin crear nuevo sistema auth.
+- Cuando `isAuthenticated=false`: sidebar y drawer muestran `[→ Iniciar sesión]` (link a `/login`) en lugar de `LogoutButton`.
+- Cuando `isAuthenticated=true`: comportamiento original — `LogoutButton` ("Cerrar Sesión").
+- `/conoce-profea` navbar mobile: "Iniciar sesión" era `hidden sm:block` — ahora visible en mobile con `text-xs sm:text-sm`.
+- No usa `getSession()`, no service role, no auth nueva.
+- No aparece en `/login`, `/signup`, `/forgot-password`, `/reset-password`.
+- Producción no tocada. No push.
 
 ## Preparación de pruebas — Share Links Públicos (PROMPT 15.7B)
 
