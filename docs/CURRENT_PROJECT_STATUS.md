@@ -6,6 +6,15 @@
 
 ---
 
+**PROMPT 16.4 — Supabase usage limits PROFEA+:**
+- Se creó la base de límites diarios/semanales para Free, PROFEA+ y Admin.
+- Se agregaron tablas de entitlements, eventos de uso IA y cooldowns.
+- `runWithProfeaUsage` ahora valida límites reales antes de ejecutar IA.
+- Se mantiene compatibilidad con `runWithAiCredits`.
+- No se tocaron créditos legacy, MercadoPago ni Production.
+
+---
+
 **PROMPT 16.3 — Backend bridge PROFEA+ usage:**
 - `runWithAiCredits` se mantiene por compatibilidad, pero deja de bloquear generaciones por saldo de créditos.
 - Se introduce una capa transitoria `runWithProfeaUsage`.
