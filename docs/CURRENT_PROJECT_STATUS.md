@@ -24,6 +24,14 @@
 
 ---
 
+**PROMPT 15.8G-1 — Cierre refactor IA Preparación:**
+- Se consolidó el refactor IA de Preparación de Pruebas.
+- Test Prep usa respuesta JSON estructurada con Gemini SDK, alineada con Planificación Mensual.
+- Se validó lint, TypeScript y build.
+- El archivo `test-prep.ts` quedó versionado y el working tree quedó limpio antes de iniciar PROFEA+ 16.x.
+
+---
+
 ## UX Auth — Fix click aviso sesión modal login (PROMPT 15.8D)
 
 **PROMPT 15.8D — Fix click aviso sesión modal login:**

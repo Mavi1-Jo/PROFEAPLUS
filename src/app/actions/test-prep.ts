@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { buildTestPrepDocxBuffer } from "@/lib/test-prep-docx";
 import { sanitizeFilename } from "@/lib/export/document-export";
@@ -1114,35 +1114,176 @@ function validateGeneratedQuestionsPayload(value: unknown): GeneratedTestPrepQue
 
 // ─── GEMINI HELPER ────────────────────────────────────────────────────────────
 
+const blueprintSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    version: { type: Type.NUMBER },
+    generated_at: { type: Type.STRING },
+    source_summary: {
+      type: Type.OBJECT,
+      properties: {
+        source_type: { type: Type.STRING },
+        subject: { type: Type.STRING },
+        level: { type: Type.STRING },
+        course_name: { type: Type.STRING },
+        used_monthly_plan: { type: Type.BOOLEAN },
+        selected_weeks_count: { type: Type.NUMBER },
+        source_quality_notes: { type: Type.ARRAY, items: { type: Type.STRING } },
+      },
+    },
+    material_goal: { type: Type.STRING },
+    estimated_total_questions: { type: Type.NUMBER },
+    estimated_total_points: { type: Type.NUMBER },
+    difficulty: { type: Type.STRING },
+    include_answers: { type: Type.BOOLEAN },
+    recommended_duration_minutes: { type: Type.NUMBER },
+    sections: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          section_id: { type: Type.STRING },
+          order_index: { type: Type.NUMBER },
+          title: { type: Type.STRING },
+          question_type: { type: Type.STRING },
+          topic: { type: Type.STRING },
+          skill: { type: Type.STRING },
+          question_count: { type: Type.NUMBER },
+          points_per_question: { type: Type.NUMBER },
+          difficulty: { type: Type.STRING },
+          instructions: { type: Type.STRING },
+          answer_expectation: { type: Type.STRING },
+          requires_calculation_steps: { type: Type.BOOLEAN },
+        },
+        required: [
+          "section_id",
+          "order_index",
+          "title",
+          "question_type",
+          "topic",
+          "skill",
+          "question_count",
+          "points_per_question",
+          "difficulty",
+          "instructions",
+          "answer_expectation",
+          "requires_calculation_steps",
+        ],
+      },
+    },
+    answer_key_plan: {
+      type: Type.OBJECT,
+      properties: {
+        include_answer_key: { type: Type.BOOLEAN },
+        explanation_level: { type: Type.STRING },
+        include_calculation_steps: { type: Type.BOOLEAN },
+        include_study_tips: { type: Type.BOOLEAN },
+      },
+      required: [
+        "include_answer_key",
+        "explanation_level",
+        "include_calculation_steps",
+        "include_study_tips",
+      ],
+    },
+    study_recommendations: { type: Type.ARRAY, items: { type: Type.STRING } },
+    teacher_review_checklist: { type: Type.ARRAY, items: { type: Type.STRING } },
+    quality_notes: { type: Type.ARRAY, items: { type: Type.STRING } },
+  },
+  required: [
+    "version",
+    "generated_at",
+    "source_summary",
+    "material_goal",
+    "estimated_total_questions",
+    "difficulty",
+    "include_answers",
+    "sections",
+    "answer_key_plan",
+    "study_recommendations",
+    "teacher_review_checklist",
+    "quality_notes",
+  ],
+};
+
+const questionsSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    version: { type: Type.NUMBER },
+    document_title: { type: Type.STRING },
+    subject: { type: Type.STRING },
+    level: { type: Type.STRING },
+    total_questions: { type: Type.NUMBER },
+    total_points: { type: Type.NUMBER },
+    student_instructions: { type: Type.STRING },
+    answer_key_title: { type: Type.STRING },
+    questions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          order_index: { type: Type.NUMBER },
+          question_number: { type: Type.NUMBER },
+          section_label: { type: Type.STRING },
+          question_text: { type: Type.STRING },
+          question_type: { type: Type.STRING },
+          options: { type: Type.ARRAY, items: { type: Type.STRING } },
+          correct_answer: { type: Type.STRING },
+          explanation: { type: Type.STRING },
+          calculation_steps: { type: Type.STRING },
+          difficulty: { type: Type.STRING },
+          topic: { type: Type.STRING },
+          skill: { type: Type.STRING },
+          points: { type: Type.NUMBER },
+        },
+        required: [
+          "order_index",
+          "question_number",
+          "question_text",
+          "question_type",
+          "correct_answer",
+          "explanation",
+          "difficulty",
+          "points",
+        ],
+      },
+    },
+  },
+  required: [
+    "version",
+    "document_title",
+    "subject",
+    "total_questions",
+    "total_points",
+    "student_instructions",
+    "answer_key_title",
+    "questions",
+  ],
+};
+
 async function generateGeminiTextForTestPrepBlueprint(args: {
   model: string;
   prompt: string;
   documentId: string;
   creditMode: TestPrepCreditMode;
 }): Promise<string> {
-  // Try SDK with simple string contents first — avoids Content array TypeError
   try {
     const aiResult = await ai.models.generateContent({
       model: args.model,
-      contents: args.prompt,
+      contents: [{ role: "user", parts: [{ text: args.prompt }] }],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: blueprintSchema,
+      },
     });
-    const text =
-      typeof aiResult.text === "string"
-        ? aiResult.text
-        : aiResult.candidates?.[0]?.content?.parts
-            ?.map((part) => (typeof (part as { text?: unknown }).text === "string" ? (part as { text: string }).text : ""))
-            .join("")
-            .trim();
+
+    const text = aiResult.text?.trim();
     if (text) return text;
-    // Fall through to REST fallback if SDK returned empty
+
+    throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
   } catch (sdkErr) {
     const sdkErrMsg = sdkErr instanceof Error ? sdkErr.message : String(sdkErr);
     const safeErrorMessage = sdkErrMsg.slice(0, 240);
-    const safeStackTop =
-      sdkErr instanceof Error && sdkErr.stack
-        ? sdkErr.stack.split("\n").slice(0, 2).join(" | ").slice(0, 300)
-        : null;
-    const isTypeError = sdkErr instanceof TypeError;
     const isQuotaError = /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(sdkErrMsg);
     const isUnavailable = /503|unavailable/i.test(sdkErrMsg);
     const isModelNotFound = /404|NOT_FOUND|model.*not.*found|invalid.*model/i.test(sdkErrMsg);
@@ -1153,8 +1294,6 @@ async function generateGeminiTextForTestPrepBlueprint(args: {
       modelFamily: args.model,
       errorName: sdkErr instanceof Error ? sdkErr.name : typeof sdkErr,
       errorMessage: safeErrorMessage,
-      stackTop: safeStackTop,
-      isTypeError,
       isQuotaError,
       isUnavailable,
       isModelNotFound,
@@ -1163,76 +1302,8 @@ async function generateGeminiTextForTestPrepBlueprint(args: {
     if (isQuotaError) throw new Error("GEMINI_QUOTA_EXCEEDED");
     if (isUnavailable) throw new Error("GEMINI_UNAVAILABLE");
     if (isModelNotFound) throw new Error("GEMINI_MODEL_NOT_FOUND");
-    if (!isTypeError) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
-
-    // Only reaches here on TypeError — fall through to REST fallback
-    console.info("[test-prep] TEST_PREP_BLUEPRINT_SDK_TYPEERROR_FALLBACK", {
-      code: "TEST_PREP_BLUEPRINT_SDK_TYPEERROR_FALLBACK",
-      documentId: args.documentId,
-      modelFamily: args.model,
-    });
-  }
-
-  // REST fallback: direct Gemini API call bypassing SDK
-  const apiKey = getCleanGeminiApiKey();
-  console.info("[test-prep] TEST_PREP_GEMINI_KEY_SANITIZED", {
-    code: "TEST_PREP_GEMINI_KEY_SANITIZED",
-    hasKey: Boolean(apiKey),
-    removedBomOrWhitespace: Boolean(
-      process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== apiKey,
-    ),
-  });
-  if (!apiKey) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(args.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: args.prompt }] }],
-      generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
-    }),
-  });
-
-  if (!res.ok) {
-    const status = res.status;
-    let safeBody = "";
-    try {
-      const body = (await res.json()) as {
-        error?: { code?: unknown; status?: unknown; message?: unknown };
-      };
-      safeBody = JSON.stringify({
-        code: body?.error?.code,
-        status: body?.error?.status,
-        message: String(body?.error?.message ?? "").slice(0, 180),
-      });
-    } catch {
-      safeBody = "non-json-error";
-    }
-    console.error("[test-prep] TEST_PREP_BLUEPRINT_REST_FALLBACK_FAILED", {
-      code: "TEST_PREP_BLUEPRINT_REST_FALLBACK_FAILED",
-      documentId: args.documentId,
-      modelFamily: args.model,
-      status,
-      safeBody,
-    });
-    if (status === 429) throw new Error("GEMINI_QUOTA_OR_RATE_LIMIT");
-    if (status === 503) throw new Error("GEMINI_UNAVAILABLE");
-    if (status === 404) throw new Error("GEMINI_MODEL_NOT_FOUND");
     throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
   }
-
-  const json = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }>;
-  };
-  const text = json?.candidates?.[0]?.content?.parts
-    ?.map((part) => (typeof part.text === "string" ? part.text : ""))
-    .join("")
-    .trim();
-
-  if (!text) throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
-  return text;
 }
 
 async function generateGeminiTextForTestPrepQuestions(args: {
@@ -1244,23 +1315,20 @@ async function generateGeminiTextForTestPrepQuestions(args: {
   try {
     const aiResult = await ai.models.generateContent({
       model: args.model,
-      contents: args.prompt,
+      contents: [{ role: "user", parts: [{ text: args.prompt }] }],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: questionsSchema,
+      },
     });
-    const text =
-      typeof aiResult.text === "string"
-        ? aiResult.text
-        : aiResult.candidates?.[0]?.content?.parts
-            ?.map((part) =>
-              typeof (part as { text?: unknown }).text === "string"
-                ? (part as { text: string }).text
-                : ""
-            )
-            .join("")
-            .trim();
+
+    const text = aiResult.text?.trim();
     if (text) return text;
+
+    throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
   } catch (sdkErr) {
     const sdkErrMsg = sdkErr instanceof Error ? sdkErr.message : String(sdkErr);
-    const isTypeError = sdkErr instanceof TypeError;
+    const safeErrorMessage = sdkErrMsg.slice(0, 240);
     const isQuotaError = /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(sdkErrMsg);
     const isUnavailable = /503|unavailable/i.test(sdkErrMsg);
     const isModelNotFound = /404|NOT_FOUND|model.*not.*found|invalid.*model/i.test(sdkErrMsg);
@@ -1270,8 +1338,7 @@ async function generateGeminiTextForTestPrepQuestions(args: {
       documentId: args.documentId,
       modelFamily: args.model,
       errorName: sdkErr instanceof Error ? sdkErr.name : typeof sdkErr,
-      errorMessage: sdkErrMsg.slice(0, 240),
-      isTypeError,
+      errorMessage: safeErrorMessage,
       isQuotaError,
       isUnavailable,
       isModelNotFound,
@@ -1280,67 +1347,8 @@ async function generateGeminiTextForTestPrepQuestions(args: {
     if (isQuotaError) throw new Error("GEMINI_QUOTA_EXCEEDED");
     if (isUnavailable) throw new Error("GEMINI_UNAVAILABLE");
     if (isModelNotFound) throw new Error("GEMINI_MODEL_NOT_FOUND");
-    if (!isTypeError) throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
-
-    console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_SDK_TYPEERROR_FALLBACK", {
-      code: "TEST_PREP_GENERATE_QUESTIONS_SDK_TYPEERROR_FALLBACK",
-      documentId: args.documentId,
-      modelFamily: args.model,
-    });
-  }
-
-  // REST fallback
-  const apiKey = getCleanGeminiApiKey();
-  if (!apiKey) throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(args.model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: args.prompt }] }],
-      generationConfig: { temperature: 0.3, responseMimeType: "application/json" },
-    }),
-  });
-
-  if (!res.ok) {
-    const status = res.status;
-    let safeBody = "";
-    try {
-      const body = (await res.json()) as {
-        error?: { code?: unknown; status?: unknown; message?: unknown };
-      };
-      safeBody = JSON.stringify({
-        code: body?.error?.code,
-        status: body?.error?.status,
-        message: String(body?.error?.message ?? "").slice(0, 180),
-      });
-    } catch {
-      safeBody = "non-json-error";
-    }
-    console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_REST_FALLBACK_FAILED", {
-      code: "TEST_PREP_GENERATE_QUESTIONS_REST_FALLBACK_FAILED",
-      documentId: args.documentId,
-      modelFamily: args.model,
-      status,
-      safeBody,
-    });
-    if (status === 429) throw new Error("GEMINI_QUOTA_OR_RATE_LIMIT");
-    if (status === 503) throw new Error("GEMINI_UNAVAILABLE");
-    if (status === 404) throw new Error("GEMINI_MODEL_NOT_FOUND");
     throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
   }
-
-  const json = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }>;
-  };
-  const text = json?.candidates?.[0]?.content?.parts
-    ?.map((part) => (typeof part.text === "string" ? part.text : ""))
-    .join("")
-    .trim();
-
-  if (!text) throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
-  return text;
 }
 
 // ─── SERVER ACTIONS ───────────────────────────────────────────────────────────
