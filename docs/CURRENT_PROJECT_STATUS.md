@@ -16,6 +16,14 @@
 
 ---
 
+**PROMPT 16.0A — Cierre de auditoría 16.0:**
+- Se limpió el estado base posterior a la auditoría.
+- Se verificó que no existan cambios funcionales pendientes no documentados.
+- Se removió o aisló carpeta temporal que interfería con TypeScript.
+- Lint, TypeScript y build quedaron validados.
+
+---
+
 ## UX Auth — Fix click aviso sesión modal login (PROMPT 15.8D)
 
 **PROMPT 15.8D — Fix click aviso sesión modal login:**
