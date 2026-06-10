@@ -6,6 +6,15 @@
 
 ---
 
+**PROMPT 16.3 — Backend bridge PROFEA+ usage:**
+- `runWithAiCredits` se mantiene por compatibilidad, pero deja de bloquear generaciones por saldo de créditos.
+- Se introduce una capa transitoria `runWithProfeaUsage`.
+- El backend antiguo de créditos no se borra todavía.
+- No se tocaron Supabase remoto, MercadoPago, migraciones ni Production.
+- Próximo paso: crear límites reales diarios/semanales y eventos de uso en Supabase.
+
+---
+
 **PROMPT 16.2 — UI Cleanup sin créditos visibles:**
 - Se ocultaron referencias visuales a créditos, saldos, recargas y planes antiguos.
 - El backend de créditos se mantiene temporalmente intacto por compatibilidad.
