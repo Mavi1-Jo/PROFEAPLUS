@@ -6,6 +6,15 @@
 
 ---
 
+**PROMPT 16.4A — Activación STAGING usage limits:**
+- Se aplicó la migración de límites PROFEA+ en STAGING.
+- Se validaron tablas `user_entitlements`, `ai_usage_events` y `feature_cooldowns`.
+- Se validó RLS.
+- Se verificó que el rate limiter real pueda registrar eventos de uso.
+- No se tocó Production ni MercadoPago.
+
+---
+
 **PROMPT 16.4 — Supabase usage limits PROFEA+:**
 - Se creó la base de límites diarios/semanales para Free, PROFEA+ y Admin.
 - Se agregaron tablas de entitlements, eventos de uso IA y cooldowns.
