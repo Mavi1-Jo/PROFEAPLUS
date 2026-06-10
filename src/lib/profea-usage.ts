@@ -262,7 +262,28 @@ export async function runWithProfeaUsage<T>(input: {
 
   // 7. Ejecutar IA
   console.info(`[profea-usage] Ejecutando: ${operationType} | Tier: ${appliedTier} | Degraded: ${isDegraded}`);
-  const result = await execute();
+  
+  let result: T;
+  try {
+    result = await execute();
+  } catch (error) {
+    // Si el proveedor de IA falla (ej. 429), registramos un evento con peso 0 para tener observabilidad sin afectar el saldo
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const { error: logError } = await supabase.from("ai_usage_events").insert({
+      user_id: userId,
+      operation: operationType,
+      task_class: taskDef.taskClass,
+      model_tier: taskDef.defaultTier,
+      requested_tier: taskDef.defaultTier,
+      applied_tier: appliedTier,
+      task_weight: 0,
+      was_degraded: isDegraded,
+      was_blocked: true,
+      block_reason: "AI_PROVIDER_ERROR: " + errorMessage.substring(0, 100),
+    });
+    if (logError) console.warn("Failed to log AI provider error event:", logError.message);
+    throw error;
+  }
 
   // 8. Registrar evento exitoso (y legacy por compatibilidad dashboard)
   const { error: usageInsertError } = await supabase.from("ai_usage_events").insert({

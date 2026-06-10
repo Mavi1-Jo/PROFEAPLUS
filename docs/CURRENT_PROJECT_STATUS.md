@@ -6,6 +6,14 @@
 
 ---
 
+**PROMPT 16.4A-1 — QA real rate limiter STAGING:**
+- Se validó una generación IA real en Preview/STAGING.
+- Se verificó inserción en `ai_usage_events`.
+- Se confirmó que el rate limiter ya no opera como bypass.
+- No se tocó Production ni MercadoPago.
+
+---
+
 **PROMPT 16.4A — Activación STAGING usage limits:**
 - Se aplicó la migración de límites PROFEA+ en STAGING.
 - Se validaron tablas `user_entitlements`, `ai_usage_events` y `feature_cooldowns`.
