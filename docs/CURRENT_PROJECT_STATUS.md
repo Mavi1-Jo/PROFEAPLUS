@@ -1,8 +1,18 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-05-25 (PROMPT 15.8D)  
+**Fecha de revisión:** 2026-06-09 (PROMPT 16.0)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 16.0 — Auditoría total previa a PROFEA+ único:**
+- Se auditó estructura del proyecto, Supabase local por migraciones, Storage, RLS, créditos IA, planes, MercadoPago, IA por módulo, Auth/Admin, exportaciones y seguridad.
+- No se modificó lógica funcional.
+- No se tocaron secretos.
+- No se tocó Supabase remoto.
+- No se tocó Production.
+- Resultado detallado en `docs/PROMPT_16_0_TOTAL_PROJECT_SUPABASE_AI_AUDIT.md`.
 
 ---
 
