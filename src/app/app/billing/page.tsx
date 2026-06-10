@@ -132,90 +132,21 @@ export default async function BillingPage({
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="relative overflow-hidden border-blue-200 hover:shadow-lg transition-shadow">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500" />
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-blue-500" />
-              {PLANS.aula.name}
-            </CardTitle>
-            <CardDescription>{PLANS.aula.creditsMonthly.toLocaleString("es-CL")} Créditos IA/mes</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-3xl font-bold text-blue-600">
-              {formatCLP(PLANS.aula.price)}<span className="text-sm font-normal text-muted-foreground">/mes</span>
-            </p>
-            <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-              <li>Generación con estilo personal</li>
-              <li>Export a PDF y Word</li>
-              <li>Soporte de rúbricas</li>
-              <li>Evaluación con imágenes/PDF</li>
-            </ul>
-          </CardContent>
-          <CardFooter>
-            <UpgradePlanButton plan="aula" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
-          </CardFooter>
-        </Card>
-
-        <Card className="relative overflow-hidden border-indigo-200 hover:shadow-lg transition-shadow">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-500" />
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-indigo-500" />
-              {PLANS.avanza.name}
-            </CardTitle>
-            <CardDescription>{PLANS.avanza.creditsMonthly.toLocaleString("es-CL")} Créditos IA/mes</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-3xl font-bold text-indigo-600">
-              {formatCLP(PLANS.avanza.price)}<span className="text-sm font-normal text-muted-foreground">/mes</span>
-            </p>
-            <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-              <li>Todo lo de Aula</li>
-              <li>Resúmenes semanales IA</li>
-              <li>Banco de preguntas ampliado</li>
-              <li>Documentos institucionales</li>
-            </ul>
-          </CardContent>
-          <CardFooter>
-            <UpgradePlanButton plan="avanza" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
-          </CardFooter>
-        </Card>
-
-        <Card className="relative overflow-hidden border-purple-200 hover:shadow-lg transition-shadow">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-500 to-pink-500" />
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Crown className="w-5 h-5 text-purple-500" />
-              {PLANS.potencia.name}
-            </CardTitle>
-            <CardDescription>{PLANS.potencia.creditsMonthly.toLocaleString("es-CL")} Créditos IA/mes</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-3xl font-bold text-purple-600">
-              {formatCLP(PLANS.potencia.price)}<span className="text-sm font-normal text-muted-foreground">/mes</span>
-            </p>
-            <ul className="list-disc pl-5 space-y-2 text-sm text-muted-foreground">
-              <li>Todo lo de Avanza</li>
-              <li>Memoria pedagógica de curso</li>
-              <li>Filtro anti-error antes de enviar</li>
-              <li>Soporte prioritario</li>
-            </ul>
-          </CardContent>
-          <CardFooter>
-            <UpgradePlanButton plan="potencia" currentPlan={currentPlan} isAuthenticated={isAuthenticated} />
-          </CardFooter>
-        </Card>
-      </div>
-
-      <AiCreditRechargeSection state={rechargeState} />
-
-      <AiCreditHistorySection state={historyState} />
-
-      <p className="text-xs text-center text-muted-foreground">
-        Los pagos son procesados de forma segura por MercadoPago. Puedes cancelar en cualquier momento.
-      </p>
+      <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
+        <CardHeader>
+          <CardTitle className="text-blue-700 dark:text-blue-400">
+            Estamos actualizando los planes de Profe A+
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 text-blue-900/80 dark:text-blue-200/80">
+          <p>
+            Pronto verás aquí el nuevo plan PROFEA+ con acceso mensual simple, sin créditos ni recargas.
+          </p>
+          <p className="font-medium">
+            Tu acceso actual sigue funcionando normalmente.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

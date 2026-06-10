@@ -6,6 +6,14 @@
 
 ---
 
+**PROMPT 16.2 — UI Cleanup sin créditos visibles:**
+- Se ocultaron referencias visuales a créditos, saldos, recargas y planes antiguos.
+- El backend de créditos se mantiene temporalmente intacto por compatibilidad.
+- No se tocó MercadoPago, Supabase remoto, migraciones ni Production.
+- La UI queda preparada para la futura arquitectura PROFEA+ con límites de uso diarios/semanales.
+
+---
+
 **PROMPT 16.1 — Arquitectura definitiva PROFEA+ sin créditos visibles:**
 - Se diseñó la nueva arquitectura comercial y técnica de PROFEA+.
 - Se reemplaza el modelo visible de créditos por límites diarios/semanales, capas IA y cooldown de tareas pesadas.
