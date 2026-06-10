@@ -6,6 +6,16 @@
 
 ---
 
+**PROMPT 16.1 — Arquitectura definitiva PROFEA+ sin créditos visibles:**
+- Se diseñó la nueva arquitectura comercial y técnica de PROFEA+.
+- Se reemplaza el modelo visible de créditos por límites diarios/semanales, capas IA y cooldown de tareas pesadas.
+- Se define Free útil y plan único PROFEA+ de USD 22/mes.
+- No se modificó código funcional.
+- No se tocaron migraciones, Supabase remoto, MercadoPago ni Production.
+- Próximo paso recomendado: ocultar créditos visibles y recargas desde la interfaz sin cambiar backend.
+
+---
+
 **PROMPT 16.0 — Auditoría total previa a PROFEA+ único:**
 - Se auditó estructura del proyecto, Supabase local por migraciones, Storage, RLS, créditos IA, planes, MercadoPago, IA por módulo, Auth/Admin, exportaciones y seguridad.
 - No se modificó lógica funcional.
