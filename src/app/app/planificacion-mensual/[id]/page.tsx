@@ -13,7 +13,7 @@ import { MonthlyPlanProgressSummary } from "@/components/monthly-planning/monthl
 import { MonthlyPlanDocumentForm } from "@/components/monthly-planning/monthly-plan-document-form";
 import { MonthlyPlanDocumentsList } from "@/components/monthly-planning/monthly-plan-documents-list";
 import { MonthlyPlanAnalyzeButton } from "@/components/monthly-planning/monthly-plan-analyze-button";
-import { MonthlyPlanWeeksMap } from "@/components/monthly-planning/monthly-plan-weeks-map";
+import { MonthlyPlanCalendarView } from "@/components/monthly-planning/monthly-plan-calendar-view";
 import { MonthlyPlanBulkGenerateMaterialsPanel } from "@/components/monthly-planning/monthly-plan-bulk-generate-materials-panel";
 
 export const metadata: Metadata = {
@@ -115,7 +115,7 @@ export default async function MonthlyPlanDetailPage({
               weeks={weeks}
               planCreditMode={plan.credit_mode}
             />
-            <MonthlyPlanWeeksMap
+            <MonthlyPlanCalendarView
                 weeks={weeks}
                 materialsByWeekId={materialsByWeekId}
                 planCreditMode={plan.credit_mode}
@@ -124,7 +124,7 @@ export default async function MonthlyPlanDetailPage({
         )}
 
         {weeks.length === 0 && (
-          <MonthlyPlanWeeksMap
+          <MonthlyPlanCalendarView
               weeks={[]}
               materialsByWeekId={{}}
               planCreditMode={plan.credit_mode}

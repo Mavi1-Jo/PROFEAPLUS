@@ -38,12 +38,16 @@ export function MonthlyPlanProgressSummary({
       ? `Tienes materiales listos. Cuando empieces a usar una semana en clases, márcala como "En uso".`
       : "Aprueba las semanas propuestas para poder generar materiales con Profe A+.";
 
+  const plannedWeeks = totalWeeks;
+  const generatedWeeksCount = generatedCount + inUseCount + completedCount;
+  const pendingWeeksCount = proposedCount + approvedCount;
+  const materialsCount = activeMaterials.length;
+
   const METRICS = [
-    { label: "Propuestas", count: proposedCount, color: "text-blue-600" },
-    { label: "Aprobadas", count: approvedCount, color: "text-green-600" },
-    { label: "Con materiales", count: generatedCount, color: "text-indigo-600" },
-    { label: "En uso", count: inUseCount, color: "text-purple-600" },
-    { label: "Completadas", count: completedCount, color: "text-emerald-600" },
+    { label: "Semanas planificadas", count: plannedWeeks, color: "text-foreground" },
+    { label: "Semanas generadas", count: generatedWeeksCount, color: "text-indigo-600" },
+    { label: "Materiales creados", count: materialsCount, color: "text-emerald-600" },
+    { label: "Pendientes", count: pendingWeeksCount, color: "text-amber-600" },
   ];
 
   return (
@@ -60,8 +64,8 @@ export function MonthlyPlanProgressSummary({
         )}
       </div>
 
-      {/* Métricas de semanas */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+      {/* Métricas de resumen */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {METRICS.map(({ label, count, color }) => (
           <div
             key={label}
@@ -100,20 +104,7 @@ export function MonthlyPlanProgressSummary({
         </div>
       </div>
 
-      {/* Métricas de materiales */}
-      {activeMaterials.length > 0 && (
-        <div className="flex items-center gap-3 text-xs text-muted-foreground pt-1 border-t">
-          <span>
-            <strong className="text-foreground tabular-nums">{activeMaterials.length}</strong>{" "}
-            material{activeMaterials.length !== 1 ? "es" : ""} generado{activeMaterials.length !== 1 ? "s" : ""}
-          </span>
-          {approvedMaterialsCount > 0 && (
-            <span className="text-green-700">
-              <strong className="tabular-nums">{approvedMaterialsCount}</strong> aprobado{approvedMaterialsCount !== 1 ? "s" : ""}
-            </span>
-          )}
-        </div>
-      )}
+      {/* Las métricas de materiales ahora están arriba, no necesitamos el footer antiguo */}
     </div>
   );
 }

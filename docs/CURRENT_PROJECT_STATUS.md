@@ -1,8 +1,15 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.0)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.1)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.1 — Calendario visual planificación mensual:**
+- Se rediseñó la visualización de planificación mensual/semanal como calendario/tablero docente simple.
+- Se hicieron visibles las semanas, clases, materiales generados y avance mensual de manera concisa.
+- No se tocaron IA, MercadoPago, Supabase remoto, migraciones ni Production.
 
 ---
 

@@ -1,6 +1,4 @@
 "use client";
-import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
-
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -15,6 +13,8 @@ import {
   Pencil,
   Loader2,
   Sparkles,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { approveMonthlyPlanWeek } from "@/app/actions/monthly-planning";
 import type {
@@ -27,12 +27,13 @@ import { MonthlyPlanWeekEditForm } from "./monthly-plan-week-edit-form";
 import { MonthlyPlanGenerateMaterialButton } from "./monthly-plan-generate-material-button";
 import { MonthlyPlanMaterialsList } from "./monthly-plan-materials-list";
 import { MonthlyPlanWeekStatusActions } from "./monthly-plan-week-status-actions";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
 
 const WEEK_STATUS_LABELS: Record<MonthlyPlanWeekStatus, string> = {
   proposed: "Propuesta",
   approved: "Aprobada",
-  generating: "Generando materiales",
-  generated: "Materiales generados",
+  generating: "Generando...",
+  generated: "Generada",
   in_use: "En uso",
   completed: "Completada",
   archived: "Archivada",
@@ -44,7 +45,7 @@ const WEEK_STATUS_COLORS: Record<MonthlyPlanWeekStatus, string> = {
   generating: "bg-amber-100 text-amber-700",
   generated: "bg-indigo-100 text-indigo-700",
   in_use: "bg-purple-100 text-purple-700",
-  completed: "bg-green-100 text-green-700",
+  completed: "bg-emerald-100 text-emerald-700",
   archived: "bg-gray-100 text-gray-400",
 };
 
@@ -64,6 +65,7 @@ interface MonthlyPlanWeekCardProps {
 export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: MonthlyPlanWeekCardProps) {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [isPendingApprove, startApproveTransition] = useTransition();
 
   const status = week.status as MonthlyPlanWeekStatus;
@@ -72,11 +74,11 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
   const isApproved = status === "approved";
   const isGenerating = status === "generating";
   const canGenerateMaterial = status === "approved" || status === "generated";
-  const showMaterials =
-    !["proposed", "generating", "archived"].includes(status) && materials.length > 0;
+  
+  // En la vista de tarjeta de calendario, los materiales están visibles si hay.
+  const hasMaterials = materials.length > 0;
   const showStatusActions = status === "generated" || status === "in_use";
   const lockedNotice = LOCKED_NOTICE[status];
-  const showFooter = !isEditing && (isApproved || lockedNotice || canApprove || showStatusActions);
 
   function handleApprove() {
     startApproveTransition(async () => {
@@ -90,21 +92,26 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
     });
   }
 
+  // Objetivo o foco breve (truncado si es muy largo)
+  const focusText = week.proposed_objectives 
+    ? (week.proposed_objectives.length > 120 ? week.proposed_objectives.substring(0, 120) + '...' : week.proposed_objectives)
+    : "Sin objetivo definido.";
+
   return (
     <div
-      className={`border rounded-lg bg-card overflow-hidden ${
+      className={`flex flex-col border rounded-lg bg-card overflow-hidden h-full ${
         isApproved ? "border-green-200" : ""
       }`}
     >
       {/* Header */}
-      <div className="flex items-start justify-between gap-3 p-4">
+      <div className="flex items-start justify-between gap-2 p-3 bg-muted/10 border-b">
         <div className="min-w-0 flex-1">
           <div className="flex items-center flex-wrap gap-2">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
+            <span className="text-xs font-bold text-foreground tracking-wide">
               Semana {week.week_number}
             </span>
             <span
-              className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+              className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
                 WEEK_STATUS_COLORS[status] ?? "bg-gray-100 text-gray-600"
               }`}
             >
@@ -112,26 +119,52 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
             </span>
           </div>
           {week.week_label && !isEditing && (
-            <p className="text-sm font-semibold mt-0.5 leading-snug">{week.week_label}</p>
+            <p className="text-sm font-semibold mt-1 leading-snug line-clamp-1">{week.week_label}</p>
           )}
         </div>
-
-        {canEdit && !isEditing && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setIsEditing(true)}
-            className="shrink-0 gap-1 text-xs h-7 px-2.5"
-          >
-            <Pencil className="w-3 h-3" />
-            Editar
-          </Button>
-        )}
       </div>
+
+      {/* Foco Breve & Materiales (Vista Principal) */}
+      {!isEditing && (
+        <div className="flex-1 p-3 space-y-4">
+          {/* Foco/Objetivo breve */}
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+              Foco / Objetivo
+            </p>
+            <p className="text-xs text-foreground leading-relaxed text-pretty">
+              {focusText}
+            </p>
+          </div>
+
+          {/* Materiales Visibles */}
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+              Materiales Generados
+            </p>
+            {hasMaterials ? (
+              <MonthlyPlanMaterialsList materials={materials} planCreditMode={planCreditMode} />
+            ) : (
+              <div className="bg-muted/30 border border-dashed rounded px-3 py-2 text-center">
+                <p className="text-[11px] text-muted-foreground">
+                  Aún no hay materiales para esta semana.
+                </p>
+              </div>
+            )}
+            
+            {isGenerating && (
+              <p className="text-[11px] text-amber-700 flex items-center gap-1.5 mt-1">
+                <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                Generando materiales...
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Formulario de edición inline */}
       {isEditing && (
-        <div className="px-4 pb-4 border-t pt-3">
+        <div className="p-3 flex-1">
           <MonthlyPlanWeekEditForm
             weekId={week.id}
             initialLabel={week.week_label}
@@ -145,27 +178,16 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
         </div>
       )}
 
-      {/* Vista de campos propuestos */}
-      {!isEditing && (
-        <div className="px-4 pb-3 space-y-2.5">
-          {week.proposed_objectives && (
-            <div className="space-y-0.5">
-              <p className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1 uppercase tracking-wide">
-                <BookOpen className="w-3 h-3" />
-                Objetivos
-              </p>
-              <p className="text-xs text-foreground leading-relaxed bg-muted/30 rounded px-2.5 py-1.5">
-                {week.proposed_objectives}
-              </p>
-            </div>
-          )}
+      {/* Expansión de Detalles Largos */}
+      {!isEditing && showDetails && (
+        <div className="px-3 pb-3 pt-1 space-y-3 border-t bg-muted/5">
           {week.proposed_content && (
             <div className="space-y-0.5">
               <p className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1 uppercase tracking-wide">
                 <Layers className="w-3 h-3" />
                 Contenidos
               </p>
-              <p className="text-xs text-foreground leading-relaxed bg-muted/30 rounded px-2.5 py-1.5">
+              <p className="text-xs text-foreground leading-relaxed bg-background border rounded px-2.5 py-1.5 whitespace-pre-wrap">
                 {week.proposed_content}
               </p>
             </div>
@@ -176,7 +198,7 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
                 <Play className="w-3 h-3" />
                 Actividades sugeridas
               </p>
-              <p className="text-xs text-foreground leading-relaxed bg-muted/30 rounded px-2.5 py-1.5">
+              <p className="text-xs text-foreground leading-relaxed bg-background border rounded px-2.5 py-1.5 whitespace-pre-wrap">
                 {week.proposed_activities}
               </p>
             </div>
@@ -186,7 +208,7 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
               <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
                 Notas del docente
               </p>
-              <p className="text-xs text-foreground leading-relaxed bg-muted/30 rounded px-2.5 py-1.5">
+              <p className="text-xs text-foreground leading-relaxed bg-background border rounded px-2.5 py-1.5 whitespace-pre-wrap">
                 {week.teacher_notes}
               </p>
             </div>
@@ -194,74 +216,17 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
         </div>
       )}
 
-      {/* Sección de materiales */}
+      {/* Footer Acciones */}
       {!isEditing && (
-        <div className="px-4 pb-4 border-t pt-3 space-y-3">
-          {status === "proposed" && (
-            <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <Sparkles className="w-3 h-3 shrink-0" />
-              Aprueba esta semana para poder generar materiales con IA.
-            </p>
-          )}
-
-          {isGenerating && (
-            <p className="text-xs text-amber-700 flex items-center gap-1.5">
-              <Loader2 className="w-3 h-3 animate-spin shrink-0" />
-              Generando materiales...
-            </p>
-          )}
-
-          {/* Botón de generar: solo en approved/generated */}
-          {canGenerateMaterial && (
-            <MonthlyPlanGenerateMaterialButton
-              weekId={week.id}
-              defaultMode={planCreditMode}
-            />
-          )}
-
-          {/* Lista de materiales: en cualquier estado activo que tenga materiales */}
-          {showMaterials && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                Materiales ({materials.length})
-              </p>
-              <MonthlyPlanMaterialsList materials={materials} planCreditMode={planCreditMode} />
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Footer */}
-      {showFooter && (
-        <div className="px-4 py-3 border-t flex items-center justify-between gap-3 bg-muted/10 flex-wrap">
-          <div>
-            {isApproved && (
-              <p className="text-xs text-green-700 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                Semana aprobada por el docente
-              </p>
-            )}
-            {lockedNotice && (
-              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                <Lock className="w-3 h-3 shrink-0" />
-                {lockedNotice}
-              </p>
-            )}
-            {status === "completed" && (
-              <p className="text-xs text-emerald-700 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                Semana completada
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 ml-auto">
+        <div className="mt-auto border-t p-2 bg-muted/10">
+          {/* Fila de Generar / Status */}
+          <div className="flex items-center justify-between gap-2 mb-2 px-1">
             {canApprove && (
               <Button
                 type="button"
                 onClick={handleApprove}
                 disabled={isPendingApprove}
-                className="shrink-0 gap-1.5 text-xs h-8"
+                className="w-full gap-1.5 text-xs h-8"
               >
                 {isPendingApprove ? (
                   <>
@@ -277,7 +242,61 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
               </Button>
             )}
 
-            {showStatusActions && <MonthlyPlanWeekStatusActions week={week} />}
+            {!canApprove && canGenerateMaterial && (
+              <div className="w-full flex justify-center">
+                <MonthlyPlanGenerateMaterialButton
+                  weekId={week.id}
+                  defaultMode={planCreditMode}
+                />
+              </div>
+            )}
+
+            {showStatusActions && !canGenerateMaterial && (
+              <div className="w-full flex justify-end">
+                <MonthlyPlanWeekStatusActions week={week} />
+              </div>
+            )}
+            {showStatusActions && canGenerateMaterial && (
+              <div className="shrink-0 flex items-center">
+                <MonthlyPlanWeekStatusActions week={week} />
+              </div>
+            )}
+          </div>
+
+          {/* Fila inferior: Ver detalles y Editar */}
+          <div className="flex items-center justify-between pt-2 border-t border-muted-foreground/10 px-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowDetails(!showDetails)}
+              className="h-6 text-[10px] px-2 text-muted-foreground hover:text-foreground"
+            >
+              {showDetails ? (
+                <>
+                  <ChevronUp className="w-3 h-3 mr-1" /> Ocultar detalle
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-3 h-3 mr-1" /> Ver detalle de clases
+                </>
+              )}
+            </Button>
+
+            {canEdit && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setIsEditing(true);
+                  setShowDetails(false);
+                }}
+                className="h-6 text-[10px] px-2 text-muted-foreground hover:text-foreground"
+              >
+                <Pencil className="w-3 h-3 mr-1" />
+                Editar
+              </Button>
+            )}
           </div>
         </div>
       )}
