@@ -6,6 +6,13 @@
 
 ---
 
+**PROMPT 16.7 — PROFEA+ Premium Billing UI:**
+- Se rediseñó visualmente la página del plan PROFEA+ para mostrar una experiencia premium.
+- Se destacaron beneficios, uso justo de IA e interconexión entre módulos.
+- MercadoPago, checkout, webhooks y Production no fueron tocados.
+
+---
+
 **PROMPT 16.6 — MercadoPago PROFEA+ STAGING:**
 - Se preparó la integración segura de suscripción única PROFEA+ para STAGING.
 - Se mantiene MercadoPago productivo sin tocar.
