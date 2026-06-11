@@ -1,8 +1,16 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.1)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.2)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.2 — Buscador Mis planificaciones:**
+- Se agregó buscador client-side en “Mis planificaciones”.
+- El listado filtra mientras el docente escribe por curso, asignatura, mes, año, estado u otros campos disponibles.
+- Se agregó estado vacío para búsquedas sin resultados.
+- No se tocaron IA, MercadoPago, Supabase remoto, migraciones ni Production.
 
 ---
 
