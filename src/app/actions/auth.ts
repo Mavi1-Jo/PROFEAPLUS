@@ -228,7 +228,7 @@ export async function updatePassword(formData: FormData) {
     console.error("[AUTH_RESET_SIGNOUT_ERROR]", safeAuthDebug(signOutError));
   }
 
-  redirect("/login?reset=success");
+  redirect("/app?login=1&reset=success");
 }
 
 // ─── CERRAR SESIÓN ────────────────────────────────────────────────────────────
@@ -236,6 +236,6 @@ export async function updatePassword(formData: FormData) {
 export async function signout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/login");
+  redirect("/app?login=1");
 }
 

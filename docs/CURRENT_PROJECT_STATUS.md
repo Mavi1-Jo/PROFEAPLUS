@@ -1,8 +1,16 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.2)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.3)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.3 — Logout hacia login modular/modal:**
+- Se corrigió el cierre de sesión para evitar una redirección visualmente brusca a una página completa de login.
+- El logout vuelve a una experiencia pública limpia y usa login modular/modal cuando está disponible.
+- Se mantuvieron protegidas las rutas privadas y admin.
+- No se tocaron IA, MercadoPago, Supabase remoto, migraciones ni Production.
 
 ---
 

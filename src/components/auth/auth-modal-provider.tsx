@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useState, ReactNode } from "react";
+import React, { createContext, useContext, useState, ReactNode, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { AuthModal } from "./auth-modal";
 
 type AuthModalMode = "login" | "signup";
@@ -14,6 +15,23 @@ interface AuthModalContextType {
 }
 
 const AuthModalContext = createContext<AuthModalContextType | undefined>(undefined);
+
+function AuthModalUrlListener() {
+  const searchParams = useSearchParams();
+  const { openModal } = useAuthModal();
+
+  useEffect(() => {
+    if (searchParams.get("login") === "1") {
+      openModal("login");
+      // Quitar el parámetro de la URL sin recargar la página
+      const newUrl = new URL(window.location.href);
+      newUrl.searchParams.delete("login");
+      window.history.replaceState({}, "", newUrl.toString());
+    }
+  }, [searchParams, openModal]);
+
+  return null;
+}
 
 export function AuthModalProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -32,6 +50,9 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
     <AuthModalContext.Provider value={{ isOpen, mode, openModal, closeModal, setMode }}>
       {children}
       <AuthModal />
+      <Suspense fallback={null}>
+        <AuthModalUrlListener />
+      </Suspense>
     </AuthModalContext.Provider>
   );
 }
