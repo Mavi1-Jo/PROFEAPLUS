@@ -41,9 +41,9 @@ const DEFAULTS_BY_MODE: Record<MonthlyPlanCreditMode, MonthlyPlanMaterialType[]>
 };
 
 const MODE_LIMIT_LABEL: Record<MonthlyPlanCreditMode, string> = {
-  ahorro: "Ahorro: hasta 2 materiales por paquete",
-  standard: "Estándar: hasta 4 materiales por paquete",
-  completo: "Completo: hasta 4 materiales con mayor profundidad",
+  ahorro: "Rápido: hasta 2 materiales por paquete",
+  standard: "Recomendado: hasta 4 materiales por paquete",
+  completo: "Avanzado: hasta 4 materiales con mayor profundidad",
 };
 
 interface MonthlyPlanGenerateMaterialButtonProps {

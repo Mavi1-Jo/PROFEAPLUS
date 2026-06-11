@@ -19,9 +19,9 @@ const STATUS_COLORS: Record<MonthlyPlanStatus, string> = {
 };
 
 const CREDIT_MODE_LABELS: Record<string, string> = {
-  ahorro: "Ahorro",
-  standard: "Estándar",
-  completo: "Completo",
+  ahorro: "Rápido",
+  standard: "Recomendado",
+  completo: "Avanzado",
 };
 
 function formatMonthYear(monthYear: string): string {

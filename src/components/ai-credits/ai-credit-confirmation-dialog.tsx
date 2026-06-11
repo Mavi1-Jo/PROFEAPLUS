@@ -34,9 +34,9 @@ export interface AiCreditConfirmationDialogProps {
 }
 
 const MODE_LABELS: Record<CreditMode, string> = {
-  ahorro: "Ahorro",
-  standard: "Estándar",
-  completo: "Completo",
+  ahorro: "Rápido",
+  standard: "Recomendado",
+  completo: "Avanzado",
 };
 
 function effectiveCost(estimate: AiOperationEstimate, mode: CreditMode): number {

@@ -13,9 +13,9 @@ interface ModeDef {
 }
 
 const MODES: ModeDef[] = [
-  { id: "ahorro",    label: "Ahorro",    hint: "Respuesta más breve" },
-  { id: "standard",  label: "Estándar",  hint: "Equilibrio calidad/costo" },
-  { id: "completo",  label: "Completo",  hint: "Respuesta más detallada" },
+  { id: "ahorro",    label: "Rápido",    hint: "Borradores simples o ajustes breves" },
+  { id: "standard",  label: "Recomendado",  hint: "Equilibrio calidad, velocidad y continuidad" },
+  { id: "completo",  label: "Avanzado",  hint: "Mayor análisis, detalle o profundidad" },
 ];
 
 interface AiCreditModeSelectorProps {

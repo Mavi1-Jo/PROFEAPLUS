@@ -31,12 +31,9 @@ import type {
   MonthlyPlanningCourseContext,
 } from "@/app/actions/monthly-planning";
 import { DATA_LIMITS } from "@/lib/data-limits";
+import { AI_MODES_UI } from "@/lib/ai-modes";
 
-const CREDIT_MODE_OPTIONS: { value: MonthlyPlanCreditMode; label: string; description: string }[] = [
-  { value: "ahorro", label: "Ahorro", description: "Respuestas más cortas, rápido" },
-  { value: "standard", label: "Estándar", description: "Balance óptimo entre detalle y costo" },
-  { value: "completo", label: "Completo", description: "Máximo detalle y profundidad" },
-];
+
 
 const DOCUMENT_TYPE_OPTIONS: { value: MonthlyPlanDocumentType; label: string }[] = [
   { value: "oa_curriculum", label: "OA / Currículum" },
@@ -465,12 +462,12 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
               {/* Modo IA */}
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium">Modo de generación IA</Label>
-                <div className="grid grid-cols-3 gap-2">
-                  {CREDIT_MODE_OPTIONS.map((opt) => (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {AI_MODES_UI.map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setCreditMode(opt.value)}
+                      onClick={() => setCreditMode(opt.value as any)}
                       disabled={isPending}
                       title={opt.description}
                       className={`rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
@@ -484,7 +481,7 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
                   ))}
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  {CREDIT_MODE_OPTIONS.find((o) => o.value === creditMode)?.description}
+                  {AI_MODES_UI.find((o) => o.value === creditMode)?.description}
                 </p>
               </div>
             </>

@@ -1,6 +1,7 @@
 import { createServiceClient } from "@/lib/supabase/service";
 import { recordUsageEvent as legacyRecordUsageEvent } from "@/lib/usage";
 import type { CreditMode } from "@/lib/credits";
+import { getAiModeWeight, getSuggestedTier } from "@/lib/ai-modes";
 
 type PlanKey = "free" | "profea_plus" | "admin";
 type ModelTier = "advanced" | "standard" | "basic";
@@ -129,7 +130,19 @@ export async function runWithProfeaUsage<T>(input: {
   const limits = PLAN_LIMITS[planKey];
 
   // 2. Clasificar tarea
-  const taskDef = getTaskDefinition(operationType);
+  const baseTaskDef = getTaskDefinition(operationType);
+  const taskDef = { ...baseTaskDef };
+  
+  if (input.mode) {
+    const modeMultiplier = getAiModeWeight(input.mode);
+    taskDef.weight = Math.max(1, Math.round(taskDef.weight * modeMultiplier));
+    
+    // Solo permitimos escalar el tier si no era ya heavy y el usuario eligió completo/avanzado
+    const suggestedTier = getSuggestedTier(input.mode);
+    if (suggestedTier === "advanced" && !taskDef.isHeavy) {
+      taskDef.defaultTier = "advanced";
+    }
+  }
 
   // 3. Verificar cooldown para tareas pesadas
   if (taskDef.isHeavy) {

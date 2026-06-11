@@ -25,12 +25,9 @@ import type {
   TestPrepCreditMode,
 } from "@/app/actions/test-prep";
 import { QUESTION_TYPE_LABELS, DIFFICULTY_LABELS } from "./test-prep-status-badge";
+import { AI_MODES_UI } from "@/lib/ai-modes";
 
-const CREDIT_MODE_OPTIONS: { value: TestPrepCreditMode; label: string; description: string }[] = [
-  { value: "ahorro", label: "Ahorro", description: "Respuestas más cortas, menor costo" },
-  { value: "standard", label: "Estándar", description: "Balance óptimo entre detalle y costo" },
-  { value: "completo", label: "Completo", description: "Máximo detalle, mayor costo" },
-];
+
 
 const QUESTION_TYPE_KEYS = [
   "alternatives",
@@ -608,12 +605,12 @@ export function TestPrepWizard({ context }: TestPrepWizardProps) {
 
               <div className="space-y-2">
                 <Label className="text-xs font-medium">Modo de generación IA</Label>
-                <div className="grid grid-cols-3 gap-2">
-                  {CREDIT_MODE_OPTIONS.map((opt) => (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {AI_MODES_UI.map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setCreditMode(opt.value)}
+                      onClick={() => setCreditMode(opt.value as any)}
                       className={`flex flex-col gap-0.5 rounded-lg border p-2.5 text-left transition-colors ${
                         creditMode === opt.value
                           ? "border-primary bg-primary/5"
@@ -711,7 +708,7 @@ export function TestPrepWizard({ context }: TestPrepWizardProps) {
                   </div>
                   <div className="flex gap-2">
                     <span className="text-muted-foreground w-28 shrink-0">Modo IA</span>
-                    <span>{CREDIT_MODE_OPTIONS.find((o) => o.value === creditMode)?.label}</span>
+                    <span>{AI_MODES_UI.find((o) => o.value === creditMode)?.label}</span>
                   </div>
                 </div>
               </div>
