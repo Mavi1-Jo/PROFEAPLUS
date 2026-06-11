@@ -2,8 +2,8 @@ import { startOfMonth, endOfMonth } from "date-fns";
 
 // ── Planes oficiales Profe A+ ─────────────────────────────────────────────────
 // Fuente de verdad para precios, créditos IA mensuales y nombres visibles en UI.
-// Planes legacy (pro, premium) se mantienen como compatibilidad para usuarios
-// existentes en BD — no deben mostrarse como planes comerciales finales.
+// El nuevo plan único es PROFEA+. Los planes anteriores se marcan como legacy
+// y se mantienen por compatibilidad en la base de datos.
 export const PLANS = {
   free: {
     limit: 10,
@@ -11,35 +11,41 @@ export const PLANS = {
     name: "Gratis",
     price: 0,
   },
+  profeaplus: {
+    limit: 50000, // Uso justo mensual estimado
+    creditsMonthly: 0, // Ya no usa créditos explícitos
+    name: "PROFEA+",
+    price: 22, // USD
+  },
   aula: {
     limit: 2000,
     creditsMonthly: 2000,
-    name: "Aula",
+    name: "Aula (Legacy)",
     price: 7990,
   },
   avanza: {
     limit: 6000,
     creditsMonthly: 6000,
-    name: "Avanza",
+    name: "Avanza (Legacy)",
     price: 14990,
   },
   potencia: {
     limit: 15000,
     creditsMonthly: 15000,
-    name: "Potencia",
+    name: "Potencia (Legacy)",
     price: 24990,
   },
   // Legacy — solo para compatibilidad con profiles.plan existentes en BD.
   pro: {
     limit: 2000,
     creditsMonthly: 2000,
-    name: "Aula",
+    name: "Aula (Legacy)",
     price: 7990,
   },
   premium: {
     limit: 15000,
     creditsMonthly: 15000,
-    name: "Potencia",
+    name: "Potencia (Legacy)",
     price: 24990,
   },
 };
@@ -47,11 +53,11 @@ export const PLANS = {
 // Créditos gratis otorgados una sola vez al registrarse (~10 acciones livianas).
 export const FREE_TRIAL_CREDITS = 100;
 
-export const OFFICIAL_PLAN_IDS = ["aula", "avanza", "potencia"] as const;
+export const OFFICIAL_PLAN_IDS = ["profeaplus"] as const;
 export type OfficialPlanId = (typeof OFFICIAL_PLAN_IDS)[number];
 
 // Maps legacy plan IDs stored in profiles.plan to the canonical official plan ID.
-export const LEGACY_PLAN_ID_MAP: Record<string, OfficialPlanId> = {
+export const LEGACY_PLAN_ID_MAP: Record<string, OfficialPlanId | "aula" | "potencia" | "avanza"> = {
   pro: "aula",
   premium: "potencia",
 };

@@ -6,6 +6,14 @@
 
 ---
 
+**PROMPT 16.5 — PROFEA+ Billing UI:**
+- Se preparó la interfaz de Billing para mostrar solo el plan único PROFEA+.
+- Se mantiene MercadoPago real sin tocar.
+- No se restauran créditos, recargas ni planes antiguos.
+- El checkout real queda pendiente para una fase controlada posterior.
+
+---
+
 **PROMPT 16.4A-3 — QA funcional sin generación IA:**
 - Se ejecutó QA funcional completo excluyendo acciones que disparan Gemini.
 - Se validó navegación, auth, billing, módulos principales, UI sin créditos y flujos manuales.
