@@ -46,7 +46,7 @@ export default async function AdminUsageDashboard(props: { searchParams?: Promis
             Panel interno para monitorear uso IA, límites temporales y señales de abuso.
           </p>
         </div>
-        <ExportCsvButton data={recentEvents as any || []} />
+        <ExportCsvButton data={(recentEvents as Record<string, unknown>[]) || []} />
       </div>
 
       <Card className="bg-secondary/20">

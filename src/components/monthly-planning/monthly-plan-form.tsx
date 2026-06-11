@@ -257,7 +257,7 @@ export function MonthlyPlanForm({ courses, onSuccess }: MonthlyPlanFormProps) {
             <button
               key={opt.value}
               type="button"
-              onClick={() => setCreditMode(opt.value as any)}
+              onClick={() => setCreditMode(opt.value as MonthlyPlanCreditMode)}
               disabled={isPending}
               title={opt.description}
               className={`rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${

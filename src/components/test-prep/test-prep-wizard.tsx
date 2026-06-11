@@ -610,7 +610,7 @@ export function TestPrepWizard({ context }: TestPrepWizardProps) {
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setCreditMode(opt.value as any)}
+                      onClick={() => setCreditMode(opt.value as TestPrepCreditMode)}
                       className={`flex flex-col gap-0.5 rounded-lg border p-2.5 text-left transition-colors ${
                         creditMode === opt.value
                           ? "border-primary bg-primary/5"
