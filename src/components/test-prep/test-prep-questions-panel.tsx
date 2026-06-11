@@ -101,7 +101,7 @@ export function TestPrepQuestionsPanel({
           <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 flex items-start gap-2">
             <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
             <p className="text-[11px] text-muted-foreground">
-              Esta acción usa Créditos IA. Editar manualmente las preguntas después no consume créditos.
+              Esta acción genera contenido con IA. Editar manualmente las preguntas después no usa cuota.
             </p>
           </div>
 
@@ -202,7 +202,7 @@ export function TestPrepQuestionsPanel({
         <div className="border rounded-xl bg-card p-4 space-y-3">
           <p className="text-xs font-medium text-foreground">Regenerar preguntas</p>
           <p className="text-[11px] text-muted-foreground">
-            Esto reemplazará las preguntas actuales. La edición manual no consume créditos.
+            Esto reemplazará las preguntas actuales. La edición manual no usa cuota.
           </p>
           <TestPrepGenerateQuestionsButton
             documentId={documentId}

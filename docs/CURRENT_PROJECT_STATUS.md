@@ -6,6 +6,20 @@
 
 ---
 
+**PROMPT 16.4A-3 — QA funcional sin generación IA:**
+- Se ejecutó QA funcional completo excluyendo acciones que disparan Gemini.
+- Se validó navegación, auth, billing, módulos principales, UI sin créditos y flujos manuales.
+- No se tocó Production ni MercadoPago.
+- El QA de generación IA sigue pendiente por límites de cuota Gemini.
+
+---
+
+**PROMPT 16.4A-2 — Gemini STAGING success QA:**
+- Se realizó prueba de generación IA completa tras ajustes de cuota.
+- Se verificó que el flujo `runWithProfeaUsage` completa la generación y registra el evento correctamente.
+
+---
+
 **PROMPT 16.4A-1 — QA real rate limiter STAGING:**
 - Se validó una generación IA real en Preview/STAGING.
 - Se verificó inserción en `ai_usage_events`.

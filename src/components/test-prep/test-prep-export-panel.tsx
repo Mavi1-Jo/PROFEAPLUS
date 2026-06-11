@@ -117,7 +117,7 @@ export function TestPrepExportPanel({
             <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 flex items-center gap-2">
               <Info className="w-3.5 h-3.5 text-primary shrink-0" />
               <p className="text-[11px] text-muted-foreground">
-                No consume créditos. Usa el contenido ya generado.
+                Esta acción no usa cuota de IA. Usa el contenido ya generado.
               </p>
             </div>
 
