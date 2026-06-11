@@ -6,6 +6,15 @@
 
 ---
 
+**PROMPT 16.13 — Renombrar modos IA y aplicar pesos internos sin créditos visibles:**
+- Se centralizó el mapping de modos IA en `src/lib/ai-modes.ts` (Rápido, Recomendado, Avanzado).
+- Se actualizaron todos los componentes UI para usar los nuevos nombres y descripciones sin exponer "créditos" o costos.
+- Se refactorizó el backend (`profea-usage.ts`) para aplicar un sistema de pesos por modo (Avanzado consume más cuota interna), promoviendo la seguridad ante abusos.
+- Se mantuvo "Recomendado" como el default global, evitando que "Avanzado" sea persistente por defecto.
+- No se tocaron migraciones, Supabase remoto, MercadoPago ni Production.
+
+---
+
 **PROMPT 16.12 — Admin Usage Dashboard v2:**
 - Se agregaron filtros, alertas internas y export CSV sanitizado al dashboard admin.
 - Se mantuvo `service_role` detrás de `requireAdmin()`.
