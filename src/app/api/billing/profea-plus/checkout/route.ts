@@ -5,7 +5,7 @@ import { PLANS } from "@/lib/plans";
 import { PreApproval } from "mercadopago";
 import { isMercadoPagoConfiguredForStaging, assertMercadoPagoNotProduction } from "@/lib/mercadopago/config";
 
-export async function POST(req: Request) {
+export async function POST(_req: Request) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();

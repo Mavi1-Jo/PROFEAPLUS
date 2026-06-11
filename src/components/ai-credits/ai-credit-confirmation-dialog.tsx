@@ -63,8 +63,7 @@ export function AiCreditConfirmationDialog({
   onDisableConfirmation,
 }: AiCreditConfirmationDialogProps) {
   const [disableFuture, setDisableFuture] = useState(false);
-  const cost = estimate ? effectiveCost(estimate, selectedMode) : null;
-
+  
   function handleConfirm() {
     if (disableFuture && onDisableConfirmation) {
       onDisableConfirmation();

@@ -85,7 +85,7 @@ export async function generateStyleProfile(samples: string) {
 
 export async function saveStyleProfile(
   styleSummary: Record<string, unknown>,
-  samplesText: string
+  _samplesText: string
 ) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

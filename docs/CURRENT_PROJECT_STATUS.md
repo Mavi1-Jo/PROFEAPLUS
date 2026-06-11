@@ -6,6 +6,13 @@
 
 ---
 
+**PROMPT 16.10 — Limpieza técnica controlada legacy:**
+- Se limpiaron warnings y residuos legacy seguros sin tocar backend crítico.
+- Se mantuvo compatibilidad con créditos legacy internos, `runWithAiCredits` y `runWithProfeaUsage`.
+- MercadoPago, Supabase remoto y Production no fueron tocados.
+
+---
+
 **PROMPT 16.9 — QA final PROFEA+ sin pagos:**
 - Se validó la experiencia PROFEA+ sin pagos reales.
 - Se revisó Billing premium, navegación, módulos principales, mobile y errores IA.
