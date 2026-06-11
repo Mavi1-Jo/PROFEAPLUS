@@ -54,7 +54,21 @@ export type RecentEvent = {
   created_at: string;
 };
 
-export async function getAdminUsageDashboardData() {
+export type AdminUsageFilters = {
+  range?: "24h" | "7d" | "30d";
+  state?: "all" | "allowed" | "blocked" | "degraded";
+  taskClass?: string;
+  operation?: string;
+};
+
+export type InternalAlert = {
+  id: string;
+  type: "warning" | "danger" | "info";
+  title: string;
+  description: string;
+};
+
+export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
   await requireAdmin();
   const supabase = createServiceClient();
 
@@ -66,6 +80,13 @@ export async function getAdminUsageDashboardData() {
     }
 
     const now = new Date();
+    
+    // Determine range
+    let rangeDays = 7;
+    if (filters?.range === "24h") rangeDays = 1;
+    if (filters?.range === "30d") rangeDays = 30;
+    
+    const startDate = new Date(now.getTime() - rangeDays * 24 * 60 * 60 * 1000).toISOString();
     const ago24h = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
     const ago7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const ago30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -96,15 +117,23 @@ export async function getAdminUsageDashboardData() {
       uniqueUsers7d: uniqueUsersSet.size,
     };
 
-    // 2. Uso por task_class (ultimos 7 dias)
-    const { data: events7d } = await supabase.from("ai_usage_events").select("task_class, was_blocked, was_degraded, operation, model_tier").gte("created_at", ago7d);
+    // 2. Uso por task_class (ultimos 7 dias para resumen estático, o según rango para filtrar)
+    const { data: eventsRange } = await supabase.from("ai_usage_events").select("task_class, was_blocked, was_degraded, operation, model_tier, task_weight, block_reason").gte("created_at", startDate);
     
     const taskClassMap = new Map<string, TaskClassUsage>();
     const operationMap = new Map<string, OperationUsage>();
     const tierMap = new Map<string, TierUsage>();
+    
+    let heavyCount = 0;
+    let providerErrorCount = 0;
 
-    if (events7d) {
-      for (const ev of events7d) {
+    if (eventsRange) {
+      for (const ev of eventsRange) {
+        if (ev.task_class === "heavy") heavyCount++;
+        if (ev.was_blocked && ev.block_reason && (ev.block_reason.toLowerCase().includes("provider") || ev.block_reason.toLowerCase().includes("rate limit"))) {
+           providerErrorCount++;
+        }
+
         // Task Class
         const tc = ev.task_class || "unknown";
         if (!taskClassMap.has(tc)) taskClassMap.set(tc, { taskClass: tc, total: 0, blocked: 0, degraded: 0 });
@@ -131,6 +160,10 @@ export async function getAdminUsageDashboardData() {
     const operationUsage = Array.from(operationMap.values()).sort((a, b) => b.total - a.total).slice(0, 10);
     const tierUsage = Array.from(tierMap.values()).sort((a, b) => b.total - a.total);
 
+    // Listas únicas para selectores
+    const availableTaskClasses = Array.from(taskClassMap.keys()).sort();
+    const availableOperations = Array.from(operationMap.keys()).sort();
+
     // 3. Cooldowns activos
     const { data: cooldownsRaw } = await supabase
       .from("feature_cooldowns")
@@ -147,14 +180,65 @@ export async function getAdminUsageDashboardData() {
       userId: `user_****${c.user_id.slice(-4)}`
     }));
 
-    // 4. Últimos eventos
-    const { data: recentRaw } = await supabase
+    // 4. Últimos eventos con filtros
+    let query = supabase
       .from("ai_usage_events")
-      .select("id, operation, task_class, model_tier, requested_tier, applied_tier, task_weight, was_degraded, was_blocked, block_reason, created_at")
+      .select("id, operation, task_class, model_tier, requested_tier, applied_tier, task_weight, was_degraded, was_blocked, block_reason, created_at, user_id")
+      .gte("created_at", startDate)
       .order("created_at", { ascending: false })
-      .limit(20);
+      .limit(50);
+      
+    if (filters?.state === "allowed") query = query.eq("was_blocked", false);
+    if (filters?.state === "blocked") query = query.eq("was_blocked", true);
+    if (filters?.state === "degraded") query = query.eq("was_degraded", true);
+    if (filters?.taskClass && filters.taskClass !== "all") query = query.eq("task_class", filters.taskClass);
+    if (filters?.operation && filters.operation !== "all") query = query.eq("operation", filters.operation);
 
-    const recentEvents: RecentEvent[] = recentRaw || [];
+    const { data: recentRaw } = await query;
+
+    const recentEvents: (RecentEvent & { masked_user: string })[] = (recentRaw || []).map(r => ({
+      id: r.id,
+      operation: r.operation || "",
+      task_class: r.task_class || "",
+      model_tier: r.model_tier || "",
+      requested_tier: r.requested_tier || "",
+      applied_tier: r.applied_tier || "",
+      task_weight: r.task_weight || 0,
+      was_degraded: r.was_degraded || false,
+      was_blocked: r.was_blocked || false,
+      block_reason: r.block_reason,
+      created_at: r.created_at || "",
+      masked_user: `user_****${r.user_id ? r.user_id.slice(-4) : '????'}`
+    }));
+
+    // 5. Alertas internas
+    const alerts: InternalAlert[] = [];
+    const eventsInRangeCount = eventsRange?.length || 0;
+    
+    if (eventsInRangeCount > 0) {
+      const blockRate = (summary.blockedEvents7d / eventsInRangeCount) * 100;
+      if (blockRate > 25) {
+        alerts.push({ id: "high_blocks", type: "danger", title: "Alta tasa de bloqueos", description: `Más del 25% de los eventos están siendo bloqueados (${blockRate.toFixed(1)}%).` });
+      }
+      
+      const degradeRate = (summary.degradedEvents7d / eventsInRangeCount) * 100;
+      if (degradeRate > 30) {
+        alerts.push({ id: "high_degrades", type: "warning", title: "Alta degradación", description: `Más del 30% de los eventos están siendo degradados a tiers inferiores (${degradeRate.toFixed(1)}%).` });
+      }
+      
+      const heavyRate = (heavyCount / eventsInRangeCount) * 100;
+      if (heavyRate > 20) {
+        alerts.push({ id: "high_heavy", type: "info", title: "Uso heavy alto", description: `Más del 20% de las operaciones son de clase 'heavy' (${heavyRate.toFixed(1)}%).` });
+      }
+    }
+    
+    if (activeCooldownsList.length > 0) {
+      alerts.push({ id: "active_cooldowns", type: "warning", title: "Cooldowns activos", description: `Hay ${activeCooldownsList.length} usuarios con límites temporales activos.` });
+    }
+    
+    if (providerErrorCount > (eventsInRangeCount * 0.05)) { // more than 5% provider errors
+       alerts.push({ id: "provider_instability", type: "danger", title: "Proveedor inestable", description: `Se han detectado múltiples bloqueos debido a rate limits o errores del proveedor de IA.` });
+    }
 
     return {
       success: true,
@@ -163,7 +247,10 @@ export async function getAdminUsageDashboardData() {
       operationUsage,
       tierUsage,
       activeCooldownsList,
-      recentEvents
+      recentEvents,
+      availableTaskClasses,
+      availableOperations,
+      alerts
     };
 
   } catch (error) {

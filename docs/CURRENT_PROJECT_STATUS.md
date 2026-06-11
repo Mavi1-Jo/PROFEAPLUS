@@ -6,6 +6,14 @@
 
 ---
 
+**PROMPT 16.12 — Admin Usage Dashboard v2:**
+- Se agregaron filtros, alertas internas y export CSV sanitizado al dashboard admin.
+- Se mantuvo `service_role` detrás de `requireAdmin()`.
+- No se expusieron emails, user IDs completos, metadata, prompts ni contenido IA.
+- MercadoPago, Supabase remoto, migraciones y Production no fueron tocados.
+
+---
+
 **PROMPT 16.11A — Hardening Admin Usage Dashboard:**
 - Se validó la ruta real del dashboard admin.
 - Se verificó que `service_role` solo se use detrás de guard admin.
