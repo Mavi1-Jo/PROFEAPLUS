@@ -6,6 +6,14 @@
 
 ---
 
+**PROMPT 16.11 — Admin Usage Dashboard básico:**
+- Se creó un dashboard interno para monitorear uso IA, bloqueos, degradaciones y cooldowns.
+- Se muestran métricas agregadas sin exponer datos sensibles.
+- El acceso queda restringido a admin.
+- MercadoPago, Supabase remoto, migraciones y Production no fueron tocados.
+
+---
+
 **PROMPT 16.10 — Limpieza técnica controlada legacy:**
 - Se limpiaron warnings y residuos legacy seguros sin tocar backend crítico.
 - Se mantuvo compatibilidad con créditos legacy internos, `runWithAiCredits` y `runWithProfeaUsage`.
