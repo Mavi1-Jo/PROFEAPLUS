@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -46,7 +48,7 @@ export function TestPrepDocumentCard({ doc }: TestPrepDocumentCardProps) {
         toast.success("Material duplicado correctamente.");
         router.push(`/app/preparacion-pruebas/${result.data.id}`);
       } else {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
       }
     });
   }
@@ -58,7 +60,7 @@ export function TestPrepDocumentCard({ doc }: TestPrepDocumentCardProps) {
         toast.success("Material archivado.");
         router.refresh();
       } else {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
       }
       setConfirmArchive(false);
     });
@@ -71,7 +73,7 @@ export function TestPrepDocumentCard({ doc }: TestPrepDocumentCardProps) {
         toast.success("Material eliminado.");
         router.refresh();
       } else {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
       }
       setConfirmDelete(false);
     });

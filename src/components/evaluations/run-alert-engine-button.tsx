@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -46,7 +48,7 @@ export function RunAlertEngineButton({ evaluationId }: RunAlertEngineButtonProps
         setAuthDialogOpen(true);
         return;
       }
-      toast.error(err instanceof Error ? err.message : "Error al ejecutar motor de alertas");
+      toast.error(getFriendlyAiErrorMessage(err));
     } finally {
       setRunning(false);
     }

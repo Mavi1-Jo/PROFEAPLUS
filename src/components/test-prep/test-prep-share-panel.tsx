@@ -194,7 +194,7 @@ export function TestPrepSharePanel({
             <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 flex items-center gap-2">
               <Info className="w-3.5 h-3.5 text-primary shrink-0" />
               <p className="text-[11px] text-muted-foreground">
-                No consume créditos. El link expira en 14 días automáticamente.
+                Link público para el estudiante. El link expira en 14 días automáticamente.
               </p>
             </div>
 

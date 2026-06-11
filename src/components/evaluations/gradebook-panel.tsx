@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -176,7 +178,7 @@ export function GradebookPanel({
         setAuthDialogOpen(true);
         return;
       }
-      toast.error(err instanceof Error ? err.message : "Error al sincronizar");
+      toast.error(getFriendlyAiErrorMessage(err));
     } finally {
       setSyncing(false);
     }
@@ -229,7 +231,7 @@ export function GradebookPanel({
         setAuthDialogOpen(true);
         return;
       }
-      toast.error(err instanceof Error ? err.message : "Error al guardar");
+      toast.error(getFriendlyAiErrorMessage(err));
     } finally {
       setRowStates((prev) => ({
         ...prev,

@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState, useTransition } from "react";
 import { Loader2 } from "lucide-react";
@@ -48,7 +50,7 @@ export function TestPrepQuestionEditForm({
         points: p,
       });
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success("Pregunta actualizada.");
@@ -60,7 +62,7 @@ export function TestPrepQuestionEditForm({
     <div className="space-y-3">
       <p className="text-xs font-semibold text-foreground">
         Editar pregunta {question.question_number}
-        <span className="ml-1 font-normal text-muted-foreground">· No consume créditos</span>
+        <span className="ml-1 font-normal text-muted-foreground">· Guardado manual</span>
       </p>
 
       <div className="space-y-1">

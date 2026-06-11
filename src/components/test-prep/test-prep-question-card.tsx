@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState, useTransition } from "react";
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
@@ -47,7 +49,7 @@ export function TestPrepQuestionCard({ question, showAnswer }: TestPrepQuestionC
     startTransition(async () => {
       const result = await deleteTestPrepQuestion(question.id);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
       } else {
         toast.success("Pregunta eliminada.");
       }

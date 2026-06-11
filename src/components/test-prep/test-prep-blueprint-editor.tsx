@@ -66,7 +66,7 @@ export function TestPrepBlueprintEditor({ documentId, blueprint }: TestPrepBluep
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
         >
           <Pencil className="w-3.5 h-3.5" />
-          Editar estructura manualmente (sin consumir créditos)
+          Editar estructura manualmente
         </button>
       ) : (
         <div className="space-y-3">
@@ -88,7 +88,7 @@ export function TestPrepBlueprintEditor({ documentId, blueprint }: TestPrepBluep
           <div className="rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 px-3 py-2 flex items-start gap-2">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <p className="text-[11px] text-amber-700 dark:text-amber-300">
-              Editar directamente el JSON. Guardar no consume créditos. Los cambios reemplazarán la estructura actual.
+              Editar directamente el JSON. Los cambios reemplazarán la estructura actual.
             </p>
           </div>
 

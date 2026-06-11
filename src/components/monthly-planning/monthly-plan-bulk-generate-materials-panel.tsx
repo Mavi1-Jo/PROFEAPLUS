@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState, useTransition } from "react";
 import { Sparkles, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
@@ -135,7 +137,7 @@ export function MonthlyPlanBulkGenerateMaterialsPanel({
         setSelectedWeekIds([]);
         router.refresh();
       } else {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
       }
     });
   }
@@ -271,26 +273,7 @@ export function MonthlyPlanBulkGenerateMaterialsPanel({
             className="hidden"
           />
 
-          {/* Resumen de costo total */}
-          {estimateData && selectedWeekIds.length > 0 && costPerWeek != null && (
-            <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5 space-y-1">
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Costo por semana</span>
-                <span>{costPerWeek.toLocaleString("es-CL")} créditos</span>
-              </div>
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Semanas seleccionadas</span>
-                <span>{selectedWeekIds.length}</span>
-              </div>
-              <div className="flex justify-between text-sm font-medium border-t border-border pt-1 mt-1">
-                <span>Costo total estimado</span>
-                <span>{totalCost?.toLocaleString("es-CL")} créditos</span>
-              </div>
-              <p className="text-[10px] text-muted-foreground">
-                Se cobrará un paquete semanal por cada semana seleccionada.
-              </p>
-            </div>
-          )}
+
 
           {/* Advertencia: semanas ya con materiales */}
           {hasSelectedGeneratedWeeks && (
@@ -333,18 +316,14 @@ export function MonthlyPlanBulkGenerateMaterialsPanel({
             </p>
             {totalCost != null && (
               <div className="rounded-md border bg-muted/30 px-3 py-2.5 space-y-1">
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>Costo por semana</span>
-                  <span>{costPerWeek?.toLocaleString("es-CL")} cr</span>
-                </div>
                 <div className="flex justify-between text-sm font-semibold">
-                  <span>Costo total estimado</span>
-                  <span>{totalCost.toLocaleString("es-CL")} créditos</span>
+                  <span>Semanas seleccionadas</span>
+                  <span>{selectedWeekIds.length}</span>
                 </div>
               </div>
             )}
             <p className="text-xs text-muted-foreground">
-              Se cobrará un paquete semanal por cada semana seleccionada. Los créditos se descuentan solo si la generación es exitosa.
+              Esta acción tomará algunos segundos por cada semana seleccionada.
             </p>
           </div>
           <DialogFooter>
@@ -364,8 +343,6 @@ export function MonthlyPlanBulkGenerateMaterialsPanel({
             >
               {isPending
                 ? "Generando…"
-                : totalCost != null
-                ? `Generar paquetes · ${totalCost.toLocaleString("es-CL")} cr`
                 : "Generar paquetes"}
             </button>
           </DialogFooter>

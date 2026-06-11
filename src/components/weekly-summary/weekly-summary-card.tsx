@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -105,7 +107,7 @@ export function WeeklySummaryCard({
         setAuthDialogOpen(true);
         return;
       }
-      toast.error(err instanceof Error ? err.message : "Error al generar narrativa");
+      toast.error(getFriendlyAiErrorMessage(err));
     } finally {
       setGeneratingNarrative(false);
     }
@@ -123,7 +125,7 @@ export function WeeklySummaryCard({
         setAuthDialogOpen(true);
         return;
       }
-      toast.error(err instanceof Error ? err.message : "Error al actualizar estado");
+      toast.error(getFriendlyAiErrorMessage(err));
     } finally {
       setUpdatingStatus(false);
     }

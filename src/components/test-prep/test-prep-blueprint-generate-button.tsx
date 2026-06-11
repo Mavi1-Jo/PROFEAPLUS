@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -47,7 +49,7 @@ export function TestPrepBlueprintGenerateButton({
         creditMode: selectedMode,
       });
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success("Estructura generada correctamente.");
@@ -114,7 +116,7 @@ export function TestPrepBlueprintGenerateButton({
         />
 
         <p className="text-[11px] text-muted-foreground">
-          Esta acción genera solo la estructura. Las preguntas finales se generarán después y tendrán otro costo de créditos.
+          Esta acción genera solo la estructura. Las preguntas finales se generarán después.
         </p>
 
         <Button

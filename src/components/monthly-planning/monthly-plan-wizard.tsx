@@ -33,9 +33,9 @@ import type {
 import { DATA_LIMITS } from "@/lib/data-limits";
 
 const CREDIT_MODE_OPTIONS: { value: MonthlyPlanCreditMode; label: string; description: string }[] = [
-  { value: "ahorro", label: "Ahorro", description: "Respuestas más cortas, menor costo de créditos" },
+  { value: "ahorro", label: "Ahorro", description: "Respuestas más cortas, rápido" },
   { value: "standard", label: "Estándar", description: "Balance óptimo entre detalle y costo" },
-  { value: "completo", label: "Completo", description: "Máximo detalle, mayor costo de créditos" },
+  { value: "completo", label: "Completo", description: "Máximo detalle y profundidad" },
 ];
 
 const DOCUMENT_TYPE_OPTIONS: { value: MonthlyPlanDocumentType; label: string }[] = [

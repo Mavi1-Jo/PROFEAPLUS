@@ -6,6 +6,13 @@
 
 ---
 
+**PROMPT 16.8 — UX de límites IA y errores sin créditos:**
+- Se normalizaron mensajes de error IA y límites temporales.
+- Se eliminaron errores visibles asociados a créditos, cuotas técnicas o stack traces.
+- Se mantienen MercadoPago, Production y Supabase remoto sin tocar.
+
+---
+
 **PROMPT 16.7 — PROFEA+ Premium Billing UI:**
 - Se rediseñó visualmente la página del plan PROFEA+ para mostrar una experiencia premium.
 - Se destacaron beneficios, uso justo de IA e interconexión entre módulos.

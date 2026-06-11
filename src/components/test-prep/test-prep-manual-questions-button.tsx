@@ -52,7 +52,7 @@ export function TestPrepManualQuestionsButton({
         </p>
         <p className="text-xs text-muted-foreground">
           Profe A+ creará preguntas base editables desde la estructura del
-          material. No usará IA y no descontará créditos.
+          material. No requiere consumo de IA.
           {hasExistingQuestions
             ? " Las preguntas actuales serán eliminadas."
             : ""}
@@ -96,7 +96,7 @@ export function TestPrepManualQuestionsButton({
         )}
         {isPending
           ? "Creando preguntas…"
-          : "Crear preguntas manuales de prueba · No consume créditos"}
+          : "Crear preguntas manuales de prueba · Manual"}
       </button>
     </div>
   );

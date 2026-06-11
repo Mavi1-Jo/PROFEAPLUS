@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -62,7 +64,7 @@ export function MonthlyPlanAdjustMaterialForm({
         creditMode: selectedMode as MonthlyPlanCreditMode,
       });
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success("Versión ajustada creada");

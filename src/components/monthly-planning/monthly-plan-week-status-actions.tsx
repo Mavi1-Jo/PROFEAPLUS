@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -29,7 +31,7 @@ export function MonthlyPlanWeekStatusActions({ week }: MonthlyPlanWeekStatusActi
     startTransition(async () => {
       const result = await advanceMonthlyPlanWeekStatus(week.id, targetStatus as "in_use" | "completed");
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success(

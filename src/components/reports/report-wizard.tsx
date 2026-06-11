@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
@@ -130,7 +132,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
 
       for await (const event of stream) {
         if (event.error) {
-          toast.error(event.error);
+          toast.error(getFriendlyAiErrorMessage(event.error));
           setStep(2);
           break;
         }
@@ -207,7 +209,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
 
       for await (const event of stream) {
         if (event.error) {
-          toast.error(event.error);
+          toast.error(getFriendlyAiErrorMessage(event.error));
           break;
         }
         if (event.step) {

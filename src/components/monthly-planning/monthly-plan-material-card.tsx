@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -96,7 +98,7 @@ export function MonthlyPlanMaterialCard({ material, planCreditMode }: MonthlyPla
     startTransition(async () => {
       const result = await setMonthlyPlanMaterialStatus(material.id, newStatus);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success(newStatus === "approved" ? "Material aprobado" : "Material archivado");

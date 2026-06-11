@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useTransition } from "react";
 import { Wand2, Loader2 } from "lucide-react";
@@ -18,7 +20,7 @@ export function TestPrepManualBlueprintButton({
     startTransition(async () => {
       const result = await createManualTestPrepBlueprint(documentId);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success("Estructura creada. Puedes editarla antes de generar las preguntas.");
@@ -39,7 +41,7 @@ export function TestPrepManualBlueprintButton({
       )}
       {isPending ? "Creando estructura…" : "Crear estructura manual"}
       {!isPending && (
-        <span className="text-xs text-muted-foreground font-normal">· No consume créditos</span>
+        <span className="text-xs text-muted-foreground font-normal">· Guardado manual</span>
       )}
     </button>
   );

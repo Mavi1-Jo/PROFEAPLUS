@@ -66,7 +66,7 @@ export function TestPrepBlueprintPanel({
           <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 flex items-start gap-2">
             <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
             <p className="text-[11px] text-muted-foreground">
-              Guardar o editar manualmente no consume créditos. Solo la generación con IA descuenta créditos.
+              Guardar o editar manualmente no requiere de consumo adicional de IA.
             </p>
           </div>
 

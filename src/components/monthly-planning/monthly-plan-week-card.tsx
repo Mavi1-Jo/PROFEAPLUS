@@ -1,4 +1,6 @@
 "use client";
+import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -80,7 +82,7 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
     startApproveTransition(async () => {
       const result = await approveMonthlyPlanWeek(week.id);
       if (!result.ok) {
-        toast.error(result.error);
+        toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success("Semana aprobada");
