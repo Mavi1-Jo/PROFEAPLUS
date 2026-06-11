@@ -1,8 +1,19 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-09 (PROMPT 16.0)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.0)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.0 — Auditoría UX, IA, Admin e Interconexión de Módulos:**
+- Se documentaron las brechas de diseño y fallos técnicos para Planificación, Preparación, Admin y Auth.
+- Se diagnosticó que la falla de IA en Preparación se debe a un fallback REST y uso distinto del SDK de Gemini en comparación a Planificación Mensual.
+- Se determinó que el logout redirige por completo a `/login` rompiendo la UX modal.
+- Se descubrió que el admin (Jorge) no tiene acceso porque falta `ADMIN_EMAIL_ALLOWLIST` en el `.env.local` y/o no está en la BD.
+- Se confirmó que Evaluaciones, Preparación de pruebas y Planificación mensual no están interconectados en base de datos.
+- Archivo de auditoría generado: `docs/PROMPT_17_0_UX_AI_ADMIN_INTERCONNECTION_AUDIT.md`.
+- No se tocó código funcional, producción ni MercadoPago.
 
 ---
 
