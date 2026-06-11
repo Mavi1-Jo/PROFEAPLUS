@@ -6,6 +6,14 @@
 
 ---
 
+**PROMPT 16.11A — Hardening Admin Usage Dashboard:**
+- Se validó la ruta real del dashboard admin.
+- Se verificó que `service_role` solo se use detrás de guard admin.
+- Se confirmó sanitización de datos y permisos de acceso.
+- MercadoPago, Supabase remoto, migraciones y Production no fueron tocados.
+
+---
+
 **PROMPT 16.11 — Admin Usage Dashboard básico:**
 - Se creó un dashboard interno para monitorear uso IA, bloqueos, degradaciones y cooldowns.
 - Se muestran métricas agregadas sin exponer datos sensibles.
