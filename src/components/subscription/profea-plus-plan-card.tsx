@@ -1,8 +1,42 @@
-import { Check, Sparkles, Clock } from "lucide-react";
+"use client";
+
+import { Check, Sparkles, Clock, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { toast } from "sonner";
 
 export function ProfeaPlusPlanCard() {
+  const [isLoading, setIsLoading] = useState(false);
+  const isStagingEnabled = process.env.NEXT_PUBLIC_ENABLE_MP_STAGING_CHECKOUT === "true";
+
+  const handleSubscribeClick = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch("/api/billing/profea-plus/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Ocurrió un error al procesar el pago");
+      }
+
+      if (data.url) {
+        window.location.assign(data.url);
+      } else {
+        throw new Error("No se recibió la URL de pago");
+      }
+    } catch (error: unknown) {
+      console.error("[ProfeaPlusPlanCard] Error:", error);
+      toast.error(error instanceof Error ? error.message : "Error al conectar con MercadoPago STAGING");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <Card className="border-primary/20 shadow-md relative overflow-hidden max-w-sm mx-auto w-full">
       <div className="absolute top-0 right-0 p-3">
@@ -45,15 +79,35 @@ export function ProfeaPlusPlanCard() {
         </ul>
       </CardContent>
       <CardFooter className="flex flex-col gap-3">
-        <Button className="w-full" disabled>
-          Activación próximamente
-        </Button>
-        <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 p-2.5 rounded-lg border">
-          <Clock className="w-4 h-4 shrink-0 text-muted-foreground/70" />
-          <p>
-            El nuevo plan PROFEA+ estará disponible cuando finalice la migración segura de pagos. Tu acceso actual seguirá funcionando normalmente.
-          </p>
-        </div>
+        {isStagingEnabled ? (
+          <Button 
+            className="w-full" 
+            onClick={handleSubscribeClick}
+            disabled={isLoading}
+          >
+            {isLoading ? "Cargando checkout..." : "Probar suscripción en STAGING"}
+          </Button>
+        ) : (
+          <Button className="w-full" disabled>
+            Activación próximamente
+          </Button>
+        )}
+        
+        {isStagingEnabled ? (
+          <div className="flex items-start gap-2 text-xs text-yellow-800 bg-yellow-50 p-2.5 rounded-lg border border-yellow-200">
+            <AlertCircle className="w-4 h-4 shrink-0 text-yellow-600 mt-0.5" />
+            <p>
+              <strong>Modo de prueba activo.</strong> Estás iniciando un pago en entorno STAGING de MercadoPago. No se usarán fondos reales.
+            </p>
+          </div>
+        ) : (
+          <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 p-2.5 rounded-lg border">
+            <Clock className="w-4 h-4 shrink-0 text-muted-foreground/70 mt-0.5" />
+            <p>
+              El nuevo plan PROFEA+ estará disponible cuando finalice la migración segura de pagos. Tu acceso actual seguirá funcionando normalmente.
+            </p>
+          </div>
+        )}
       </CardFooter>
     </Card>
   );

@@ -6,6 +6,14 @@
 
 ---
 
+**PROMPT 16.6 — MercadoPago PROFEA+ STAGING:**
+- Se preparó la integración segura de suscripción única PROFEA+ para STAGING.
+- Se mantiene MercadoPago productivo sin tocar.
+- Se mantiene el checkout real desactivado por defecto.
+- Se documentó la futura adaptación de webhooks y entitlements.
+
+---
+
 **PROMPT 16.5 — PROFEA+ Billing UI:**
 - Se preparó la interfaz de Billing para mostrar solo el plan único PROFEA+.
 - Se mantiene MercadoPago real sin tocar.
