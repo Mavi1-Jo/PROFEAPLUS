@@ -6,6 +6,13 @@
 
 ---
 
+**PROMPT 16.9 — QA final PROFEA+ sin pagos:**
+- Se validó la experiencia PROFEA+ sin pagos reales.
+- Se revisó Billing premium, navegación, módulos principales, mobile y errores IA.
+- MercadoPago, Production y Supabase remoto no fueron tocados.
+
+---
+
 **PROMPT 16.8 — UX de límites IA y errores sin créditos:**
 - Se normalizaron mensajes de error IA y límites temporales.
 - Se eliminaron errores visibles asociados a créditos, cuotas técnicas o stack traces.

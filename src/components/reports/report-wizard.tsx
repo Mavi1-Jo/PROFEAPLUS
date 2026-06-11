@@ -158,11 +158,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
         setStep(2);
         return;
       }
-      const eMsg = e instanceof Error ? e.message : "";
-      const msg = eMsg.includes("429")
-        ? "Cuota de IA agotada. Intenta en unos minutos."
-        : (eMsg || "Error de conexión al generar el informe.");
-      toast.error(msg);
+      toast.error(getFriendlyAiErrorMessage(e));
       setStep(2);
     } finally {
       setLoading(false);
