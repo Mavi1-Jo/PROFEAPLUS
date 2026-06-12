@@ -8,6 +8,8 @@ import { buildTestPrepDocxBuffer } from "@/lib/test-prep-docx";
 import { sanitizeFilename } from "@/lib/export/document-export";
 import crypto from "crypto";
 
+import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
+
 function getCleanGeminiApiKey(): string | undefined {
   const raw = process.env.GEMINI_API_KEY;
   if (!raw) return undefined;
@@ -1227,7 +1229,17 @@ const questionsSchema: Schema = {
           section_label: { type: Type.STRING },
           question_text: { type: Type.STRING },
           question_type: { type: Type.STRING },
-          options: { type: Type.ARRAY, items: { type: Type.STRING } },
+          options: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                label: { type: Type.STRING },
+                text: { type: Type.STRING },
+              },
+              required: ["label", "text"],
+            },
+          },
           correct_answer: { type: Type.STRING },
           explanation: { type: Type.STRING },
           calculation_steps: { type: Type.STRING },
@@ -2003,10 +2015,7 @@ export async function suggestTestPrepBlueprint(
       hasMonthlyPlan: !!monthlyContext,
     });
 
-    const blueprintModel =
-      process.env.GEMINI_MODEL_TEST_PREP_BLUEPRINT ||
-      process.env.GEMINI_MODEL ||
-      "gemini-2.5-flash";
+    const blueprintModel = GEMINI_FLASH_MODEL;
 
     console.info("[test-prep] TEST_PREP_BLUEPRINT_MODEL_SELECTED", {
       code: "TEST_PREP_BLUEPRINT_MODEL_SELECTED",
@@ -2726,11 +2735,7 @@ export async function generateTestPrepQuestions(
       throw new Error("QUESTIONS_ALREADY_EXIST");
     }
 
-    const questionsModel =
-      process.env.GEMINI_MODEL_TEST_PREP_QUESTIONS ||
-      process.env.GEMINI_MODEL_TEST_PREP_BLUEPRINT ||
-      process.env.GEMINI_MODEL ||
-      "gemini-2.5-flash";
+    const questionsModel = GEMINI_FLASH_MODEL;
 
     console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_START", {
       code: "TEST_PREP_GENERATE_QUESTIONS_START",

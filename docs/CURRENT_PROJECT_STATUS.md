@@ -1,8 +1,16 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.3)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.4)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.4 — IA Preparación y descargas:**
+- Se corrigió la generación IA en Preparación de pruebas alineándola con el enfoque estable usado en Planificación.
+- Se verificaron y corrigieron los botones/links de descarga de documentos de Preparación.
+- Se mantuvieron los modos Rápido/Recomendado/Avanzado sin créditos visibles.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
 
 ---
 
