@@ -210,6 +210,18 @@ export function TestPrepDocumentCard({ doc }: TestPrepDocumentCardProps) {
             Ver detalle <ChevronRight className="w-3 h-3" />
           </Link>
           <div className="flex items-center gap-1">
+            {(doc.status === "generated" || doc.status === "reviewed") && (
+              <Link href={`/app/evaluaciones?from=test-prep&testPrepId=${doc.id}`}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs text-primary hover:text-primary/80 font-medium mr-1"
+                  title="Crear evaluación"
+                >
+                  Crear evaluación
+                </Button>
+              </Link>
+            )}
             <Button
               size="sm"
               variant="ghost"

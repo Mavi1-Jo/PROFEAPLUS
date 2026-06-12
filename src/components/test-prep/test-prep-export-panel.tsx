@@ -8,7 +8,10 @@ import {
   Loader2,
   FileText,
   Info,
+  ClipboardList,
 } from "lucide-react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { exportTestPrepDocumentDocx } from "@/app/actions/test-prep";
 import type {
   TestPrepExportSummary,
@@ -149,6 +152,16 @@ export function TestPrepExportPanel({
                 </>
               )}
             </button>
+            
+            <Link href={`/app/evaluaciones?from=test-prep&testPrepId=${documentId}`}>
+              <Button
+                type="button"
+                className="ml-3 inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+              >
+                <ClipboardList className="w-4 h-4" />
+                Crear Evaluación Grupal
+              </Button>
+            </Link>
           </div>
 
           {/* Export history */}

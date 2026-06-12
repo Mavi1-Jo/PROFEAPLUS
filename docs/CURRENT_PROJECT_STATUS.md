@@ -1,8 +1,16 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.5A)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.6)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.6 — Interconexión Planificación, Preparación y Evaluaciones:**
+- Se integró el flujo de interconexión (A + B) entre módulos mediante parámetros de URL (`?from...`) y contexto en Server Components.
+- Se prellenan formularios dinámicamente con banners contextuales informativos.
+- No se tocaron migraciones, esquema de DB, RLS, IA, MercadoPago ni Production.
+- Se añadieron CTAs en Planificación Mensual y Preparación de Pruebas.
 
 ---
 

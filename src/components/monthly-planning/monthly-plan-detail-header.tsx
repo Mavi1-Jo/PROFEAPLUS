@@ -1,5 +1,7 @@
-import { CalendarDays, Clock, Users } from "lucide-react";
+import { CalendarDays, Clock, Users, FileQuestion } from "lucide-react";
 import type { MonthlyPlan, MonthlyPlanStatus } from "@/app/actions/monthly-planning";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 const STATUS_LABELS: Record<MonthlyPlanStatus, string> = {
   draft: "Borrador",
@@ -47,11 +49,20 @@ export function MonthlyPlanDetailHeader({ plan }: MonthlyPlanDetailHeaderProps) 
             <p className="text-muted-foreground mt-0.5">{plan.level}</p>
           )}
         </div>
-        <span
-          className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${STATUS_COLORS[status] ?? "bg-gray-100 text-gray-600"}`}
-        >
-          {STATUS_LABELS[status] ?? status}
-        </span>
+        
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link href={`/app/preparacion-pruebas?from=monthly-plan&planId=${plan.id}`}>
+            <Button size="sm" variant="outline" className="h-8 gap-1 text-primary hover:text-primary/80">
+              <FileQuestion className="w-4 h-4" />
+              Preparar prueba general
+            </Button>
+          </Link>
+          <span
+            className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${STATUS_COLORS[status] ?? "bg-gray-100 text-gray-600"}`}
+          >
+            {STATUS_LABELS[status] ?? status}
+          </span>
+        </div>
       </div>
 
       {/* Chips de metadatos */}

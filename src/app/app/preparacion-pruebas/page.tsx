@@ -11,7 +11,10 @@ export const metadata: Metadata = {
   description: "Crea y gestiona materiales de preparación de pruebas con asistencia de IA.",
 };
 
-export default async function PreparacionPruebasPage() {
+export default async function PreparacionPruebasPage(props: {
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const searchParams = await props.searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -54,7 +57,11 @@ export default async function PreparacionPruebasPage() {
       )}
 
       {/* Asistente de creación */}
-      <TestPrepWizard context={context} />
+      <TestPrepWizard 
+        context={context} 
+        initialPlanId={typeof searchParams?.planId === "string" ? searchParams.planId : undefined}
+        initialWeekId={typeof searchParams?.weekId === "string" ? searchParams.weekId : undefined}
+      />
 
       {/* Mis materiales */}
       {user && (

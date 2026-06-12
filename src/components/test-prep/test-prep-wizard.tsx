@@ -47,9 +47,11 @@ type WizardStep = 1 | 2 | 3 | 4;
 
 interface TestPrepWizardProps {
   context: TestPrepCreationContext;
+  initialPlanId?: string;
+  initialWeekId?: string;
 }
 
-export function TestPrepWizard({ context }: TestPrepWizardProps) {
+export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPrepWizardProps) {
   const router = useRouter();
   const { isAuthenticated, isLoading: isAuthLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
@@ -57,20 +59,23 @@ export function TestPrepWizard({ context }: TestPrepWizardProps) {
   const [isPending, startTransition] = useTransition();
   const [clientError, setClientError] = useState<string | null>(null);
 
+  const initialPlan = initialPlanId ? context.monthlyPlans.find(p => p.id === initialPlanId) : null;
+  const initialWeek = initialWeekId ? context.monthlyPlanWeeks.find(w => w.id === initialWeekId) : null;
+
   // Step 1 — Source
-  const [sourceType, setSourceType] = useState<"manual" | "monthly_plan">("manual");
-  const [sourcePlanId, setSourcePlanId] = useState("");
-  const [sourceWeekIds, setSourceWeekIds] = useState<string[]>([]);
+  const [sourceType, setSourceType] = useState<"manual" | "monthly_plan">(initialPlan ? "monthly_plan" : "manual");
+  const [sourcePlanId, setSourcePlanId] = useState(initialPlan?.id || "");
+  const [sourceWeekIds, setSourceWeekIds] = useState<string[]>(initialWeek?.id ? [initialWeek.id] : []);
 
   // Step 2 — Course & subject
-  const [courseId, setCourseId] = useState("");
-  const [subject, setSubject] = useState("");
-  const [level, setLevel] = useState("");
-  const [title, setTitle] = useState("");
+  const [courseId, setCourseId] = useState(initialPlan?.course_id || "");
+  const [subject, setSubject] = useState(initialPlan?.subject || "");
+  const [level, setLevel] = useState(initialPlan?.level || "");
+  const [title, setTitle] = useState(initialWeek?.week_label ? `Preparación: ${initialWeek.week_label}` : "");
 
   // Step 3 — Contents & questions
-  const [contentsText, setContentsText] = useState("");
-  const [objectiveText, setObjectiveText] = useState("");
+  const [contentsText, setContentsText] = useState(initialWeek?.proposed_content || "");
+  const [objectiveText, setObjectiveText] = useState(initialWeek?.proposed_objectives || "");
   const [questionTypes, setQuestionTypes] = useState<string[]>(["alternatives"]);
   const [difficulty, setDifficulty] = useState<TestPrepDifficulty>("mixed");
   const [includeAnswers, setIncludeAnswers] = useState(true);
@@ -264,6 +269,15 @@ export function TestPrepWizard({ context }: TestPrepWizardProps) {
               </p>
             </div>
           </div>
+
+          {initialPlan && (
+            <div className="mt-3 bg-primary/10 border border-primary/20 rounded-md p-2 flex items-center gap-2">
+              <div className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+              <p className="text-xs text-primary font-medium">
+                {initialWeek ? `Origen: ${initialWeek.week_label || 'Semana seleccionada'}` : "Usando contexto de la planificación mensual."}
+              </p>
+            </div>
+          )}
 
           {/* Stepper */}
           <div className="flex items-center gap-1.5 mt-3 flex-wrap">

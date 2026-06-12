@@ -15,7 +15,9 @@ import {
   Sparkles,
   ChevronDown,
   ChevronUp,
+  FileQuestion,
 } from "lucide-react";
+import Link from "next/link";
 import { approveMonthlyPlanWeek } from "@/app/actions/monthly-planning";
 import type {
   MonthlyPlanWeek,
@@ -293,10 +295,22 @@ export function MonthlyPlanWeekCard({ week, materials, planCreditMode }: Monthly
                 }}
                 className="h-6 text-[10px] px-2 text-muted-foreground hover:text-foreground"
               >
-                <Pencil className="w-3 h-3 mr-1" />
-                Editar
               </Button>
             )}
+          </div>
+          
+          <div className="flex justify-end pt-1 px-1">
+             <Link href={`/app/preparacion-pruebas?from=monthly-plan&planId=${week.plan_id}&weekId=${week.id}`}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 text-[10px] px-2 text-primary hover:text-primary/80"
+              >
+                <FileQuestion className="w-3 h-3 mr-1" />
+                Preparar prueba desde esta semana
+              </Button>
+            </Link>
           </div>
         </div>
       )}

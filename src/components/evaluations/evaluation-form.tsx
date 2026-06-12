@@ -35,6 +35,12 @@ interface Course {
 
 interface EvaluationFormProps {
   courses: Course[];
+  initialContext?: {
+    testPrepId?: string;
+    title: string;
+    subject: string;
+    courseId: string;
+  };
 }
 
 const ASSESSMENT_TYPES = [
@@ -46,12 +52,12 @@ const ASSESSMENT_TYPES = [
   { value: "other", label: "Otro" },
 ];
 
-export function EvaluationForm({ courses }: EvaluationFormProps) {
+export function EvaluationForm({ courses, initialContext }: EvaluationFormProps) {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [courseId, setCourseId] = useState("");
+  const [courseId, setCourseId] = useState(initialContext?.courseId || "");
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -64,8 +70,8 @@ export function EvaluationForm({ courses }: EvaluationFormProps) {
     }
     return true;
   }
-  const [title, setTitle] = useState("");
-  const [subject, setSubject] = useState("");
+  const [title, setTitle] = useState(initialContext?.title || "");
+  const [subject, setSubject] = useState(initialContext?.subject || "");
   const [assessmentNumber, setAssessmentNumber] = useState("");
   const [assessmentType, setAssessmentType] = useState("test");
   const [scheduledDate, setScheduledDate] = useState("");
@@ -122,6 +128,15 @@ export function EvaluationForm({ courses }: EvaluationFormProps) {
           Al crear la evaluación, se genera automáticamente el roster con todos
           los alumnos del curso seleccionado.
         </CardDescription>
+
+        {initialContext && (
+          <div className="mt-4 bg-primary/10 border border-primary/20 rounded-md p-2 flex items-center gap-2">
+            <div className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+            <p className="text-xs text-primary font-medium">
+              Evaluación basada en preparación de prueba
+            </p>
+          </div>
+        )}
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-4">

@@ -1,5 +1,6 @@
 import { getCourses } from "@/app/actions/courses";
 import { getEvaluations } from "@/app/actions/evaluations";
+import { getTestPrepDocument } from "@/app/actions/test-prep";
 import { createClient } from "@/lib/supabase/server";
 import { EvaluationForm } from "@/components/evaluations/evaluation-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,12 +45,29 @@ const TYPE_LABELS: Record<string, string> = {
   other: "Otro",
 };
 
-export default async function EvaluacionesPage() {
+export default async function EvaluacionesPage(props: {
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const searchParams = await props.searchParams;
+  const testPrepId = typeof searchParams?.testPrepId === "string" ? searchParams.testPrepId : undefined;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   const courses = user ? await getCourses() : [];
   const evaluations = user ? await getEvaluations() : [];
+
+  let initialContext;
+  if (testPrepId && user) {
+    const tpResult = await getTestPrepDocument(testPrepId);
+    if (tpResult.ok) {
+      initialContext = {
+        testPrepId,
+        title: tpResult.data.title,
+        subject: tpResult.data.subject,
+        courseId: tpResult.data.course_id ?? "",
+      };
+    }
+  }
 
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
@@ -93,7 +111,7 @@ export default async function EvaluacionesPage() {
           </CardContent>
         </Card>
       ) : (
-        <EvaluationForm courses={courses} />
+        <EvaluationForm courses={courses} initialContext={initialContext} />
       )}
 
       {evaluations.length > 0 && (
