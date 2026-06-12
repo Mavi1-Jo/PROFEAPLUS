@@ -1,8 +1,15 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.6)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.7)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.7 — QA flujo docente conectado:**
+- Se validó el flujo Planificación mensual/semanal → Preparación de prueba → Crear evaluación.
+- Se probaron query params válidos e inválidos, banners de origen, prellenado y uso manual independiente.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
 
 ---
 
