@@ -1,8 +1,16 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.8)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.9)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.9 — QA final de cierre PROFEA+ Preview:**
+- Se ejecutó QA final de cierre sobre la Preview de PROFEA+.
+- Se validaron rutas principales, flujo docente conectado, admin, diagnóstico IA, logout, mobile y ausencia de créditos visibles.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
+- La Preview queda lista para validación final de Jorge/usuario piloto.
 
 ---
 
