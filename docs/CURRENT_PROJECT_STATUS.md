@@ -1,8 +1,16 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.4)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.5)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.5 — Acceso admin Jorge:**
+- Se revisó y corrigió el mecanismo para que el usuario administrador autorizado pueda ver el módulo administrativo.
+- Se mantuvo `requireAdmin()` como protección server-side.
+- El link admin queda visible solo para usuarios admin.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
 
 ---
 

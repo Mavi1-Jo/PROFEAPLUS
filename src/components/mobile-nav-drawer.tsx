@@ -139,6 +139,7 @@ const adminGroup: NavGroup = {
     { name: "Migraciones", href: "/app/admin/migraciones", icon: Database },
     { name: "Checklist deploy", href: "/app/admin/checklist-deploy", icon: Rocket },
     { name: "Configuración interna", href: "/app/admin/configuracion", icon: Settings2 },
+    { name: "Uso y métricas", href: "/app/admin/usage", icon: BarChart2 },
   ],
 };
 
