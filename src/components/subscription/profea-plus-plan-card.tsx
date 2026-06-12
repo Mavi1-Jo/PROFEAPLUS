@@ -46,7 +46,7 @@ export function ProfeaPlusPlanCard() {
       </div>
       <CardHeader>
         <CardTitle className="text-2xl flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-primary" /> PROFEA+
+          <Sparkles className="w-5 h-5 text-primary" /> Profe A+
         </CardTitle>
         <CardDescription>
           Acceso mensual simple para docentes
@@ -104,7 +104,7 @@ export function ProfeaPlusPlanCard() {
           <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/50 p-2.5 rounded-lg border">
             <Clock className="w-4 h-4 shrink-0 text-muted-foreground/70 mt-0.5" />
             <p>
-              El nuevo plan PROFEA+ estará disponible cuando finalice la migración segura de pagos. Tu acceso actual seguirá funcionando normalmente.
+              El nuevo plan Profe A+ estará disponible cuando finalice la migración segura de pagos. Tu acceso actual seguirá funcionando normalmente.
             </p>
           </div>
         )}

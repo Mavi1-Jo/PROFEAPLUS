@@ -1,8 +1,16 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.9)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.9A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.9A — Hotfix copy legacy visible:**
+- Se corrigió el copy visible de Facturación para mostrar `Profe A+`.
+- Se eliminó u ocultó la referencia visible `Plan Aula (Legacy)` del dashboard docente.
+- Se verificó que no reaparezcan planes legacy, créditos, saldo ni recargas en UI visible.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
 
 ---
 

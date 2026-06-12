@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const FAQS = [
   {
-    question: "¿PROFEA+ usa créditos?",
+    question: "¿Profe A+ usa créditos?",
     answer: "No. El nuevo plan está diseñado sin créditos visibles ni recargas. Trabajas con tranquilidad pagando una suscripción mensual plana."
   },
   {

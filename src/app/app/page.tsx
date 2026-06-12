@@ -107,34 +107,6 @@ export default async function AppDashboard() {
         </p>
       </div>
 
-      {/* Usage bar */}
-      {user && (
-        <Card className="border-primary/20">
-          <CardContent className="pt-5 pb-4">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" />
-                <span className="text-sm font-medium">
-                  Uso mensual — Plan {planName}
-                </span>
-              </div>
-              <span className="text-sm text-muted-foreground">
-                {used} / {getPlanLimits(plan).limit} acciones
-              </span>
-            </div>
-            <Progress value={usagePercent} className="h-2" />
-            {usagePercent >= 80 && (
-              <p className="text-xs text-amber-600 mt-2">
-                ⚠️ Te queda poco uso este mes.{" "}
-                <Link href="/app/billing" className="underline font-medium">
-                  Mejorar plan
-                </Link>
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
       {/* Onboarding for new authenticated users with no courses */}
       {user && coursesCount === 0 && (
         <Card className="border-2 border-primary/30 bg-primary/5">

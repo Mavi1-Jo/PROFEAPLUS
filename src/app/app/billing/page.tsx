@@ -23,7 +23,7 @@ export default async function BillingPage({
         </div>
         
         <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight max-w-4xl mx-auto text-balance">
-          PROFEA+ <br className="hidden md:block" />
+          Profe A+ <br className="hidden md:block" />
           <span className="text-muted-foreground font-semibold text-2xl md:text-4xl block mt-4">
             Un solo plan para organizar, crear y conectar tu trabajo docente.
           </span>
@@ -96,7 +96,7 @@ export default async function BillingPage({
 
             <div className="space-y-6">
               <h4 className="text-lg font-semibold flex items-center gap-2 text-primary">
-                <LayoutDashboard className="w-5 h-5" /> Con PROFEA+
+                <LayoutDashboard className="w-5 h-5" /> Con Profe A+
               </h4>
               <ul className="space-y-4">
                 {[
@@ -124,7 +124,7 @@ export default async function BillingPage({
           <RefreshCw className="w-10 h-10 mx-auto text-primary" />
           <h3 className="text-2xl font-bold">Uso justo de IA garantizado</h3>
           <p className="text-muted-foreground leading-relaxed">
-            PROFEA+ funciona con uso justo de IA para mantener una experiencia estable, rápida y sostenible para todos los docentes. 
+            Profe A+ funciona con uso justo de IA para mantener una experiencia estable, rápida y sostenible para todos los docentes. 
             <br className="hidden md:block" />
             Cuando una función avanzada alcance su límite temporal, podrás seguir trabajando con funciones simples, editar materiales, revisar tus recursos y exportar documentos sin interrupciones.
           </p>
