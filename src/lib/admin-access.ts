@@ -30,11 +30,12 @@ export async function getCurrentAdminAccess(): Promise<AdminAccess> {
 
   const email = user.email.toLowerCase();
 
-  // Check database first (canonical source)
-  const { data: adminRow } = await supabase
+  // Check database first (canonical source) using service role to bypass RLS
+  const serviceClient = (await import("@/lib/supabase/service")).createServiceClient();
+  const { data: adminRow } = await serviceClient
     .from("admin_users")
     .select("role, is_active")
-    .eq("email", email)
+    .or(`email.eq.${email},user_id.eq.${user.id}`)
     .eq("is_active", true)
     .maybeSingle();
 

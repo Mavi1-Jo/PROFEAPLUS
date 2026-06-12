@@ -1,8 +1,16 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.5)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.5A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.5A — Diagnóstico admin visible:**
+- Se corrigió un bloqueo de visibilidad administrativa provocado por el RLS (Row Level Security) en Supabase.
+- Se implementó el uso del `service_role` únicamente de forma encapsulada y controlada en el backend para validar el rol administrativo del usuario, omitiendo las limitantes del RLS para la consulta propia.
+- Se unificó el escaneo simultáneo por `email` y `user_id` en la tabla `admin_users` para prevenir discrepancias.
+- La vista se restauró exitosamente para las cuentas autorizadas.
 
 ---
 
