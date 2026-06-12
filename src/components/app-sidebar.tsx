@@ -37,6 +37,7 @@ import {
   ChevronDown,
   FileQuestion,
   LogIn,
+  Brain,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -159,6 +160,7 @@ const adminGroup: NavGroup = {
   items: [
     { name: "Piloto docente", href: "/app/admin/piloto-docente", icon: FlaskConical },
     { name: "Diagnóstico del sistema", href: "/app/admin/diagnostico", icon: ServerCog },
+    { name: "Diagnóstico IA", href: "/app/admin/ai-diagnostics", icon: Brain },
     { name: "Cuentas piloto", href: "/app/admin/cuentas-piloto", icon: UserCog },
     { name: "Feedback de docentes", href: "/app/admin/feedback", icon: MessageCircleMore },
     { name: "Logs y errores", href: "/app/admin/logs", icon: FileWarning },

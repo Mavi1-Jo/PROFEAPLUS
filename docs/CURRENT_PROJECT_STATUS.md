@@ -1,8 +1,17 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.7)  
+**Fecha de revisión:** 2026-06-11 (PROMPT 17.8)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+
+**PROMPT 17.8 — Release Readiness + Gemini Diagnostics:**
+- Se ejecutó QA final de usuario piloto sobre el flujo docente principal.
+- Se diagnosticó de forma segura la configuración Gemini API para Planificación mensual.
+- Se agregó o validó diagnóstico admin-only sin exponer API keys ni secretos.
+- Se verificó que Vercel Preview use un deployment nuevo posterior al cambio de env vars.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
 
 ---
 
