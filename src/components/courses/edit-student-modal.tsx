@@ -61,6 +61,7 @@ export function EditStudentModal({ student, triggerClassName }: Props) {
           variant="ghost"
           className={triggerClassName ?? "h-7 w-7 text-muted-foreground hover:text-foreground"}
           title="Editar estudiante"
+          aria-label="Editar estudiante"
         >
           <Pencil className="w-3.5 h-3.5" />
         </Button>

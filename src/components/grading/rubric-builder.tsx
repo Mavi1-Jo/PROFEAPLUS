@@ -154,6 +154,7 @@ export function RubricBuilder() {
                   size="icon"
                   onClick={() => removeCriterion(i)}
                   className="text-red-400 hover:text-red-600 shrink-0 mt-1"
+                  aria-label="Eliminar criterio"
                 >
                   <Trash2 className="w-4 h-4" />
                 </Button>

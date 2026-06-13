@@ -45,6 +45,7 @@ export function DeleteStudentButton({ studentId, studentName, triggerClassName }
       variant="ghost"
       className={triggerClassName ?? "h-7 w-7 text-muted-foreground hover:text-destructive"}
       title="Eliminar estudiante"
+      aria-label="Eliminar estudiante"
       onClick={handleDelete}
       disabled={loading}
     >
