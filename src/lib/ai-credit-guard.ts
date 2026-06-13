@@ -76,7 +76,7 @@ export async function runWithAiCredits<T>(input: {
       console.warn("[ai-credit-guard] Credit engine unavailable, falling back to legacy:", err.message);
       return runLegacyFallback({ userId, legacyEventType, execute });
     }
-    // Any other CreditError is a real error (bad operationType, engine bug, etc.) — surface it.
+    // Any other CreditError is a real error (bad operationType, engine error, etc.) — surface it.
     if (err instanceof CreditError) {
       console.error("[ai-credit-guard] Credit engine error:", err.code, err.message);
       throw new Error(
