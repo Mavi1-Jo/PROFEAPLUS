@@ -401,8 +401,7 @@ export async function* runReportAgent(
         await graph.updateState(
           config,
           { humanFeedback },
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          "corrector" as any
+          "corrector"
         );
       } else {
         yield { status: "streaming", step: "Profesor aprobó. Generando versión final..." };
@@ -411,8 +410,7 @@ export async function* runReportAgent(
       yield { status: "streaming", step: "Redactor inicial generando borrador del informe..." };
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const events = await graph.stream(isResuming ? null : (initialParams as any), {
+    const events = await graph.stream(isResuming ? null : (initialParams as EnrichedReportParamsWithMode), {
       ...config,
       streamMode: "updates",
     });
