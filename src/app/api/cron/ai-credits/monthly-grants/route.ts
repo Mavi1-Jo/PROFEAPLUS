@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { runMonthlyAiCreditGrants } from "@/lib/ai-credits-monthly-grants";
 
@@ -19,7 +20,17 @@ function authenticate(req: NextRequest): NextResponse | null {
     ? authHeader.slice(7)
     : null;
 
-  if (!token || token !== cronSecret) {
+  if (!token) {
+    return NextResponse.json(
+      { ok: false, error: "unauthorized" },
+      { status: 401 }
+    );
+  }
+
+  const tokenBuf = Buffer.from(token);
+  const secretBuf = Buffer.from(cronSecret);
+
+  if (tokenBuf.length !== secretBuf.length || !crypto.timingSafeEqual(tokenBuf, secretBuf)) {
     return NextResponse.json(
       { ok: false, error: "unauthorized" },
       { status: 401 }

@@ -1,0 +1,4 @@
+## 2024-05-24 - [Timing Attack Vulnerability in Authentication Checks]
+**Vulnerability:** A simple string comparison (`token !== cronSecret`) was used to verify authorization tokens in cron endpoints. This type of check exits early when characters don't match, allowing an attacker to determine the correct secret character-by-character based on timing differences (timing attack).
+**Learning:** Even internal API secrets like cron or webhook tokens need constant-time string comparisons to protect against timing attacks, which are surprisingly practical over the network.
+**Prevention:** Always use `crypto.timingSafeEqual` (or a secure compare utility) when comparing secrets, tokens, signatures, or passwords. Ensure both buffers are created and checked for byte length equality before the `timingSafeEqual` call, as it throws an error for unequal lengths.
