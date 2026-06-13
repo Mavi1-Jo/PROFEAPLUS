@@ -32,7 +32,7 @@ export async function previewMonthlyUsageAggregation(input?: {
 
   if (error) {
     console.error("[MONTHLY_USAGE_PREVIEW_ERROR]", { message: error.message, code: error.code });
-    if (error.message.includes("does not exist") || error.message.includes("function")) {
+    if (error.code === "PGRST202" || error.code === "42883") {
       throw new Error(
         "La función de preview no está disponible. Verifica que la migración 20260509110000 esté aplicada."
       );
@@ -71,7 +71,7 @@ export async function runMonthlyUsageAggregation(input: {
 
   if (error) {
     console.error("[MONTHLY_USAGE_AGGREGATE_ERROR]", { message: error.message, code: error.code });
-    if (error.message.includes("does not exist") || error.message.includes("function")) {
+    if (error.code === "PGRST202" || error.code === "42883") {
       throw new Error(
         "La función de agregación no está disponible. Verifica que la migración 20260509110000 esté aplicada."
       );

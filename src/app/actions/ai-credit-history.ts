@@ -281,12 +281,14 @@ export async function getAiCreditHistoryState(): Promise<AiCreditHistoryState> {
 
 // Detects engine-unavailable errors from Supabase table queries
 function isEngineError(error: { message?: string; code?: string }): boolean {
-  const text = `${error.message ?? ""} ${error.code ?? ""}`.toLowerCase();
-  return (
-    text.includes("does not exist") ||
-    text.includes("pgrst202") ||
-    text.includes("42p01") ||
-    text.includes("42883") ||
-    text.includes("schema cache")
-  );
+  if (
+    error.code === "PGRST202" || // PostgREST function not found
+    error.code === "42P01" ||    // Postgres undefined_table
+    error.code === "42883"       // Postgres undefined_function
+  ) {
+    return true;
+  }
+
+  const text = `${error.message ?? ""}`.toLowerCase();
+  return text.includes("schema cache");
 }
