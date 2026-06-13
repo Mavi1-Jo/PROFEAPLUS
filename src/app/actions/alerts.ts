@@ -27,16 +27,21 @@ export interface AlertSummary {
 async function resolveStaleAlert(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
-  dedupeKey: string
+  dedupeKey: string,
+  existingAlert?: { id: string; status: string } | null
 ) {
-  const { data: existing } = await supabase
-    .from("alerts")
-    .select("id, status")
-    .eq("user_id", userId)
-    .eq("dedupe_key", dedupeKey)
-    .single();
+  let existing = existingAlert;
+  if (existingAlert === undefined) {
+    const { data } = await supabase
+      .from("alerts")
+      .select("id, status")
+      .eq("user_id", userId)
+      .eq("dedupe_key", dedupeKey)
+      .single();
+    existing = data as { id: string; status: string } | null;
+  }
 
-  const status = (existing as { id: string; status: string } | null)?.status;
+  const status = existing?.status;
   if (existing && (status === "open" || status === "in_progress")) {
     await supabase
       .from("alerts")
@@ -74,17 +79,22 @@ interface UpsertAlertInput {
 //   "created" — alert was new or was reopened from resolved/dismissed; system_event already created by caller
 async function upsertAlert(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  input: UpsertAlertInput
+  input: UpsertAlertInput,
+  existingAlert?: { id: string; status: string } | null
 ): Promise<"created" | "active"> {
-  const { data: existing } = await supabase
-    .from("alerts")
-    .select("id, status")
-    .eq("user_id", input.userId)
-    .eq("dedupe_key", input.dedupeKey)
-    .single();
+  let existing = existingAlert;
+  if (existingAlert === undefined) {
+    const { data } = await supabase
+      .from("alerts")
+      .select("id, status")
+      .eq("user_id", input.userId)
+      .eq("dedupe_key", input.dedupeKey)
+      .single();
+    existing = data as { id: string; status: string } | null;
+  }
 
   if (existing) {
-    const status = (existing as { id: string; status: string }).status;
+    const status = existing.status;
     if (status === "open" || status === "in_progress") {
       // Condition persists and alert is already active — no duplicate event needed.
       return "active";
@@ -98,7 +108,7 @@ async function upsertAlert(
         resolved_at: null,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", (existing as { id: string }).id)
+      .eq("id", existing.id)
       .eq("user_id", input.userId);
     return "created";
   }
@@ -333,10 +343,25 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
   }
 
   // ── Rule 3: pending_grade ────────────────────────────────────────────────
+  const pendingGradeDedupeKeys = roster.map((es) => `pending_grade:${es.id}`);
+
+  // Batch fetch existing pending_grade alerts
+  const { data: existingPendingGradeAlerts } = await supabase
+    .from("alerts")
+    .select("id, status, dedupe_key")
+    .eq("user_id", user.id)
+    .in("dedupe_key", pendingGradeDedupeKeys);
+
+  const pendingGradeAlertsMap = new Map<string, { id: string; status: string }>();
+  for (const alert of existingPendingGradeAlerts ?? []) {
+    pendingGradeAlertsMap.set(alert.dedupe_key, alert);
+  }
+
   for (const es of roster) {
     const sub = subMap.get(es.id);
     const entry = entryMap.get(es.id);
     const dedupeKey = `pending_grade:${es.id}`;
+    const existingAlert = pendingGradeAlertsMap.get(dedupeKey) ?? null;
 
     const needsGrade =
       sub &&
@@ -358,7 +383,7 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
         evaluationStudentId: es.id,
         assessmentSubmissionId: sub?.id ?? null,
         gradebookEntryId: entry?.id ?? null,
-      });
+      }, existingAlert);
       if (alertResult === "active") {
         alertsExisting++;
       } else {
@@ -378,7 +403,7 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
         alertsCreated++;
       }
     } else {
-      const resolved = await resolveStaleAlert(supabase, user.id, dedupeKey);
+      const resolved = await resolveStaleAlert(supabase, user.id, dedupeKey, existingAlert);
       if (resolved) alertsResolved++;
     }
   }
