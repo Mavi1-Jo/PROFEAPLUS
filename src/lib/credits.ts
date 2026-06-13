@@ -137,21 +137,16 @@ function isSupabaseMissingCreditSchemaError(error: {
   details?: string;
   code?: string;
 }): boolean {
-  const text = `${error.message ?? ""} ${error.details ?? ""} ${error.code ?? ""}`.toLowerCase();
-  return (
-    text.includes("could not find the function") ||
-    text.includes("function public.profea_") ||
-    text.includes("does not exist") ||
-    text.includes("schema cache") ||
-    text.includes("ai_operation_catalog") ||
-    text.includes("credit_wallets") ||
-    text.includes("credit_lots") ||
-    text.includes("credit_ledger") ||
-    text.includes("profea_reserve_credits") ||
-    text.includes("pgrst202") ||
-    text.includes("42p01") ||
-    text.includes("42883")
-  );
+  if (
+    error.code === "PGRST202" || // PostgREST function not found
+    error.code === "42P01" ||    // Postgres undefined_table
+    error.code === "42883"       // Postgres undefined_function
+  ) {
+    return true;
+  }
+
+  const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  return text.includes("schema cache");
 }
 
 function mapRpcError(error: {
