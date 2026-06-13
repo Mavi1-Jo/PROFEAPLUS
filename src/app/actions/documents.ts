@@ -1,5 +1,7 @@
 "use server";
 
+import { createClient } from "@/lib/supabase/server";
+
 export interface Document {
   id: string;
   doc_type: string;
@@ -10,6 +12,9 @@ export interface Document {
 }
 
 export async function getDocuments(): Promise<Document[]> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
   return [];
 }
 
@@ -19,9 +24,15 @@ export async function saveDocument(_params: {
   docType: string;
   outputText: string;
 }): Promise<{ success: true }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
   return { success: true };
 }
 
 export async function deleteDocument(_id: string): Promise<void> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
   return;
 }
