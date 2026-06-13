@@ -64,8 +64,7 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
         await graph.updateState(
           config,
           { humanFeedback },
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          "corrector" as any
+          "corrector"
         );
       } else {
         yield { status: "streaming", step: "Profesor aprobó. Generando versión final..." };
@@ -75,8 +74,7 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
     }
 
     const events = await graph.stream(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      isResuming ? null : initialParams as any,
+      isResuming ? null : initialParams as Parameters<typeof graph.stream>[0],
       { ...config, streamMode: "updates" }
     );
 
