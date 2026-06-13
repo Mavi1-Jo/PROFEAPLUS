@@ -60,10 +60,15 @@ export function MessageWizard({ courses }: MessageWizardProps) {
   const { isAuthenticated, isLoading } = useAuth();
 
   useEffect(() => {
+    let active = true;
     if (!courseId) {
-      setStudents([]);
-      setStudentId("");
-      return;
+      setTimeout(() => {
+        if (active) {
+          setStudents([]);
+          setStudentId("");
+        }
+      }, 0);
+      return () => { active = false; };
     }
     async function fetchStudents() {
       setLoadingStudents(true);
