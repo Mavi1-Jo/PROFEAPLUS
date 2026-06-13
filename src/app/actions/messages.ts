@@ -206,7 +206,11 @@ export async function saveMessage(params: {
 
 export async function deleteMessage(id: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from("messages").delete().eq("id", id);
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) throw new Error("Unauthorized");
+
+  const { error } = await supabase.from("messages").delete().eq("id", id).eq("user_id", user.id);
 
   if (error) throw new Error(error.message);
 
