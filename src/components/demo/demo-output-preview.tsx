@@ -27,7 +27,7 @@ export function DemoOutputPreview() {
   return (
     <div className="space-y-4">
       {/* Informe */}
-      <div className="rounded-xl border border-border p-4 space-y-3">
+      <div className="rounded-xl border border-white/20 dark:border-white/10 bg-card/60 backdrop-blur-md p-4 space-y-3 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
         <div className="flex items-center gap-2">
           <FileText className="w-4 h-4 text-purple-600" />
           <p className="text-sm font-semibold text-foreground">Informe pedagógico — {demoReport.studentName}</p>
@@ -48,7 +48,7 @@ export function DemoOutputPreview() {
       </div>
 
       {/* Reforzamiento */}
-      <div className="rounded-xl border border-border p-4 space-y-3">
+      <div className="rounded-xl border border-white/20 dark:border-white/10 bg-card/60 backdrop-blur-md p-4 space-y-3 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
         <div className="flex items-center gap-2">
           <Target className="w-4 h-4 text-green-600" />
           <p className="text-sm font-semibold text-foreground">
@@ -68,7 +68,7 @@ export function DemoOutputPreview() {
       </div>
 
       {/* Quality check */}
-      <div className="rounded-xl border border-border p-4 space-y-3">
+      <div className="rounded-xl border border-white/20 dark:border-white/10 bg-card/60 backdrop-blur-md p-4 space-y-3 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-teal-600" />
           <p className="text-sm font-semibold text-foreground">Revisión pedagógica</p>
@@ -93,7 +93,7 @@ export function DemoOutputPreview() {
       </div>
 
       {/* Documento institucional */}
-      <div className="rounded-xl border border-border p-4 space-y-3">
+      <div className="rounded-xl border border-white/20 dark:border-white/10 bg-card/60 backdrop-blur-md p-4 space-y-3 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
         <div className="flex items-center gap-2">
           <BookOpen className="w-4 h-4 text-slate-600" />
           <p className="text-sm font-semibold text-foreground">{demoDocument.title}</p>

@@ -43,7 +43,7 @@ export function DemoStudentInsightCard() {
   return (
     <div className="space-y-4">
       {studentInsights.map(({ student, fortalezas, necesidades, accion, severity }) => (
-        <div key={student.id} className="rounded-xl border border-border p-4 space-y-3">
+        <div key={student.id} className="rounded-xl border border-white/20 dark:border-white/10 bg-card/60 backdrop-blur-md p-4 space-y-3 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <p className="text-sm font-semibold text-foreground">{student.displayName}</p>

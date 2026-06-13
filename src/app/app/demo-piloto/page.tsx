@@ -1,4 +1,5 @@
-import { PlayCircle, ArrowRight, Info } from "lucide-react";
+import { PlayCircle, ArrowRight, Info, Sparkles } from "lucide-react";
+import { AnimatedBackground } from "@/components/landing/animated-background";
 import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 import { demoCourse, demoKPIs } from "@/lib/demo/profea-demo-data";
 import { DemoBanner } from "@/components/demo/demo-banner";
@@ -10,7 +11,9 @@ import Link from "next/link";
 
 export default function DemoPilotoPage() {
   return (
-    <div className="space-y-10 max-w-4xl mx-auto">
+    <div className="relative min-h-[calc(100vh-2rem)] -m-4 md:-m-6 p-4 md:p-6 overflow-hidden">
+      <AnimatedBackground />
+      <div className="relative z-10 space-y-10 max-w-4xl mx-auto">
       {/* Header */}
       <div className="space-y-4">
         <div className="flex items-center gap-3">
@@ -39,7 +42,7 @@ export default function DemoPilotoPage() {
             Así se ve un curso real en PROFEA con datos completos.
           </p>
         </div>
-        <div className="rounded-xl border border-border bg-card p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+        <div className="rounded-xl border border-white/20 dark:border-white/10 bg-card/60 backdrop-blur-md p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
           <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
             <span className="text-xl font-bold text-primary">4°</span>
           </div>
@@ -106,18 +109,20 @@ export default function DemoPilotoPage() {
       </section>
 
       {/* CTA final */}
-      <section className="rounded-2xl border-2 border-primary/30 bg-primary/5 p-6 text-center space-y-4">
-        <h2 className="text-2xl font-bold">¿Listo para usar PROFEA con tus propios cursos?</h2>
+      <section className="relative rounded-2xl border border-primary/30 bg-primary/5 backdrop-blur-md p-8 text-center space-y-5 overflow-hidden group hover:border-primary/50 transition-colors">
+        <h2 className="text-2xl font-bold">¿Listo para potenciar tu enseñanza con IA?</h2>
         <p className="text-muted-foreground text-sm max-w-md mx-auto">
-          Crea una cuenta gratuita y empieza hoy. Tu primer informe pedagógico en menos de 5 minutos.
+          Crea una cuenta gratuita y únete al ecosistema educativo. Tu primer informe pedagógico en menos de 5 minutos.
         </p>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
           <Link
             href="/signup"
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-colors"
+            className="group/btn relative inline-flex items-center gap-2 px-8 py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-all hover:scale-105 overflow-hidden shadow-lg shadow-primary/20"
           >
+            <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover/btn:animate-[shimmer_1.5s_infinite]" />
+            <Sparkles className="w-4 h-4" />
             Crear cuenta gratis
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
           </Link>
           <Link
             href="/login"
@@ -128,6 +133,7 @@ export default function DemoPilotoPage() {
         </div>
         <p className="text-xs text-muted-foreground">Sin tarjeta de crédito. Cancela cuando quieras.</p>
       </section>
+      </div>
     </div>
   );
 }

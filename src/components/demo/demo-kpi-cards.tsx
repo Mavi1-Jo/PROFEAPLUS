@@ -8,7 +8,7 @@ const kpis = [
     suffix: "",
     icon: Users,
     color: "text-blue-600 dark:text-blue-400",
-    bg: "bg-blue-50 dark:bg-blue-950/30",
+    bg: "bg-blue-50/60 dark:bg-blue-950/40",
   },
   {
     label: "Alertas activas",
@@ -16,7 +16,7 @@ const kpis = [
     suffix: "",
     icon: Bell,
     color: "text-amber-600 dark:text-amber-400",
-    bg: "bg-amber-50 dark:bg-amber-950/30",
+    bg: "bg-amber-50/60 dark:bg-amber-950/40",
   },
   {
     label: "Pendientes",
@@ -24,15 +24,15 @@ const kpis = [
     suffix: "",
     icon: ListTodo,
     color: "text-orange-600 dark:text-orange-400",
-    bg: "bg-orange-50 dark:bg-orange-950/30",
+    bg: "bg-orange-50/60 dark:bg-orange-950/40",
   },
   {
     label: "Promedio curso",
     value: demoKPIs.avgGrade,
-    suffix: "/7.0",
+    suffix: "", // removed /7.0 to make it global
     icon: TrendingUp,
     color: "text-green-600 dark:text-green-400",
-    bg: "bg-green-50 dark:bg-green-950/30",
+    bg: "bg-green-50/60 dark:bg-green-950/40",
   },
   {
     label: "Informes generados",
@@ -40,7 +40,7 @@ const kpis = [
     suffix: "",
     icon: FileText,
     color: "text-purple-600 dark:text-purple-400",
-    bg: "bg-purple-50 dark:bg-purple-950/30",
+    bg: "bg-purple-50/60 dark:bg-purple-950/40",
   },
 ];
 
@@ -50,7 +50,7 @@ export function DemoKpiCards() {
       {kpis.map((kpi) => (
         <div
           key={kpi.label}
-          className={`rounded-xl border border-border p-4 flex flex-col gap-2 ${kpi.bg}`}
+          className={`rounded-xl border border-white/20 dark:border-white/10 p-4 flex flex-col gap-2 backdrop-blur-md hover:-translate-y-1 hover:shadow-lg transition-all duration-300 ${kpi.bg}`}
         >
           <div className={`w-8 h-8 rounded-lg bg-white/60 dark:bg-black/20 flex items-center justify-center`}>
             <kpi.icon className={`w-4 h-4 ${kpi.color}`} />

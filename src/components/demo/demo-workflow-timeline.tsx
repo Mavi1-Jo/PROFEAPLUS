@@ -102,7 +102,7 @@ export function DemoWorkflowTimeline() {
         <Link
           key={step.num}
           href={step.href}
-          className="flex items-start gap-4 rounded-xl border border-border p-4 hover:bg-accent/50 transition-colors group"
+          className="flex items-start gap-4 rounded-xl border border-white/20 dark:border-white/10 bg-card/60 backdrop-blur-md p-4 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 group"
         >
           <div className="flex flex-col items-center shrink-0">
             <div
