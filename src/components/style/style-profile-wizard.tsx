@@ -16,6 +16,14 @@ interface StyleProfileWizardProps {
   onPlanLimitReached?: () => void;
 }
 
+export interface AnalyzedProfile {
+  tone: string;
+  formality: string;
+  common_phrases: string[];
+  dos: string[];
+  donts: string[];
+}
+
 export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardProps) {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
@@ -23,8 +31,7 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
   const [loading, setLoading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [analyzedProfile, setAnalyzedProfile] = useState<any>(null);
+  const [analyzedProfile, setAnalyzedProfile] = useState<AnalyzedProfile | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -49,7 +56,7 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
     try {
       const data = await generateStyleProfile(samples);
       
-      setAnalyzedProfile(data);
+      setAnalyzedProfile(data as AnalyzedProfile);
       toast.success("¡Estilo analizado exitosamente!");
     } catch (e) {
       if (isAuthError(e)) {
@@ -73,7 +80,7 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
 
     setLoading(true);
     try {
-      await saveStyleProfile(analyzedProfile, samples);
+      await saveStyleProfile(analyzedProfile as unknown as Record<string, unknown>, samples);
       toast.success("Perfil de estilo guardado. ¡Ya puedes generar informes con tu toque!");
       router.refresh();
     } catch (err: unknown) {
