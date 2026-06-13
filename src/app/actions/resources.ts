@@ -217,7 +217,7 @@ export async function generateTeachingResource(input: {
       ? "\n\nMODO COMPLETO: Desarrolla el recurso con detalle. Incluye objetivos, instrucciones paso a paso, ejemplos de uso, variaciones y notas pedagógicas adicionales."
       : "";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es crear un recurso pedagógico del tipo "${typeLabels[resourceType] ?? resourceType}" para un docente chileno.
+  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es crear un recurso pedagógico del tipo "${typeLabels[resourceType] ?? resourceType}" para un docente.
 
 Contexto:
 - Asignatura: ${input.subject ?? "no especificada"}
@@ -233,7 +233,7 @@ Instrucciones:
 - Sin diagnósticos clínicos ni psicológicos.
 - No enviar a estudiantes automáticamente; es un borrador.
 - El contenido debe ser directamente utilizable en clase.
-- Lenguaje apropiado para docentes chilenos de nivel básico/medio.
+- Lenguaje apropiado para docentes de nivel básico/medio.
 
 Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
 

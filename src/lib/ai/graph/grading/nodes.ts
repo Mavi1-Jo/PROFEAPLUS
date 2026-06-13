@@ -51,7 +51,7 @@ function buildRubricInstructions(rubric: RubricCriteria[]): string {
 - Ortografía y redacción
 - Creatividad o pensamiento crítico
 
-Asigna una nota en escala chilena (1.0 a 7.0).`;
+Asigna una nota en escala de evaluación respectiva.`;
   }
 
   const criteriaList = rubric
@@ -120,7 +120,7 @@ const reviewSchema = z.object({
 export async function reviewerNode(state: typeof GradingStateAnnotation.State) {
   const rubricInstructions = buildRubricInstructions(state.rubricCriteria);
 
-  const prompt = `Eres un Profesor Jefe Revisor experimentado en el sistema educativo chileno. Tu rol es auditar borradores de evaluación para garantizar justicia y coherencia pedagógica.
+  const prompt = `Eres un Profesor Jefe Revisor experimentado en el sistema educativo. Tu rol es auditar borradores de evaluación para garantizar justicia y coherencia pedagógica.
 
 Respuesta original del alumno:
 """

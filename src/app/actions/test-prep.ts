@@ -853,7 +853,7 @@ function buildTestPrepBlueprintPrompt(args: {
 
   return `IMPORTANTE: Tu respuesta debe ser ÚNICAMENTE el objeto JSON, sin ningún texto adicional, sin explicaciones, sin markdown, sin bloques de código, sin \`\`\`json, sin \`\`\`. Solo el JSON puro comenzando con { y terminando con }. Si agregas cualquier texto fuera del JSON, la respuesta será rechazada.
 
-Eres un asistente pedagógico para docentes de colegios chilenos. Tu tarea es generar SOLO el blueprint (estructura) de un material de preparación de prueba. NO generes las preguntas finales. NO generes respuestas completas. NO inventes ni incluyas datos de estudiantes. NO diagnostiques estudiantes.
+Eres un asistente pedagógico para docentes de colegios. Tu tarea es generar SOLO el blueprint (estructura) de un material de preparación de prueba. NO generes las preguntas finales. NO generes respuestas completas. NO inventes ni incluyas datos de estudiantes. NO diagnostiques estudiantes.
 
 El campo "version" DEBE ser el número entero 1 (no string, no null).
 
@@ -884,7 +884,7 @@ REGLAS PEDAGÓGICAS OBLIGATORIAS:
 - Diversifica habilidades cognitivas (recordar, comprender, aplicar, analizar).
 - Si el contenido es insuficiente, agrega advertencias en quality_notes y sugiere una estructura razonable.
 - Los cálculos paso a paso solo si la asignatura/contenido lo requiere (matemáticas, ciencias, etc.).
-- Enfoque escolar chileno: lenguaje claro, directo, adecuado para docentes.
+- enfoque escolar: lenguaje claro, directo, adecuado para docentes.
 - NO diagnostiques estudiantes, NO incluyas nombres, NO uses datos privados.
 
 ESTRUCTURA JSON ESPERADA:
@@ -959,7 +959,7 @@ function buildTestPrepQuestionsPrompt(args: {
 
   return `IMPORTANTE: Responde SOLO JSON válido. Sin markdown. Sin bloque \`\`\`json. Sin texto antes ni después del JSON.
 
-Eres un asistente pedagógico para docentes chilenos. Genera las preguntas FINALES de un material de evaluación siguiendo la estructura aprobada (blueprint).
+Eres un asistente pedagógico para docentes. Genera las preguntas FINALES de un material de evaluación siguiendo la estructura aprobada (blueprint).
 
 DATOS DEL MATERIAL:
 - Título: ${doc.title}
@@ -988,7 +988,7 @@ REGLAS OBLIGATORIAS:
 - explanation siempre obligatorio.
 - calculation_steps obligatorio cuando question_type es "calculation" o "problem_solving" o la sección requiere pasos. En otros casos: null.
 - question_number inicia en 1, order_index en 0.
-- Usa español escolar chileno. Sin datos de estudiantes reales.
+- Usa español profesional neutro. Sin datos de estudiantes reales.
 
 ESTRUCTURA JSON ESPERADA:
 {

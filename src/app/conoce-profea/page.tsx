@@ -25,9 +25,10 @@ import {
 import { TypewriterDemo } from "@/components/landing/typewriter-demo";
 import { FeatureShowcase } from "@/components/landing/feature-showcase";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
+import { AnimatedBackground } from "@/components/landing/animated-background";
 
 export const metadata: Metadata = {
-  title: "Profe A+ | IA pedagógica para docentes",
+  title: "Profe A+ | Ecosistema educativo potenciado por IA",
   description:
     "Profe A+ ayuda a docentes a planificar, evaluar, generar informes, reforzamientos y documentos institucionales con IA revisable y aprobación docente.",
 };
@@ -201,10 +202,11 @@ export default function ConocePROFEAPage() {
       </nav>
 
       {/* ═══ HERO ═══ */}
-      <section className="pt-24 pb-8 sm:pt-32 md:pt-44 md:pb-16 px-5 sm:px-6">
-        <div className="max-w-4xl mx-auto text-center">
-          <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 tracking-widest uppercase mb-6 animate-in fade-in duration-700">
-            IA pedagógica para docentes chilenos
+      <section className="pt-24 pb-8 sm:pt-32 md:pt-44 md:pb-16 px-5 sm:px-6 relative">
+        <AnimatedBackground />
+        <div className="max-w-4xl mx-auto text-center relative z-10">
+          <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 text-xs font-semibold text-indigo-600 dark:text-indigo-400 tracking-wide uppercase mb-6 animate-in fade-in slide-in-from-bottom-2 duration-700">
+            <Sparkles className="w-3.5 h-3.5" /> Ecosistema educativo potenciado por IA
           </p>
           <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-slate-900 dark:text-white leading-[1.1] tracking-tight animate-in fade-in slide-in-from-bottom-4 duration-1000">
             Son las 11 de la noche<br />
@@ -217,18 +219,22 @@ export default function ConocePROFEAPage() {
           <p className="mt-8 text-lg md:text-xl text-slate-500 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed animate-in fade-in slide-in-from-bottom-6 duration-1000 delay-200">
             Profe A+ transforma los datos de tu curso en acciones pedagógicas concretas: seguimiento, alertas, informes, reforzamiento, revisión y documentos institucionales. Siempre con tu aprobación.
           </p>
-          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3 animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-400">
+          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-400">
             <Link
               href="/app/demo-piloto"
-              className="group inline-flex items-center gap-3 px-8 py-4 text-base font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-full transition-all duration-200 shadow-xl shadow-indigo-500/20"
+              className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 text-base font-bold text-white bg-indigo-600 rounded-full overflow-hidden transition-all duration-300 hover:scale-105 hover:shadow-[0_0_40px_-10px_rgba(79,70,229,0.7)]"
             >
-              <PlayCircle className="w-5 h-5" />
-              Ver demo piloto
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <div className="absolute inset-0 bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+              <div className="absolute inset-0 opacity-0 group-hover:opacity-20 bg-[linear-gradient(45deg,transparent_25%,rgba(255,255,255,0.3)_50%,transparent_75%,transparent_100%)] bg-[length:250%_250%,100%_100%] animate-[shimmer_2s_infinite]" />
+              <span className="relative flex items-center gap-2">
+                <PlayCircle className="w-5 h-5" />
+                Ver demo piloto
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </span>
             </Link>
             <AuthModalTrigger
               mode="signup"
-              className="group inline-flex items-center gap-3 px-8 py-4 text-base font-bold text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-all duration-200"
+              className="group inline-flex items-center justify-center gap-3 px-8 py-4 text-base font-bold text-slate-900 dark:text-white bg-white/50 dark:bg-slate-800/50 backdrop-blur-md border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 hover:scale-105 rounded-full transition-all duration-300 hover:shadow-xl"
             >
               Crear cuenta gratis
             </AuthModalTrigger>
@@ -273,7 +279,7 @@ export default function ConocePROFEAPage() {
                 color: "text-violet-600",
                 bg: "bg-violet-50 dark:bg-violet-950/30",
                 title: "IA genérica",
-                desc: "Las herramientas de IA generales no conocen tu curso, tu estilo ni el contexto pedagógico chileno.",
+                desc: "Las herramientas de IA generales no conocen tu curso, tu estilo ni el contexto pedagógico profesional.",
               },
               {
                 icon: Shield,
@@ -283,11 +289,11 @@ export default function ConocePROFEAPage() {
                 desc: "Difícil mostrar evidencia pedagógica a equipos UTP o directivos de forma organizada.",
               },
             ].map((p) => (
-              <div key={p.title} className="flex flex-col gap-3">
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${p.bg}`}>
-                  <p.icon className={`w-5 h-5 ${p.color}`} />
+              <div key={p.title} className="group flex flex-col gap-3 p-6 rounded-3xl bg-white/60 dark:bg-slate-900/60 backdrop-blur-md border border-slate-200/60 dark:border-slate-800/60 hover:-translate-y-2 hover:shadow-2xl hover:shadow-indigo-500/10 hover:border-indigo-500/30 dark:hover:border-indigo-500/30 transition-all duration-500">
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${p.bg} transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6`}>
+                  <p.icon className={`w-6 h-6 ${p.color}`} />
                 </div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">{p.title}</h3>
+                <h3 className="text-lg font-black text-slate-900 dark:text-white mt-2">{p.title}</h3>
                 <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{p.desc}</p>
               </div>
             ))}
@@ -306,18 +312,21 @@ export default function ConocePROFEAPage() {
               Cada módulo alimenta al siguiente. Los datos de hoy se convierten en acciones de mañana.
             </p>
           </div>
-          <div className="flex flex-col md:flex-row items-stretch gap-0">
+          <div className="flex flex-col md:flex-row items-stretch gap-0 relative">
+            {/* Animated connection line for desktop */}
+            <div className="hidden md:block absolute top-1/2 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500/10 via-violet-500/30 to-purple-500/10 -translate-y-1/2 rounded-full -z-10" />
+            
             {FLOW_STEPS.map((step, i) => (
-              <div key={step.label} className="flex flex-col md:flex-row items-center flex-1">
-                <div className="flex-1 flex flex-col items-center text-center p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800">
-                  <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 mb-1">
-                    {String(i + 1).padStart(2, "0")}
+              <div key={step.label} className="group flex flex-col md:flex-row items-center flex-1 z-10">
+                <div className="flex-1 w-full flex flex-col items-center text-center p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:shadow-indigo-500/10 hover:border-indigo-400 dark:hover:border-indigo-500 hover:-translate-y-1 transition-all duration-300 cursor-default">
+                  <span className="flex items-center justify-center w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-900/50 text-xs font-black text-indigo-600 dark:text-indigo-400 mb-3 group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300">
+                    {i + 1}
                   </span>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{step.label}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{step.sub}</p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">{step.label}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">{step.sub}</p>
                 </div>
                 {i < FLOW_STEPS.length - 1 && (
-                  <ArrowRight className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0 mx-1 rotate-90 md:rotate-0 my-1 md:my-0" />
+                  <ArrowRight className="w-5 h-5 text-indigo-300 dark:text-indigo-600/50 shrink-0 mx-2 rotate-90 md:rotate-0 my-3 md:my-0 group-hover:translate-x-1 md:group-hover:translate-x-1 group-hover:translate-y-1 md:group-hover:translate-y-0 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-all duration-300" />
                 )}
               </div>
             ))}
@@ -351,17 +360,20 @@ export default function ConocePROFEAPage() {
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {MODULES.map((m) => (
-              <div key={m.name} className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 bg-white dark:bg-slate-900 flex flex-col gap-2">
-                <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${m.bg}`}>
-                    <m.icon className={`w-4 h-4 ${m.color}`} />
+              <div key={m.name} className="group rounded-3xl border border-slate-200 dark:border-slate-800 p-6 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm flex flex-col gap-3 hover:-translate-y-1 hover:shadow-2xl hover:shadow-indigo-500/10 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-500 relative overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-br from-white/40 to-transparent dark:from-white/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+                <div className="flex items-center gap-3 relative z-10">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${m.bg} group-hover:scale-110 group-hover:rotate-6 transition-transform duration-500`}>
+                    <m.icon className={`w-5 h-5 ${m.color}`} />
                   </div>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{m.name}</p>
+                  <p className="text-base font-bold text-slate-900 dark:text-white">{m.name}</p>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{m.what}</p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-800 pt-2 mt-1">
-                  🔗 {m.connects}
-                </p>
+                <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed relative z-10">{m.what}</p>
+                <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800/60 relative z-10">
+                  <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5 group-hover:translate-x-1 transition-transform duration-300">
+                    <ArrowRight className="w-3.5 h-3.5" /> {m.connects}
+                  </p>
+                </div>
               </div>
             ))}
           </div>
@@ -464,7 +476,7 @@ export default function ConocePROFEAPage() {
               ))}
             </ul>
             <p className="text-xs text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-4">
-              Los datos de estudiantes se almacenan bajo pseudonimización conforme a la Ley 21.719 de protección de datos personales de Chile.
+              Los datos de estudiantes se almacenan bajo pseudonimización conforme a la normativas internacionales de privacidad de datos.
             </p>
           </div>
         </div>
@@ -648,7 +660,7 @@ export default function ConocePROFEAPage() {
             </Link>
           </div>
           <p className="text-sm text-slate-400">
-            © {new Date().getFullYear()} Profe A+ · Hecho en Chile para docentes de Chile.
+            © {new Date().getFullYear()} Profe A+ · Ecosistema global para potenciar a los docentes.
           </p>
         </div>
       </footer>

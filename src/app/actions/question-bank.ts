@@ -208,7 +208,7 @@ export async function generateQuestionBankItems(input: {
       ? "\n\nMODO COMPLETO: Desarrolla cada pregunta con detalle. Incluye variaciones o niveles de dificultad adicionales y explica el fundamento pedagógico de cada ítem."
       : "";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es generar ${count} pregunta(s) de evaluación para un docente chileno.
+  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es generar ${count} pregunta(s) de evaluación para un docente.
 
 Contexto:
 - Asignatura: ${input.subject ?? "no especificada"}

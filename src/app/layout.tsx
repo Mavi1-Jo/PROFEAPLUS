@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: "%s | Profe A+",
   },
   description: "Asistente pedagógico con IA para docentes.",
-  keywords: ["profesor", "IA", "informes", "evaluación", "Chile", "educación"],
+  keywords: ["profesor", "IA", "informes", "evaluación", "Educación Global", "educación"],
   icons: {
     icon: [{ url: "/favicon-light.png", type: "image/png" }],
     apple: [{ url: "/apple-icon.png", type: "image/png" }],

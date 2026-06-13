@@ -166,7 +166,7 @@ async function generateSimpleStudentReport(params: EnrichedReportParamsWithMode)
     .filter(Boolean)
     .join("\n\n");
 
-  const prompt = `Eres PROFEA, un asistente pedagógico para docentes chilenos. Genera un borrador de informe individual para revisión del profesor.
+  const prompt = `Eres PROFEA, un asistente pedagógico para docentes. Genera un borrador de informe individual para revisión del profesor.
 
 Reglas:
 - No diagnostiques ni uses lenguaje clínico.
@@ -177,7 +177,7 @@ Reglas:
 - Si faltan datos, indícalo de forma cuidadosa.
 - Redacta en párrafos fluidos (sin encabezados numerados) que cubran: síntesis general, evidencia observada, fortalezas, aspectos a reforzar, acciones sugeridas y seguimiento recomendado.
 - Extensión: 3-5 párrafos.
-- Escribe en español chileno profesional.${modeSuffix}
+- Escribe en español profesional neutro profesional.${modeSuffix}
 
 Datos:
 ${contextLines}`;
@@ -377,7 +377,7 @@ export async function* runReportAgent(
           )}\n- Reglas de estilo (hacer): ${(styleProfile.style_summary.dos || []).join(
             "; "
           )}\n- Reglas de estilo (evitar): ${(styleProfile.style_summary.donts || []).join("; ")}`
-        : "NOTA: El profesor no ha configurado un perfil de estilo. Usa un tono profesional, cálido y empático propio de un profesor chileno.";
+        : "NOTA: El profesor no ha configurado un perfil de estilo. Usa un tono profesional, cálido y empático propio de un profesor.";
 
       enrichedParams = {
         docType,

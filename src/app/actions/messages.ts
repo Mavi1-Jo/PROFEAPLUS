@@ -96,7 +96,7 @@ ESTILO DEL PROFESOR (adapta el mensaje para que suene natural al profesor):
 `
     : "";
 
-  const prompt = `Eres un asistente experto en comunicación escolar chilena. Tu tarea es redactar un mensaje de un profesor dirigido a los apoderados (padres/tutores) de un alumno o curso.
+  const prompt = `Eres un asistente experto en comunicación escolar. Tu tarea es redactar un mensaje de un profesor dirigido a los apoderados (padres/tutores) de un alumno o curso.
 
 TIPO DE MENSAJE: ${typeLabel}
 TONO REQUERIDO: ${toneLabel}
@@ -109,7 +109,7 @@ ${studentInfo || "Alumno no especificado (mensaje general)."}
 ${context ? `Instrucciones del profesor: ${context}` : "Sin instrucciones adicionales."}
 
 REGLAS ESTRICTAS:
-1. Redacta en español chileno profesional.
+1. Redacta en español profesional neutro profesional.
 2. El mensaje debe sonar escrito por un profesor real, NO por una IA.
 3. NO juzgues ni acuses. Describe observaciones y ofrece apoyo.
 4. Siempre incluye un saludo inicial y un cierre cordial en el body.
@@ -343,7 +343,7 @@ export async function generateMessageFromTask(
     ? `\nESTILO DEL PROFESOR (adapta para que suene natural):\n- Tono habitual: ${styleProfile.style_summary.tone}\n- Formalidad: ${styleProfile.style_summary.formality}\n- Frases típicas: ${(styleProfile.style_summary.common_phrases || []).join(", ")}\n`
     : "";
 
-  const prompt = `Eres un asistente experto en comunicación escolar chilena. Redacta un mensaje de un profesor dirigido al apoderado de un alumno.
+  const prompt = `Eres un asistente experto en comunicación escolar. Redacta un mensaje de un profesor dirigido al apoderado de un alumno.
 
 SITUACIÓN: ${taskDescription}
 ALUMNO/A: ${studentName}
@@ -356,7 +356,7 @@ REGLAS:
 2. NO diagnostiques ni sanciones. NO uses lenguaje amenazante.
 3. Propón coordinación y apoyo mutuo.
 4. Tono empático y profesional.
-5. Español chileno profesional.
+5. español profesional neutro profesional.
 6. 1-3 párrafos cortos con saludo y cierre.
 7. En ausencias o entregas faltantes, sé especialmente cuidadoso.
 8. Termina con llamado a coordinar.
@@ -485,7 +485,7 @@ export async function generateMessageFromAlert(
     ? `\nESTILO DEL PROFESOR:\n- Tono habitual: ${styleProfile.style_summary.tone}\n- Formalidad: ${styleProfile.style_summary.formality}\n- Frases típicas: ${(styleProfile.style_summary.common_phrases || []).join(", ")}\n`
     : "";
 
-  const prompt = `Eres un asistente experto en comunicación escolar chilena. Redacta un mensaje de un profesor dirigido al apoderado de un alumno.
+  const prompt = `Eres un asistente experto en comunicación escolar. Redacta un mensaje de un profesor dirigido al apoderado de un alumno.
 
 SITUACIÓN: ${alertDescription}
 ALUMNO/A: ${studentName}
@@ -497,7 +497,7 @@ REGLAS:
 2. NO diagnostiques ni sanciones.
 3. Propón coordinación y apoyo.
 4. Tono empático y profesional.
-5. Español chileno profesional.
+5. español profesional neutro profesional.
 6. 1-3 párrafos cortos con saludo y cierre.
 7. Termina con llamado a coordinar.
 

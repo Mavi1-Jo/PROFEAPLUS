@@ -259,7 +259,7 @@ export async function generateInstitutionalDocument(input: {
       ? "\n\nMODO COMPLETO: Desarrolla el documento con exhaustividad. Incluye antecedentes, análisis detallado, conclusiones, recomendaciones y anexos si aplica."
       : "";
 
-  const prompt = `Eres un asistente experto para docentes e instituciones escolares chilenas (UTP, directivos, profesores).
+  const prompt = `Eres un asistente experto para docentes e instituciones escolares (UTP, directivos, profesores).
 Tu tarea es generar un documento institucional formal, profesional y claro, utilizando el contexto proporcionado.
 
 Tipo de documento: ${input.documentType}
@@ -279,7 +279,7 @@ INSTRUCCIONES:
 
 REGLAS ESTRICTAS:
 - No reemplaces el criterio del docente.
-- Lenguaje formal, profesional, empático y pedagógico chileno.
+- Lenguaje formal, profesional, empático y pedagógico profesional.
 - No diagnostiques clínicamente a estudiantes.
 - No incluyas nombres completos reales si no se te dan explícitamente; usa placeholders si es necesario.
 

@@ -993,7 +993,7 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
     docBlock = `\nNo se proporcionó documento base. Construye la propuesta de mapa mensual usando los datos del plan indicados arriba (asignatura, nivel, objetivo general, semanas${hoursInfo ? ", horas por semana" : ""}${styleInfo ? ", estilo de trabajo" : ""}).\n\nInstrucciones:\n- Propón exactamente ${plan.weeks_count} semana(s) de clases coherentes con la asignatura y nivel.\n- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.\n- Construye una progresión didáctica lógica para el mes, sin inventar datos ajenos al contexto del plan.`;
   }
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es proponer un mapa mensual de semanas de clases para un docente chileno.
+  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es proponer un mapa mensual de semanas de clases para un docente.
 
 Datos de la planificación:
 - Asignatura: ${plan.subject}
@@ -1003,7 +1003,7 @@ Datos de la planificación:
 - Objetivo general: ${plan.general_objective ?? "no especificado"}
 - Enfoque inclusivo: ${plan.inclusive_focus ? "Sí" : "No"}${hoursInfo}${styleInfo}
 ${courseContextBlock}${docBlock}
-- Lenguaje claro, útil y orientado al docente chileno.
+- Lenguaje claro, útil y orientado al docente.
 - No incluir datos de estudiantes ni información sensible.
 - Responde con JSON válido según el esquema exacto.${modeSuffix}`;
 
@@ -1288,7 +1288,7 @@ export async function generateMonthlyPlanWeekMaterials(
       ? "\n\nMODO COMPLETO: Cada material debe ser detallado y completo. Incluye fundamentos pedagógicos, variaciones, ejemplos concretos y orientaciones adicionales."
       : "\n\nMODO ESTÁNDAR: Materiales completos y listos para usar, con equilibrio entre detalle y practicidad.";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA para docentes chilenos. Genera un paquete de ${materialTypes.length} material(es) pedagógico(s) para la semana de clases indicada.
+  const prompt = `Eres un asistente pedagógico de PROFEA para docentes. Genera un paquete de ${materialTypes.length} material(es) pedagógico(s) para la semana de clases indicada.
 
 Materiales a generar: ${requestedLabels}
 
@@ -1314,7 +1314,7 @@ Reglas generales:
 - Usa exactamente estos valores de material_type: ${materialTypes.map((t) => `"${t}"`).join(", ")}.
 - El "title" de cada material: título descriptivo corto (máx. 120 caracteres).
 - El "content_text": desarrollo completo del material.
-- Lenguaje claro, práctico y orientado al docente chileno.
+- Lenguaje claro, práctico y orientado al docente.
 - No incluir datos de estudiantes ni información sensible.
 - Responde con JSON válido según el esquema exacto.${modeSuffix}`;
 
@@ -1742,7 +1742,7 @@ export async function adjustMonthlyPlanMaterial(
       ? "\n\nMODO COMPLETO: La versión ajustada debe ser detallada. Desarrolla el material con mayor profundidad, ejemplos y fundamentación pedagógica."
       : "\n\nMODO ESTÁNDAR: Genera una versión ajustada completa y lista para usar.";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA para docentes chilenos. Tu tarea es ajustar un material pedagógico existente según las instrucciones del docente.
+  const prompt = `Eres un asistente pedagógico de PROFEA para docentes. Tu tarea es ajustar un material pedagógico existente según las instrucciones del docente.
 
 Datos de la planificación:
 - Asignatura: ${plan.subject}
@@ -1769,7 +1769,7 @@ Reglas:
 - Mantén el tipo de material (${material.material_type}) y el propósito original.
 - El "title" debe ser descriptivo y diferente al original para que el docente lo distinga.
 - El "content_text" es el material ajustado completo.
-- Lenguaje claro, práctico y orientado al docente chileno.
+- Lenguaje claro, práctico y orientado al docente.
 - No incluir datos de estudiantes ni información sensible.
 - Responde con JSON válido según el esquema exacto.${modeSuffix}`;
 

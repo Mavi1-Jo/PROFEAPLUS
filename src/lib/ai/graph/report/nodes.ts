@@ -53,7 +53,7 @@ ${state.studentInfo}
 - Instrucciones adicionales del profesor: ${state.context || "Ninguna."}
 
 REGLAS DE CONTENIDO:
-1. Redacta en español chileno profesional.
+1. Redacta en español profesional neutro profesional.
 2. El informe debe sonar natural y escrito por un humano.
 3. NO uses encabezados tipo "Informe de..." al inicio del campo 'body'.
 4. Usa párrafos fluidos, no listas.
@@ -75,7 +75,7 @@ const reviewSchema = z.object({
 });
 
 export async function reviewerNode(state: typeof ReportStateAnnotation.State) {
-  const prompt = `Eres un Jefe de UTP experimentado en el sistema educativo chileno. Tu rol es auditar borradores de informes pedagógicos antes de entregarlos al profesor.
+  const prompt = `Eres un Jefe de UTP experimentado en el sistema educativo. Tu rol es auditar borradores de informes pedagógicos antes de entregarlos al profesor.
 
 TIPO DE INFORME SOLICITADO: ${state.docTypeLabel}
 CURSO: ${state.courseName} (${state.courseLevel})
@@ -88,7 +88,7 @@ ${state.draftReport?.body || ""}
 """
 
 INSTRUCCIONES DE REVISIÓN:
-1. Verifica que el tono sea profesional, cálido y empático — propio de un profesor chileno.
+1. Verifica que el tono sea profesional, cálido y empático — propio de un profesor.
 2. Verifica que el contenido se alinee con el tipo de informe solicitado (${state.docTypeLabel}).
 3. Si hay datos del alumno, verifica que estén integrados naturalmente en el texto.
 4. Evalúa si el informe suena genérico o si es personalizado y específico.

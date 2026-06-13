@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -38,6 +38,8 @@ import {
   FileQuestion,
   LogIn,
   Brain,
+  PanelLeftClose,
+  PanelLeft,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -51,22 +53,10 @@ function getInitialExpandedGroups(
   isAuthenticated: boolean,
   initialExpandedGroups: Partial<Record<NavigationGroupId, boolean>> | null
 ): Record<NavigationGroupId, boolean> {
-  // Authenticated users: use server-provided preferences
-  if (isAuthenticated) return mergeWithDefaults(initialExpandedGroups);
-  // Server-side (no window): return defaults to match SSR output
-  if (typeof window === "undefined") return mergeWithDefaults(initialExpandedGroups);
-  // Unauthenticated client: restore from localStorage
-  try {
-    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!raw) return mergeWithDefaults(initialExpandedGroups);
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return mergeWithDefaults(initialExpandedGroups);
-    }
-    return mergeWithDefaults(parsed as Partial<Record<NavigationGroupId, boolean>>);
-  } catch {
-    return mergeWithDefaults(initialExpandedGroups);
-  }
+  // Siempre usamos los valores del servidor/por defecto para el primer render
+  // y así evitar errores de hidratación. El useEffect se encargará de
+  // sobreescribirlos con el localStorage si es necesario.
+  return mergeWithDefaults(initialExpandedGroups);
 }
 
 function writeLocalPrefs(groups: Record<NavigationGroupId, boolean>) {
@@ -189,6 +179,42 @@ export function AppSidebar({
     Record<NavigationGroupId, boolean>
   >(() => getInitialExpandedGroups(isAuthenticated, initialExpandedGroups));
 
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    if (typeof window !== "undefined") {
+      // Hydrate isCollapsed
+      if (window.localStorage.getItem("profea.sidebar.collapsed") === "true") {
+        setIsCollapsed(true);
+      }
+      
+      // Hydrate expandedGroups for unauthenticated users
+      if (!isAuthenticated) {
+        try {
+          const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              setExpandedGroups(mergeWithDefaults(parsed as Partial<Record<NavigationGroupId, boolean>>));
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }, [isAuthenticated]);
+
+  function toggleSidebar() {
+    const newState = !isCollapsed;
+    setIsCollapsed(newState);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("profea.sidebar.collapsed", String(newState));
+    }
+  }
+
   function isActive(href: string, exact?: boolean) {
     if (exact) return pathname === href;
     return pathname === href || pathname.startsWith(href + "/");
@@ -217,142 +243,164 @@ export function AppSidebar({
   return (
     <>
       {/* ── Desktop Sidebar ── */}
-      <aside className="hidden md:flex flex-col w-64 bg-card border-r border-border">
-        <div className="h-16 flex items-center px-6 border-b border-border shrink-0">
-          <BrandLogo priority imageClassName="max-h-16 max-w-[200px] scale-125 origin-left -ml-2" />
-        </div>
-
-        <nav className="flex-1 overflow-y-auto py-3 flex flex-col">
-          {/* Inicio — siempre visible, no colapsable */}
-          <div className="px-3 mb-2">
-            <Link
-              href="/app"
-              className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                pathname === "/app"
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              }`}
+      <aside 
+        className={`hidden md:flex flex-col bg-card transition-all duration-300 ease-in-out shrink-0 relative ${isCollapsed ? "w-0 overflow-hidden border-r-0" : "w-64 border-r border-border"}`}
+      >
+        <div className="w-64 flex flex-col h-full absolute inset-y-0 left-0">
+          <div className="h-16 flex items-center justify-between px-6 border-b border-border shrink-0">
+            <BrandLogo priority imageClassName="max-h-16 max-w-[150px] scale-125 origin-left -ml-2" />
+            <button 
+              onClick={toggleSidebar}
+              className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors mr-2"
+              title="Ocultar barra lateral"
             >
-              <LayoutDashboard className="w-4 h-4 shrink-0" />
-              <span>Inicio</span>
-            </Link>
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
           </div>
 
-          {/* Grupos colapsables */}
-          <div className="flex-1 px-3 space-y-0.5">
-            {allGroups.map((group) => {
-              const isExpanded = expandedGroups[group.id] ?? true;
-              const groupActive = isGroupActive(group);
-              const isAdminSection = group.id === "administracion";
+          <nav className="flex-1 overflow-y-auto py-3 flex flex-col">
+            {/* Inicio — siempre visible, no colapsable */}
+            <div className="px-3 mb-2">
+              <Link
+                href="/app"
+                className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                  pathname === "/app"
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                }`}
+              >
+                <LayoutDashboard className="w-4 h-4 shrink-0" />
+                <span>Inicio</span>
+              </Link>
+            </div>
 
-              return (
-                <div key={group.id}>
-                  {/* Header del grupo — botón accesible */}
-                  <button
-                    onClick={() => handleGroupToggle(group.id)}
-                    aria-expanded={isExpanded}
-                    aria-controls={`nav-group-${group.id}`}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 rounded-md transition-all cursor-pointer ${
-                      isAdminSection
-                        ? "hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                        : "hover:bg-accent/40"
-                    }`}
-                  >
-                    <span
-                      className={`text-[10px] font-semibold uppercase tracking-wider ${
+            {/* Grupos colapsables */}
+            <div className="flex-1 px-3 space-y-0.5">
+              {allGroups.map((group) => {
+                const isExpanded = expandedGroups[group.id] ?? true;
+                const groupActive = isGroupActive(group);
+                const isAdminSection = group.id === "administracion";
+
+                return (
+                  <div key={group.id}>
+                    {/* Header del grupo — botón accesible */}
+                    <button
+                      onClick={() => handleGroupToggle(group.id)}
+                      aria-expanded={isExpanded}
+                      aria-controls={`nav-group-${group.id}`}
+                      className={`w-full flex items-center justify-between px-3 py-1.5 rounded-md transition-all cursor-pointer ${
                         isAdminSection
-                          ? "text-amber-600 dark:text-amber-400"
-                          : groupActive
-                          ? "text-primary/70"
-                          : "text-muted-foreground/60"
+                          ? "hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                          : "hover:bg-accent/40"
                       }`}
                     >
-                      {isAdminSection && (
-                        <Shield className="inline w-3 h-3 mr-1 mb-0.5" />
-                      )}
-                      {group.title}
-                    </span>
-                    <ChevronDown
-                      className={`w-3 h-3 shrink-0 transition-transform duration-200 ${
-                        isAdminSection
-                          ? "text-amber-500/60"
-                          : "text-muted-foreground/30"
-                      } ${isExpanded ? "rotate-0" : "-rotate-90"}`}
-                    />
-                  </button>
+                      <span
+                        className={`text-[10px] font-semibold uppercase tracking-wider ${
+                          isAdminSection
+                            ? "text-amber-600 dark:text-amber-400"
+                            : groupActive
+                            ? "text-primary/70"
+                            : "text-muted-foreground/60"
+                        }`}
+                      >
+                        {isAdminSection && (
+                          <Shield className="inline w-3 h-3 mr-1 mb-0.5" />
+                        )}
+                        {group.title}
+                      </span>
+                      <ChevronDown
+                        className={`w-3 h-3 shrink-0 transition-transform duration-200 ${
+                          isAdminSection
+                            ? "text-amber-500/60"
+                            : "text-muted-foreground/30"
+                        } ${isExpanded ? "rotate-0" : "-rotate-90"}`}
+                      />
+                    </button>
 
-                  {/* Ítems del grupo — animación CSS grid */}
-                  <div
-                    id={`nav-group-${group.id}`}
-                    style={{
-                      gridTemplateRows: isExpanded ? "1fr" : "0fr",
-                      transition: "grid-template-rows 200ms ease",
-                    }}
-                    className="grid"
-                  >
-                    <div className="overflow-hidden">
-                      <div className="space-y-0.5 pt-0.5 pb-1">
-                        {group.items.map((item) => {
-                          const active = isActive(item.href, item.exact);
-                          return (
-                            <Link
-                              key={`${group.id}-${item.name}`}
-                              href={item.href}
-                              className={`flex items-center gap-2.5 pl-6 pr-3 py-1.5 rounded-md text-sm transition-all ${
-                                active
-                                  ? "bg-primary/10 text-primary font-medium"
-                                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                              }`}
-                            >
-                              <item.icon className="w-3.5 h-3.5 shrink-0" />
-                              <span>{item.name}</span>
-                            </Link>
-                          );
-                        })}
+                    {/* Ítems del grupo — animación CSS grid */}
+                    <div
+                      id={`nav-group-${group.id}`}
+                      style={{
+                        gridTemplateRows: isExpanded ? "1fr" : "0fr",
+                        transition: "grid-template-rows 200ms ease",
+                      }}
+                      className="grid"
+                    >
+                      <div className="overflow-hidden">
+                        <div className="space-y-0.5 pt-0.5 pb-1">
+                          {group.items.map((item) => {
+                            const active = isActive(item.href, item.exact);
+                            return (
+                              <Link
+                                key={`${group.id}-${item.name}`}
+                                href={item.href}
+                                className={`flex items-center gap-2.5 pl-6 pr-3 py-1.5 rounded-md text-sm transition-all ${
+                                  active
+                                    ? "bg-primary/10 text-primary font-medium"
+                                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                                }`}
+                              >
+                                <item.icon className="w-3.5 h-3.5 shrink-0" />
+                                <span>{item.name}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Footer links */}
-          <div className="px-3 pt-3 mt-3 border-t border-border space-y-0.5">
-            <Link
-              href="/app/demo-piloto"
-              className={`flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-all ${
-                isActive("/app/demo-piloto")
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              }`}
-            >
-              <PlayCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>Demo piloto</span>
-            </Link>
-            <Link
-              href="/conoce-profea"
-              className="flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm text-primary/70 hover:bg-accent transition-all"
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span className="font-medium">Conoce Profe A+</span>
-            </Link>
-            <div className="pt-1">
-              {isAuthenticated ? (
-                <LogoutButton />
-              ) : (
-                <Link
-                  href="/login"
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-primary border border-primary/20 hover:bg-primary/5 transition-colors w-full"
-                >
-                  <LogIn className="w-3.5 h-3.5 shrink-0" />
-                  <span>Iniciar sesión</span>
-                </Link>
-              )}
+                );
+              })}
             </div>
-          </div>
-        </nav>
+
+            {/* Footer links */}
+            <div className="px-3 pt-3 mt-3 border-t border-border space-y-0.5">
+              <Link
+                href="/app/demo-piloto"
+                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-all ${
+                  isActive("/app/demo-piloto")
+                    ? "bg-primary/10 text-primary font-medium"
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                }`}
+              >
+                <PlayCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Demo piloto</span>
+              </Link>
+              <Link
+                href="/conoce-profea"
+                className="flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm text-primary/70 hover:bg-accent transition-all"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span className="font-medium">Conoce Profe A+</span>
+              </Link>
+              <div className="pt-1">
+                {isAuthenticated ? (
+                  <LogoutButton />
+                ) : (
+                  <Link
+                    href="/login"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-primary border border-primary/20 hover:bg-primary/5 transition-colors w-full"
+                  >
+                    <LogIn className="w-3.5 h-3.5 shrink-0" />
+                    <span>Iniciar sesión</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </nav>
+        </div>
       </aside>
+
+      {/* ── Floating Toggle Button (visible when sidebar is collapsed) ── */}
+      {isCollapsed && (
+        <button
+          onClick={toggleSidebar}
+          className="hidden md:flex absolute top-3.5 left-4 z-50 p-2 rounded-md hover:bg-accent/80 text-muted-foreground bg-background/50 backdrop-blur-md border border-border/50 shadow-sm transition-all"
+          title="Mostrar barra lateral"
+        >
+          <PanelLeft className="w-4 h-4" />
+        </button>
+      )}
 
     </>
   );

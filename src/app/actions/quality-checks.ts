@@ -107,7 +107,7 @@ export async function runQualityCheck(input: {
   assertTextWithinLimit(input.originalText, DATA_LIMITS.qualityCheckOriginalText);
   assertTextWithinLimit(input.contextText, DATA_LIMITS.qualityCheckContextText);
 
-  const prompt = `Eres un revisor pedagógico experto de PROFEA. Tu tarea es analizar un texto educativo producido por un docente chileno y entregar una revisión constructiva, sin reemplazar el criterio docente.
+  const prompt = `Eres un revisor pedagógico experto de PROFEA. Tu tarea es analizar un texto educativo producido por un docente y entregar una revisión constructiva, sin reemplazar el criterio docente.
 
 TEXTO A REVISAR:
 """
@@ -133,7 +133,7 @@ REGLAS ESTRICTAS:
 - La versión mejorada debe ser editable y cercana al original.
 - overall_score entre 1.0 y 5.0 (5.0 = excelente).
 - risk_level: "low" si score ≥ 4.0, "medium" si ≥ 2.5, "high" si < 2.5.
-- Lenguaje pedagógico chileno.
+- Lenguaje pedagógico profesional.
 
 Responde con JSON válido según el esquema exacto.`;
 

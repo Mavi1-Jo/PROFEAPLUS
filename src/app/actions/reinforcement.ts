@@ -348,7 +348,7 @@ export async function generateReinforcementSuggestion(input: {
     .map((t) => `  • ${t.title}`)
     .join("\n");
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es generar una sugerencia de reforzamiento personalizada para un docente chileno.
+  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es generar una sugerencia de reforzamiento personalizada para un docente.
 
 Contexto pedagógico:
 - Asignatura: ${input.subject ?? "no especificada"}
@@ -366,7 +366,7 @@ Instrucciones:
 - Incluye un título descriptivo y un resumen claro.
 - Propón entre 2 y 4 acciones específicas (qué debe hacer el docente o el estudiante).
 - Si hay banco de preguntas o recursos disponibles, mencionarlo en la narrativa como sugerencia de uso.
-- El lenguaje debe ser apropiado para docentes chilenos de educación básica/media.
+- El lenguaje debe ser apropiado para docentes de educación básica/media.
 - Sin diagnósticos clínicos ni psicológicos.
 - Sin nombres de estudiantes.
 - El output es un borrador editable por el docente.
