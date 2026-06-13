@@ -1,5 +1,7 @@
 "use server";
 
+import { createClient } from "@/lib/supabase/server";
+
 export interface Assessment {
   id: string;
   title: string;
@@ -11,6 +13,11 @@ export interface Assessment {
 }
 
 export async function getAssessments(): Promise<Assessment[]> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) throw new Error("Unauthorized");
+
   return [];
 }
 
@@ -23,5 +30,10 @@ export async function saveAssessment(_params: {
   aiSuggestionJson: Record<string, unknown>;
   finalGrade: string;
 }): Promise<{ success: true }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) throw new Error("Unauthorized");
+
   return { success: true };
 }
