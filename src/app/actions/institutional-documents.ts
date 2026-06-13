@@ -180,8 +180,7 @@ export async function getInstitutionalDocumentContext(input?: {
     qualityChecksQuery,
   ]);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const getSettledData = (res: PromiseSettledResult<any>) =>
+  const getSettledData = <T extends { error?: unknown; data?: unknown }>(res: PromiseSettledResult<T>) =>
     (res.status === "fulfilled" && !res.value.error ? res.value.data || [] : []) as Record<string, unknown>[];
 
   const courses = getSettledData(coursesRes);
