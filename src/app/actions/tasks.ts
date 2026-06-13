@@ -44,51 +44,6 @@ interface UpsertTaskInput {
   systemEventId?: string | null;
 }
 
-// Returns:
-//   "created" — task was new and inserted
-//   "active"  — task already exists and is open/in_progress
-//   "closed"  — task exists but is done/dismissed (not reopened in Phase E)
-async function upsertTask(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  input: UpsertTaskInput
-): Promise<"created" | "active" | "closed"> {
-  const { data: existing } = await supabase
-    .from("teacher_tasks")
-    .select("id, status")
-    .eq("user_id", input.userId)
-    .eq("dedupe_key", input.dedupeKey)
-    .single();
-
-  if (existing) {
-    const status = (existing as { id: string; status: string }).status;
-    if (status === "open" || status === "in_progress") return "active";
-    return "closed";
-  }
-
-  const row: Record<string, unknown> = {
-    user_id: input.userId,
-    alert_id: input.alertId,
-    dedupe_key: input.dedupeKey,
-    task_type: input.taskType,
-    priority: input.priority,
-    status: "open",
-    title: input.title,
-    description: input.description ?? null,
-    recommended_next_step: input.recommendedNextStep ?? null,
-    course_id: input.courseId ?? null,
-    student_id: input.studentId ?? null,
-    evaluation_id: input.evaluationId ?? null,
-    evaluation_student_id: input.evaluationStudentId ?? null,
-    system_event_id: input.systemEventId ?? null,
-  };
-
-  const { error } = await supabase.from("teacher_tasks").insert(row);
-  if (error && !error.message.includes("duplicate key")) {
-    throw new Error(error.message);
-  }
-  return "created";
-}
-
 // Maps each alert_type to a task definition.
 const ALERT_TASK_MAP: Record<
   string,
@@ -167,12 +122,16 @@ export async function runTaskEngineFromAlerts(input?: RunTaskEngineInput): Promi
   let tasksCreated = 0;
   let tasksExisting = 0;
 
+  const plannedTasks: Array<UpsertTaskInput> = [];
+  const dedupeKeys: string[] = [];
+
   for (const alert of rows) {
     const mapping = ALERT_TASK_MAP[alert.alert_type];
     if (!mapping) continue;
 
     const dedupeKey = `task:${alert.id}:${mapping.taskType}`;
-    const result = await upsertTask(supabase, {
+    dedupeKeys.push(dedupeKey);
+    plannedTasks.push({
       userId: user.id,
       alertId: alert.id,
       dedupeKey,
@@ -186,11 +145,53 @@ export async function runTaskEngineFromAlerts(input?: RunTaskEngineInput): Promi
       evaluationStudentId: alert.evaluation_student_id,
       systemEventId: alert.system_event_id,
     });
+  }
 
-    if (result === "created") {
-      tasksCreated++;
-    } else {
-      tasksExisting++;
+  if (plannedTasks.length > 0) {
+    // 1. Fetch existing tasks
+    const { data: existingTasks, error: selectError } = await supabase
+      .from("teacher_tasks")
+      .select("dedupe_key, status")
+      .eq("user_id", user.id)
+      .in("dedupe_key", dedupeKeys);
+
+    if (selectError) throw new Error(selectError.message);
+
+    const existingKeys = new Set(existingTasks?.map((t) => t.dedupe_key) || []);
+
+    const newRows = [];
+    for (const task of plannedTasks) {
+      if (existingKeys.has(task.dedupeKey)) {
+        tasksExisting++;
+      } else {
+        newRows.push({
+          user_id: task.userId,
+          alert_id: task.alertId,
+          dedupe_key: task.dedupeKey,
+          task_type: task.taskType,
+          priority: task.priority,
+          status: "open",
+          title: task.title,
+          description: task.description ?? null,
+          recommended_next_step: task.recommendedNextStep ?? null,
+          course_id: task.courseId ?? null,
+          student_id: task.studentId ?? null,
+          evaluation_id: task.evaluationId ?? null,
+          evaluation_student_id: task.evaluationStudentId ?? null,
+          system_event_id: task.systemEventId ?? null,
+        });
+      }
+    }
+
+    if (newRows.length > 0) {
+      // 2. Batch upsert new tasks to avoid failing the whole batch on a single conflict
+      const { error: insertError } = await supabase
+        .from("teacher_tasks")
+        .upsert(newRows, { onConflict: "dedupe_key", ignoreDuplicates: true });
+      if (insertError) {
+        throw new Error(insertError.message);
+      }
+      tasksCreated += newRows.length;
     }
   }
 
