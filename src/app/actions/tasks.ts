@@ -354,7 +354,7 @@ export async function createManualTask(input: CreateManualTaskInput) {
     throw new Error("Prioridad inválida");
   }
 
-  const dedupeKey = `manual:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+  const dedupeKey = `manual:${Date.now()}:${crypto.randomUUID()}`;
 
   const row: Record<string, unknown> = {
     user_id: user.id,
