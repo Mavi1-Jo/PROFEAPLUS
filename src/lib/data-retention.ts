@@ -36,9 +36,14 @@ export function daysAgoIso(days: number): string {
 }
 
 export function formatRetentionCutoff(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString("es-CL", {
+  const date = new Date(isoDate);
+  if (isNaN(date.getTime())) {
+    throw new RangeError("Invalid time value");
+  }
+  return date.toLocaleDateString("es-CL", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "UTC"
   });
 }
