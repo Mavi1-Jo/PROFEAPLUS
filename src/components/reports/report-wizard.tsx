@@ -1,12 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, Sparkles, Save, FileDown, Copy, Bot, CheckCircle } from "lucide-react";
 import { saveDocument } from "@/app/actions/documents";
 import { runReportAgent } from "@/app/actions/report";
 import { useAuth } from "@/hooks/use-auth";
@@ -15,35 +10,18 @@ import { isAuthError } from "@/lib/auth-errors";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
-import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
-import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
 import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
-import { AiCreditConfirmationPreference } from "@/components/ai-credits/ai-credit-confirmation-preference";
 import { useAiCreditConfirmationPreference } from "@/hooks/use-ai-credit-confirmation-preference";
 
-interface Course {
-  id: string;
-  name: string;
-  level: string | null;
-}
-
-interface Student {
-  id: string;
-  first_name: string;
-  last_name: string;
-}
+import { Course, Student, DOC_TYPES } from "./types";
+import { WizardStep1 } from "./wizard-step-1";
+import { WizardStep2 } from "./wizard-step-2";
+import { WizardStep3 } from "./wizard-step-3";
+import { WizardStep5 } from "./wizard-step-5";
 
 interface ReportWizardProps {
   courses: Course[];
 }
-
-const DOC_TYPES = [
-  { value: "informe_semestral", label: "Informe Semestral" },
-  { value: "informe_conductual", label: "Informe Conductual" },
-  { value: "informe_progreso", label: "Informe de Progreso" },
-  { value: "informe_personalidad", label: "Informe de Personalidad" },
-  { value: "otro", label: "Otro Informe" },
-];
 
 export function ReportWizard({ courses }: ReportWizardProps) {
   const [step, setStep] = useState(1);
@@ -92,6 +70,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
 
   useEffect(() => {
     if (!courseId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setStudents([]);
       setStudentId("");
       return;
@@ -322,257 +301,79 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     />
   );
 
-  // --- STEP 1: Select course, student, type ---
-  if (step === 1) {
-    return (
-      <>
-        {authDialog}
-        <Card className="shadow-sm">
-        <CardHeader>
-          <CardTitle>Paso 1: Selecciona el Contexto</CardTitle>
-          <CardDescription>Elige el curso, alumno (opcional) y tipo de informe para generar.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="space-y-2">
-            <Label htmlFor="course">Curso</Label>
-            <select
-              id="course"
-              className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card focus:ring-2 focus:ring-primary outline-none"
-              value={courseId}
-              onChange={(e) => setCourseId(e.target.value)}
-            >
-              <option value="">-- Selecciona un curso --</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} {c.level ? `(${c.level})` : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="student">Alumno (Opcional)</Label>
-            <select
-              id="student"
-              className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card focus:ring-2 focus:ring-primary outline-none"
-              value={studentId}
-              onChange={(e) => setStudentId(e.target.value)}
-              disabled={!courseId || loadingStudents}
-            >
-              <option value="">-- Informe General de Curso --</option>
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.last_name}, {s.first_name}
-                </option>
-              ))}
-            </select>
-            {loadingStudents && <p className="text-xs text-muted-foreground">Cargando alumnos...</p>}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="docType">Tipo de Informe</Label>
-            <select
-              id="docType"
-              className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card focus:ring-2 focus:ring-primary outline-none"
-              value={docType}
-              onChange={(e) => setDocType(e.target.value)}
-            >
-              {DOC_TYPES.map((d) => (
-                <option key={d.value} value={d.value}>{d.label}</option>
-              ))}
-            </select>
-          </div>
-        </CardContent>
-        <CardFooter className="flex justify-end">
-          <Button type="button" onClick={() => setStep(2)} disabled={!courseId}>
-            Siguiente
-          </Button>
-        </CardFooter>
-      </Card>
-      </>
-    );
-  }
-
-  // --- STEP 2: Add context and generate ---
-  if (step === 2) {
-    return (
-      <>
-        {authDialog}
-        <AiCreditConfirmationDialog
-          open={confirmationOpen}
-          onOpenChange={setConfirmationOpen}
-          title="Generar informe de estudiante"
-          description="La IA preparará un informe con evidencia y sugerencias. Revisa el consumo estimado antes de continuar."
-          estimate={pendingEstimate}
-          selectedMode={selectedMode}
-          onConfirm={handleConfirm}
-          loading={loading}
-          onDisableConfirmation={() => setConfirmBeforeGenerate(false)}
-        />
-      <Card className="shadow-sm">
-        <CardHeader>
-          <CardTitle>Paso 2: Contexto Adicional</CardTitle>
-          <CardDescription>
-            Agrega instrucciones o contexto extra para guiar la redacción del informe (opcional).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Textarea
-            placeholder="Ej: El alumno mejoró notablemente en comprensión lectora pero necesita reforzar producción escrita. Lidera actividades grupales."
-            className="min-h-[150px] resize-none text-base"
-            value={context}
-            onChange={(e) => setContext(e.target.value)}
-          />
-          <AiCreditModeSelector
-            selectedMode={selectedMode}
-            onModeChange={setSelectedMode}
-            hasAhorroMode={estimateData?.hasAhorroMode ?? false}
-            hasCompletoMode={estimateData?.hasCompletoMode ?? false}
-          />
-          <AiCreditEstimateBox
-            operationType="generate_report_full"
-            mode={selectedMode}
-            onEstimateLoaded={setEstimateData}
-          />
-          <AiCreditConfirmationPreference
-            checked={confirmBeforeGenerate}
-            onChange={setConfirmBeforeGenerate}
-          />
-        </CardContent>
-        <CardFooter className="flex justify-between">
-          <Button type="button" variant="outline" onClick={() => setStep(1)}>Atrás</Button>
-          <Button type="button" onClick={handleGenerate} disabled={loading} className="gap-2">
-            {loading ? (
-              <><Loader2 className="w-4 h-4 animate-spin" /> Verificando...</>
-            ) : (
-              <><Sparkles className="w-4 h-4" /> Generar Informe</>
-            )}
-          </Button>
-        </CardFooter>
-      </Card>
-      </>
-    );
-  }
-
-  // --- STEP 3: Multi-agent progress ---
-  if (step === 3) {
-    return (
-      <>
-        {authDialog}
-      <Card className="shadow-sm border-blue-200">
-        <CardHeader className="bg-blue-50/50 dark:bg-blue-950/30 rounded-t-xl border-b border-blue-100 dark:border-blue-900">
-          <CardTitle className="text-blue-700 dark:text-blue-400 flex items-center gap-2">
-            <Bot className="w-5 h-5" /> Sistema Multiagente
-          </CardTitle>
-          <CardDescription className="text-blue-600/80 dark:text-blue-300">
-            Los agentes de IA están redactando y revisando tu informe...
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-6 space-y-4">
-          {/* Progress Logs */}
-          <div className="space-y-2 max-h-[200px] overflow-y-auto">
-            {agentLogs.map((log, i) => (
-              <div key={i} className="flex items-start gap-2 text-sm">
-                <CheckCircle className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
-                <span className="text-foreground">{log}</span>
-              </div>
-            ))}
-            {loading && !awaitingApproval && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Procesando...</span>
-              </div>
-            )}
-          </div>
-
-          {/* Draft Preview */}
-          {draftBody && (
-            <div className="mt-4 p-4 bg-muted/50 rounded-lg border">
-              <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase">Borrador actual</p>
-              <p className="text-sm text-foreground whitespace-pre-wrap">{draftBody}</p>
-            </div>
-          )}
-
-          {/* HITL: Teacher Feedback */}
-          {awaitingApproval && (
-            <div className="mt-4 p-4 bg-amber-50 dark:bg-amber-950/30 rounded-lg border border-amber-200 dark:border-amber-800 space-y-3">
-              <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">
-                📋 El borrador está listo para tu revisión
-              </p>
-              <Textarea
-                placeholder="¿Quieres ajustar algo? Escribe tus instrucciones aquí, o aprueba directamente."
-                className="min-h-[80px] text-sm"
-                value={humanFeedback}
-                onChange={(e) => setHumanFeedback(e.target.value)}
-              />
-              <div className="flex gap-2 justify-end">
-                <Button
-                  variant="outline"
-                  onClick={() => handleSubmitFeedback(false)}
-                  disabled={!humanFeedback.trim() || loading}
-                  className="gap-2"
-                >
-                  ✍️ Enviar Corrección
-                </Button>
-                <Button
-                  onClick={() => handleSubmitFeedback(true)}
-                  disabled={loading}
-                  className="gap-2"
-                >
-                  ✅ Aprobar Informe
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      </>
-    );
-  }
-
-  // --- STEP 5: View, edit, save, export (final) ---
   return (
     <>
-      {authDialog}
-    <Card className="shadow-sm border-green-200">
-      <CardHeader className="bg-green-50/50 dark:bg-green-950/30 rounded-t-xl border-b border-green-100 dark:border-green-900">
-        <CardTitle className="text-green-700 dark:text-green-400 flex items-center gap-2">
-          <Sparkles className="w-5 h-5" /> Informe Generado
-        </CardTitle>
-        <CardDescription className="text-green-600/80 dark:text-green-300">
-          Puedes editar el texto antes de guardarlo o exportarlo. ¡Siempre tienes la última palabra!
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="pt-6">
-        <Textarea
-          className="min-h-[300px] text-base leading-relaxed"
-          value={editedReport}
-          onChange={(e) => setEditedReport(e.target.value)}
+      <AiCreditConfirmationDialog
+        open={confirmationOpen}
+        onOpenChange={setConfirmationOpen}
+        title="Generar informe de estudiante"
+        description="La IA preparará un informe con evidencia y sugerencias. Revisa el consumo estimado antes de continuar."
+        estimate={pendingEstimate}
+        selectedMode={selectedMode}
+        onConfirm={handleConfirm}
+        loading={loading}
+        onDisableConfirmation={() => setConfirmBeforeGenerate(false)}
+      />
+
+      {step === 1 && (
+        <WizardStep1
+          courses={courses}
+          students={students}
+          courseId={courseId}
+          setCourseId={setCourseId}
+          studentId={studentId}
+          setStudentId={setStudentId}
+          docType={docType}
+          setDocType={setDocType}
+          loadingStudents={loadingStudents}
+          onNext={() => setStep(2)}
+          authDialog={authDialog}
         />
-      </CardContent>
-      <CardFooter className="flex flex-wrap gap-3 justify-between border-t border-border bg-muted/50 pt-6">
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleReset}>
-            Nuevo Informe
-          </Button>
-          <Button variant="outline" onClick={() => setEditedReport(generatedReport)}>
-            Restaurar Original
-          </Button>
-        </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={handleCopy} className="gap-2">
-            <Copy className="w-4 h-4" /> Copiar
-          </Button>
-          <Button type="button" variant="outline" onClick={handleExportPDF} className="gap-2">
-            <FileDown className="w-4 h-4" /> Exportar PDF
-          </Button>
-          <Button type="button" onClick={handleSave} disabled={saving} className="gap-2">
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Guardar
-          </Button>
-        </div>
-      </CardFooter>
-    </Card>
+      )}
+
+      {step === 2 && (
+        <WizardStep2
+          context={context}
+          setContext={setContext}
+          selectedMode={selectedMode}
+          setSelectedMode={setSelectedMode}
+          estimateData={estimateData}
+          setEstimateData={setEstimateData}
+          confirmBeforeGenerate={confirmBeforeGenerate}
+          setConfirmBeforeGenerate={setConfirmBeforeGenerate}
+          onBack={() => setStep(1)}
+          onGenerate={handleGenerate}
+          loading={loading}
+          authDialog={authDialog}
+        />
+      )}
+
+      {step === 3 && (
+        <WizardStep3
+          agentLogs={agentLogs}
+          loading={loading}
+          awaitingApproval={awaitingApproval}
+          draftBody={draftBody}
+          humanFeedback={humanFeedback}
+          setHumanFeedback={setHumanFeedback}
+          onSubmitFeedback={handleSubmitFeedback}
+          authDialog={authDialog}
+        />
+      )}
+
+      {step === 5 && (
+        <WizardStep5
+          editedReport={editedReport}
+          setEditedReport={setEditedReport}
+          generatedReport={generatedReport}
+          saving={saving}
+          onReset={handleReset}
+          onCopy={handleCopy}
+          onExportPDF={handleExportPDF}
+          onSave={handleSave}
+          authDialog={authDialog}
+        />
+      )}
     </>
   );
 }
