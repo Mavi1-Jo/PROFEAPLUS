@@ -1,8 +1,14 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-11 (PROMPT 17.9A)  
+**Fecha de revisión:** 2026-06-17 (PROMPT 18.4)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+**PROMPT 18.4 — QA legal final de 3 aceptaciones + contrato.md:**
+- Se validó que Términos, Privacidad y Responsabilidad Docente cubran sustantivamente `docs/legal/contrato.md`.
+- Se validó el gate legal, flujos de aceptación y la eliminación de legacy copy (créditos, etc.).
+- Sin errores de lint, typecheck, ni build. Todo el entorno listo para release.
 
 ---
 **PROMPT 18.3 — Declaración de responsabilidad docente + aceptación separada:**
