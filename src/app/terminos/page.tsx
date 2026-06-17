@@ -86,7 +86,7 @@ export default function TerminosPage() {
 
           <section className="space-y-2">
             <h2 className="font-semibold text-base">15. Disponibilidad del servicio</h2>
-            <p>{LEGAL_BRAND_NAME} se proporciona "tal cual" y "según disponibilidad". Nos reservamos el derecho de interrumpir el servicio para mantenimiento con o sin previo aviso.</p>
+            <p>{LEGAL_BRAND_NAME} se proporciona &quot;tal cual&quot; y &quot;según disponibilidad&quot;. Nos reservamos el derecho de interrumpir el servicio para mantenimiento con o sin previo aviso.</p>
           </section>
 
           <section className="space-y-2">

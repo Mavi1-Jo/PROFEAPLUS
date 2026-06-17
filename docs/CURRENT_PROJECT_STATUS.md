@@ -5,6 +5,14 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.2 — Política de Privacidad + aceptación separada:**
+- Se creó la página pública de Política de Privacidad de Profe A+.
+- Se implementó aceptación separada de Privacidad con versión legal.
+- Se mantuvo intacta la aceptación separada de Términos en `/terminos`.
+- El gate legal ahora exige Términos y Privacidad por separado.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
+
+---
 
 **PROMPT 18.1 — Términos y Condiciones + aceptación separada:**
 - Se creó la página pública de Términos y Condiciones de Profe A+.

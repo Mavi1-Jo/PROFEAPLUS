@@ -36,6 +36,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [password, setPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
   const strength = passwordStrength(password);
@@ -46,7 +47,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
     setError(null);
     setInfo(null);
 
-    if (!termsAccepted) {
+    if (!termsAccepted || !privacyAccepted) {
       setError("Debes aceptar los Términos y la Política de Privacidad para continuar.");
       return;
     }
@@ -251,6 +252,23 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
           Acepto los{" "}
           <Link href="/terminos" className="text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
             Términos y Condiciones de Profe A+
+          </Link>
+        </label>
+      </div>
+
+      {/* Privacidad */}
+      <div className="flex items-start gap-2 pt-1">
+        <input
+          id="privacy"
+          type="checkbox"
+          checked={privacyAccepted}
+          onChange={(e) => setPrivacyAccepted(e.target.checked)}
+          className="mt-0.5 accent-primary"
+        />
+        <label htmlFor="privacy" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
+          Acepto la{" "}
+          <Link href="/politica-de-privacidad" className="text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
+            Política de Privacidad de Profe A+
           </Link>
         </label>
       </div>
