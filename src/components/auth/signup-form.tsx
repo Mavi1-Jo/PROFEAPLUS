@@ -37,6 +37,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
   const [password, setPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [responsibilityAccepted, setResponsibilityAccepted] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
   const strength = passwordStrength(password);
@@ -47,8 +48,8 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
     setError(null);
     setInfo(null);
 
-    if (!termsAccepted || !privacyAccepted) {
-      setError("Debes aceptar los Términos y la Política de Privacidad para continuar.");
+    if (!termsAccepted || !privacyAccepted || !responsibilityAccepted) {
+      setError("Debes aceptar los tres documentos legales para continuar.");
       return;
     }
 
@@ -270,6 +271,23 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
           <Link href="/politica-de-privacidad" className="text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
             Política de Privacidad de Profe A+
           </Link>
+        </label>
+      </div>
+
+      {/* Responsabilidad Docente */}
+      <div className="flex items-start gap-2 pt-1">
+        <input
+          id="responsibility"
+          type="checkbox"
+          checked={responsibilityAccepted}
+          onChange={(e) => setResponsibilityAccepted(e.target.checked)}
+          className="mt-0.5 accent-primary"
+        />
+        <label htmlFor="responsibility" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
+          <Link href="/responsabilidad-docente" className="text-primary hover:underline font-medium block mb-1" onClick={() => onSuccess && onSuccess()}>
+            Declaración de Responsabilidad Docente y Uso de Datos de Estudiantes
+          </Link>
+          Declaro que soy responsable de los datos de estudiantes que ingreso y que revisaré todo contenido generado por IA antes de usarlo.
         </label>
       </div>
 

@@ -5,6 +5,14 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.3 — Declaración de responsabilidad docente + aceptación separada:**
+- Se creó la página/anexo de Responsabilidad Docente y Uso de Datos de Estudiantes.
+- Se implementó tercera aceptación separada con versión legal.
+- El gate legal final exige Términos, Privacidad y Responsabilidad Docente por separado.
+- El uso de IA/carga de documentos queda protegido por la aceptación de responsabilidad docente o por el gate legal general.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
+
+---
 **PROMPT 18.2 — Política de Privacidad + aceptación separada:**
 - Se creó la página pública de Política de Privacidad de Profe A+.
 - Se implementó aceptación separada de Privacidad con versión legal.

@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { LEGAL_TERMS_VERSION, LEGAL_PRIVACY_VERSION } from "@/lib/legal/legal-versions";
+import { LEGAL_TERMS_VERSION, LEGAL_PRIVACY_VERSION, LEGAL_TEACHER_RESPONSIBILITY_VERSION } from "@/lib/legal/legal-versions";
 import { TermsGateClient } from "./terms-gate-client";
 
 export async function TermsGate() {
@@ -14,11 +14,15 @@ export async function TermsGate() {
   const userPrivacyVersion = user.user_metadata?.privacyVersion;
   const privacyAccepted = user.user_metadata?.privacyAccepted === true;
 
+  const userResponsibilityVersion = user.user_metadata?.teacherResponsibilityVersion;
+  const responsibilityAccepted = user.user_metadata?.teacherResponsibilityAccepted === true;
+
   const needsTerms = !termsAccepted || userTermsVersion !== LEGAL_TERMS_VERSION;
   const needsPrivacy = !privacyAccepted || userPrivacyVersion !== LEGAL_PRIVACY_VERSION;
+  const needsResponsibility = !responsibilityAccepted || userResponsibilityVersion !== LEGAL_TEACHER_RESPONSIBILITY_VERSION;
 
-  if (needsTerms || needsPrivacy) {
-    return <TermsGateClient needsTerms={needsTerms} needsPrivacy={needsPrivacy} />;
+  if (needsTerms || needsPrivacy || needsResponsibility) {
+    return <TermsGateClient needsTerms={needsTerms} needsPrivacy={needsPrivacy} needsResponsibility={needsResponsibility} />;
   }
 
   return null;

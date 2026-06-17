@@ -2,23 +2,25 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { acceptTerms, acceptPrivacy } from "@/app/actions/legal";
+import { acceptTerms, acceptPrivacy, acceptTeacherResponsibility } from "@/app/actions/legal";
 
 interface TermsGateClientProps {
   needsTerms?: boolean;
   needsPrivacy?: boolean;
+  needsResponsibility?: boolean;
 }
 
-export function TermsGateClient({ needsTerms = true, needsPrivacy = false }: TermsGateClientProps) {
+export function TermsGateClient({ needsTerms = true, needsPrivacy = false, needsResponsibility = false }: TermsGateClientProps) {
   const [open, setOpen] = useState(true);
   const [isPending, startTransition] = useTransition();
 
   const [termsAccepted, setTermsAccepted] = useState(!needsTerms);
   const [privacyAccepted, setPrivacyAccepted] = useState(!needsPrivacy);
+  const [responsibilityAccepted, setResponsibilityAccepted] = useState(!needsResponsibility);
 
   if (!open) return null;
 
-  const canSubmit = termsAccepted && privacyAccepted;
+  const canSubmit = termsAccepted && privacyAccepted && responsibilityAccepted;
 
   function handleAccept() {
     if (!canSubmit) return;
@@ -29,6 +31,9 @@ export function TermsGateClient({ needsTerms = true, needsPrivacy = false }: Ter
       }
       if (needsPrivacy) {
         await acceptPrivacy();
+      }
+      if (needsResponsibility) {
+        await acceptTeacherResponsibility();
       }
       setOpen(false);
     });
@@ -77,6 +82,24 @@ export function TermsGateClient({ needsTerms = true, needsPrivacy = false }: Ter
                 <a href="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">
                   Política de Privacidad de Profe A+
                 </a>
+              </label>
+            </div>
+          )}
+
+          {needsResponsibility && (
+            <div className="flex items-start gap-2">
+              <input
+                id="gate-responsibility"
+                type="checkbox"
+                checked={responsibilityAccepted}
+                onChange={(e) => setResponsibilityAccepted(e.target.checked)}
+                className="mt-0.5 accent-primary"
+              />
+              <label htmlFor="gate-responsibility" className="text-sm text-foreground leading-relaxed cursor-pointer">
+                <a href="/responsabilidad-docente" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium block mb-1">
+                  Declaración de Responsabilidad Docente y Uso de Datos de Estudiantes
+                </a>
+                Declaro que soy responsable de los datos de estudiantes que ingreso y que revisaré todo contenido generado por IA antes de usarlo.
               </label>
             </div>
           )}

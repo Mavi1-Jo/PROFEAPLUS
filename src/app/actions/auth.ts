@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import { LEGAL_TERMS_VERSION, LEGAL_PRIVACY_VERSION } from "@/lib/legal/legal-versions";
+import { LEGAL_TERMS_VERSION, LEGAL_PRIVACY_VERSION, LEGAL_TEACHER_RESPONSIBILITY_VERSION } from "@/lib/legal/legal-versions";
 
 async function getOrigin(): Promise<string> {
   const headersList = await headers();
@@ -131,6 +131,9 @@ export async function signup(formData: FormData) {
         privacyAccepted: true,
         privacyAcceptedAt: new Date().toISOString(),
         privacyVersion: LEGAL_PRIVACY_VERSION,
+        teacherResponsibilityAccepted: true,
+        teacherResponsibilityAcceptedAt: new Date().toISOString(),
+        teacherResponsibilityVersion: LEGAL_TEACHER_RESPONSIBILITY_VERSION,
       },
     },
   });
