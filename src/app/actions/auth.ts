@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
+import { LEGAL_TERMS_VERSION } from "@/lib/legal/legal-versions";
 
 async function getOrigin(): Promise<string> {
   const headersList = await headers();
@@ -123,6 +124,11 @@ export async function signup(formData: FormData) {
     password,
     options: {
       emailRedirectTo: `${origin}/auth/callback?next=/app`,
+      data: {
+        termsAccepted: true,
+        termsAcceptedAt: new Date().toISOString(),
+        termsVersion: LEGAL_TERMS_VERSION,
+      },
     },
   });
 

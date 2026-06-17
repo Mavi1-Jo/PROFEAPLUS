@@ -250,11 +250,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         <label htmlFor="terms" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
           Acepto los{" "}
           <Link href="/terminos" className="text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
-            Términos de Uso
-          </Link>{" "}
-          y la{" "}
-          <Link href="/privacidad" className="text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
-            Política de Privacidad
+            Términos y Condiciones de Profe A+
           </Link>
         </label>
       </div>

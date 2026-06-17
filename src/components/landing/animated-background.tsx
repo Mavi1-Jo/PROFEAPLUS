@@ -3,14 +3,6 @@
 import React, { useEffect, useState } from "react";
 
 export function AnimatedBackground() {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) return null;
-
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
       {/* Ambient gradient blobs */}

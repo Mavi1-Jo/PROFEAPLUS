@@ -3,6 +3,7 @@ import { AiCreditsBar } from "@/components/ai-credits/ai-credits-bar";
 import { BrandLogo } from "@/components/brand-logo";
 import { MobileNavDrawer } from "@/components/mobile-nav-drawer";
 import { UnauthenticatedSessionNotice } from "@/components/auth/unauthenticated-session-notice";
+import { TermsGate } from "@/components/auth/terms-gate";
 import { getCurrentAdminAccess } from "@/lib/admin-access";
 import { getNavigationPreferences } from "@/app/actions/navigation-preferences";
 import { getAiCreditsUiState } from "@/app/actions/ai-credits-ui";
@@ -41,6 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <AiCreditsBar state={creditsState} />
         <div className="flex-1 p-4 md:p-6">
           <UnauthenticatedSessionNotice isAuthenticated={!!adminAccess.email} />
+          <TermsGate />
           {children}
         </div>
       </main>

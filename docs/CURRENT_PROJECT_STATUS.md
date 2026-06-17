@@ -6,6 +6,14 @@
 
 ---
 
+**PROMPT 18.1 — Términos y Condiciones + aceptación separada:**
+- Se creó la página pública de Términos y Condiciones de Profe A+.
+- Se implementó aceptación separada de Términos con versión legal.
+- Se preparó la base para aceptar Privacidad y Responsabilidad Docente en prompts posteriores.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
+
+---
+
 **PROMPT 17.9A — Hotfix copy legacy visible:**
 - Se corrigió el copy visible de Facturación para mostrar `Profe A+`.
 - Se eliminó u ocultó la referencia visible `Plan Aula (Legacy)` del dashboard docente.
