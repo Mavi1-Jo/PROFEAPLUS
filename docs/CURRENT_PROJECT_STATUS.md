@@ -1,8 +1,14 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-17 (PROMPT 18.5)  
+**Fecha de revisión:** 2026-06-17 (PROMPT 18.6)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+**PROMPT 18.6 — QA end-to-end release/staging antes de piloto:**
+- Se ejecutó QA técnico, legal, auth, gate, server-side guard, módulos docentes, billing, admin, IA y seguridad antes de piloto.
+- Se confirmó que Production, Supabase remoto, migraciones, MercadoPago y push no fueron tocados.
+- Se documentaron bugs, riesgos pendientes y decisión de release/staging.
 
 ---
 **PROMPT 18.5 — Server-side Legal Guard para IA/API/server actions:**
