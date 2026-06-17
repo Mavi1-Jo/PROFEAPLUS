@@ -35,7 +35,7 @@ export default async function BillingPage({
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-6">
           <span className="px-4 py-2 bg-muted rounded-full text-sm font-medium border text-muted-foreground flex items-center gap-2">
-            <Layers className="w-4 h-4" /> Sin créditos ni recargas
+            <Layers className="w-4 h-4" /> Acceso mensual simple
           </span>
           <span className="px-4 py-2 bg-muted rounded-full text-sm font-medium border text-muted-foreground flex items-center gap-2">
             <Zap className="w-4 h-4" /> IA con uso justo

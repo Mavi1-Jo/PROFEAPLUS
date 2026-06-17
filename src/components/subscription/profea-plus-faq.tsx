@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 
 const FAQS = [
   {
-    question: "¿Profe A+ usa créditos?",
-    answer: "No. El nuevo plan está diseñado sin créditos visibles ni recargas. Trabajas con tranquilidad pagando una suscripción mensual plana."
+    question: "¿Cómo funciona el plan de Profe A+?",
+    answer: "Profe A+ funciona con un acceso mensual simple para docentes. No necesitas elegir entre múltiples planes ni configurar paquetes adicionales para comenzar."
   },
   {
     question: "¿La IA reemplaza al docente?",

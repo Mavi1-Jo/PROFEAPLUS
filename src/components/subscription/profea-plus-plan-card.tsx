@@ -57,7 +57,7 @@ export function ProfeaPlusPlanCard() {
           <span className="text-4xl font-bold">USD 22</span>
           <span className="text-muted-foreground">/mes</span>
           <p className="text-sm text-muted-foreground mt-2">
-            Un solo plan, sin créditos ni recargas.
+            Un solo plan, acceso mensual simple.
           </p>
         </div>
 

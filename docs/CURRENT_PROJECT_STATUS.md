@@ -1,8 +1,14 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-17 (PROMPT 18.6)  
+**Fecha de revisión:** 2026-06-17 (PROMPT 18.6A)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+**PROMPT 18.6A — Limpieza final de copy legacy visible:**
+- Se eliminaron referencias visibles legacy/confusas de FAQ/UI antes de piloto.
+- Se confirmó que la UI visible usa `Profe A+` y modelo de acceso mensual simple.
+- No se tocaron MercadoPago, Supabase remoto, migraciones ni Production.
 
 ---
 **PROMPT 18.6 — QA end-to-end release/staging antes de piloto:**

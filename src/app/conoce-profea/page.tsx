@@ -159,7 +159,7 @@ const FAQ = [
   },
   {
     q: "¿Puedo usarlo gratis?",
-    a: "Sí. Profe A+ tiene un plan gratuito con acceso a los módulos principales. Para mayor uso de IA o funciones avanzadas, existen planes de pago.",
+    a: "Sí. Profe A+ puede ofrecer un plan base y un acceso avanzado de uso justo, dependiendo del colegio o uso individual.",
   },
   {
     q: "¿Sirve para equipos UTP o colegios completos?",
