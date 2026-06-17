@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
@@ -237,6 +238,14 @@ export async function generateInstitutionalDocument(input: {
   additionalContext?: string;
   creditMode?: "ahorro" | "standard" | "completo";
 }) {
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { ok: false, error: (error as Error).message };
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -369,6 +378,14 @@ Devuelve estrictamente un JSON válido con esta estructura:
 // ─── MANUAL CREATION ───────────────────────────────────────────────────
 
 export async function createManualInstitutionalDocument(formData: FormData) {
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { ok: false, error: (error as Error).message };
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },

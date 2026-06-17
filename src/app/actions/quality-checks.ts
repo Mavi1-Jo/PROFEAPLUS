@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -94,6 +95,14 @@ export async function runQualityCheck(input: {
   courseId?: string | null;
   studentId?: string | null;
 }) {
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      throw new Error((error as Error).message);
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },

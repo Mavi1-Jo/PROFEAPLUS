@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
+import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { buildTestPrepDocxBuffer } from "@/lib/test-prep-docx";
 import { sanitizeFilename } from "@/lib/export/document-export";
 import crypto from "crypto";
@@ -1959,6 +1960,14 @@ export async function suggestTestPrepBlueprint(
   input?: { creditMode?: TestPrepCreditMode }
 ): Promise<ActionResult<{ documentId: string; blueprint: TestPrepBlueprint }>> {
   try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { ok: false, error: error.message, code: error.code };
+    }
+  }
+
+  try {
     const supabase = await createClient();
     const {
       data: { user },
@@ -2689,6 +2698,14 @@ export async function generateTestPrepQuestions(
   documentId: string,
   input?: { creditMode?: TestPrepCreditMode; replaceExisting?: boolean }
 ): Promise<ActionResult<{ documentId: string; questionsCount: number }>> {
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { ok: false, error: error.message, code: error.code };
+    }
+  }
+
   try {
     const supabase = await createClient();
     const {

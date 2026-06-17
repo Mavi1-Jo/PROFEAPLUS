@@ -1,6 +1,7 @@
 "use server";
 
 import { getReportGraph } from "@/lib/ai/graph/report/workflow";
+import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { createClient } from "@/lib/supabase/server";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import {
@@ -201,6 +202,15 @@ export async function* runReportAgent(
   humanFeedback?: string,
   creditMode?: "ahorro" | "standard" | "completo"
 ) {
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      yield { type: "error", data: (error as Error).message };
+      return;
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },

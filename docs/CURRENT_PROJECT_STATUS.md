@@ -1,8 +1,16 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-17 (PROMPT 18.4)  
+**Fecha de revisión:** 2026-06-17 (PROMPT 18.5)  
 **Rama:** `main`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+
+---
+**PROMPT 18.5 — Server-side Legal Guard para IA/API/server actions:**
+- Se agregó un guard server-side en `server-legal-guard.ts` para validar Términos, Privacidad y Responsabilidad Docente.
+- Se protegieron con el guard las server actions críticas de IA, módulos educativos y datos de estudiantes.
+- Se devuelve un error de usuario seguro y amigable si faltan aceptaciones, protegiendo contra peticiones maliciosas directas.
+- No se expusieron secretos, y los flujos públicos (auth, landing, etc.) siguen abiertos.
+- Se mantuvieron sin error las validaciones técnicas (Lint, TypeScript, Build).
 
 ---
 **PROMPT 18.4 — QA legal final de 3 aceptaciones + contrato.md:**

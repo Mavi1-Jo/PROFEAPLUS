@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
@@ -15,6 +16,14 @@ export async function generateMessage(params: {
   tone: string;
   context: string | null;
 }) {
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      throw new Error((error as Error).message);
+    }
+  }
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -288,6 +297,14 @@ const VALID_DRAFT_STATUSES = ["draft", "edited", "approved", "copied", "discarde
 export async function generateMessageFromTask(
   taskId: string
 ): Promise<{ messageId: string; isExisting: boolean }> {
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      throw new Error((error as Error).message);
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -430,6 +447,14 @@ Responde en el esquema JSON indicado.`;
 export async function generateMessageFromAlert(
   alertId: string
 ): Promise<{ messageId: string; isExisting: boolean }> {
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      throw new Error((error as Error).message);
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },

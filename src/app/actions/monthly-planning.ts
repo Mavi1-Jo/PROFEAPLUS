@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
+import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, DATA_LIMITS, limitTextWithInfo, limitText } from "@/lib/data-limits";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -53,7 +54,7 @@ export type MonthlyPlanMaterialType =
   | "visual_brief"
   | "other";
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string; code?: string; missing?: string[] };
 
 export type MonthlyPlan = {
   id: string;
@@ -601,6 +602,14 @@ export async function deleteMonthlyPlan(id: string): Promise<ActionResult<void>>
 export async function saveMonthlyPlanDocument(
   input: SaveMonthlyPlanDocumentInput
 ): Promise<ActionResult<{ id: string }>> {
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { ok: false, error: error.message, code: error.code, missing: error.missing };
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -893,6 +902,14 @@ export async function analyzeMonthlyPlanDocument(
     creditMode?: MonthlyPlanCreditMode;
   }
 ): Promise<ActionResult<{ weeksCreated: number }>> {
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { ok: false, error: error.message, code: error.code, missing: error.missing };
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -1188,6 +1205,14 @@ export async function generateMonthlyPlanWeekMaterials(
   weekId: string,
   input: { materialTypes: MonthlyPlanMaterialType[]; creditMode?: MonthlyPlanCreditMode }
 ): Promise<ActionResult<{ materialIds: string[] }>> {
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { ok: false, error: error.message, code: error.code, missing: error.missing };
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -1496,6 +1521,14 @@ export async function generateMonthlyPlanSelectedWeeksMaterials(
     totalWeeksGenerated: number;
   }>
 > {
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { ok: false, error: error.message, code: error.code, missing: error.missing };
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -1685,6 +1718,14 @@ export async function adjustMonthlyPlanMaterial(
   materialId: string,
   input: { instruction: string; creditMode?: MonthlyPlanCreditMode }
 ): Promise<ActionResult<{ materialId: string }>> {
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { ok: false, error: error.message, code: error.code, missing: error.missing };
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },

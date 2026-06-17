@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
 
 export async function getStudentsByCourse(courseId: string) {
@@ -19,6 +20,14 @@ export async function createStudent(courseId: string, formData: FormData) {
   const first_name = formData.get("first_name") as string;
   const last_name = formData.get("last_name") as string;
   const notes = formData.get("notes") as string;
+
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { error: (error as Error).message };
+    }
+  }
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -50,6 +59,14 @@ export async function updateStudent(
   const notes = (formData.get("notes") as string)?.trim() || null;
 
   if (!first_name) return { error: "El nombre del estudiante es obligatorio." };
+
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { error: (error as Error).message };
+    }
+  }
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -114,6 +131,14 @@ export async function getStudentDeletionImpact(studentId: string): Promise<{
 }
 
 export async function deleteStudent(studentId: string): Promise<{ success?: true; error?: string }> {
+    try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { error: (error as Error).message };
+    }
+  }
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "No autenticado." };
