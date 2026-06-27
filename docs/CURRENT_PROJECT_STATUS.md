@@ -5,6 +5,13 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.7 — Gate final pre-producción:**
+- Se ejecutó gate final antes de cualquier acción productiva.
+- Se validó estado del repo, seguridad, build, copy visible, temporales y riesgo de auto-deploy.
+- Se realizó push seguro solo si no implicaba tocar Production.
+- Production, Supabase remoto, migraciones y MercadoPago no fueron tocados.
+
+---
 **PROMPT 18.6A — Limpieza final de copy legacy visible:**
 - Se eliminaron referencias visibles legacy/confusas de FAQ/UI antes de piloto.
 - Se confirmó que la UI visible usa `Profe A+` y modelo de acceso mensual simple.
