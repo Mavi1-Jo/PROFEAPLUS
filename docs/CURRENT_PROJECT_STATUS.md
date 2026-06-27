@@ -5,6 +5,13 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.8A — Auditoría Student Identity Firewall + AI Safety sin cambios funcionales:**
+- Se auditó dónde Profe A+ usa IA, estudiantes y documentos.
+- Se diseñó una estrategia para separar identidad visible del docente del contexto seguro enviado a IA.
+- No se modificó código funcional.
+- No se tocaron Supabase remoto, migraciones, MercadoPago ni Production.
+
+---
 **PROMPT 18.7 — Gate final pre-producción:**
 - Se ejecutó gate final antes de cualquier acción productiva.
 - Se validó estado del repo, seguridad, build, copy visible, temporales y riesgo de auto-deploy.
