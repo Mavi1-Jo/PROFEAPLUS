@@ -1,5 +1,6 @@
 "use client";
 import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 
 
 import { useState } from "react";
@@ -256,6 +257,8 @@ export function MonthlyPlanGenerateMaterialButton({
           checked={confirmBeforeGenerate}
           onChange={setConfirmBeforeGenerate}
         />
+
+        <SafeModeNotice />
 
         <Button
           type="button"

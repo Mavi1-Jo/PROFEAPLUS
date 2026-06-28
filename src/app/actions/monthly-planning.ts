@@ -6,6 +6,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, DATA_LIMITS, limitTextWithInfo, limitText } from "@/lib/data-limits";
+import { buildMonthlyPlanningAiSafeContext } from "@/lib/ai-safety/monthly-planning-safe-context";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -1010,19 +1011,30 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
     docBlock = `\nNo se proporcionó documento base. Construye la propuesta de mapa mensual usando los datos del plan indicados arriba (asignatura, nivel, objetivo general, semanas${hoursInfo ? ", horas por semana" : ""}${styleInfo ? ", estilo de trabajo" : ""}).\n\nInstrucciones:\n- Propón exactamente ${plan.weeks_count} semana(s) de clases coherentes con la asignatura y nivel.\n- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.\n- Construye una progresión didáctica lógica para el mes, sin inventar datos ajenos al contexto del plan.`;
   }
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es proponer un mapa mensual de semanas de clases para un docente.
+  const { safePromptContext, blocked, teacherMessage } = buildMonthlyPlanningAiSafeContext({
+    action: "analyze_document",
+    plan: {
+      subject: plan.subject,
+      level: plan.level,
+      monthYear: plan.month_year,
+      weeksCount: plan.weeks_count,
+      generalObjective: plan.general_objective,
+      inclusiveFocus: plan.inclusive_focus,
+      hoursPerWeek: plan.hours_per_week,
+      teachingStyle: plan.teaching_style,
+    },
+    courseContextBlock,
+    docText,
+    docIsShort,
+    modeInstructions: modeSuffix,
+  });
 
-Datos de la planificación:
-- Asignatura: ${plan.subject}
-- Nivel: ${plan.level ?? "no especificado"}
-- Mes/año: ${plan.month_year}
-- Cantidad de semanas: ${plan.weeks_count}
-- Objetivo general: ${plan.general_objective ?? "no especificado"}
-- Enfoque inclusivo: ${plan.inclusive_focus ? "Sí" : "No"}${hoursInfo}${styleInfo}
-${courseContextBlock}${docBlock}
-- Lenguaje claro, útil y orientado al docente.
-- No incluir datos de estudiantes ni información sensible.
-- Responde con JSON válido según el esquema exacto.${modeSuffix}`;
+  if (blocked) {
+    return {
+      ok: false,
+      error: teacherMessage || "Detectamos información sensible. Por favor, revisa el documento y elimina nombres o diagnósticos.",
+    };
+  }
 
   // Pre-flight: bloquear si hay semanas en estados no reversibles
   const { count: lockedCount } = await supabase
@@ -1057,7 +1069,7 @@ ${courseContextBlock}${docBlock}
         try {
           const aiResult = await ai.models.generateContent({
             model: "gemini-2.5-flash",
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            contents: [{ role: "user", parts: [{ text: safePromptContext }] }],
             config: {
               responseMimeType: "application/json",
               responseSchema: {
@@ -1313,35 +1325,36 @@ export async function generateMonthlyPlanWeekMaterials(
       ? "\n\nMODO COMPLETO: Cada material debe ser detallado y completo. Incluye fundamentos pedagógicos, variaciones, ejemplos concretos y orientaciones adicionales."
       : "\n\nMODO ESTÁNDAR: Materiales completos y listos para usar, con equilibrio entre detalle y practicidad.";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA para docentes. Genera un paquete de ${materialTypes.length} material(es) pedagógico(s) para la semana de clases indicada.
+  const { safePromptContext, blocked, teacherMessage } = buildMonthlyPlanningAiSafeContext({
+    action: "generate_materials",
+    plan: {
+      subject: plan.subject,
+      level: plan.level,
+      monthYear: plan.month_year,
+      generalObjective: plan.general_objective,
+      inclusiveFocus: plan.inclusive_focus,
+    },
+    week: {
+      weekNumber: week.week_number,
+      weekLabel: week.week_label,
+      proposedObjectives: week.proposed_objectives,
+      proposedContent: week.proposed_content,
+      proposedActivities: week.proposed_activities,
+    },
+    docText,
+    material: {
+      requestedLabels,
+      materialInstructionsList,
+    },
+    modeInstructions: modeSuffix,
+  });
 
-Materiales a generar: ${requestedLabels}
-
-Datos de la planificación:
-- Asignatura: ${plan.subject}
-- Nivel: ${plan.level ?? "no especificado"}
-- Mes/año: ${plan.month_year}
-- Objetivo general del mes: ${plan.general_objective ?? "no especificado"}
-- Enfoque inclusivo: ${plan.inclusive_focus ? "Sí — considera adaptaciones para diversidad" : "No"}
-
-Datos de la semana:
-- Semana N°: ${week.week_number}
-- Etiqueta: ${week.week_label ?? "sin etiqueta"}
-- Objetivos propuestos: ${week.proposed_objectives ?? "no especificados"}
-- Contenidos: ${week.proposed_content ?? "no especificados"}
-- Actividades sugeridas: ${week.proposed_activities ?? "no especificadas"}
-${docText ? `\nFragmento del documento curricular de referencia:\n"""\n${docText}\n"""` : ""}
-Instrucciones por material:
-${materialInstructionsList}
-
-Reglas generales:
-- Devuelve exactamente un objeto por cada tipo solicitado en el array "materials".
-- Usa exactamente estos valores de material_type: ${materialTypes.map((t) => `"${t}"`).join(", ")}.
-- El "title" de cada material: título descriptivo corto (máx. 120 caracteres).
-- El "content_text": desarrollo completo del material.
-- Lenguaje claro, práctico y orientado al docente.
-- No incluir datos de estudiantes ni información sensible.
-- Responde con JSON válido según el esquema exacto.${modeSuffix}`;
+  if (blocked) {
+    return {
+      ok: false,
+      error: teacherMessage || "Detectamos información sensible. Por favor, elimina nombres o diagnósticos y vuelve a intentarlo.",
+    };
+  }
 
   try {
     const { result: materialIds } = await runWithAiCredits({
@@ -1374,7 +1387,7 @@ Reglas generales:
           try {
             const aiResult = await ai.models.generateContent({
               model: "gemini-2.5-flash",
-              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              contents: [{ role: "user", parts: [{ text: safePromptContext }] }],
               config: {
                 responseMimeType: "application/json",
                 responseSchema: {
@@ -1783,36 +1796,36 @@ export async function adjustMonthlyPlanMaterial(
       ? "\n\nMODO COMPLETO: La versión ajustada debe ser detallada. Desarrolla el material con mayor profundidad, ejemplos y fundamentación pedagógica."
       : "\n\nMODO ESTÁNDAR: Genera una versión ajustada completa y lista para usar.";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA para docentes. Tu tarea es ajustar un material pedagógico existente según las instrucciones del docente.
+  const { safePromptContext, blocked, teacherMessage } = buildMonthlyPlanningAiSafeContext({
+    action: "adjust_material",
+    plan: {
+      subject: plan.subject,
+      level: plan.level,
+      monthYear: plan.month_year,
+      generalObjective: plan.general_objective,
+      inclusiveFocus: plan.inclusive_focus,
+    },
+    week: {
+      weekNumber: week.week_number,
+      weekLabel: week.week_label,
+      proposedObjectives: week.proposed_objectives,
+      proposedContent: null,
+      proposedActivities: null,
+    },
+    material: {
+      materialType: material.material_type,
+      originalContent,
+      instruction,
+    },
+    modeInstructions: modeSuffix,
+  });
 
-Datos de la planificación:
-- Asignatura: ${plan.subject}
-- Nivel: ${plan.level ?? "no especificado"}
-- Mes/año: ${plan.month_year}
-- Objetivo general: ${plan.general_objective ?? "no especificado"}
-- Enfoque inclusivo: ${plan.inclusive_focus ? "Sí" : "No"}
-
-Semana:
-- Semana N°: ${week.week_number}
-- Etiqueta: ${week.week_label ?? "sin etiqueta"}
-- Objetivos: ${week.proposed_objectives ?? "no especificados"}
-
-Material original (tipo: ${material.material_type}):
-"""
-${originalContent}
-"""
-
-Instrucción del docente para el ajuste:
-"${instruction}"
-
-Reglas:
-- Genera una versión mejorada del material según la instrucción del docente.
-- Mantén el tipo de material (${material.material_type}) y el propósito original.
-- El "title" debe ser descriptivo y diferente al original para que el docente lo distinga.
-- El "content_text" es el material ajustado completo.
-- Lenguaje claro, práctico y orientado al docente.
-- No incluir datos de estudiantes ni información sensible.
-- Responde con JSON válido según el esquema exacto.${modeSuffix}`;
+  if (blocked) {
+    return {
+      ok: false,
+      error: teacherMessage || "Detectamos información sensible. Por favor, revisa tus instrucciones y elimina nombres o diagnósticos.",
+    };
+  }
 
   try {
     const { result: newMaterialId } = await runWithAiCredits({
@@ -1833,7 +1846,7 @@ Reglas:
         try {
           const aiResult = await ai.models.generateContent({
             model: "gemini-2.5-flash",
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            contents: [{ role: "user", parts: [{ text: safePromptContext }] }],
             config: {
               responseMimeType: "application/json",
               responseSchema: {

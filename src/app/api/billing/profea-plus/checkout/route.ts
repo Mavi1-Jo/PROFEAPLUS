@@ -38,7 +38,7 @@ export async function POST(_req: Request) {
     // Later we can migrate to Option A (preapproval_plan) if supported by sandbox.
     const result = await preapproval.create({
       body: {
-        reason: `PROFEA+ STAGING — Acceso Mensual`,
+        reason: `Profe A+ STAGING — Acceso Mensual`,
         auto_recurring: {
           frequency: 1,
           frequency_type: "months",

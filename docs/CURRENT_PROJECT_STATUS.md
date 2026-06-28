@@ -5,6 +5,15 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.13 — AI Safety en Planificación mensual:**
+- Se integró el Data Safety Check y el Safe Payload context para todas las acciones IA de planificación.
+- La IA ya no recibe datos sensibles ni nombres de estudiantes acompañados de diagnósticos.
+- Se implementó la UI de Semáforo / Modo Seguro (SafeModeNotice) en la generación de mapas, generación de materiales semanales y ajuste IA.
+- Completada validación con tests unitarios 100% de éxito.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.12 — AI Safety en Weekly Summary:**
 - Se extendió Student Identity Firewall + Data Safety Check + contexto seguro al módulo Weekly Summary.
 - La IA recibe contexto agregado del curso, alias seguros si son necesarios y datos pedagógicos mínimos.
