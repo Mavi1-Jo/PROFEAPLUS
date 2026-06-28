@@ -163,7 +163,7 @@ export function TestPrepGenerateQuestionsButton({
           onChange={setConfirmBeforeGenerate}
         />
 
-        <SafeModeNotice className="mt-2" />
+        <SafeModeNotice variant="green" compact={true} className="mt-2" />
 
         <Button
           type="button"

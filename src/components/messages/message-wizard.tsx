@@ -309,7 +309,7 @@ export function MessageWizard({ courses }: MessageWizardProps) {
               )}
             </div>
             
-            <SafeModeNotice variant="expanded" showTrafficLight={true} />
+            <SafeModeNotice variant="yellow" compact={true} className="mb-4" />
 
             <Textarea
               placeholder={

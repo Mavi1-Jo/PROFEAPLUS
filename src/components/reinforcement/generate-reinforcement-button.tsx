@@ -146,7 +146,7 @@ export function GenerateReinforcementButton({ courses = [] }: GenerateReinforcem
                 />
               </div>
             </div>
-            <SafeModeNotice variant="expanded" showTrafficLight={true} className="my-2" />
+            <SafeModeNotice variant="yellow" compact={true} className="my-2" />
             <div className="space-y-1">
               <Label htmlFor="rf-context" className="text-xs">Contexto del estudiante (opcional)</Label>
               <textarea

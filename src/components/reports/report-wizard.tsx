@@ -416,7 +416,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <SafeModeNotice variant="expanded" showTrafficLight={true} />
+          <SafeModeNotice variant="yellow" compact={true} className="mb-4" />
           <Textarea
             placeholder="Ej: El alumno mejoró notablemente en comprensión lectora pero necesita reforzar producción escrita. Lidera actividades grupales."
             className="min-h-[150px] resize-none text-base"

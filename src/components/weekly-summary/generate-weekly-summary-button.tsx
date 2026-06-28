@@ -126,7 +126,7 @@ export function GenerateWeeklySummaryButton({
       />
       <div className="flex flex-col items-start gap-2">
         <div className="w-full mb-2">
-          <SafeModeNotice className="text-xs" />
+          <SafeModeNotice variant="yellow" compact={true} className="mt-2" />
         </div>
         <AiCreditModeSelector
           selectedMode={selectedMode}

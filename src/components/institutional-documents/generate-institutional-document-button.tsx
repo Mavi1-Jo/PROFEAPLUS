@@ -269,7 +269,7 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
               />
             </div>
             
-            <SafeModeNotice className="mt-2" />
+            <SafeModeNotice variant="yellow" compact={true} className="mt-2" />
 
             <AiCreditModeSelector
               selectedMode={selectedMode}

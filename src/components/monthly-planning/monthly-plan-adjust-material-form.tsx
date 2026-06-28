@@ -178,7 +178,7 @@ export function MonthlyPlanAdjustMaterialForm({
           onChange={setConfirmBeforeGenerate}
         />
 
-        <SafeModeNotice />
+        <SafeModeNotice variant="green" compact={true} />
 
         <Button
           type="button"

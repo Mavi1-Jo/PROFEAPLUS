@@ -157,7 +157,7 @@ export function MonthlyPlanAnalyzeButton({
           onChange={setConfirmBeforeGenerate}
         />
 
-        <SafeModeNotice />
+        <SafeModeNotice variant="green" compact={true} />
 
         <Button
           type="button"

@@ -3,6 +3,16 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 20.0 — UX/copy de AI Safety para docentes:**
+- Se mejoró el copy visible de AI Safety para que el docente entienda que la IA genera borradores editables y no reemplaza el criterio profesional.
+- Se incorporaron mensajes compactos de “Modo seguro activado”, “Borrador editable” y “Revisión docente requerida”.
+- Se evitó mostrar tokens, costos, provider, Gateway, Supabase o métricas en la UI docente.
+- Se corrigieron términos de privacidad para evitar prometer anonimización cuando corresponde protección/minimización/alias seguro.
+- No se tocaron lógica IA, Supabase, métricas, MercadoPago, límites, cobros ni Production.
+- Riesgo residual bajo y controlado; no se declara riesgo cero ni nulo.
+- Estado: implementado, pendiente de aprobación final 20.0.
+
+### Hitos Recientes (Aprobados)
 **PROMPT 19.4 — Aplicación STAGING de `ai_gateway_metrics` y validación RLS:**
 - Se aplicó manualmente la migración `20260628193000_create_ai_gateway_metrics.sql` exclusivamente en Supabase STAGING `giasausvuiyuygmiriyn`.
 - Producción `pajhtlpltxbaobkuxajm` no fue tocada.

@@ -451,7 +451,7 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
             </div>
           </div>
           
-          <SafeModeNotice className="mt-4" />
+          <SafeModeNotice variant="yellow" compact={true} className="mt-4" />
 
         </CardContent>
         <CardFooter className="flex justify-between">

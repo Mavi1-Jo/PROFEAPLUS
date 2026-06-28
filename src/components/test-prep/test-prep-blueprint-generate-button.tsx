@@ -120,7 +120,7 @@ export function TestPrepBlueprintGenerateButton({
           Esta acción genera solo la estructura. Las preguntas finales se generarán después.
         </p>
 
-        <SafeModeNotice className="mt-2" />
+        <SafeModeNotice variant="green" compact={true} className="mt-2" />
 
         <Button
           type="button"
