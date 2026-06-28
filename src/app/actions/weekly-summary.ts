@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI, Type } from "@google/genai";
+
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { getCurrentWeekRange } from "@/lib/week-range";
@@ -418,8 +418,8 @@ export async function generateWeeklySummaryNarrative(
         operation: "weekly_summary_generate",
         prompt: safePromptContext,
         responseSchema: {
-          type: Type.OBJECT,
-          properties: { narrative: { type: Type.STRING } },
+          type: "OBJECT",
+          properties: { narrative: { type: "STRING" } },
           required: ["narrative"],
         },
         safetyMetadata: {

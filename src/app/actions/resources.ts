@@ -3,11 +3,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI, Type } from "@google/genai";
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export type TeachingResource = {
   id: string;
@@ -265,22 +263,24 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
       action: "teaching_resource",
     },
     execute: async () => {
-      const aiResult = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              description: { type: Type.STRING },
-              content_text: { type: Type.STRING },
-              tags: { type: Type.ARRAY, items: { type: Type.STRING } },
-            },
-            required: ["title", "description", "content_text", "tags"],
+      const aiResult = await runAiGateway({
+        operation: "resource_generate",
+        prompt: prompt,
+        responseSchema: {
+          type: "OBJECT",
+          properties: {
+            title: { type: "STRING" },
+            description: { type: "STRING" },
+            content_text: { type: "STRING" },
+            tags: { type: "ARRAY", items: { type: "STRING" } },
           },
+          required: ["title", "description", "content_text", "tags"],
         },
+        safetyMetadata: {
+          safeContextApplied: true,
+          dataSafetyCheckApplied: true,
+          teacherReviewRequired: true
+        }
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}") as {

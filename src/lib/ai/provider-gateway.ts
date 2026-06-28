@@ -21,6 +21,9 @@ export type AiOperationName =
   | "quality_check"
   | "question_bank_generate"
   | "resource_generate"
+  | "style_generate"
+  | "admin_diagnostic"
+  | "memory_generate"
   | "general";
 
 export interface AiGatewayRequest {

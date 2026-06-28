@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI, Type } from "@google/genai";
+
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { runQualityCheck } from "./quality-checks";
@@ -327,14 +327,14 @@ Devuelve estrictamente un JSON válido con esta estructura:
         operation: "institutional_document_generate",
         prompt: prompt,
         responseSchema: {
-          type: Type.OBJECT,
+          type: "OBJECT",
           properties: {
-            title: { type: Type.STRING },
-            objective: { type: Type.STRING },
-            audience: { type: Type.STRING },
-            content_md: { type: Type.STRING },
-            teacher_notes: { type: Type.STRING },
-            risk_level: { type: Type.STRING },
+            title: { type: "STRING" },
+            objective: { type: "STRING" },
+            audience: { type: "STRING" },
+            content_md: { type: "STRING" },
+            teacher_notes: { type: "STRING" },
+            risk_level: { type: "STRING" },
           },
           required: ["title", "objective", "audience", "content_md", "teacher_notes", "risk_level"],
         },

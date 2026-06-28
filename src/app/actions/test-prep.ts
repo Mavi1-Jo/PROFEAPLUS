@@ -2,7 +2,6 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { buildTestPrepDocxBuffer } from "@/lib/test-prep-docx";
@@ -12,13 +11,7 @@ import { buildEvaluationAiSafeContext } from "@/lib/ai-safety/evaluation-safe-co
 
 import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
 
-function getCleanGeminiApiKey(): string | undefined {
-  const raw = process.env.GEMINI_API_KEY;
-  if (!raw) return undefined;
-  return raw.replace(/^﻿/, "").replace(/﻿/g, "").trim();
-}
-
-const ai = new GoogleGenAI({ apiKey: getCleanGeminiApiKey() });
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -1118,46 +1111,47 @@ function validateGeneratedQuestionsPayload(value: unknown): GeneratedTestPrepQue
 
 // ─── GEMINI HELPER ────────────────────────────────────────────────────────────
 
-const blueprintSchema: Schema = {
-  type: Type.OBJECT,
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const blueprintSchema: any = {
+  type: "OBJECT",
   properties: {
-    version: { type: Type.NUMBER },
-    generated_at: { type: Type.STRING },
+    version: { type: "NUMBER" },
+    generated_at: { type: "STRING" },
     source_summary: {
-      type: Type.OBJECT,
+      type: "OBJECT",
       properties: {
-        source_type: { type: Type.STRING },
-        subject: { type: Type.STRING },
-        level: { type: Type.STRING },
-        course_name: { type: Type.STRING },
-        used_monthly_plan: { type: Type.BOOLEAN },
-        selected_weeks_count: { type: Type.NUMBER },
-        source_quality_notes: { type: Type.ARRAY, items: { type: Type.STRING } },
+        source_type: { type: "STRING" },
+        subject: { type: "STRING" },
+        level: { type: "STRING" },
+        course_name: { type: "STRING" },
+        used_monthly_plan: { type: "BOOLEAN" },
+        selected_weeks_count: { type: "NUMBER" },
+        source_quality_notes: { type: "ARRAY", items: { type: "STRING" } },
       },
     },
-    material_goal: { type: Type.STRING },
-    estimated_total_questions: { type: Type.NUMBER },
-    estimated_total_points: { type: Type.NUMBER },
-    difficulty: { type: Type.STRING },
-    include_answers: { type: Type.BOOLEAN },
-    recommended_duration_minutes: { type: Type.NUMBER },
+    material_goal: { type: "STRING" },
+    estimated_total_questions: { type: "NUMBER" },
+    estimated_total_points: { type: "NUMBER" },
+    difficulty: { type: "STRING" },
+    include_answers: { type: "BOOLEAN" },
+    recommended_duration_minutes: { type: "NUMBER" },
     sections: {
-      type: Type.ARRAY,
+      type: "ARRAY",
       items: {
-        type: Type.OBJECT,
+        type: "OBJECT",
         properties: {
-          section_id: { type: Type.STRING },
-          order_index: { type: Type.NUMBER },
-          title: { type: Type.STRING },
-          question_type: { type: Type.STRING },
-          topic: { type: Type.STRING },
-          skill: { type: Type.STRING },
-          question_count: { type: Type.NUMBER },
-          points_per_question: { type: Type.NUMBER },
-          difficulty: { type: Type.STRING },
-          instructions: { type: Type.STRING },
-          answer_expectation: { type: Type.STRING },
-          requires_calculation_steps: { type: Type.BOOLEAN },
+          section_id: { type: "STRING" },
+          order_index: { type: "NUMBER" },
+          title: { type: "STRING" },
+          question_type: { type: "STRING" },
+          topic: { type: "STRING" },
+          skill: { type: "STRING" },
+          question_count: { type: "NUMBER" },
+          points_per_question: { type: "NUMBER" },
+          difficulty: { type: "STRING" },
+          instructions: { type: "STRING" },
+          answer_expectation: { type: "STRING" },
+          requires_calculation_steps: { type: "BOOLEAN" },
         },
         required: [
           "section_id",
@@ -1176,12 +1170,12 @@ const blueprintSchema: Schema = {
       },
     },
     answer_key_plan: {
-      type: Type.OBJECT,
+      type: "OBJECT",
       properties: {
-        include_answer_key: { type: Type.BOOLEAN },
-        explanation_level: { type: Type.STRING },
-        include_calculation_steps: { type: Type.BOOLEAN },
-        include_study_tips: { type: Type.BOOLEAN },
+        include_answer_key: { type: "BOOLEAN" },
+        explanation_level: { type: "STRING" },
+        include_calculation_steps: { type: "BOOLEAN" },
+        include_study_tips: { type: "BOOLEAN" },
       },
       required: [
         "include_answer_key",
@@ -1190,9 +1184,9 @@ const blueprintSchema: Schema = {
         "include_study_tips",
       ],
     },
-    study_recommendations: { type: Type.ARRAY, items: { type: Type.STRING } },
-    teacher_review_checklist: { type: Type.ARRAY, items: { type: Type.STRING } },
-    quality_notes: { type: Type.ARRAY, items: { type: Type.STRING } },
+    study_recommendations: { type: "ARRAY", items: { type: "STRING" } },
+    teacher_review_checklist: { type: "ARRAY", items: { type: "STRING" } },
+    quality_notes: { type: "ARRAY", items: { type: "STRING" } },
   },
   required: [
     "version",
@@ -1210,45 +1204,46 @@ const blueprintSchema: Schema = {
   ],
 };
 
-const questionsSchema: Schema = {
-  type: Type.OBJECT,
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const questionsSchema: any = {
+  type: "OBJECT",
   properties: {
-    version: { type: Type.NUMBER },
-    document_title: { type: Type.STRING },
-    subject: { type: Type.STRING },
-    level: { type: Type.STRING },
-    total_questions: { type: Type.NUMBER },
-    total_points: { type: Type.NUMBER },
-    student_instructions: { type: Type.STRING },
-    answer_key_title: { type: Type.STRING },
+    version: { type: "NUMBER" },
+    document_title: { type: "STRING" },
+    subject: { type: "STRING" },
+    level: { type: "STRING" },
+    total_questions: { type: "NUMBER" },
+    total_points: { type: "NUMBER" },
+    student_instructions: { type: "STRING" },
+    answer_key_title: { type: "STRING" },
     questions: {
-      type: Type.ARRAY,
+      type: "ARRAY",
       items: {
-        type: Type.OBJECT,
+        type: "OBJECT",
         properties: {
-          order_index: { type: Type.NUMBER },
-          question_number: { type: Type.NUMBER },
-          section_label: { type: Type.STRING },
-          question_text: { type: Type.STRING },
-          question_type: { type: Type.STRING },
+          order_index: { type: "NUMBER" },
+          question_number: { type: "NUMBER" },
+          section_label: { type: "STRING" },
+          question_text: { type: "STRING" },
+          question_type: { type: "STRING" },
           options: {
-            type: Type.ARRAY,
+            type: "ARRAY",
             items: {
-              type: Type.OBJECT,
+              type: "OBJECT",
               properties: {
-                label: { type: Type.STRING },
-                text: { type: Type.STRING },
+                label: { type: "STRING" },
+                text: { type: "STRING" },
               },
               required: ["label", "text"],
             },
           },
-          correct_answer: { type: Type.STRING },
-          explanation: { type: Type.STRING },
-          calculation_steps: { type: Type.STRING },
-          difficulty: { type: Type.STRING },
-          topic: { type: Type.STRING },
-          skill: { type: Type.STRING },
-          points: { type: Type.NUMBER },
+          correct_answer: { type: "STRING" },
+          explanation: { type: "STRING" },
+          calculation_steps: { type: "STRING" },
+          difficulty: { type: "STRING" },
+          topic: { type: "STRING" },
+          skill: { type: "STRING" },
+          points: { type: "NUMBER" },
         },
         required: [
           "order_index",
@@ -1282,13 +1277,17 @@ async function generateGeminiTextForTestPrepBlueprint(args: {
   creditMode: TestPrepCreditMode;
 }): Promise<string> {
   try {
-    const aiResult = await ai.models.generateContent({
+    const aiResult = await runAiGateway({
+      operation: "test_prep_suggest_blueprint",
+      prompt: args.prompt,
       model: args.model,
-      contents: [{ role: "user", parts: [{ text: args.prompt }] }],
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: blueprintSchema,
-      },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      responseSchema: blueprintSchema as any,
+      safetyMetadata: {
+        safeContextApplied: true,
+        dataSafetyCheckApplied: true,
+        teacherReviewRequired: true
+      }
     });
 
     const text = aiResult.text?.trim();
@@ -1327,13 +1326,17 @@ async function generateGeminiTextForTestPrepQuestions(args: {
   creditMode: TestPrepCreditMode;
 }): Promise<string> {
   try {
-    const aiResult = await ai.models.generateContent({
+    const aiResult = await runAiGateway({
+      operation: "test_prep_generate_document",
+      prompt: args.prompt,
       model: args.model,
-      contents: [{ role: "user", parts: [{ text: args.prompt }] }],
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: questionsSchema,
-      },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      responseSchema: questionsSchema as any,
+      safetyMetadata: {
+        safeContextApplied: true,
+        dataSafetyCheckApplied: true,
+        teacherReviewRequired: true
+      }
     });
 
     const text = aiResult.text?.trim();

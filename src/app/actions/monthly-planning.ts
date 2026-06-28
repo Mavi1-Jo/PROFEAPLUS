@@ -2,13 +2,11 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI, Type } from "@google/genai";
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, DATA_LIMITS, limitTextWithInfo, limitText } from "@/lib/data-limits";
 import { buildMonthlyPlanningAiSafeContext } from "@/lib/ai-safety/monthly-planning-safe-context";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 // ─── TYPES ─────────────────────────────────────────────────────────────────────
 
@@ -1067,38 +1065,40 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
         // Llamada IA con manejo de error controlado
         let aiText: string;
         try {
-          const aiResult = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
-            contents: [{ role: "user", parts: [{ text: safePromptContext }] }],
-            config: {
-              responseMimeType: "application/json",
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  weeks: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        week_number: { type: Type.NUMBER },
-                        week_label: { type: Type.STRING },
-                        proposed_objectives: { type: Type.STRING },
-                        proposed_content: { type: Type.STRING },
-                        proposed_activities: { type: Type.STRING },
-                      },
-                      required: [
-                        "week_number",
-                        "week_label",
-                        "proposed_objectives",
-                        "proposed_content",
-                        "proposed_activities",
-                      ],
+          const aiResult = await runAiGateway({
+            operation: "monthly_planning_analyze",
+            prompt: safePromptContext,
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                weeks: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      week_number: { type: "NUMBER" },
+                      week_label: { type: "STRING" },
+                      proposed_objectives: { type: "STRING" },
+                      proposed_content: { type: "STRING" },
+                      proposed_activities: { type: "STRING" },
                     },
+                    required: [
+                      "week_number",
+                      "week_label",
+                      "proposed_objectives",
+                      "proposed_content",
+                      "proposed_activities",
+                    ],
                   },
                 },
-                required: ["weeks"],
               },
+              required: ["weeks"],
             },
+            safetyMetadata: {
+              safeContextApplied: true,
+              dataSafetyCheckApplied: true,
+              teacherReviewRequired: true
+            }
           });
           aiText = aiResult.text ?? "{}";
         } catch (err) {
@@ -1385,30 +1385,32 @@ export async function generateMonthlyPlanWeekMaterials(
           // Llamada IA con error controlado
           let aiText: string;
           try {
-            const aiResult = await ai.models.generateContent({
-              model: "gemini-2.5-flash",
-              contents: [{ role: "user", parts: [{ text: safePromptContext }] }],
-              config: {
-                responseMimeType: "application/json",
-                responseSchema: {
-                  type: Type.OBJECT,
-                  properties: {
-                    materials: {
-                      type: Type.ARRAY,
-                      items: {
-                        type: Type.OBJECT,
-                        properties: {
-                          material_type: { type: Type.STRING },
-                          title: { type: Type.STRING },
-                          content_text: { type: Type.STRING },
-                        },
-                        required: ["material_type", "title", "content_text"],
+            const aiResult = await runAiGateway({
+              operation: "monthly_planning_generate_materials",
+              prompt: safePromptContext,
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  materials: {
+                    type: "ARRAY",
+                    items: {
+                      type: "OBJECT",
+                      properties: {
+                        material_type: { type: "STRING" },
+                        title: { type: "STRING" },
+                        content_text: { type: "STRING" },
                       },
+                      required: ["material_type", "title", "content_text"],
                     },
                   },
-                  required: ["materials"],
                 },
+                required: ["materials"],
               },
+              safetyMetadata: {
+                safeContextApplied: true,
+                dataSafetyCheckApplied: true,
+                teacherReviewRequired: true
+              }
             });
             aiText = aiResult.text ?? "{}";
           } catch {
@@ -1844,20 +1846,22 @@ export async function adjustMonthlyPlanMaterial(
       execute: async () => {
         let aiText: string;
         try {
-          const aiResult = await ai.models.generateContent({
-            model: "gemini-2.5-flash",
-            contents: [{ role: "user", parts: [{ text: safePromptContext }] }],
-            config: {
-              responseMimeType: "application/json",
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  title: { type: Type.STRING },
-                  content_text: { type: Type.STRING },
-                },
-                required: ["title", "content_text"],
+          const aiResult = await runAiGateway({
+            operation: "monthly_planning_adjust_material",
+            prompt: safePromptContext,
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                title: { type: "STRING" },
+                content_text: { type: "STRING" },
               },
+              required: ["title", "content_text"],
             },
+            safetyMetadata: {
+              safeContextApplied: true,
+              dataSafetyCheckApplied: true,
+              teacherReviewRequired: true
+            }
           });
           aiText = aiResult.text ?? "{}";
         } catch {

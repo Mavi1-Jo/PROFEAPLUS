@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { GoogleGenAI } from "@google/genai";
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 
 function getCleanGeminiApiKey(): string | undefined {
   const raw = process.env.GEMINI_API_KEY;
@@ -57,12 +57,17 @@ export async function runAdminAiDiagnostics(): Promise<AiDiagnosticsResult> {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
     // Prueba mínima de conectividad
-    const aiResult = await ai.models.generateContent({
+    const aiResult = await runAiGateway({
+      operation: "admin_diagnostic",
+      prompt: "Responde solo: OK",
       model: model,
-      contents: [{ role: "user", parts: [{ text: "Responde solo: OK" }] }],
-      config: { maxOutputTokens: 10 }
+      maxOutputTokens: 10,
+      safetyMetadata: {
+        safeContextApplied: true,
+        dataSafetyCheckApplied: false,
+        teacherReviewRequired: true
+      }
     });
 
     if (aiResult.text?.includes("OK")) {

@@ -3,11 +3,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI, Type } from "@google/genai";
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export type QuestionBankItem = {
   id: string;
@@ -250,30 +248,32 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
       action: "question_bank",
     },
     execute: async () => {
-      const aiResult = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              questions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    question_text: { type: Type.STRING },
-                    answer_key: { type: Type.STRING },
-                    explanation: { type: Type.STRING },
-                  },
-                  required: ["question_text", "answer_key", "explanation"],
+      const aiResult = await runAiGateway({
+        operation: "question_bank_generate",
+        prompt: prompt,
+        responseSchema: {
+          type: "OBJECT",
+          properties: {
+            questions: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  question_text: { type: "STRING" },
+                  answer_key: { type: "STRING" },
+                  explanation: { type: "STRING" },
                 },
+                required: ["question_text", "answer_key", "explanation"],
               },
             },
-            required: ["questions"],
           },
+          required: ["questions"],
         },
+        safetyMetadata: {
+          safeContextApplied: true,
+          dataSafetyCheckApplied: true,
+          teacherReviewRequired: true
+        }
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}") as {

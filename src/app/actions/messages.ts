@@ -3,12 +3,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI, Type } from "@google/genai";
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { buildMessageAiSafeContext } from "@/lib/ai-safety/message-safe-context";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export async function generateMessage(params: {
   courseId: string | null;
@@ -118,31 +116,33 @@ Debes responder usando el esquema JSON proporcionado.`;
     mode: "standard",
     metadata: { model: "gemini-2.5-flash", message_type: messageType, tone },
     execute: async () => {
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          temperature: 0.7,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              subject: {
-                type: Type.STRING,
-                description: "El asunto del mensaje, ideal para correos electrónicos.",
-              },
-              body: {
-                type: Type.STRING,
-                description: "El cuerpo principal del mensaje, incluyendo el saludo y cierre.",
-              },
-              call_to_action: {
-                type: Type.STRING,
-                description: "El llamado a la acción final, ej. 'Por favor, confirmar recepción' o 'Agendar reunión'.",
-              },
+      const response = await runAiGateway({
+        operation: "message_generate",
+        prompt: prompt,
+        temperature: 0.7,
+        responseSchema: {
+          type: "OBJECT",
+          properties: {
+            subject: {
+              type: "STRING",
+              description: "El asunto del mensaje, ideal para correos electrónicos.",
             },
-            required: ["subject", "body", "call_to_action"],
+            body: {
+              type: "STRING",
+              description: "El cuerpo principal del mensaje, incluyendo el saludo y cierre.",
+            },
+            call_to_action: {
+              type: "STRING",
+              description: "El llamado a la acción final, ej. 'Por favor, confirmar recepción' o 'Agendar reunión'.",
+            },
           },
+          required: ["subject", "body", "call_to_action"],
         },
+        safetyMetadata: {
+          safeContextApplied: true,
+          dataSafetyCheckApplied: true,
+          teacherReviewRequired: true
+        }
       });
       const responseText = response.text;
       if (!responseText) throw new Error("Empty response from AI");
@@ -361,22 +361,24 @@ Responde en el esquema JSON indicado.`;
     mode: "standard",
     metadata: { model: "gemini-2.5-flash", source: "task", task_type: task.task_type },
     execute: async () => {
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          temperature: 0.6,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              subject: { type: Type.STRING, description: "Asunto del mensaje." },
-              body: { type: Type.STRING, description: "Cuerpo con saludo y cierre." },
-              call_to_action: { type: Type.STRING, description: "Llamado a coordinar." },
-            },
-            required: ["subject", "body", "call_to_action"],
+      const response = await runAiGateway({
+        operation: "message_generate",
+        prompt: prompt,
+        temperature: 0.6,
+        responseSchema: {
+          type: "OBJECT",
+          properties: {
+            subject: { type: "STRING", description: "Asunto del mensaje." },
+            body: { type: "STRING", description: "Cuerpo con saludo y cierre." },
+            call_to_action: { type: "STRING", description: "Llamado a coordinar." },
           },
+          required: ["subject", "body", "call_to_action"],
         },
+        safetyMetadata: {
+          safeContextApplied: true,
+          dataSafetyCheckApplied: true,
+          teacherReviewRequired: true
+        }
       });
       const responseText = response.text;
       if (!responseText) throw new Error("Respuesta vacía del modelo");
@@ -504,22 +506,24 @@ Responde en el esquema JSON indicado.`;
     mode: "standard",
     metadata: { model: "gemini-2.5-flash", source: "alert", alert_type: alert.alert_type },
     execute: async () => {
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          temperature: 0.6,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              subject: { type: Type.STRING, description: "Asunto del mensaje." },
-              body: { type: Type.STRING, description: "Cuerpo con saludo y cierre." },
-              call_to_action: { type: Type.STRING, description: "Llamado a coordinar." },
-            },
-            required: ["subject", "body", "call_to_action"],
+      const response = await runAiGateway({
+        operation: "message_generate",
+        prompt: prompt,
+        temperature: 0.6,
+        responseSchema: {
+          type: "OBJECT",
+          properties: {
+            subject: { type: "STRING", description: "Asunto del mensaje." },
+            body: { type: "STRING", description: "Cuerpo con saludo y cierre." },
+            call_to_action: { type: "STRING", description: "Llamado a coordinar." },
           },
+          required: ["subject", "body", "call_to_action"],
         },
+        safetyMetadata: {
+          safeContextApplied: true,
+          dataSafetyCheckApplied: true,
+          teacherReviewRequired: true
+        }
       });
       const responseText = response.text;
       if (!responseText) throw new Error("Respuesta vacía del modelo");

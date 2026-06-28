@@ -5,6 +5,15 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 19.1 — Migración total a AI Provider Gateway:**
+- Se extendió `runAiGateway` al resto de Server Actions IA.
+- Gemini sigue siendo el único proveedor activo.
+- No se activaron OpenAI, Claude, Mistral ni Llama.
+- No se agregaron API keys ni SDKs nuevos.
+- Se verificó que las acciones sensibles mantengan Safe Context, Data Safety Check y `teacherReviewRequired`.
+- Se confirmó que no se guardan prompts completos ni PII.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
 **PROMPT 19.0 — Optimización AI Safety, costos, latencia y gateway multi-modelo:**
 - Se creó la base de un AI Provider Gateway agnóstico, manteniendo Gemini como único proveedor activo por ahora.
 - Se agregaron estimadores seguros de tokens, costo y latencia sin guardar prompts ni datos sensibles.

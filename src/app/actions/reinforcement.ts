@@ -3,14 +3,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI, Type } from "@google/genai";
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { buildStudentAliasMap } from "@/lib/student-privacy/student-alias";
 import { buildAiSafePayload, serializeAiSafePayloadForPrompt, assertAiSafePayloadHasNoTeacherOnlyFields } from "@/lib/ai-safety/ai-safe-payload";
 import { prepareReinforcementEvidenceForAi } from "@/lib/ai-safety/data-safety-check";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export type ReinforcementSuggestion = {
   id: string;
@@ -464,32 +462,34 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
       action: "reinforcement_suggestion",
     },
     execute: async () => {
-      const aiResult = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              summary: { type: Type.STRING },
-              ai_narrative: { type: Type.STRING },
-              suggested_actions: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    action: { type: Type.STRING },
-                    description: { type: Type.STRING },
-                  },
-                  required: ["action", "description"],
+      const aiResult = await runAiGateway({
+        operation: "reinforcement_generate",
+        prompt: prompt,
+        responseSchema: {
+          type: "OBJECT",
+          properties: {
+            title: { type: "STRING" },
+            summary: { type: "STRING" },
+            ai_narrative: { type: "STRING" },
+            suggested_actions: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  action: { type: "STRING" },
+                  description: { type: "STRING" },
                 },
+                required: ["action", "description"],
               },
             },
-            required: ["title", "summary", "ai_narrative", "suggested_actions"],
           },
+          required: ["title", "summary", "ai_narrative", "suggested_actions"],
         },
+        safetyMetadata: {
+          safeContextApplied: true,
+          dataSafetyCheckApplied: true,
+          teacherReviewRequired: true
+        }
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}") as {

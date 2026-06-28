@@ -1,10 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { GoogleGenAI, Type } from "@google/genai";
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 const SYSTEM_PROMPT = `
 Eres un analista experto en sociolingüística y redacción docente. 
@@ -31,43 +29,38 @@ export async function generateStyleProfile(samples: string) {
     throw new Error("Has alcanzado el límite de tu plan este mes.");
   }
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
-    contents: [
-      { role: "user", parts: [{ text: SYSTEM_PROMPT + "\n\nTexto de muestra:\n" + samples }] }
-    ],
-    config: {
-      temperature: 0.2,
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          tone: {
-            type: Type.STRING,
-            description: "Descriptores como 'Cálido', 'Directo', 'Formal', 'Empático', etc."
-          },
-          formality: {
-            type: Type.STRING,
-            description: "'high', 'medium', o 'low'"
-          },
-          common_phrases: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-            description: "lista de muletillas o frases hechas que usa recurrentemente"
-          },
-          dos: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-            description: "lista de reglas sobre qué hacer al redactar en este estilo"
-          },
-          donts: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-            description: "lista de cosas que NUNCA se deben hacer o decir en este estilo"
-          }
+  const response = await runAiGateway({
+    operation: "style_generate",
+    prompt: SYSTEM_PROMPT + "\n\nTexto de muestra:\n" + samples,
+    temperature: 0.2,
+    responseSchema: {
+      type: "OBJECT",
+      properties: {
+        tone: {
+          type: "STRING",
+          description: "Descriptores como 'Cálido', 'Directo', 'Formal', 'Empático', etc."
         },
-        required: ["tone", "formality", "common_phrases", "dos", "donts"]
-      }
+        formality: {
+          type: "STRING",
+          description: "'high', 'medium', o 'low'"
+        },
+        common_phrases: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+          description: "lista de muletillas o frases hechas que usa recurrentemente"
+        },
+        dos: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+          description: "lista de reglas sobre qué hacer al redactar en este estilo"
+        },
+        donts: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+          description: "lista de cosas que NUNCA se deben hacer o decir en este estilo"
+        }
+      },
+      required: ["tone", "formality", "common_phrases", "dos", "donts"]
     }
   });
 

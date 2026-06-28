@@ -2,11 +2,9 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { GoogleGenAI, Type } from "@google/genai";
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { DATA_LIMITS } from "@/lib/data-limits";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export async function generateStudentMemory(studentId: string, courseId: string, history: Record<string, unknown>) {
   const supabase = await createClient();
@@ -54,39 +52,39 @@ Analiza el historial completo del alumno y genera un resumen evolutivo. Identifi
 
 Debes responder usando el esquema JSON proporcionado.`;
 
-  const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: [
-      { role: "user", parts: [{ text: prompt }] }
-    ],
-    config: {
-      temperature: 0.7,
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          strengths: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-            description: "Fortalezas identificadas basadas en la evidencia del historial"
-          },
-          improvements: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-            description: "Áreas que necesitan trabajo o mejora"
-          },
-          evolution: {
-            type: Type.STRING,
-            description: "Párrafo resumen empático y profesional de la evolución general del alumno"
-          },
-          action_plan: {
-            type: Type.STRING,
-            description: "Plan de acción o sugerencia concreta para el profesor"
-          }
+  const response = await runAiGateway({
+    operation: "memory_generate",
+    prompt: prompt,
+    temperature: 0.7,
+    responseSchema: {
+      type: "OBJECT",
+      properties: {
+        strengths: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+          description: "Fortalezas identificadas basadas en la evidencia del historial"
         },
-        required: ["strengths", "improvements", "evolution", "action_plan"]
-      }
+        improvements: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+          description: "Áreas que necesitan trabajo o mejora"
+        },
+        evolution: {
+          type: "STRING",
+          description: "Párrafo resumen empático y profesional de la evolución general del alumno"
+        },
+        action_plan: {
+          type: "STRING",
+          description: "Plan de acción o sugerencia concreta para el profesor"
+        }
+      },
+      required: ["strengths", "improvements", "evolution", "action_plan"]
     },
+    safetyMetadata: {
+      safeContextApplied: false,
+      dataSafetyCheckApplied: false,
+      teacherReviewRequired: true
+    }
   });
 
   const memoryText = response.text;

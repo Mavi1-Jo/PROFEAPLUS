@@ -13,11 +13,9 @@ import {
 } from "@/lib/credits";
 import { isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
 import { ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
-import { GoogleGenAI } from "@google/genai";
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { z } from "zod";
 import { buildReportAiSafeContext } from "@/lib/ai-safety/report-safe-context";
-
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 const SIMPLE_REPORT_MODEL = "gemini-2.5-flash";
 
@@ -184,10 +182,16 @@ Reglas:
 Datos:
 ${contextLines}`;
 
-  const response = await ai.models.generateContent({
+  const response = await runAiGateway({
+    operation: "report_generate",
+    prompt: prompt,
     model: SIMPLE_REPORT_MODEL,
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: { temperature: 0.7 },
+    temperature: 0.7,
+    safetyMetadata: {
+      safeContextApplied: true,
+      dataSafetyCheckApplied: true,
+      teacherReviewRequired: true
+    }
   });
 
   const text = response.text;
