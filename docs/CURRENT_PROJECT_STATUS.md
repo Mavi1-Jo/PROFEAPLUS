@@ -2,7 +2,19 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
-### Hito Actual (Aprobado Final)
+### Hito Actual (En Validación)
+**PROMPT 19.4 — Aplicación STAGING de `ai_gateway_metrics` y validación RLS:**
+- Se aplicó manualmente la migración `20260628193000_create_ai_gateway_metrics.sql` exclusivamente en Supabase STAGING `giasausvuiyuygmiriyn`.
+- Producción `pajhtlpltxbaobkuxajm` no fue tocada.
+- Se validó que la tabla `ai_gateway_metrics` existe, tiene RLS habilitado, policies owner-only, constraints de provider/tokens y ausencia de campos prohibidos.
+- Se ejecutaron pruebas RLS con UUIDs ficticios para insert own, bloqueo de insert a otro usuario y select own-only.
+- Se validaron constraints de provider `gemini` y métricas no negativas.
+- No quedaron filas de prueba (`test_rows_remaining = 0`).
+- No se guardan prompts, outputs, PII, studentId, courseId, institutionId, nombres, RUT, correos, teléfonos ni documentos.
+- No se cambiaron límites, cobros, planes ni MercadoPago.
+- Estado: implementado en STAGING, pendiente de aprobación final 19.4B.
+
+### Hitos Recientes (Aprobados)
 **19.3 — Persistencia segura de métricas IA en Supabase:**
 - **Estado:** ✅ APROBADO FINAL
 - **Commit:** `7a1401a`
