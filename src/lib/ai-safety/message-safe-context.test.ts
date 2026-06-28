@@ -1,6 +1,6 @@
 import { buildMessageAiSafeContext } from "./message-safe-context";
 
-function assertEqual(actual: any, expected: any, message: string) {
+function assertEqual(actual: unknown, expected: unknown, message: string) {
   if (actual !== expected) {
     throw new Error(`TEST FAILED: ${message} | Expected: ${expected}, Actual: ${actual}`);
   }
@@ -24,8 +24,9 @@ async function runTests() {
   try {
     buildMessageAiSafeContext(student, course, "El alumno tiene diagnóstico de TDAH", "aviso", "neutral", "");
     throw new Error("TEST FAILED: Should have blocked TDAH");
-  } catch (e: any) {
-    assertEqual(e.message.includes("Detectamos información sensible"), true, "Debe lanzar error de información sensible");
+  } catch (e: unknown) {
+    const error = e as Error;
+    assertEqual(error.message.includes("Detectamos información sensible"), true, "Debe lanzar error de información sensible");
   }
 
   // Test 3: Permite observación pedagógica

@@ -15,6 +15,7 @@ import { isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
 import { ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import { buildReportAiSafeContext } from "@/lib/ai-safety/report-safe-context";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -353,23 +354,42 @@ export async function* runReportAgent(
 
       const { data: course } = await supabase
         .from("courses")
-        .select("name, level")
+        .select("id, name, level")
         .eq("id", courseId)
         .single();
 
-      let studentInfo = "";
+      let studentRaw = null;
       if (studentId) {
         const { data: student } = await supabase
           .from("students")
-          .select("first_name, last_name, notes")
+          .select("id, first_name, last_name, notes")
           .eq("id", studentId)
           .single();
 
         if (student) {
-          studentInfo = `- Alumno: ${student.first_name} ${student.last_name}\n- Observaciones previas del profesor: ${
-            student.notes || "Sin observaciones registradas."
-          }`;
+          studentRaw = {
+            id: student.id,
+            name: `${student.first_name} ${student.last_name || ""}`.trim(),
+            notes: student.notes
+          };
         }
+      }
+
+      const docTypeLabel = DOC_TYPES[docType] || DOC_TYPES["otro"];
+
+      let safePromptContext = "";
+      try {
+        const result = buildReportAiSafeContext(
+          studentRaw,
+          course,
+          context,
+          docTypeLabel
+        );
+        safePromptContext = result.safePromptContext;
+      } catch (safeError) {
+        await refundReportCredits(reservationId, usingLegacy, "safety_blocked");
+        yield { error: (safeError as Error).message };
+        return;
       }
 
       const { data: styleProfile } = await supabase
@@ -391,12 +411,12 @@ export async function* runReportAgent(
 
       enrichedParams = {
         docType,
-        docTypeLabel: DOC_TYPES[docType] || DOC_TYPES["otro"],
+        docTypeLabel,
         courseName: course?.name || "No especificado",
         courseLevel: course?.level || "Nivel no especificado",
-        studentInfo,
+        studentInfo: safePromptContext, // Pasa todo el contexto seguro por acá
         styleInstructions,
-        context,
+        context: "", // Ya incluido y sanitizado en safePromptContext
         creditMode: creditMode ?? "standard",
       } as EnrichedReportParamsWithMode;
 

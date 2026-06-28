@@ -1,4 +1,4 @@
-import { buildStudentAliasMap, StudentAlias } from "../student-privacy/student-alias";
+import { buildStudentAliasMap, StudentAliasRecord } from "../student-privacy/student-alias";
 import { buildAiSafePayload, serializeAiSafePayloadForPrompt, assertAiSafePayloadHasNoTeacherOnlyFields } from "./ai-safe-payload";
 import { prepareMessageFreeTextForAi, DataSafetyCheckResult } from "./data-safety-check";
 
@@ -10,7 +10,7 @@ export function buildMessageAiSafeContext(
   tone: string,
   styleInstructions: string
 ): { safePromptContext: string; safetyResult?: DataSafetyCheckResult } {
-  let safeAlias: StudentAlias | null = null;
+  let safeAlias: StudentAliasRecord | null = null;
   
   if (studentRaw) {
     const aliasMap = buildStudentAliasMap([
@@ -49,8 +49,7 @@ export function buildMessageAiSafeContext(
       "Usar tono cordial, colaborativo, respetuoso y pedagógico.",
       `TONO SOLICITADO: ${tone}`,
       styleInstructions
-    ].filter(Boolean),
-    teacherReviewRequired: true,
+    ].filter(Boolean)
   });
 
   assertAiSafePayloadHasNoTeacherOnlyFields(safePayload);

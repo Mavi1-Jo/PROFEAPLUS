@@ -22,6 +22,7 @@ import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-sel
 import type { CreditMode } from "@/components/ai-credits/ai-credit-mode-selector";
 import { AiCreditConfirmationPreference } from "@/components/ai-credits/ai-credit-confirmation-preference";
 import { useAiCreditConfirmationPreference } from "@/hooks/use-ai-credit-confirmation-preference";
+import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 
 interface Course {
   id: string;
@@ -415,6 +416,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <SafeModeNotice variant="expanded" showTrafficLight={true} />
           <Textarea
             placeholder="Ej: El alumno mejoró notablemente en comprensión lectora pero necesita reforzar producción escrita. Lidera actividades grupales."
             className="min-h-[150px] resize-none text-base"

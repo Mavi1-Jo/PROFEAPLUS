@@ -179,3 +179,14 @@ export function prepareMessageFreeTextForAi(text?: string | null): {
     safetyResult: result
   };
 }
+
+export function prepareReportFreeTextForAi(text?: string | null): {
+  safeText?: string;
+  safetyResult: DataSafetyCheckResult;
+} {
+  const result = checkFreeTextDataSafety(text, { mode: "general" });
+  return {
+    safeText: result.sanitizedText,
+    safetyResult: result
+  };
+}

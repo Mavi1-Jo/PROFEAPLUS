@@ -5,6 +5,17 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.11 — AI Safety en Reportes:**
+- Se integró Student Identity Firewall + AI Safe Payload + Data Safety Check al módulo Reportes.
+- La IA recibe alias seguro, contexto pedagógico mínimo y observaciones sanitizadas.
+- Los textos libres del reporte se revisan localmente antes de Gemini.
+- Se minimizan datos estructurados sensibles antes de IA.
+- Se reutilizó UI de Modo Seguro en Reportes si fue seguro hacerlo.
+- No se integró todavía en Weekly Summary, Planificación mensual, Documentos ni Evaluaciones.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.10 — AI Safety en Mensajes:**
 - Se extendió Student Identity Firewall + AI Safe Payload + Data Safety Check al módulo Mensajes.
 - El docente conserva la selección y reconocimiento del estudiante/apoderado dentro de Profe A+.
