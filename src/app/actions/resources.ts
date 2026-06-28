@@ -234,7 +234,7 @@ export async function generateTeachingResource(input: {
       ? "\n\nMODO COMPLETO: Desarrolla el recurso con detalle. Incluye objetivos, instrucciones paso a paso, ejemplos de uso, variaciones y notas pedagógicas adicionales."
       : "";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es crear un recurso pedagógico del tipo "${typeLabels[resourceType] ?? resourceType}" para un docente.
+  const prompt = `Eres un asistente pedagógico de Profe A+. Tu tarea es crear un recurso pedagógico del tipo "${typeLabels[resourceType] ?? resourceType}" para un docente.
 
 Contexto:
 - Asignatura: ${input.subject ?? "no especificada"}

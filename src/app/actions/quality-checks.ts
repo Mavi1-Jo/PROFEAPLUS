@@ -116,7 +116,7 @@ export async function runQualityCheck(input: {
   assertTextWithinLimit(input.originalText, DATA_LIMITS.qualityCheckOriginalText);
   assertTextWithinLimit(input.contextText, DATA_LIMITS.qualityCheckContextText);
 
-  const prompt = `Eres un revisor pedagógico experto de PROFEA. Tu tarea es analizar un texto educativo producido por un docente y entregar una revisión constructiva, sin reemplazar el criterio docente.
+  const prompt = `Eres un revisor pedagógico experto de Profe A+. Tu tarea es analizar un texto educativo producido por un docente y entregar una revisión constructiva, sin reemplazar el criterio docente.
 
 TEXTO A REVISAR:
 """
@@ -124,7 +124,7 @@ ${input.originalText}
 """
 ${input.contextText ? `\nCONTEXTO ADICIONAL:\n${input.contextText}` : ""}
 
-Evalúa el texto según estos criterios PROFEA:
+Evalúa el texto según estos criterios de Profe A+:
 1. CLARIDAD: ¿El mensaje es comprensible y directo?
 2. EMPATÍA: ¿El tono es cálido y considera el contexto familiar/escolar?
 3. TONO PROFESIONAL: ¿Es apropiado para comunicación escolar?

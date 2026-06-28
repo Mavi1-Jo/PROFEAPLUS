@@ -433,7 +433,7 @@ export async function generateReinforcementSuggestion(input: {
     throw new Error("No se pudo construir un contexto seguro para IA. (Leak de ID)");
   }
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es generar una sugerencia de reforzamiento personalizada para un docente.
+  const prompt = `Eres un asistente pedagógico de Profe A+. Tu tarea es generar una sugerencia de reforzamiento personalizada para un docente.
 
 ${serializedSafeContext}
 

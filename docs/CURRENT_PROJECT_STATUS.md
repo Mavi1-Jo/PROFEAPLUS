@@ -1,10 +1,18 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-17 (PROMPT 18.6A)  
-**Rama:** `main`  
+**Fecha de revisión:** 2026-06-28 (PROMPT 18.16)  
+**Rama:** `release/pilot-candidate-18-7`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.16 — Auditoría transversal final de AI Safety antes de piloto:**
+- Se auditó transversalmente el uso de IA, Safe Context, Data Safety Check, Student Identity Firewall, logs, copy visible y secretos.
+- Se confirmó que los módulos críticos protegidos son: Reforzamiento, Mensajes, Reportes, Weekly Summary, Planificación mensual, Documentos institucionales y Evaluaciones/Test Prep/Grading.
+- Se verificó que no existan llamadas IA críticas sin contexto seguro o se documentaron explícitamente las excepciones no sensibles.
+- Se verificó que no haya copy legacy visible de PROFEA+, créditos, saldo, recargas o planes antiguos.
+- Se ejecutó la suite completa de AI Safety, lint, TypeScript y build.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
 **PROMPT 18.15 — AI Safety en Evaluaciones:**
 - Se extendió Data Safety Check + contexto seguro al módulo Evaluaciones.
 - La IA recibe contexto evaluativo sanitizado: asignatura, nivel, objetivos, habilidades, contenidos, rúbricas/pautas o respuestas sanitizadas si aplica.

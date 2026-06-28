@@ -168,7 +168,7 @@ async function generateSimpleStudentReport(params: EnrichedReportParamsWithMode)
     .filter(Boolean)
     .join("\n\n");
 
-  const prompt = `Eres PROFEA, un asistente pedagógico para docentes. Genera un borrador de informe individual para revisión del profesor.
+  const prompt = `Eres Profe A+, un asistente pedagógico para docentes. Genera un borrador de informe individual para revisión del profesor.
 
 Reglas:
 - No diagnostiques ni uses lenguaje clínico.
