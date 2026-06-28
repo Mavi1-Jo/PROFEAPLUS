@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
+import { buildMessageAiSafeContext } from "@/lib/ai-safety/message-safe-context";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -46,33 +47,30 @@ export async function generateMessage(params: {
     .single();
 
   // Fetch course info if provided
-  let courseInfo = "";
+  let courseRaw = null;
   if (courseId) {
     const { data: course } = await supabase
       .from("courses")
-      .select("name, level")
+      .select("id, name, level")
       .eq("id", courseId)
       .single();
 
     if (course) {
-      courseInfo = `Curso: ${course.name} ${course.level ? `(${course.level})` : ""}`;
+      courseRaw = course;
     }
   }
 
   // Fetch student info if provided
-  let studentInfo = "";
+  let studentRaw = null;
   if (studentId) {
     const { data: student } = await supabase
       .from("students")
-      .select("first_name, last_name, notes")
+      .select("id, first_name, last_name") // removed notes to avoid leaks
       .eq("id", studentId)
       .single();
 
     if (student) {
-      studentInfo = `Alumno(a): ${student.first_name} ${student.last_name}`;
-      if (student.notes) {
-        studentInfo += `\nObservaciones previas: ${student.notes}`;
-      }
+      studentRaw = { id: student.id, name: `${student.first_name} ${student.last_name || ""}`.trim() };
     }
   }
 
@@ -97,36 +95,19 @@ export async function generateMessage(params: {
 
   // Style instructions if available
   const styleInstructions = styleProfile?.style_summary
-    ? `
-ESTILO DEL PROFESOR (adapta el mensaje para que suene natural al profesor):
-- Tono habitual: ${styleProfile.style_summary.tone}
-- Formalidad habitual: ${styleProfile.style_summary.formality}
-- Frases típicas: ${(styleProfile.style_summary.common_phrases || []).join(", ")}
-`
+    ? `\nESTILO DEL PROFESOR (adapta el mensaje para que suene natural al profesor):\n- Tono habitual: ${styleProfile.style_summary.tone}\n- Formalidad habitual: ${styleProfile.style_summary.formality}\n- Frases típicas: ${(styleProfile.style_summary.common_phrases || []).join(", ")}\n`
     : "";
 
-  const prompt = `Eres un asistente experto en comunicación escolar. Tu tarea es redactar un mensaje de un profesor dirigido a los apoderados (padres/tutores) de un alumno o curso.
+  const { safePromptContext } = buildMessageAiSafeContext(
+    studentRaw,
+    courseRaw,
+    context,
+    typeLabel,
+    toneLabel,
+    styleInstructions
+  );
 
-TIPO DE MENSAJE: ${typeLabel}
-TONO REQUERIDO: ${toneLabel}
-
-${styleInstructions}
-
-DATOS CONTEXTUALES:
-${courseInfo || "Curso no especificado."}
-${studentInfo || "Alumno no especificado (mensaje general)."}
-${context ? `Instrucciones del profesor: ${context}` : "Sin instrucciones adicionales."}
-
-REGLAS ESTRICTAS:
-1. Redacta en español profesional neutro profesional.
-2. El mensaje debe sonar escrito por un profesor real, NO por una IA.
-3. NO juzgues ni acuses. Describe observaciones y ofrece apoyo.
-4. Siempre incluye un saludo inicial y un cierre cordial en el body.
-5. Si es negativo (atraso, conducta), sé empático y constructivo.
-6. Si es positivo (felicitación), sé genuino y motivador.
-7. Extensión: 1-3 párrafos cortos (${ tone === "cercano" ? "puede ser más breve y directo" : "mantén estructura clara"}).
-8. Termina con una invitación a coordinar si es necesario en el call_to_action.
-9. Si no hay alumno específico, genera un mensaje general para el curso.
+  const prompt = `${safePromptContext}
 
 Debes responder usando el esquema JSON proporcionado.`;
 
@@ -360,23 +341,16 @@ export async function generateMessageFromTask(
     ? `\nESTILO DEL PROFESOR (adapta para que suene natural):\n- Tono habitual: ${styleProfile.style_summary.tone}\n- Formalidad: ${styleProfile.style_summary.formality}\n- Frases típicas: ${(styleProfile.style_summary.common_phrases || []).join(", ")}\n`
     : "";
 
-  const prompt = `Eres un asistente experto en comunicación escolar. Redacta un mensaje de un profesor dirigido al apoderado de un alumno.
+  const { safePromptContext } = buildMessageAiSafeContext(
+    { id: task.student_id, name: studentName },
+    task.course_id ? { id: task.course_id, name: courseName } : null,
+    `${task.title}${task.recommended_next_step ? `. ${task.recommended_next_step}` : ""}`,
+    taskDescription,
+    SENSITIVE_TASK_TYPES.has(task.task_type) ? "Cercano" : "Neutral",
+    styleInstructions
+  );
 
-SITUACIÓN: ${taskDescription}
-ALUMNO/A: ${studentName}
-CURSO: ${courseName}
-${evalTitle ? `EVALUACIÓN: ${evalTitle}` : ""}
-CONTEXTO: ${task.title}${task.recommended_next_step ? `. ${task.recommended_next_step}` : ""}
-${styleInstructions}
-REGLAS:
-1. NO culpes al alumno ni al apoderado.
-2. NO diagnostiques ni sanciones. NO uses lenguaje amenazante.
-3. Propón coordinación y apoyo mutuo.
-4. Tono empático y profesional.
-5. español profesional neutro profesional.
-6. 1-3 párrafos cortos con saludo y cierre.
-7. En ausencias o entregas faltantes, sé especialmente cuidadoso.
-8. Termina con llamado a coordinar.
+  const prompt = `${safePromptContext}
 
 Responde en el esquema JSON indicado.`;
 
@@ -510,21 +484,16 @@ export async function generateMessageFromAlert(
     ? `\nESTILO DEL PROFESOR:\n- Tono habitual: ${styleProfile.style_summary.tone}\n- Formalidad: ${styleProfile.style_summary.formality}\n- Frases típicas: ${(styleProfile.style_summary.common_phrases || []).join(", ")}\n`
     : "";
 
-  const prompt = `Eres un asistente experto en comunicación escolar. Redacta un mensaje de un profesor dirigido al apoderado de un alumno.
+  const { safePromptContext } = buildMessageAiSafeContext(
+    { id: alert.student_id, name: studentName },
+    alert.course_id ? { id: alert.course_id, name: courseName } : null,
+    `${alert.title}${evalTitle ? ` - ${evalTitle}` : ""}`,
+    alertDescription,
+    SENSITIVE_ALERT_TYPES.has(alert.alert_type) ? "Cercano" : "Neutral",
+    styleInstructions
+  );
 
-SITUACIÓN: ${alertDescription}
-ALUMNO/A: ${studentName}
-CURSO: ${courseName}
-${evalTitle ? `EVALUACIÓN: ${evalTitle}` : ""}
-${styleInstructions}
-REGLAS:
-1. NO culpes al alumno ni al apoderado.
-2. NO diagnostiques ni sanciones.
-3. Propón coordinación y apoyo.
-4. Tono empático y profesional.
-5. español profesional neutro profesional.
-6. 1-3 párrafos cortos con saludo y cierre.
-7. Termina con llamado a coordinar.
+  const prompt = `${safePromptContext}
 
 Responde en el esquema JSON indicado.`;
 

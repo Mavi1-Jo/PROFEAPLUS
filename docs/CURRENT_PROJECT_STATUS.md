@@ -5,6 +5,17 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.10 — AI Safety en Mensajes:**
+- Se extendió Student Identity Firewall + AI Safe Payload + Data Safety Check al módulo Mensajes.
+- El docente conserva la selección y reconocimiento del estudiante/apoderado dentro de Profe A+.
+- La IA recibe alias seguro, destinatario genérico y contexto pedagógico mínimo.
+- Los textos libres se revisan localmente antes de Gemini.
+- Se agregó o reutilizó UI de Modo Seguro en Mensajes si fue seguro hacerlo.
+- No se integró todavía en Reportes, Weekly Summary, Planificación mensual ni Documentos.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.9 — Semáforo UI de Seguridad / Modo Seguro visible en Reforzamiento:**
 - Se agregó una UI liviana de Modo Seguro en Reforzamiento.
 - El docente ve una explicación simple de que Profe A+ protege la identidad del estudiante antes de usar IA.

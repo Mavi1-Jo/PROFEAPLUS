@@ -11,6 +11,7 @@ import { saveMessage, generateMessage } from "@/app/actions/messages";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 
 interface Course {
   id: string;
@@ -307,6 +308,8 @@ export function MessageWizard({ courses }: MessageWizardProps) {
                 <p><strong>Alumno:</strong> {students.find(s => s.id === studentId)?.last_name}, {students.find(s => s.id === studentId)?.first_name}</p>
               )}
             </div>
+            
+            <SafeModeNotice variant="expanded" showTrafficLight={true} />
 
             <Textarea
               placeholder={

@@ -168,3 +168,14 @@ export function prepareReinforcementEvidenceForAi(evidenceContext?: string | nul
     safetyResult: result
   };
 }
+
+export function prepareMessageFreeTextForAi(text?: string | null): {
+  safeText?: string;
+  safetyResult: DataSafetyCheckResult;
+} {
+  const result = checkFreeTextDataSafety(text, { mode: "general" });
+  return {
+    safeText: result.sanitizedText,
+    safetyResult: result
+  };
+}
