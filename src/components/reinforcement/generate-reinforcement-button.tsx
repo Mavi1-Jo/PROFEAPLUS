@@ -11,6 +11,7 @@ import { generateReinforcementSuggestion } from "@/app/actions/reinforcement";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 
 interface GenerateReinforcementButtonProps {
   courses?: { id: string; name: string }[];
@@ -145,6 +146,7 @@ export function GenerateReinforcementButton({ courses = [] }: GenerateReinforcem
                 />
               </div>
             </div>
+            <SafeModeNotice variant="expanded" showTrafficLight={true} className="my-2" />
             <div className="space-y-1">
               <Label htmlFor="rf-context" className="text-xs">Contexto del estudiante (opcional)</Label>
               <textarea

@@ -5,6 +5,15 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.9 — Semáforo UI de Seguridad / Modo Seguro visible en Reforzamiento:**
+- Se agregó una UI liviana de Modo Seguro en Reforzamiento.
+- El docente ve una explicación simple de que Profe A+ protege la identidad del estudiante antes de usar IA.
+- Se agregó un semáforo compacto para orientar qué información puede escribir y qué debe evitar.
+- No se integró todavía en reportes, mensajes, weekly summary, planificación mensual ni documentos.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.8E — Data Safety Check local para inputs libres de Reforzamiento:**
 - Se agregó una revisión local para textos libres antes de enviarlos a IA.
 - Reforzamiento ya no debe enviar `evidenceContext` crudo a Gemini.
