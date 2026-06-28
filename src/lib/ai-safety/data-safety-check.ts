@@ -43,7 +43,7 @@ export function checkFreeTextDataSafety(
   }
 
   const maxLength = options?.maxLength ?? 2000;
-  let cleanText = text.trim().replace(/\s+/g, " ").substring(0, maxLength);
+  const cleanText = text.trim().replace(/\s+/g, " ").substring(0, maxLength);
 
   if (cleanText.length === 0) {
     return { level: "green", findings: [], shouldBlock: false };
@@ -77,7 +77,7 @@ export function checkFreeTextDataSafety(
   // 11.2 Salud/diagnóstico
   const healthKeywords = ["diagnóstico", "diagnosticado", "tea", "tdah", "depresión", "ansiedad", "medicamento", "medicación", "psiquiatra", "psicólogo clínico", "salud mental", "tratamiento médico", "trastorno", "autismo"];
   for (const kw of healthKeywords) {
-    if (new RegExp(`\\b${kw}\\b`, "i").test(lowerText)) {
+    if (new RegExp(`(?:^|\\W)${kw}(?:$|\\W)`, "i").test(lowerText)) {
       findings.push({ type: "health_or_diagnosis", level: "red", label: "Salud/Diagnóstico", matchedPattern: kw });
       level = "red";
     }
@@ -88,7 +88,7 @@ export function checkFreeTextDataSafety(
   const familySensitiveKeywords = ["separación", "violencia", "abandono", "custodia", "vulneración", "sename", "mejor niñez", "tribunal", "medida de protección"];
   let hasFamily = false;
   for (const kw of familyKeywords) {
-    if (new RegExp(`\\b${kw}\\b`, "i").test(lowerText)) {
+    if (new RegExp(`(?:^|\\W)${kw}(?:$|\\W)`, "i").test(lowerText)) {
       hasFamily = true;
       break;
     }
@@ -96,7 +96,7 @@ export function checkFreeTextDataSafety(
   if (hasFamily) {
     let isSensitiveFamily = false;
     for (const kw of familySensitiveKeywords) {
-      if (new RegExp(`\\b${kw}\\b`, "i").test(lowerText)) {
+      if (new RegExp(`(?:^|\\W)${kw}(?:$|\\W)`, "i").test(lowerText)) {
         findings.push({ type: "family_sensitive", level: "red", label: "Familia vulnerable", matchedPattern: kw });
         level = "red";
         isSensitiveFamily = true;
@@ -111,7 +111,7 @@ export function checkFreeTextDataSafety(
   // 11.4 Decisiones disciplinarias o académicas finales
   const disciplinaryKeywords = ["sanción", "sancionar", "suspensión", "expulsión", "condicionalidad", "repitencia", "repite", "promoción", "promover", "pasar de curso", "decidir nota", "calificación final"];
   for (const kw of disciplinaryKeywords) {
-    if (new RegExp(`\\b${kw}\\b`, "i").test(lowerText)) {
+    if (new RegExp(`(?:^|\\W)${kw}(?:$|\\W)`, "i").test(lowerText)) {
       findings.push({ type: "disciplinary_decision", level: "red", label: "Decisión disciplinaria/académica final", matchedPattern: kw });
       level = "red";
     }
@@ -120,7 +120,7 @@ export function checkFreeTextDataSafety(
   // 11.5 Ranking/riesgo/potencial
   const rankingKeywords = ["ranking de riesgo", "riesgo conductual", "mayor riesgo", "potencial bajo", "ordenar alumnos", "clasificar alumnos", "priorizar alumnos por riesgo", "conducta problemática", "perfil de riesgo"];
   for (const kw of rankingKeywords) {
-    if (new RegExp(`\\b${kw}\\b`, "i").test(lowerText)) {
+    if (new RegExp(`(?:^|\\W)${kw}(?:$|\\W)`, "i").test(lowerText)) {
       findings.push({ type: "risk_ranking", level: "red", label: "Ranking de riesgo personal", matchedPattern: kw });
       level = "red";
     }
