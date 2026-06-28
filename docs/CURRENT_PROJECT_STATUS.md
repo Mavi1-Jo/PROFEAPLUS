@@ -5,6 +5,15 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.8C — AI Safe Payload builder sin integración masiva:**
+- Se creó una librería aislada para construir payloads seguros para IA.
+- La librería toma alias seguros y contexto pedagógico permitido.
+- No envía nombres reales, studentId, teacherDisplayName ni datos sensibles a IA.
+- No se integró todavía en server actions ni módulos funcionales.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.8B — Student Identity Firewall runtime-only:**
 - Se creó una librería aislada para generar alias seguros de estudiantes.
 - La librería permite separar identidad visible del docente del alias que recibirá la IA.
