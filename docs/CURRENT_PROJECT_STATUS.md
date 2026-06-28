@@ -5,6 +5,14 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.8B — Student Identity Firewall runtime-only:**
+- Se creó una librería aislada para generar alias seguros de estudiantes.
+- La librería permite separar identidad visible del docente del alias que recibirá la IA.
+- No se integró todavía en server actions ni módulos funcionales.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.8A — Auditoría Student Identity Firewall + AI Safety sin cambios funcionales:**
 - Se auditó dónde Profe A+ usa IA, estudiantes y documentos.
 - Se diseñó una estrategia para separar identidad visible del docente del contexto seguro enviado a IA.
