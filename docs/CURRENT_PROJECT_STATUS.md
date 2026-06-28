@@ -3,6 +3,17 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 20.2 — Optimización de Safe Context para reducir payload IA sin perder calidad:**
+- Se revisó el flujo Data Safety Check → Safe Context → AI Safe Payload → runAiGateway.
+- Se agregó compactación segura de contexto para eliminar campos vacíos, duplicados, UI-only o no necesarios antes de enviar a IA.
+- Se preservan campos pedagógicos críticos, `studentAlias` y `teacherReviewRequired`.
+- Se confirmó que Data Safety Check se ejecuta antes de la compactación cuando hay riesgo de contenido rojo.
+- La UI docente no cambia: el docente mantiene una experiencia clara y completa.
+- No se debilitan bloqueos rojos ni se permite que contenido sensible llegue a Gemini.
+- No se tocaron Supabase remoto, métricas, MercadoPago, límites, cobros ni Production.
+- Riesgo residual bajo y controlado; no se declara riesgo cero, riesgo nulo ni barrera hermética.
+- Estado: implementado, pendiente de aprobación final 20.2.
+
 **PROMPT 20.1 — Experiencia amable de bloqueos rojos integrada:**
 - Se implementó `safety-block-copy.ts` para interceptar errores de seguridad y convertirlos en explicaciones pedagógicas claras (SafetyBlockReason).
 - Se agregaron sugerencias de reformulación seguras para el docente, invitando a usar descripciones observables en lugar de datos sensibles.

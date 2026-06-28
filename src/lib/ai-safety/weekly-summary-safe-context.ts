@@ -1,4 +1,5 @@
 import { prepareWeeklySummaryFreeTextForAi } from "./data-safety-check";
+import { compactSafeContext } from "./compact-safe-context";
 
 export type BuildWeeklySummaryAiSafeContextInput = {
   weekStart: string;
@@ -25,19 +26,19 @@ export function buildWeeklySummaryAiSafeContext(
 ): { safePromptContext: string } {
   // Sanitize arrays using Data Safety Check
   const safeLogros: string[] = [];
-  for (const logro of input.logros) {
+  for (const logro of input.logros || []) {
     const { safeText, safetyResult } = prepareWeeklySummaryFreeTextForAi(logro);
     if (safetyResult.level !== "red" && safeText) safeLogros.push(safeText);
   }
 
   const safeRiesgos: string[] = [];
-  for (const riesgo of input.riesgos) {
+  for (const riesgo of input.riesgos || []) {
     const { safeText, safetyResult } = prepareWeeklySummaryFreeTextForAi(riesgo);
     if (safetyResult.level !== "red" && safeText) safeRiesgos.push(safeText);
   }
 
   const safeTopAlerts: string[] = [];
-  for (const alert of input.topAlerts) {
+  for (const alert of input.topAlerts || []) {
     const { safeText, safetyResult } = prepareWeeklySummaryFreeTextForAi(alert.title);
     if (safetyResult.level !== "red" && safeText) {
       safeTopAlerts.push(`• [${alert.severity}] ${safeText}`);
@@ -45,7 +46,7 @@ export function buildWeeklySummaryAiSafeContext(
   }
 
   const safeTopTasks: string[] = [];
-  for (const task of input.topTasks) {
+  for (const task of input.topTasks || []) {
     const { safeText, safetyResult } = prepareWeeklySummaryFreeTextForAi(task.title);
     if (safetyResult.level !== "red" && safeText) {
       safeTopTasks.push(`• [${task.priority}] ${safeText}`);
@@ -64,15 +65,17 @@ export function buildWeeklySummaryAiSafeContext(
   const riesgosSection =
     safeRiesgos.length > 0 ? safeRiesgos.join("; ") : "Sin riesgos pedagógicos destacables.";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Escribe un resumen semanal claro, empático y accionable para el docente, usando tono ${input.styleTone}.
+  const compactInput = compactSafeContext(input).compacted;
 
-Semana: ${input.weekStart} al ${input.weekEnd}
+  const prompt = `Eres un asistente pedagógico de PROFEA. Escribe un resumen semanal claro, empático y accionable para el docente, usando tono ${compactInput.styleTone}.
+
+Semana: ${compactInput.weekStart} al ${compactInput.weekEnd}
 
 Contexto agregado:
-- Evaluaciones: ${input.counts.evaluationsTotal ?? 0} activas, ${input.counts.evaluationsClosed ?? 0} cerradas.
-- Alertas: ${input.counts.alertsOpen ?? 0} abiertas, ${input.counts.alertsResolved ?? 0} resueltas.
-- Tareas: ${input.counts.tasksOpen ?? 0} abiertas, ${input.counts.tasksDone ?? 0} completadas.
-- Comunicaciones: ${input.counts.messagesSent ?? 0} generadas.
+- Evaluaciones: ${compactInput.counts?.evaluationsTotal ?? 0} activas, ${compactInput.counts?.evaluationsClosed ?? 0} cerradas.
+- Alertas: ${compactInput.counts?.alertsOpen ?? 0} abiertas, ${compactInput.counts?.alertsResolved ?? 0} resueltas.
+- Tareas: ${compactInput.counts?.tasksOpen ?? 0} abiertas, ${compactInput.counts?.tasksDone ?? 0} completadas.
+- Comunicaciones: ${compactInput.counts?.messagesSent ?? 0} generadas.
 
 Logros de la semana: ${logrosSection}
 Riesgos detectados: ${riesgosSection}
@@ -105,7 +108,7 @@ Escribe el resumen en 3-4 párrafos cortos:
 Reglas de formato:
 - Sin listas con viñetas; usa párrafos.
 - Máximo 300 palabras.
-- Sin saludos formales ni despedidas.${input.modeInstructions}`;
+- Sin saludos formales ni despedidas.${compactInput.modeInstructions || ""}`;
 
   return { safePromptContext: prompt };
 }

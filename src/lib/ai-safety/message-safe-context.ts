@@ -1,6 +1,7 @@
 import { buildStudentAliasMap, StudentAliasRecord } from "../student-privacy/student-alias";
 import { buildAiSafePayload, serializeAiSafePayloadForPrompt, assertAiSafePayloadHasNoTeacherOnlyFields } from "./ai-safe-payload";
 import { prepareMessageFreeTextForAi, DataSafetyCheckResult } from "./data-safety-check";
+import { compactSafeContext } from "./compact-safe-context";
 
 export function buildMessageAiSafeContext(
   studentRaw: { id: string; name: string } | null,
@@ -53,7 +54,8 @@ export function buildMessageAiSafeContext(
   });
 
   assertAiSafePayloadHasNoTeacherOnlyFields(safePayload);
-  const safePromptContext = serializeAiSafePayloadForPrompt(safePayload);
+  const compactedPayload = compactSafeContext(safePayload).compacted;
+  const safePromptContext = serializeAiSafePayloadForPrompt(compactedPayload);
 
   // Anti-leak validation
   const leakedValues = [

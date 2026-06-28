@@ -1,4 +1,5 @@
 import { checkFreeTextDataSafety, DataSafetyCheckResult } from "./data-safety-check";
+import { compactSafeContext } from "./compact-safe-context";
 
 export type EvaluationAiSafetyPurpose =
   | "suggest_blueprint"
@@ -66,10 +67,12 @@ export function buildEvaluationAiSafeContext(input: EvaluationAiSafeContextInput
     };
   }
 
+  const compactInput = compactSafeContext(input).compacted;
+
   // Enforce security instructions inside the prompt context
   let context = ``;
 
-  if (input.purpose === "grade_response") {
+  if (compactInput.purpose === "grade_response") {
     context += `INSTRUCCIONES DE SEGURIDAD Y PRIVACIDAD (CORRECCIÓN):
 - Eres un asistente pedagógico. La retroalimentación es un borrador para revisión docente.
 - El docente decide la calificación final, no tú.

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
+import { compactSafeContext } from "@/lib/ai-safety/compact-safe-context";
 
 export type QuestionBankItem = {
   id: string;

@@ -9,6 +9,7 @@ import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNotic
 import { buildStudentAliasMap } from "@/lib/student-privacy/student-alias";
 import { buildAiSafePayload, serializeAiSafePayloadForPrompt, assertAiSafePayloadHasNoTeacherOnlyFields } from "@/lib/ai-safety/ai-safe-payload";
 import { prepareReinforcementEvidenceForAi } from "@/lib/ai-safety/data-safety-check";
+import { compactSafeContext } from "@/lib/ai-safety/compact-safe-context";
 
 export type ReinforcementSuggestion = {
   id: string;
@@ -422,7 +423,8 @@ export async function generateReinforcementSuggestion(input: {
 
   assertAiSafePayloadHasNoTeacherOnlyFields(safePayload);
 
-  const serializedSafeContext = serializeAiSafePayloadForPrompt(safePayload);
+  const compactedPayload = compactSafeContext(safePayload).compacted;
+  const serializedSafeContext = serializeAiSafePayloadForPrompt(compactedPayload);
 
   if (studentRealName && serializedSafeContext.includes(studentRealName)) {
     throw new Error("No se pudo construir un contexto seguro para IA. (Leak de identidad)");

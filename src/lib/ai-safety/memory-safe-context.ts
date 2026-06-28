@@ -1,5 +1,6 @@
 import { buildStudentAliasMap } from "@/lib/student-privacy/student-alias";
 import { checkFreeTextDataSafety } from "@/lib/ai-safety/data-safety-check";
+import { compactSafeContext } from "@/lib/ai-safety/compact-safe-context";
 
 export function buildMemoryAiSafeContext(params: {
   studentFirstName: string;
@@ -22,8 +23,7 @@ export function buildMemoryAiSafeContext(params: {
     throw new Error("Failed to generate student alias for memory generation");
   }
 
-  // 1. Sanitize history
-  // Replace references to the real name with the alias, and scrub potential fields.
+  // 1. Check safety of raw history first
   const serializedHistory = JSON.stringify(params.history);
   const regexFirstName = new RegExp(params.studentFirstName, "gi");
   const regexLastName = new RegExp(params.studentLastName, "gi");
@@ -31,14 +31,16 @@ export function buildMemoryAiSafeContext(params: {
     .replace(regexFirstName, alias)
     .replace(regexLastName, alias);
 
-  const safeHistory = JSON.parse(safeHistoryString);
-  safeHistoryString = JSON.stringify(safeHistory, null, 2);
-
   const rawPayload = `NOTAS: ${params.studentNotes}\nHISTORIAL: ${safeHistoryString}`;
   const safetyCheck = checkFreeTextDataSafety(rawPayload, { mode: "general" });
   if (safetyCheck.shouldBlock) {
     throw new Error(safetyCheck.teacherMessage || "Contenido sensible detectado");
   }
+
+  // 2. Compact history after safety check to remove empty fields and ui keys
+  const safeHistory = JSON.parse(safeHistoryString);
+  const compactedHistory = compactSafeContext(safeHistory).compacted;
+  safeHistoryString = JSON.stringify(compactedHistory, null, 2);
 
   const safePromptContext = `Eres un asistente experto en seguimiento pedagógico. Tu tarea es generar una "Memoria Pedagógica" o resumen evolutivo de un alumno, basándote en su historial de interacciones, informes, rúbricas y comunicaciones.
 Tono esperado: ${params.styleTone}

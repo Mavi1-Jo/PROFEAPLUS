@@ -1,5 +1,6 @@
 import { prepareInstitutionalDocumentFreeTextForAi } from "./data-safety-check";
 import type { DataSafetyCheckResult } from "./data-safety-check";
+import { compactSafeContext } from "./compact-safe-context";
 
 type InstitutionalDocumentAiInput = {
   documentType: string;
@@ -65,8 +66,10 @@ export function buildInstitutionalDocumentAiSafeContext(input: InstitutionalDocu
   const safeAudience = audienceCheck.safeText || "No especificada";
   const safeContext = contextCheck.safeText || "Ninguno";
 
+  const compactInput = compactSafeContext(input).compacted;
+
   // Re-serialize strictly safe data for prompt injection
-  const prompt = `Tipo de documento: ${input.documentType}
+  const prompt = `Tipo de documento: ${compactInput.documentType}
 Objetivo: ${safeObjective}
 Audiencia: ${safeAudience}
 Contexto Adicional: ${safeContext}
