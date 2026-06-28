@@ -9,7 +9,15 @@
 - Se actualizaron los safe contexts (Planificación, Evaluaciones, Reportes, Mensajes) para usar los nuevos mensajes de error estructurados.
 - Los bloqueos técnicos siguen siendo inflexibles, garantizando que el texto original sensible (RUT, diagnósticos) nunca llegue al LLM.
 - Riesgo residual bajo y controlado; no se declara riesgo cero ni nulo.
-- Estado: implementado, pendiente de test QA manual en Preview y aprobación final.
+- Estado: APROBADO FINAL.
+
+**PROMPT 20.1C — QA visual de bloqueos rojos amables:**
+- Se validó manualmente en Preview que los bloqueos rojos muestran mensajes claros, amables y con reformulación segura.
+- Se probaron casos ficticios de datos personales, diagnóstico/salud, familia/judicial y decisión automática.
+- Se confirmó que los casos rojos no generan IA y que el caso pedagógico seguro sí permite generar borrador editable.
+- No se tocaron Supabase, métricas, MercadoPago, Production ni secretos.
+- Riesgo residual bajo y controlado; no se declara riesgo cero ni riesgo nulo.
+- Estado: implementado, pendiente de aprobación final 20.1C.
 
 ### Hitos Recientes (Aprobados)
 **PROMPT 20.0 — UX/copy de AI Safety para docentes:**
