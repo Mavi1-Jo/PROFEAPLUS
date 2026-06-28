@@ -7,6 +7,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { runQualityCheck } from "./quality-checks";
+import { buildInstitutionalDocumentAiSafeContext } from "@/lib/ai-safety/institutional-document-safe-context";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -268,19 +269,28 @@ export async function generateInstitutionalDocument(input: {
       ? "\n\nMODO COMPLETO: Desarrolla el documento con exhaustividad. Incluye antecedentes, análisis detallado, conclusiones, recomendaciones y anexos si aplica."
       : "";
 
+  const safeContext = buildInstitutionalDocumentAiSafeContext({
+    documentType: input.documentType,
+    objective: input.objective,
+    audience: input.audience,
+    additionalContext: input.additionalContext,
+    courseSummary: context.summary,
+  });
+
+  if (safeContext.blocked) {
+    return { ok: false, error: safeContext.teacherMessage || "Datos sensibles detectados." };
+  }
+
   const prompt = `Eres un asistente experto para docentes e instituciones escolares (UTP, directivos, profesores).
 Tu tarea es generar un documento institucional formal, profesional y claro, utilizando el contexto proporcionado.
 
-Tipo de documento: ${input.documentType}
-Objetivo: ${input.objective || "No especificado"}
-Audiencia: ${input.audience || "No especificada"}
-Contexto Adicional: ${input.additionalContext || "Ninguno"}
+${safeContext.safePromptContext}
 
-CONTEXTO REAL DEL SISTEMA (Datos del curso/alumno):
+CONTEXTO REAL DEL SISTEMA (Datos del curso/alumno, solo números agregados):
 ${JSON.stringify(context.summary, null, 2)}
 (Usa estos números de forma general para justificar tus puntos si es relevante).
 
-INSTRUCCIONES:
+INSTRUCCIONES ADICIONALES:
 1. Redacta el contenido en formato Markdown (\`content_md\`).
 2. Elige un \`title\` adecuado y formal.
 3. Agrega breves \`teacher_notes\` con sugerencias para el docente sobre cómo usar o presentar este documento.

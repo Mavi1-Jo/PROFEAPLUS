@@ -212,3 +212,17 @@ export function prepareMonthlyPlanningFreeTextForAi(text?: string | null): {
     safetyResult: result
   };
 }
+
+export function prepareInstitutionalDocumentFreeTextForAi(text?: string | null): {
+  safeText?: string;
+  safetyResult: DataSafetyCheckResult;
+} {
+  const result = checkFreeTextDataSafety(text, { mode: "general" });
+  if (result.shouldBlock) {
+    result.teacherMessage = "Detectamos información sensible en el documento institucional. Para proteger a la comunidad educativa, elimina nombres, RUT, diagnósticos, datos familiares, salud, información privada o decisiones individuales y vuelve a intentarlo.";
+  }
+  return {
+    safeText: result.sanitizedText,
+    safetyResult: result
+  };
+}

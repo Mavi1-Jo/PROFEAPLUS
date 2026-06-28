@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sparkles, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 import { generateInstitutionalDocument, InstitutionalDocumentType } from "@/app/actions/institutional-documents";
 import { getAiOperationEstimateForUi } from "@/app/actions/ai-credits-ui";
 import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-confirmation-dialog";
@@ -267,6 +268,8 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
                 rows={3}
               />
             </div>
+            
+            <SafeModeNotice className="mt-2" />
 
             <AiCreditModeSelector
               selectedMode={selectedMode}

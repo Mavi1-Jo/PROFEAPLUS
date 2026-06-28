@@ -5,6 +5,17 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.14 — AI Safety en Documentos institucionales:**
+- Se extendió Data Safety Check + contexto seguro al módulo Documentos institucionales.
+- La IA recibe tipo de documento, objetivo institucional, audiencia genérica, tono y texto sanitizado.
+- Los textos largos, documentos base e instrucciones libres se revisan localmente antes de Gemini.
+- Se evita enviar nombres reales, RUT, correos, teléfonos, diagnósticos, datos familiares, salud, sanciones individuales o información privada.
+- Se agregó o reutilizó UI de Modo Seguro si fue seguro hacerlo.
+- No se integró todavía en Evaluaciones.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.13 — AI Safety en Planificación mensual:**
 - Se integró el Data Safety Check y el Safe Payload context para todas las acciones IA de planificación.
 - La IA ya no recibe datos sensibles ni nombres de estudiantes acompañados de diagnósticos.
