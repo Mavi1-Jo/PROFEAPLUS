@@ -1,10 +1,17 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-28 (PROMPT 18.16)  
+**Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 19.0 — Optimización AI Safety, costos, latencia y gateway multi-modelo:**
+- Se creó la base de un AI Provider Gateway agnóstico, manteniendo Gemini como único proveedor activo por ahora.
+- Se agregaron estimadores seguros de tokens, costo y latencia sin guardar prompts ni datos sensibles.
+- Se preparó la arquitectura para futuros proveedores sin activar nuevas API keys ni SDKs.
+- Se documentó metodología para recalcular límites de plan gratuito y plan pago.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
 **PROMPT 18.16 — Auditoría transversal final de AI Safety antes de piloto:**
 - Se auditó transversalmente el uso de IA, Safe Context, Data Safety Check, Student Identity Firewall, logs, copy visible y secretos.
 - Se confirmó que los módulos críticos protegidos son: Reforzamiento, Mensajes, Reportes, Weekly Summary, Planificación mensual, Documentos institucionales y Evaluaciones/Test Prep/Grading.

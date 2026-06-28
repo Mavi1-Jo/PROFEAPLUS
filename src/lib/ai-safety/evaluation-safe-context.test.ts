@@ -19,7 +19,7 @@ try {
   });
 
   assert.strictEqual(cleanContext.blocked, false, "Should not block clean information");
-  assert.ok(cleanContext.safePromptContext.includes("MANTENER ESTRICTAMENTE EL ENFOQUE PEDAGÓGICO"));
+  assert.ok(cleanContext.safePromptContext.includes("INSTRUCCIONES DE SEGURIDAD Y PRIVACIDAD"));
 
   console.log("All evaluation-safe-context tests passed! ✅");
 } catch (error) {

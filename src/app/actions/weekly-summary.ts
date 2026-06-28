@@ -9,7 +9,7 @@ import { limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { getCurrentWeekRange } from "@/lib/week-range";
 import { buildWeeklySummaryAiSafeContext } from "@/lib/ai-safety/weekly-summary-safe-context";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 
 export type WeeklyCounts = {
   evaluations_total: number;
@@ -414,17 +414,19 @@ export async function generateWeeklySummaryNarrative(
       action: "weekly_summary",
     },
     execute: async () => {
-      const aiResult = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: safePromptContext }] }],
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: { narrative: { type: Type.STRING } },
-            required: ["narrative"],
-          },
+      const aiResult = await runAiGateway({
+        operation: "weekly_summary_generate",
+        prompt: safePromptContext,
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: { narrative: { type: Type.STRING } },
+          required: ["narrative"],
         },
+        safetyMetadata: {
+          safeContextApplied: true,
+          dataSafetyCheckApplied: true,
+          teacherReviewRequired: true
+        }
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}") as { narrative: string };

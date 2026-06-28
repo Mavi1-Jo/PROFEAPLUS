@@ -9,7 +9,7 @@ import { assertTextWithinLimit, limitTextWithInfo, buildLimitNoticeMetadata, mer
 import { runQualityCheck } from "./quality-checks";
 import { buildInstitutionalDocumentAiSafeContext } from "@/lib/ai-safety/institutional-document-safe-context";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+import { runAiGateway } from "@/lib/ai/provider-gateway";
 
 // ─── TYPES ─────────────────────────────────────────────────────────────
 
@@ -323,24 +323,26 @@ Devuelve estrictamente un JSON válido con esta estructura:
       action: "institutional_document",
     },
     execute: async () => {
-      const aiResult = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              objective: { type: Type.STRING },
-              audience: { type: Type.STRING },
-              content_md: { type: Type.STRING },
-              teacher_notes: { type: Type.STRING },
-              risk_level: { type: Type.STRING },
-            },
-            required: ["title", "objective", "audience", "content_md", "teacher_notes", "risk_level"],
+      const aiResult = await runAiGateway({
+        operation: "institutional_document_generate",
+        prompt: prompt,
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            objective: { type: Type.STRING },
+            audience: { type: Type.STRING },
+            content_md: { type: Type.STRING },
+            teacher_notes: { type: Type.STRING },
+            risk_level: { type: Type.STRING },
           },
+          required: ["title", "objective", "audience", "content_md", "teacher_notes", "risk_level"],
         },
+        safetyMetadata: {
+          safeContextApplied: true,
+          dataSafetyCheckApplied: true,
+          teacherReviewRequired: true
+        }
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}");
