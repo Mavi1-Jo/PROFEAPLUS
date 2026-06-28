@@ -3,6 +3,15 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 20.1 — Experiencia amable de bloqueos rojos integrada:**
+- Se implementó `safety-block-copy.ts` para interceptar errores de seguridad y convertirlos en explicaciones pedagógicas claras (SafetyBlockReason).
+- Se agregaron sugerencias de reformulación seguras para el docente, invitando a usar descripciones observables en lugar de datos sensibles.
+- Se actualizaron los safe contexts (Planificación, Evaluaciones, Reportes, Mensajes) para usar los nuevos mensajes de error estructurados.
+- Los bloqueos técnicos siguen siendo inflexibles, garantizando que el texto original sensible (RUT, diagnósticos) nunca llegue al LLM.
+- Riesgo residual bajo y controlado; no se declara riesgo cero ni nulo.
+- Estado: implementado, pendiente de test QA manual en Preview y aprobación final.
+
+### Hitos Recientes (Aprobados)
 **PROMPT 20.0 — UX/copy de AI Safety para docentes:**
 - Se mejoró el copy visible de AI Safety para que el docente entienda que la IA genera borradores editables y no reemplaza el criterio profesional.
 - Se incorporaron mensajes compactos de “Modo seguro activado”, “Borrador editable” y “Revisión docente requerida”.
@@ -10,7 +19,7 @@
 - Se corrigieron términos de privacidad para evitar prometer anonimización cuando corresponde protección/minimización/alias seguro.
 - No se tocaron lógica IA, Supabase, métricas, MercadoPago, límites, cobros ni Production.
 - Riesgo residual bajo y controlado; no se declara riesgo cero ni nulo.
-- Estado: implementado, pendiente de aprobación final 20.0.
+- Estado: APROBADO FINAL.
 
 ### Hitos Recientes (Aprobados)
 **PROMPT 19.4 — Aplicación STAGING de `ai_gateway_metrics` y validación RLS:**

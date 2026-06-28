@@ -27,7 +27,7 @@ export function buildMessageAiSafeContext(
 
   const { safeText, safetyResult } = prepareMessageFreeTextForAi(context);
   if (safetyResult.shouldBlock) {
-    throw new Error("Detectamos información sensible en el texto libre. Para proteger al estudiante, elimina nombres, diagnósticos, datos familiares o información privada y vuelve a intentarlo.");
+    throw new Error(safetyResult.teacherMessage || "Contenido sensible detectado");
   }
 
   const safePayload = buildAiSafePayload({

@@ -37,10 +37,15 @@ export function buildEvaluationAiSafeContext(input: EvaluationAiSafeContextInput
   let hasRedFlag = false;
   let hasYellowFlag = false;
 
+  let firstRedMessage: string | undefined;
+
   const sanitizeField = (text?: string | null) => {
     if (!text) return { sanitizedText: text, result: null };
     const result = checkFreeTextDataSafety(text, { mode: "general" });
-    if (result.shouldBlock) hasRedFlag = true;
+    if (result.shouldBlock) {
+      hasRedFlag = true;
+      if (!firstRedMessage) firstRedMessage = result.teacherMessage;
+    }
     if (result.level === "yellow") hasYellowFlag = true;
     return { sanitizedText: result.sanitizedText, result };
   };
@@ -57,8 +62,7 @@ export function buildEvaluationAiSafeContext(input: EvaluationAiSafeContextInput
     return {
       safePromptContext: "",
       blocked: true,
-      teacherMessage:
-        "Detectamos información sensible en la evaluación. Para proteger a los estudiantes, elimina nombres reales, RUT, correos, teléfonos, diagnósticos, datos familiares, salud, información privada o decisiones individuales y vuelve a intentarlo.",
+      teacherMessage: firstRedMessage || "Detectamos información sensible en la evaluación. Para proteger a los estudiantes, elimina datos personales y vuelve a intentarlo.",
     };
   }
 

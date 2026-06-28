@@ -57,6 +57,20 @@ export function getFriendlyAiErrorMessage(error: unknown): string {
     return "No se pudo realizar la acción. Revisa tu acceso.";
   }
 
+  // Safety check blocks
+  if (
+    msg.includes("Detectamos información sensible") ||
+    msg.includes("Datos personales detectados") ||
+    msg.includes("Información sensible detectada") ||
+    msg.includes("Contexto familiar o judicial") ||
+    msg.includes("La decisión debe seguir") ||
+    msg.includes("Predicción o ranking") ||
+    msg.includes("Documento sensible detectado") ||
+    msg.includes("Contenido sensible detectado")
+  ) {
+    return msg; // Pass through the exact friendly copy from safety-block-copy
+  }
+
   return "No pudimos completar esta generación en este momento.\nIntenta nuevamente más tarde o ajusta las instrucciones.";
 }
 

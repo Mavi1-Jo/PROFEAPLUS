@@ -37,7 +37,7 @@ export function buildMemoryAiSafeContext(params: {
   const rawPayload = `NOTAS: ${params.studentNotes}\nHISTORIAL: ${safeHistoryString}`;
   const safetyCheck = checkFreeTextDataSafety(rawPayload, { mode: "general" });
   if (safetyCheck.shouldBlock) {
-    throw new Error(`Data Safety Check Failed: ${safetyCheck.teacherMessage}`);
+    throw new Error(safetyCheck.teacherMessage || "Contenido sensible detectado");
   }
 
   const safePromptContext = `Eres un asistente experto en seguimiento pedagógico. Tu tarea es generar una "Memoria Pedagógica" o resumen evolutivo de un alumno, basándote en su historial de interacciones, informes, rúbricas y comunicaciones.

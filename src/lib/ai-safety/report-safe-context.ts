@@ -25,7 +25,7 @@ export function buildReportAiSafeContext(
 
   const { safeText: safeContextText, safetyResult: contextSafety } = prepareReportFreeTextForAi(context);
   if (contextSafety.shouldBlock) {
-    throw new Error("Detectamos información sensible en el texto libre del reporte. Para proteger al estudiante, elimina nombres, diagnósticos, datos familiares, información privada o decisiones finales y vuelve a intentarlo.");
+    throw new Error(contextSafety.teacherMessage || "Contenido sensible detectado");
   }
 
   // We should also sanitize student.notes if we intend to include them, or omit them entirely.

@@ -29,6 +29,7 @@ function runTests() {
   // 4. RUT -> red 
   const res4 = checkFreeTextDataSafety("11.111.111-1");
   assertEqual(res4.level, "red", "RUT is red");
+  assertEqual(res4.blockedReason, "personal_data", "RUT blocked reason");
 
   // 5. email -> red
   const res5 = checkFreeTextDataSafety("test@test.com");
@@ -41,6 +42,7 @@ function runTests() {
   // 7. diagnosis TDAH -> red
   const res7 = checkFreeTextDataSafety("Tiene TDAH severo");
   assertEqual(res7.level, "red", "Diagnosis TDAH is red");
+  assertEqual(res7.blockedReason, "health_or_diagnosis", "TDAH blocked reason");
 
   // 8. anxiety -> red
   const res8 = checkFreeTextDataSafety("Tiene ansiedad");
@@ -49,6 +51,7 @@ function runTests() {
   // 9. mom + sensitive -> red
   const res9 = checkFreeTextDataSafety("Su mamá sufre violencia");
   assertEqual(res9.level, "red", "Family + violence is red");
+  assertEqual(res9.blockedReason, "family_or_judicial", "Family violence blocked reason");
 
   // 10. parent general -> yellow
   const res10 = checkFreeTextDataSafety("Hablar con el apoderado");
@@ -57,10 +60,12 @@ function runTests() {
   // 11. final decision -> red
   const res11 = checkFreeTextDataSafety("Se solicita repitencia del estudiante");
   assertEqual(res11.level, "red", "Disciplinary decision is red");
+  assertEqual(res11.blockedReason, "automatic_decision", "Decision blocked reason");
 
   // 12. risk ranking -> red
   const res12 = checkFreeTextDataSafety("Está en el ranking de riesgo conductual");
   assertEqual(res12.level, "red", "Risk ranking is red");
+  assertEqual(res12.blockedReason, "ranking_or_prediction", "Ranking blocked reason");
 
   // 13. false positive check -> green 
   const res13 = checkFreeTextDataSafety("Protocolo de prevención de riesgos naturales");

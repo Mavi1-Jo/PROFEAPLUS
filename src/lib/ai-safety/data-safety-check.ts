@@ -19,12 +19,15 @@ export type DataSafetyFinding = {
   matchedPattern: string;
 };
 
+import { SafetyBlockReason, getSafetyBlockCopy } from "./safety-block-copy";
+
 export type DataSafetyCheckResult = {
   level: DataSafetyLevel;
   findings: DataSafetyFinding[];
   sanitizedText?: string;
   shouldBlock: boolean;
   teacherMessage?: string;
+  blockedReason?: SafetyBlockReason;
 };
 
 const RUT_REGEX = /\b\d{1,2}\.?\d{3}\.?\d{3}[-][0-9kK]\b/;
@@ -135,12 +138,32 @@ export function checkFreeTextDataSafety(
     }
   }
 
+  let blockedReason: SafetyBlockReason | undefined;
+  if (level === "red") {
+    // Determine primary reason for blocking
+    const redFindings = findings.filter(f => f.level === "red");
+    if (redFindings.some(f => f.type === "health_or_diagnosis")) {
+      blockedReason = "health_or_diagnosis";
+    } else if (redFindings.some(f => f.type === "family_sensitive")) {
+      blockedReason = "family_or_judicial";
+    } else if (redFindings.some(f => f.type === "disciplinary_decision")) {
+      blockedReason = "automatic_decision";
+    } else if (redFindings.some(f => f.type === "risk_ranking")) {
+      blockedReason = "ranking_or_prediction";
+    } else if (redFindings.some(f => f.type === "direct_identifier" || f.type === "contact_data")) {
+      blockedReason = "personal_data";
+    } else {
+      blockedReason = "unknown";
+    }
+  }
+
   return {
     level,
     findings,
     shouldBlock: level === "red",
     sanitizedText: level !== "red" ? sanitizeFreeTextForAi(cleanText) : undefined,
-    teacherMessage: level === "red" ? "Detectamos información sensible en el texto libre. Para proteger al estudiante, elimina nombres, diagnósticos, datos familiares o información privada y vuelve a intentarlo." : undefined
+    teacherMessage: level === "red" ? getSafetyBlockCopy(blockedReason).title + ": " + getSafetyBlockCopy(blockedReason).description : undefined,
+    blockedReason
   };
 }
 
@@ -219,7 +242,8 @@ export function prepareInstitutionalDocumentFreeTextForAi(text?: string | null):
 } {
   const result = checkFreeTextDataSafety(text, { mode: "general" });
   if (result.shouldBlock) {
-    result.teacherMessage = "Detectamos información sensible en el documento institucional. Para proteger a la comunidad educativa, elimina nombres, RUT, diagnósticos, datos familiares, salud, información privada o decisiones individuales y vuelve a intentarlo.";
+    if (!result.blockedReason) result.blockedReason = "sensitive_document";
+    result.teacherMessage = getSafetyBlockCopy(result.blockedReason).title + ": " + getSafetyBlockCopy(result.blockedReason).description;
   }
   return {
     safeText: result.sanitizedText,
@@ -233,7 +257,8 @@ export function prepareEvaluationFreeTextForAi(text?: string | null): {
 } {
   const result = checkFreeTextDataSafety(text, { mode: "general" });
   if (result.shouldBlock) {
-    result.teacherMessage = "Detectamos información sensible en la evaluación. Para proteger a los estudiantes, elimina nombres, RUT, diagnósticos, datos familiares, salud, información privada o decisiones finales y vuelve a intentarlo.";
+    if (!result.blockedReason) result.blockedReason = "unknown";
+    result.teacherMessage = getSafetyBlockCopy(result.blockedReason).title + ": " + getSafetyBlockCopy(result.blockedReason).description;
   }
   return {
     safeText: result.sanitizedText,

@@ -61,7 +61,7 @@ export function buildMonthlyPlanningAiSafeContext(
         return {
           safePromptContext: "",
           blocked: true,
-          teacherMessage: "Detectamos información sensible en la planificación mensual. Para proteger a los estudiantes, elimina nombres, diagnósticos, datos familiares, información privada o decisiones finales y vuelve a intentarlo.",
+          teacherMessage: safetyResult.teacherMessage,
         };
       }
     }
