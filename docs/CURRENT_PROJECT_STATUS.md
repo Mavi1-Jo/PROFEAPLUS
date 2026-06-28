@@ -5,6 +5,13 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 19.2 — Validación funcional Preview/Staging de latencia, calidad y costos estimados:**
+- Se validaron flujos IA críticos en Preview/Staging con datos ficticios.
+- Se revisó latencia aproximada, calidad de respuesta y bloqueos AI Safety.
+- Se confirmó que el gateway no rompe los flujos IA principales o se documentaron hallazgos.
+- Se verificó que no se guarden prompts completos ni PII.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
 **PROMPT 19.1A — Corrección de safety en Memory + guardrail del Gateway:**
 - Se corrigió el flujo `memory_generate` para no operar con safety apagado cuando usa historial de estudiantes.
 - Se agregó validación defensiva en el gateway para rechazar operaciones sensibles sin `safeContextApplied`, `dataSafetyCheckApplied` y `teacherReviewRequired`.
