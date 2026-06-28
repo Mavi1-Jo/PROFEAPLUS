@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { GoogleGenAI, Type } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
+import { buildStudentAliasMap } from "@/lib/student-privacy/student-alias";
+import { buildAiSafePayload, serializeAiSafePayloadForPrompt, assertAiSafePayloadHasNoTeacherOnlyFields } from "@/lib/ai-safety/ai-safe-payload";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -365,27 +367,81 @@ export async function generateReinforcementSuggestion(input: {
     .map((t) => `  • ${t.title}`)
     .join("\n");
 
+  let studentAliasRecord = null;
+  let studentRealName: string | null = null;
+  let courseName: string | null = null;
+
+  if (input.studentId || input.courseId) {
+    const [studentRes, courseRes] = await Promise.all([
+      input.studentId
+        ? supabase.from("students").select("first_name, last_name").eq("id", input.studentId).single()
+        : Promise.resolve(null),
+      input.courseId
+        ? supabase.from("courses").select("name").eq("id", input.courseId).single()
+        : Promise.resolve(null),
+    ]);
+
+    studentRealName = studentRes?.data
+      ? `${studentRes.data.first_name} ${studentRes.data.last_name || ""}`.trim()
+      : null;
+    courseName = courseRes?.data?.name || null;
+
+    if (input.studentId) {
+      const aliasMap = buildStudentAliasMap([
+        {
+          studentId: input.studentId,
+          displayName: studentRealName,
+          courseId: input.courseId,
+          courseName: courseName,
+        },
+      ]);
+      studentAliasRecord = aliasMap.records[0];
+    }
+  }
+
+  const safePayload = buildAiSafePayload({
+    studentAlias: studentAliasRecord,
+    courseLabel: courseName,
+    gradeLevel: input.level,
+    subject: input.subject,
+    observedLearningNeed: input.learningObjective,
+    pedagogicalGoal: "Generar actividades de reforzamiento pedagógico",
+    supportType: "reforzamiento",
+    safetyLevel: "yellow",
+    extraSafetyInstructions: [
+      "No mencionar nombres reales de estudiantes.",
+      "No incluir datos personales o familiares que puedan aparecer en la evidencia.",
+      "Redacta las sugerencias para el estudiante seleccionado en lenguaje pedagógico."
+    ],
+  });
+
+  assertAiSafePayloadHasNoTeacherOnlyFields(safePayload);
+
+  const serializedSafeContext = serializeAiSafePayloadForPrompt(safePayload);
+
+  if (studentRealName && serializedSafeContext.includes(studentRealName)) {
+    throw new Error("No se pudo construir un contexto seguro para IA. (Leak de identidad)");
+  }
+  if (input.studentId && serializedSafeContext.includes(input.studentId)) {
+    throw new Error("No se pudo construir un contexto seguro para IA. (Leak de ID)");
+  }
+
   const prompt = `Eres un asistente pedagógico de PROFEA. Tu tarea es generar una sugerencia de reforzamiento personalizada para un docente.
 
-Contexto pedagógico:
-- Asignatura: ${input.subject ?? "no especificada"}
-- Nivel/curso: ${input.level ?? "no especificado"}
-- Objetivo de aprendizaje (OA): ${input.learningObjective ?? "no especificado"}
-${input.evidenceContext ? `- Contexto adicional del docente: ${input.evidenceContext}` : ""}
+${serializedSafeContext}
 
 Evidencia del sistema:
 ${evidenceSummaryText || "- Sin evidencia específica disponible aún"}
 ${alertTitles ? `\nAlertas detectadas:\n${alertTitles}` : ""}
 ${taskTitles ? `\nTareas pendientes:\n${taskTitles}` : ""}
+${input.evidenceContext ? `\nContexto adicional del docente:\n${input.evidenceContext}` : ""}
 
-Instrucciones:
+Instrucciones adicionales para este módulo:
 - Propón un plan de reforzamiento concreto y realizable, basado en la evidencia disponible.
 - Incluye un título descriptivo y un resumen claro.
 - Propón entre 2 y 4 acciones específicas (qué debe hacer el docente o el estudiante).
 - Si hay banco de preguntas o recursos disponibles, mencionarlo en la narrativa como sugerencia de uso.
 - El lenguaje debe ser apropiado para docentes de educación básica/media.
-- Sin diagnósticos clínicos ni psicológicos.
-- Sin nombres de estudiantes.
 - El output es un borrador editable por el docente.
 
 Responde con un JSON válido siguiendo el esquema exacto.`;

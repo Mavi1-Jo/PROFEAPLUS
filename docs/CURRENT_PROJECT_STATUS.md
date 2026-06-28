@@ -5,6 +5,15 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.8D — Integración AI Safety en Reforzamiento:**
+- Se integró Student Identity Firewall + AI Safe Payload solo en el módulo piloto de Reforzamiento.
+- El profesor conserva la selección y reconocimiento del estudiante dentro de Profe A+.
+- La IA recibe alias seguro y contexto pedagógico mínimo.
+- No se integró todavía en reportes, mensajes, weekly summary, planificación mensual ni documentos.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.8C — AI Safe Payload builder sin integración masiva:**
 - Se creó una librería aislada para construir payloads seguros para IA.
 - La librería toma alias seguros y contexto pedagógico permitido.
