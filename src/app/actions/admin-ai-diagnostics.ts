@@ -59,6 +59,8 @@ export async function runAdminAiDiagnostics(): Promise<AiDiagnosticsResult> {
   try {
     // Prueba mínima de conectividad
     const aiResult = await runAiGateway({
+        userId: null,
+        persistMetrics: false,
       operation: "admin_diagnostic",
       prompt: "Responde solo: OK",
       model: model,

@@ -463,6 +463,8 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
     },
     execute: async () => {
       const aiResult = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
         operation: "reinforcement_generate",
         prompt: prompt,
         responseSchema: {

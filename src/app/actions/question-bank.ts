@@ -249,6 +249,8 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
     },
     execute: async () => {
       const aiResult = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
         operation: "question_bank_generate",
         prompt: prompt,
         responseSchema: {

@@ -324,6 +324,8 @@ Devuelve estrictamente un JSON válido con esta estructura:
     },
     execute: async () => {
       const aiResult = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
         operation: "institutional_document_generate",
         prompt: prompt,
         responseSchema: {

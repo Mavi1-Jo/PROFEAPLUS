@@ -30,6 +30,8 @@ export async function generateStyleProfile(samples: string) {
   }
 
   const response = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
     operation: "style_generate",
     prompt: SYSTEM_PROMPT + "\n\nTexto de muestra:\n" + samples,
     temperature: 0.2,

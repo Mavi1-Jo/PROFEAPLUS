@@ -157,6 +157,8 @@ Responde con JSON válido según el esquema exacto.`;
     execute: async () => {
       // Step 1: call AI
       const aiResult = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
         operation: "quality_check",
         prompt: prompt,
         responseSchema: {

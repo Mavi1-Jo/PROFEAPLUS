@@ -1066,6 +1066,8 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
         let aiText: string;
         try {
           const aiResult = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
             operation: "monthly_planning_analyze",
             prompt: safePromptContext,
             responseSchema: {
@@ -1386,6 +1388,8 @@ export async function generateMonthlyPlanWeekMaterials(
           let aiText: string;
           try {
             const aiResult = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
               operation: "monthly_planning_generate_materials",
               prompt: safePromptContext,
               responseSchema: {
@@ -1847,6 +1851,8 @@ export async function adjustMonthlyPlanMaterial(
         let aiText: string;
         try {
           const aiResult = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
             operation: "monthly_planning_adjust_material",
             prompt: safePromptContext,
             responseSchema: {

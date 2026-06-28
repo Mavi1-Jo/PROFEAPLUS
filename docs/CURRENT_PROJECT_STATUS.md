@@ -2,10 +2,25 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
-**Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
+### Hito Actual (Aprobado Final)
+**19.3 — Persistencia segura de métricas IA en Supabase:**
+- **Estado:** ✅ APROBADO FINAL
+- **Commit:** `7a1401a`
+- **Preview:** `https://profeaplus-9omsybw3s-mavi-innovaitions-projects.vercel.app`
+- Se creó una migración local para persistir métricas agregadas del AI Gateway.
+- Se guardan solo métricas técnicas: operación, provider, modelo, tokens estimados, costo estimado, latencia, flags de safety, éxito/error y fecha.
+- No se guardan prompts, outputs, nombres, studentId, RUT, correos, teléfonos, documentos ni PII.
+- Se corrigió la obtención de userId para que sea explícita y sin bypasses de TypeScript.
+- La persistencia es best-effort y no rompe la generación IA si falla.
+- Gemini sigue siendo el único proveedor activo.
+- No se cambiaron límites, cobros ni planes.
+- No se ejecutaron migraciones contra Supabase remoto.
+- No se tocaron MercadoPago ni Production.
+- Riesgo residual bajo y controlado para piloto técnico; no se declara riesgo cero.
 
----
-**PROMPT 19.2 — Validación funcional Preview/Staging de latencia, calidad y costos estimados:**
+### Hitos Anteriores (Recientes)
+**19.2 — Validación funcional en Preview/Staging**
+- **Estado:** ✅ APROBADO FINAL
 - Se validaron flujos IA críticos en Preview/Staging con datos ficticios.
 - Se revisó latencia aproximada, calidad de respuesta y bloqueos AI Safety.
 - Se confirmó que el gateway no rompe los flujos IA principales o se documentaron hallazgos.

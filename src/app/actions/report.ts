@@ -183,6 +183,8 @@ Datos:
 ${contextLines}`;
 
   const response = await runAiGateway({
+        userId: null,
+        persistMetrics: false,
     operation: "report_generate",
     prompt: prompt,
     model: SIMPLE_REPORT_MODEL,

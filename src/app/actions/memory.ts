@@ -58,6 +58,8 @@ export async function generateStudentMemory(studentId: string, courseId: string,
   });
 
   const response = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
     operation: "memory_generate",
     prompt: safePromptContext,
     temperature: 0.7,

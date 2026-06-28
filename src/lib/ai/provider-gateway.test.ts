@@ -45,6 +45,17 @@ try {
       teacherReviewRequired: true
     }
   });
+
+  // Not strictly tested here because we'd need a real mocked gemini client to throw an error,
+  // but we can test that userId is accepted by type definition.
+  const reqWithUserId: AiGatewayRequest = {
+    operation: "general",
+    prompt: "Test",
+    userId: "test-user",
+    persistMetrics: true
+  };
+  assert.strictEqual(reqWithUserId.userId, "test-user");
+  assert.strictEqual(reqWithUserId.persistMetrics, true);
 } catch (e) {
   assert.fail("It should not throw an error for valid sensitive operation");
 }

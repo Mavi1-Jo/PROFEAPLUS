@@ -117,6 +117,8 @@ Debes responder usando el esquema JSON proporcionado.`;
     metadata: { model: "gemini-2.5-flash", message_type: messageType, tone },
     execute: async () => {
       const response = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
         operation: "message_generate",
         prompt: prompt,
         temperature: 0.7,
@@ -362,6 +364,8 @@ Responde en el esquema JSON indicado.`;
     metadata: { model: "gemini-2.5-flash", source: "task", task_type: task.task_type },
     execute: async () => {
       const response = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
         operation: "message_generate",
         prompt: prompt,
         temperature: 0.6,
@@ -507,6 +511,8 @@ Responde en el esquema JSON indicado.`;
     metadata: { model: "gemini-2.5-flash", source: "alert", alert_type: alert.alert_type },
     execute: async () => {
       const response = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
         operation: "message_generate",
         prompt: prompt,
         temperature: 0.6,

@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { estimateAiRequestCostUsd, estimateTokensFromText } from "./token-cost-estimator";
+import { persistAiGatewayMetricsSafe } from "./ai-metrics-persistence";
 
 export type AiProviderId = "gemini";
 
@@ -60,6 +61,8 @@ export interface AiGatewayRequest {
     teacherReviewRequired: boolean;
     blockedBeforeProvider?: boolean;
   };
+  userId?: string | null;
+  persistMetrics?: boolean;
 }
 
 export interface AiGatewayResponse {
@@ -163,6 +166,26 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       blockedBeforeProvider: request.safetyMetadata?.blockedBeforeProvider || false,
     };
 
+    const shouldPersist = request.persistMetrics ?? !!request.userId;
+    if (shouldPersist) {
+      const defaultSafetyMetadata = {
+        safeContextApplied: false,
+        dataSafetyCheckApplied: false,
+        teacherReviewRequired: false
+      };
+      
+      // Best-effort, do not await if we don't want to block, but we can await safely because it catches errors
+      await persistAiGatewayMetricsSafe({
+        userId: request.userId,
+        operation,
+        provider,
+        model,
+        metrics,
+        safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
+        success: true
+      });
+    }
+
     return {
       text: outputText,
       provider,
@@ -170,8 +193,39 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       operation,
       metrics,
     };
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("[AI_GATEWAY_ERROR]", error);
+    
+    const shouldPersist = request.persistMetrics ?? !!request.userId;
+    if (shouldPersist) {
+      const defaultSafetyMetadata = {
+        safeContextApplied: false,
+        dataSafetyCheckApplied: false,
+        teacherReviewRequired: false
+      };
+      const latencyMs = Date.now() - startTime;
+      
+      const errCode = (error as { code?: string })?.code || (error as { status?: string })?.status || "provider_error";
+      
+      await persistAiGatewayMetricsSafe({
+        userId: request.userId,
+        operation: request.operation,
+        provider: request.provider || "gemini",
+        model: request.model || "gemini-2.5-flash",
+        metrics: {
+          estimatedInputTokens,
+          estimatedOutputTokens: 0,
+          estimatedTotalTokens: estimatedInputTokens,
+          estimatedCostUsd: 0, // Hard to estimate on failure without output
+          latencyMs,
+          blockedBeforeProvider: request.safetyMetadata?.blockedBeforeProvider || false,
+        },
+        safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
+        success: false,
+        errorCode: errCode
+      });
+    }
+
     throw error;
   }
 }

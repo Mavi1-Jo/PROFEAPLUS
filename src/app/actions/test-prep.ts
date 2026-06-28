@@ -1278,6 +1278,8 @@ async function generateGeminiTextForTestPrepBlueprint(args: {
 }): Promise<string> {
   try {
     const aiResult = await runAiGateway({
+        userId: null,
+        persistMetrics: false,
       operation: "test_prep_suggest_blueprint",
       prompt: args.prompt,
       model: args.model,
@@ -1327,6 +1329,8 @@ async function generateGeminiTextForTestPrepQuestions(args: {
 }): Promise<string> {
   try {
     const aiResult = await runAiGateway({
+        userId: null,
+        persistMetrics: false,
       operation: "test_prep_generate_document",
       prompt: args.prompt,
       model: args.model,

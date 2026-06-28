@@ -415,6 +415,8 @@ export async function generateWeeklySummaryNarrative(
     },
     execute: async () => {
       const aiResult = await runAiGateway({
+        userId: user.id,
+        persistMetrics: true,
         operation: "weekly_summary_generate",
         prompt: safePromptContext,
         responseSchema: {
