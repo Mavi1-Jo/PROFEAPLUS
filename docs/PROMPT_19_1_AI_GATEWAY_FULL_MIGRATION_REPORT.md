@@ -65,6 +65,8 @@ Una auditoría manual comprobó que la plataforma no expone créditos monetarios
 ## 13. Seguridad
 - Cero exposiciones de LLM o base de datos. Se corroboró la ausencia de secretos (tipo `sk-`, `postgresql://`, API_KEY) en todo el código base (excepto el archivo intencional `.env.example`).
 - Mantenido el resguardo al Runtime sin afectar dependencias en `Production`.
+- `.env.local` leído: NO
+- `.env.local` versionado: NO
 
 ## 14. Riesgo residual
 Nivel: **Bajo / Moderado y estrictamente supervisado**. Al existir un solo proveedor de IA por ahora (Gemini), se minimizan vulnerabilidades de multi-ruta. Sin embargo, se mantiene monitoreo permanente de cuotas en etapa pre-piloto. 

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { DATA_LIMITS } from "@/lib/data-limits";
+import { buildMemoryAiSafeContext } from "@/lib/ai-safety/memory-safe-context";
 
 export async function generateStudentMemory(studentId: string, courseId: string, history: Record<string, unknown>) {
   const supabase = await createClient();
@@ -37,24 +38,28 @@ export async function generateStudentMemory(studentId: string, courseId: string,
     .eq("id", studentId)
     .single();
 
-  const prompt = `Eres un asistente experto en seguimiento pedagógico. Tu tarea es generar una "Memoria Pedagógica" o resumen evolutivo de un alumno, basándote en su historial de interacciones, informes, rúbricas y comunicaciones.
+  const { data: styleProfile } = await supabase
+    .from("style_profiles")
+    .select("style_summary")
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .single();
 
-DATOS DEL ALUMNO:
-- Nombre: ${student?.first_name || ""} ${student?.last_name || ""}
-- Curso: ${course?.name || "No especificado"}
-- Notas iniciales del profesor: ${student?.notes || "Ninguna."}
+  const styleTone = (styleProfile?.style_summary as { tone?: string } | null)?.tone ?? "profesional y empático";
 
-HISTORIAL (Interacciones, documentos, notas pasadas):
-${JSON.stringify(history, null, 2)}
-
-INSTRUCCIONES:
-Analiza el historial completo del alumno y genera un resumen evolutivo. Identifica fortalezas reales (basadas en la evidencia), áreas que necesitan trabajo o mejora, cómo ha sido su evolución general, y recomienda un plan de acción para el profesor. Si el historial está vacío o hay poca información, deduce fortalezas iniciales de las notas del profesor o entrega recomendaciones genéricas para el primer semestre.
-
-Debes responder usando el esquema JSON proporcionado.`;
+  const { safePromptContext } = buildMemoryAiSafeContext({
+    studentFirstName: student?.first_name || "",
+    studentLastName: student?.last_name || "",
+    studentId,
+    courseName: course?.name || "No especificado",
+    studentNotes: student?.notes || "Ninguna.",
+    history,
+    styleTone
+  });
 
   const response = await runAiGateway({
     operation: "memory_generate",
-    prompt: prompt,
+    prompt: safePromptContext,
     temperature: 0.7,
     responseSchema: {
       type: "OBJECT",
@@ -81,8 +86,8 @@ Debes responder usando el esquema JSON proporcionado.`;
       required: ["strengths", "improvements", "evolution", "action_plan"]
     },
     safetyMetadata: {
-      safeContextApplied: false,
-      dataSafetyCheckApplied: false,
+      safeContextApplied: true,
+      dataSafetyCheckApplied: true,
       teacherReviewRequired: true
     }
   });

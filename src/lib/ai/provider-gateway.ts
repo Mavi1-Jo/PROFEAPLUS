@@ -26,6 +26,24 @@ export type AiOperationName =
   | "memory_generate"
   | "general";
 
+const SENSITIVE_AI_OPERATIONS = new Set<AiOperationName>([
+  "reinforcement_generate",
+  "message_generate",
+  "report_generate",
+  "weekly_summary_generate",
+  "monthly_planning_analyze",
+  "monthly_planning_generate_materials",
+  "monthly_planning_adjust_material",
+  "institutional_document_generate",
+  "test_prep_suggest_blueprint",
+  "test_prep_generate_document",
+  "test_prep_adjust_document",
+  "test_prep_regenerate_section",
+  "test_prep_rebuild_answers",
+  "grading_feedback",
+  "memory_generate",
+]);
+
 export interface AiGatewayRequest {
   provider?: AiProviderId;
   operation: AiOperationName;
@@ -73,7 +91,21 @@ function getGeminiClient(): GoogleGenAI {
   return _aiInstance;
 }
 
+export function validateAiGatewaySafetyMetadata(request: AiGatewayRequest) {
+  if (SENSITIVE_AI_OPERATIONS.has(request.operation)) {
+    if (
+      !request.safetyMetadata?.safeContextApplied ||
+      !request.safetyMetadata?.dataSafetyCheckApplied ||
+      !request.safetyMetadata?.teacherReviewRequired
+    ) {
+      throw new Error(`AI safety metadata is required for sensitive operation: ${request.operation}`);
+    }
+  }
+}
+
 export async function runAiGateway(request: AiGatewayRequest): Promise<AiGatewayResponse> {
+  validateAiGatewaySafetyMetadata(request);
+
   const provider = request.provider || "gemini";
   if (provider !== "gemini") {
     throw new Error(`Provider ${provider} is not currently supported by AI Gateway.`);

@@ -5,6 +5,12 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 19.1A — Corrección de safety en Memory + guardrail del Gateway:**
+- Se corrigió el flujo `memory_generate` para no operar con safety apagado cuando usa historial de estudiantes.
+- Se agregó validación defensiva en el gateway para rechazar operaciones sensibles sin `safeContextApplied`, `dataSafetyCheckApplied` y `teacherReviewRequired`.
+- Se corrigió la redacción de `.env.local`: no fue leído, solo se verificó si estaba versionado.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
 **PROMPT 19.1 — Migración total a AI Provider Gateway:**
 - Se extendió `runAiGateway` al resto de Server Actions IA.
 - Gemini sigue siendo el único proveedor activo.
