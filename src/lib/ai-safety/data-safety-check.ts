@@ -190,3 +190,14 @@ export function prepareReportFreeTextForAi(text?: string | null): {
     safetyResult: result
   };
 }
+
+export function prepareWeeklySummaryFreeTextForAi(text?: string | null): {
+  safeText?: string;
+  safetyResult: DataSafetyCheckResult;
+} {
+  const result = checkFreeTextDataSafety(text, { mode: "general" });
+  return {
+    safeText: result.sanitizedText,
+    safetyResult: result
+  };
+}

@@ -1,5 +1,6 @@
 "use client";
 import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+import { SafeModeNotice } from '@/components/ai-safety/safe-mode-notice';
 
 
 import { useState } from "react";
@@ -124,6 +125,9 @@ export function GenerateWeeklySummaryButton({
         onDisableConfirmation={() => setConfirmBeforeGenerate(false)}
       />
       <div className="flex flex-col items-start gap-2">
+        <div className="w-full mb-2">
+          <SafeModeNotice className="text-xs" />
+        </div>
         <AiCreditModeSelector
           selectedMode={selectedMode}
           onModeChange={setSelectedMode}

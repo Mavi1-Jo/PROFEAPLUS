@@ -5,6 +5,18 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.12 — AI Safety en Weekly Summary:**
+- Se extendió Student Identity Firewall + Data Safety Check + contexto seguro al módulo Weekly Summary.
+- La IA recibe contexto agregado del curso, alias seguros si son necesarios y datos pedagógicos mínimos.
+- Se evita enviar nombres reales, IDs, datos de apoderados, notas privadas o información sensible a Gemini.
+- Los textos y fuentes usadas para el resumen semanal se revisan localmente antes de IA.
+- Se minimizan datos estructurados sensibles antes de IA.
+- Se agregó o reutilizó UI de Modo Seguro si fue seguro hacerlo.
+- No se integró todavía en Planificación mensual, Documentos institucionales ni Evaluaciones.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.11 — AI Safety en Reportes:**
 - Se integró Student Identity Firewall + AI Safe Payload + Data Safety Check al módulo Reportes.
 - La IA recibe alias seguro, contexto pedagógico mínimo y observaciones sanitizadas.

@@ -7,6 +7,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { getCurrentWeekRange } from "@/lib/week-range";
+import { buildWeeklySummaryAiSafeContext } from "@/lib/ai-safety/weekly-summary-safe-context";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -373,22 +374,6 @@ export async function generateWeeklySummaryNarrative(
   const topTasks =
     (summary.top_open_tasks as Array<{ title: string; priority: string }>) ?? [];
 
-  const alertsSection =
-    topAlerts.length > 0
-      ? topAlerts.map((a) => `• [${a.severity}] ${a.title}`).join("\n")
-      : "Sin alertas abiertas esta semana.";
-
-  const tasksSection =
-    topTasks.length > 0
-      ? topTasks.map((t) => `• [${t.priority}] ${t.title}`).join("\n")
-      : "Sin tareas pendientes esta semana.";
-
-  const logrosSection =
-    highlights.length > 0 ? highlights.join("; ") : "Sin logros específicos registrados.";
-
-  const riesgosSection =
-    risks.length > 0 ? risks.join("; ") : "Sin riesgos detectados.";
-
   const mode = creditMode ?? "standard";
 
   const modeInstructions =
@@ -398,36 +383,25 @@ export async function generateWeeklySummaryNarrative(
       ? "\n\nMODO COMPLETO: Escribe en 5-6 párrafos. Incluye análisis de tendencias, contexto de cada riesgo y acciones concretas con responsables sugeridos. Máximo 500 palabras."
       : "";
 
-  const prompt = `Eres un asistente pedagógico de PROFEA. Escribe un resumen semanal claro, empático y accionable para el docente, usando tono ${styleTone}.
-
-Semana: ${summary.week_start} al ${summary.week_end}
-
-Datos:
-- Evaluaciones: ${counts.evaluations_total ?? summary.evaluations_active} activas, ${counts.evaluations_closed ?? summary.evaluations_closed} cerradas.
-- Alertas: ${counts.alerts_open ?? summary.alerts_open} abiertas, ${counts.alerts_resolved ?? summary.alerts_resolved} resueltas.
-- Tareas: ${counts.tasks_open ?? summary.tasks_open} abiertas, ${counts.tasks_done ?? summary.tasks_done} completadas.
-- Comunicaciones: ${summary.messages_sent} generadas.
-
-Logros de la semana: ${logrosSection}
-Riesgos detectados: ${riesgosSection}
-
-Alertas abiertas prioritarias:
-${alertsSection}
-
-Tareas abiertas prioritarias:
-${tasksSection}
-
-Escribe el resumen en 3-4 párrafos cortos:
-1. Balance general (logros y pendientes).
-2. Riesgos clave que requieren atención.
-3. Próximos pasos prioritarios.
-4. Cierre motivador breve.
-
-Reglas:
-- Sin nombres de alumnos ni datos sensibles.
-- Sin listas con viñetas; usa párrafos.
-- Máximo 300 palabras.
-- Sin saludos formales ni despedidas.${modeInstructions}`;
+  const { safePromptContext } = buildWeeklySummaryAiSafeContext({
+    weekStart: summary.week_start,
+    weekEnd: summary.week_end,
+    styleTone,
+    modeInstructions,
+    counts: {
+      evaluationsTotal: counts.evaluations_total ?? summary.evaluations_active,
+      evaluationsClosed: counts.evaluations_closed ?? summary.evaluations_closed,
+      alertsOpen: counts.alerts_open ?? summary.alerts_open,
+      alertsResolved: counts.alerts_resolved ?? summary.alerts_resolved,
+      tasksOpen: counts.tasks_open ?? summary.tasks_open,
+      tasksDone: counts.tasks_done ?? summary.tasks_done,
+      messagesSent: summary.messages_sent,
+    },
+    logros: highlights,
+    riesgos: risks,
+    topAlerts,
+    topTasks,
+  });
 
   const { result: narrativeText } = await runWithAiCredits({
     userId: user.id,
@@ -442,7 +416,7 @@ Reglas:
     execute: async () => {
       const aiResult = await ai.models.generateContent({
         model: "gemini-2.5-flash",
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        contents: [{ role: "user", parts: [{ text: safePromptContext }] }],
         config: {
           responseMimeType: "application/json",
           responseSchema: {
