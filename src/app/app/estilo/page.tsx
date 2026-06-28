@@ -18,7 +18,7 @@ export default async function EstiloPage() {
           <PenTool className="w-8 h-8" /> Mi estilo de redacción
         </h1>
         <p className="text-muted-foreground mt-2">
-          Enseña a PROFEA cómo escribes para que tus informes y comunicaciones suenen como tú.
+          Enseña a Profe A+ cómo escribes para que tus informes y comunicaciones suenen como tú.
         </p>
       </div>
 
@@ -28,7 +28,7 @@ export default async function EstiloPage() {
           <p className="text-foreground">
             <strong>Vista previa.</strong> Aquí configurarás tu perfil de estilo para que la IA redacte con tu voz.{" "}
             <AuthModalTrigger mode="signup" className="text-primary underline font-medium">Crea tu cuenta gratis</AuthModalTrigger>
-            {" "}para analizar tus textos y personalizar PROFEA.
+            {" "}para analizar tus textos y personalizar Profe A+.
           </p>
         </div>
       )}

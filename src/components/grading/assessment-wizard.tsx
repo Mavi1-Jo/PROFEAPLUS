@@ -15,6 +15,7 @@ import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
 import { AI_TRUNCATION_MARKER, DATA_LIMITS } from "@/lib/data-limits";
 import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
+import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 import Link from "next/link";
 
 interface Course {
@@ -449,6 +450,8 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
               </Label>
             </div>
           </div>
+          
+          <SafeModeNotice className="mt-4" />
 
         </CardContent>
         <CardFooter className="flex justify-between">

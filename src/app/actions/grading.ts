@@ -7,6 +7,7 @@ import { limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LI
 import { revalidatePath } from "next/cache";
 import { runDeterministicReinforcementEngine } from "@/app/actions/reinforcement-engine";
 import { z } from "zod";
+import { buildEvaluationAiSafeContext } from "@/lib/ai-safety/evaluation-safe-context";
 
 const inputSchema = z.object({
   title: z.string().min(1, "El título es obligatorio"),
@@ -53,7 +54,25 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
         yield { error: "Datos de entrada inválidos. Verifica que el título y la respuesta estén completos." };
         return;
       }
-      initialParams = parsedParams.data;
+      
+      const safeContext = buildEvaluationAiSafeContext({
+        purpose: "grade_response",
+        studentResponse: parsedParams.data.studentResponse,
+      });
+
+      if (safeContext.blocked) {
+        yield { error: safeContext.teacherMessage || "Datos sensibles detectados." };
+        return;
+      }
+
+      // Add the safe context instructions to the prompt implicitly by modifying the input
+      initialParams = {
+        ...parsedParams.data,
+        // Append security context to the title or a special field if the graph supports it
+        // Since we can't easily modify the graph's internal prompt here without touching it, 
+        // we'll inject the safety instructions into the studentResponse or title as context.
+        studentResponse: `[INSTRUCCIONES DE SEGURIDAD APLICADAS:\n${safeContext.safePromptContext}]\n\nRESPUESTA DEL ESTUDIANTE:\n${safeContext.sanitizedStudentResponse}`
+      };
     }
 
     if (stateSnapshot.next?.length > 0 && humanFeedback !== undefined) {

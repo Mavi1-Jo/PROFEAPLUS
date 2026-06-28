@@ -5,6 +5,14 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.15 — AI Safety en Evaluaciones:**
+- Se extendió Data Safety Check + contexto seguro al módulo Evaluaciones.
+- La IA recibe contexto evaluativo sanitizado: asignatura, nivel, objetivos, habilidades, contenidos, rúbricas/pautas o respuestas sanitizadas si aplica.
+- Los documentos base, respuestas de estudiantes e instrucciones libres se revisan localmente antes de Gemini.
+- Se evita enviar nombres reales, RUT, correos, teléfonos, diagnósticos, datos familiares, salud, sanciones, repitencia, rankings o información privada.
+- Se agregó o reutilizó UI de Modo Seguro si fue seguro hacerlo.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
 **PROMPT 18.14 — AI Safety en Documentos institucionales:**
 - Se extendió Data Safety Check + contexto seguro al módulo Documentos institucionales.
 - La IA recibe tipo de documento, objetivo institucional, audiencia genérica, tono y texto sanitizado.

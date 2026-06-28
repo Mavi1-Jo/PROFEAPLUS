@@ -21,7 +21,7 @@ export default function DemoPilotoPage() {
             <PlayCircle className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Demo piloto PROFEA</h1>
+            <h1 className="text-3xl font-bold tracking-tight">Demo piloto Profe A+</h1>
             <p className="text-muted-foreground text-sm mt-0.5">
               Explora el flujo completo con datos de ejemplo. Para guardar tu propio trabajo necesitas una cuenta.
             </p>
@@ -39,7 +39,7 @@ export default function DemoPilotoPage() {
         <div>
           <h2 className="text-xl font-semibold">Curso de ejemplo</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Así se ve un curso real en PROFEA con datos completos.
+            Así se ve un curso real en Profe A+ con datos completos.
           </p>
         </div>
         <div className="rounded-xl border border-white/20 dark:border-white/10 bg-card/60 backdrop-blur-md p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
@@ -69,7 +69,7 @@ export default function DemoPilotoPage() {
         <div>
           <h2 className="text-xl font-semibold">Resumen del curso</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            PROFEA te da una visión completa de tu curso en un solo lugar.
+            Profe A+ te da una visión completa de tu curso en un solo lugar.
           </p>
         </div>
         <DemoKpiCards />
@@ -80,7 +80,7 @@ export default function DemoPilotoPage() {
         <div>
           <h2 className="text-xl font-semibold">Visión por estudiante</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            PROFEA detecta fortalezas, necesidades y acciones concretas para cada alumno.
+            Profe A+ detecta fortalezas, necesidades y acciones concretas para cada alumno.
           </p>
         </div>
         <DemoStudentInsightCard />

@@ -226,3 +226,17 @@ export function prepareInstitutionalDocumentFreeTextForAi(text?: string | null):
     safetyResult: result
   };
 }
+
+export function prepareEvaluationFreeTextForAi(text?: string | null): {
+  safeText?: string;
+  safetyResult: DataSafetyCheckResult;
+} {
+  const result = checkFreeTextDataSafety(text, { mode: "general" });
+  if (result.shouldBlock) {
+    result.teacherMessage = "Detectamos información sensible en la evaluación. Para proteger a los estudiantes, elimina nombres, RUT, diagnósticos, datos familiares, salud, información privada o decisiones finales y vuelve a intentarlo.";
+  }
+  return {
+    safeText: result.sanitizedText,
+    safetyResult: result
+  };
+}

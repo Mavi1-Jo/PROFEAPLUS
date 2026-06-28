@@ -14,6 +14,7 @@ import { AiCreditConfirmationDialog } from "@/components/ai-credits/ai-credit-co
 import { AiCreditEstimateBox } from "@/components/ai-credits/ai-credit-estimate-box";
 import { AiCreditModeSelector } from "@/components/ai-credits/ai-credit-mode-selector";
 import { AiCreditConfirmationPreference } from "@/components/ai-credits/ai-credit-confirmation-preference";
+import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 import type { AiOperationEstimate } from "@/app/actions/ai-credits-ui";
 import { useAiCreditConfirmationPreference } from "@/hooks/use-ai-credit-confirmation-preference";
 
@@ -118,6 +119,8 @@ export function TestPrepBlueprintGenerateButton({
         <p className="text-[11px] text-muted-foreground">
           Esta acción genera solo la estructura. Las preguntas finales se generarán después.
         </p>
+
+        <SafeModeNotice className="mt-2" />
 
         <Button
           type="button"

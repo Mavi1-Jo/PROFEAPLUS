@@ -8,6 +8,7 @@ import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@
 import { buildTestPrepDocxBuffer } from "@/lib/test-prep-docx";
 import { sanitizeFilename } from "@/lib/export/document-export";
 import crypto from "crypto";
+import { buildEvaluationAiSafeContext } from "@/lib/ai-safety/evaluation-safe-context";
 
 import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
 
@@ -2032,6 +2033,21 @@ export async function suggestTestPrepBlueprint(
       modelFamily: blueprintModel,
     });
 
+    const safeContext = buildEvaluationAiSafeContext({
+      purpose: "suggest_blueprint",
+      subject: doc.subject as string,
+      level: doc.level as string | null,
+      courseName: courseName,
+      contentsText: doc.contents_text as string | null,
+      objectiveText: doc.objective_text as string | null,
+      skillsText: doc.skills_text as string | null,
+      instructionsText: doc.instructions_text as string | null,
+    });
+
+    if (safeContext.blocked) {
+      return { ok: false, error: safeContext.teacherMessage || "Datos sensibles detectados." };
+    }
+
     const prompt = buildTestPrepBlueprintPrompt({
       doc: {
         title: doc.title as string,
@@ -2043,16 +2059,16 @@ export async function suggestTestPrepBlueprint(
         include_answers: doc.include_answers as boolean,
         total_questions: doc.total_questions as number | null,
         total_points: doc.total_points as number | null,
-        contents_text: doc.contents_text as string | null,
-        objective_text: doc.objective_text as string | null,
-        skills_text: doc.skills_text as string | null,
-        instructions_text: doc.instructions_text as string | null,
+        contents_text: safeContext.sanitizedContents || null,
+        objective_text: safeContext.sanitizedObjectives || null,
+        skills_text: safeContext.sanitizedSkills || null,
+        instructions_text: safeContext.sanitizedInstructions || null,
         study_tips_text: doc.study_tips_text as string | null,
       },
       courseName,
       monthlyContext,
       creditMode,
-    });
+    }) + "\n\n" + safeContext.safePromptContext;
 
     console.info("[test-prep] TEST_PREP_BLUEPRINT_CONTEXT_READY", {
       code: "TEST_PREP_BLUEPRINT_CONTEXT_READY",
@@ -2786,6 +2802,20 @@ export async function generateTestPrepQuestions(
       );
     }
 
+    const safeContext = buildEvaluationAiSafeContext({
+      purpose: "generate_questions",
+      subject: doc.subject as string,
+      level: doc.level as string | null,
+      contentsText: doc.contents_text as string | null,
+      objectiveText: doc.objective_text as string | null,
+      skillsText: doc.skills_text as string | null,
+      instructionsText: doc.instructions_text as string | null,
+    });
+
+    if (safeContext.blocked) {
+      return { ok: false, error: safeContext.teacherMessage || "Datos sensibles detectados." };
+    }
+
     const prompt = buildTestPrepQuestionsPrompt({
       doc: {
         title: doc.title as string,
@@ -2793,16 +2823,16 @@ export async function generateTestPrepQuestions(
         level: doc.level as string | null,
         difficulty: doc.difficulty as string,
         include_answers: doc.include_answers as boolean,
-        contents_text: doc.contents_text as string | null,
-        objective_text: doc.objective_text as string | null,
-        skills_text: doc.skills_text as string | null,
-        instructions_text: doc.instructions_text as string | null,
+        contents_text: safeContext.sanitizedContents || null,
+        objective_text: safeContext.sanitizedObjectives || null,
+        skills_text: safeContext.sanitizedSkills || null,
+        instructions_text: safeContext.sanitizedInstructions || null,
         study_tips_text: doc.study_tips_text as string | null,
       },
       blueprint,
       creditMode,
       monthlyContext,
-    });
+    }) + "\n\n" + safeContext.safePromptContext;
 
     console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_CONTEXT_READY", {
       code: "TEST_PREP_GENERATE_QUESTIONS_CONTEXT_READY",
