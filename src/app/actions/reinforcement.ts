@@ -8,6 +8,7 @@ import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { buildStudentAliasMap } from "@/lib/student-privacy/student-alias";
 import { buildAiSafePayload, serializeAiSafePayloadForPrompt, assertAiSafePayloadHasNoTeacherOnlyFields } from "@/lib/ai-safety/ai-safe-payload";
+import { prepareReinforcementEvidenceForAi } from "@/lib/ai-safety/data-safety-check";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -306,7 +307,13 @@ export async function generateReinforcementSuggestion(input: {
   learningObjective?: string | null;
   evidenceContext?: string | null;
 }) {
-    try {
+  const evidenceSafety = prepareReinforcementEvidenceForAi(input.evidenceContext);
+  if (evidenceSafety.safetyResult.shouldBlock) {
+    throw new Error(evidenceSafety.safetyResult.teacherMessage ?? "Detectamos información sensible en el texto libre.");
+  }
+  const safeEvidenceContext = evidenceSafety.safeEvidenceContext;
+
+  try {
     await requireCurrentLegalAcceptance();
   } catch (error) {
     if (isLegalAcceptanceRequiredError(error)) {
@@ -434,7 +441,7 @@ Evidencia del sistema:
 ${evidenceSummaryText || "- Sin evidencia específica disponible aún"}
 ${alertTitles ? `\nAlertas detectadas:\n${alertTitles}` : ""}
 ${taskTitles ? `\nTareas pendientes:\n${taskTitles}` : ""}
-${input.evidenceContext ? `\nContexto adicional del docente:\n${input.evidenceContext}` : ""}
+${safeEvidenceContext ? `\nContexto adicional del docente:\n${safeEvidenceContext}` : ""}
 
 Instrucciones adicionales para este módulo:
 - Propón un plan de reforzamiento concreto y realizable, basado en la evidencia disponible.

@@ -5,6 +5,15 @@
 **Build:** ✅ | **Lint:** ✅ | **TypeScript:** ✅
 
 ---
+**PROMPT 18.8E — Data Safety Check local para inputs libres de Reforzamiento:**
+- Se agregó una revisión local para textos libres antes de enviarlos a IA.
+- Reforzamiento ya no debe enviar `evidenceContext` crudo a Gemini.
+- Los casos verdes pasan con sanitización básica; los amarillos pasan minimizados; los rojos se bloquean con mensaje amable.
+- No se integró todavía en reportes, mensajes, weekly summary, planificación mensual ni documentos.
+- No hubo migraciones ni cambios de base de datos.
+- No se tocaron Supabase remoto, MercadoPago ni Production.
+
+---
 **PROMPT 18.8D — Integración AI Safety en Reforzamiento:**
 - Se integró Student Identity Firewall + AI Safe Payload solo en el módulo piloto de Reforzamiento.
 - El profesor conserva la selección y reconocimiento del estudiante dentro de Profe A+.
