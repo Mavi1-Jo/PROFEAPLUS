@@ -3,6 +3,14 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 19.7 — Push controlado y apertura de Pull Request:**
+- Se hizo push controlado de `release/pilot-candidate-18-7` a remoto.
+- Se abrió Pull Request hacia `main` para revisión.
+- No se hizo merge, squash, cierre de PR ni despliegue Production.
+- No se tocaron Supabase remoto, migraciones, MercadoPago, checkout, límites, cobros ni planes.
+- Riesgo residual bajo y controlado para revisión de Pull Request.
+- Estado: implementado, pendiente de aprobación final 19.7.
+
 **PROMPT 19.6 — Release Branch Readiness Gate:**
 - Se validó la rama `release/pilot-candidate-18-7` como apta para avanzar al siguiente gate de release.
 - Se ejecutaron validaciones técnicas completas, auditoría de secretos, auditoría Production/Supabase/MercadoPago, copy legacy, AI Safety y documentación reciente.
