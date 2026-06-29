@@ -3,6 +3,14 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 19.6 — Release Branch Readiness Gate:**
+- Se validó la rama `release/pilot-candidate-18-7` como apta para avanzar al siguiente gate de release.
+- Se ejecutaron validaciones técnicas completas, auditoría de secretos, auditoría Production/Supabase/MercadoPago, copy legacy, AI Safety y documentación reciente.
+- Se confirmó que 19.5AUTO ya validó el circuito Preview/STAGING de métricas IA.
+- No se hizo push, PR, merge ni despliegue Production.
+- Riesgo residual bajo y controlado para avanzar al siguiente gate.
+- Estado: implementado, pendiente de aprobación final 19.6.
+
 **PROMPT 20.2 — Optimización de Safe Context para reducir payload IA sin perder calidad:**
 - Se revisó el flujo Data Safety Check → Safe Context → AI Safe Payload → runAiGateway.
 - Se agregó compactación segura de contexto para eliminar campos vacíos, duplicados, UI-only o no necesarios antes de enviar a IA.
