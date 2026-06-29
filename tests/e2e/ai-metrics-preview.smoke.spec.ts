@@ -72,6 +72,7 @@ test.describe('AI Gateway Metrics Smoke Test', () => {
     }
 
     const metricsBefore = beforeData ? beforeData.length : 0;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const latestBeforeId = beforeData && (beforeData as any[]).length > 0 ? (beforeData as any[])[0].id : null;
     
     console.log(`Métricas previas detectadas por RLS: ${metricsBefore}`);
@@ -132,6 +133,7 @@ test.describe('AI Gateway Metrics Smoke Test', () => {
     expect(metricsAfter).toBeGreaterThan(metricsBefore);
     
     // Get the new row
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const newRow = (afterData as any[])![0];
     
     // Validate it's actually a new row
