@@ -12,7 +12,14 @@
 - No se debilitan bloqueos rojos ni se permite que contenido sensible llegue a Gemini.
 - No se tocaron Supabase remoto, métricas, MercadoPago, límites, cobros ni Production.
 - Riesgo residual bajo y controlado; no se declara riesgo cero, riesgo nulo ni barrera hermética.
-- Estado: implementado, pendiente de aprobación final 20.2.
+- Estado: APROBADO FINAL 20.2.
+
+**PROMPT 19.5AUTO — Smoke test automatizado Preview/STAGING para métricas IA:**
+- Se automatizó el smoke test de métricas IA usando Playwright + Supabase Auth/JS contra Vercel Preview y Supabase STAGING `giasausvuiyuygmiriyn`.
+- El test valida que la Preview no sea Production, que Supabase apunte a STAGING, que una acción IA segura genere una métrica real en `ai_gateway_metrics`, y que no se retornen prompts, outputs ni PII.
+- Se usa usuario test y RLS owner-only, sin service role y sin imprimir secrets.
+- No se tocaron Supabase remoto, migraciones, MercadoPago, Production ni secretos.
+- Estado: implementado, pendiente de aprobación final 19.5AUTO.
 
 **PROMPT 20.1 — Experiencia amable de bloqueos rojos integrada:**
 - Se implementó `safety-block-copy.ts` para interceptar errores de seguridad y convertirlos en explicaciones pedagógicas claras (SafetyBlockReason).

@@ -119,7 +119,7 @@ export function QuestionBankList({ items }: QuestionBankListProps) {
         {items.map((item) => {
           const expanded = expandedId === item.id;
           return (
-            <div key={item.id} className="border rounded-lg p-4 bg-card space-y-2">
+            <div key={item.id} className="border rounded-lg p-4 bg-card space-y-2" data-testid="ai-smoke-result">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2 min-w-0">
                   <BookOpenCheck className="w-4 h-4 text-primary shrink-0 mt-0.5" />

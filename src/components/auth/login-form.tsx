@@ -100,6 +100,7 @@ export function LoginForm({ onSuccess, isModal }: LoginFormProps) {
           required
           autoComplete="email"
           className="bg-card"
+          data-testid="login-email"
         />
       </div>
 
@@ -125,6 +126,7 @@ export function LoginForm({ onSuccess, isModal }: LoginFormProps) {
             required
             autoComplete="current-password"
             className="bg-card pr-10"
+            data-testid="login-password"
           />
           <button
             type="button"
@@ -138,7 +140,7 @@ export function LoginForm({ onSuccess, isModal }: LoginFormProps) {
       </div>
 
       <div className="pt-2 flex flex-col space-y-4">
-        <Button className="w-full" type="submit" disabled={isPending}>
+        <Button className="w-full" type="submit" disabled={isPending} data-testid="login-submit">
           {isPending ? "Iniciando sesión..." : "Iniciar Sesión"}
         </Button>
         <div className="text-sm text-center text-muted-foreground w-full space-y-1">

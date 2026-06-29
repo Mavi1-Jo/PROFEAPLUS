@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsc --noEmit"
+    "test": "tsc --noEmit",
+    "smoke:ai-metrics:preview": "playwright test tests/e2e/ai-metrics-preview.smoke.spec.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.2.0",
@@ -41,6 +42,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.20.0",

@@ -157,6 +157,7 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
           type="button"
           onClick={handleToggle}
           className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium hover:bg-accent/50 transition-colors rounded-lg"
+          data-testid="ai-smoke-generate-accordion"
         >
           <span className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-primary" />
@@ -192,6 +193,7 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="Ej: Matemática"
                   className="h-9 text-sm"
+                  data-testid="ai-smoke-input"
                 />
               </div>
               <div className="space-y-1">
@@ -295,6 +297,7 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
               onClick={handleGenerate}
               disabled={loading}
               className="gap-2 w-full sm:w-auto"
+              data-testid="ai-smoke-generate-button"
             >
               {loading ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Verificando...</>
