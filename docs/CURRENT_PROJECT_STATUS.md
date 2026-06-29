@@ -3,6 +3,14 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 19.8 — Revisión de Pull Request y checks remotos:**
+- Se revisó el PR desde `release/pilot-candidate-18-7` hacia `main`.
+- Se validaron sincronización local/remota, checks técnicos locales, checks GitHub/Vercel si estuvieron disponibles, Preview del PR y auditoría de secretos.
+- No se hizo merge, squash, cierre de PR ni despliegue Production.
+- No se tocaron Supabase remoto, migraciones, MercadoPago ni checkout.
+- Riesgo residual bajo y controlado para el siguiente gate si todos los checks remotos pasan.
+- Estado: implementado, pendiente de aprobación final 19.8.
+
 **PROMPT 19.7 — Push controlado y apertura de Pull Request:**
 - Se hizo push controlado de `release/pilot-candidate-18-7` a remoto.
 - Se abrió Pull Request hacia `main` para revisión.
