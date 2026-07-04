@@ -678,3 +678,76 @@ export interface AiMonthlyModelEvaluationResult {
   readonly warnings: readonly string[];
   readonly appliedAutomatically: false;
 }
+
+export type AiProviderAdapterStatus =
+  | "available_mock_only"
+  | "disabled"
+  | "real_execution_blocked"
+  | "not_configured";
+
+export type AiProviderAdapterExecutionMode =
+  | "dry_run"
+  | "mock"
+  | "real";
+
+export type AiProviderAdapterErrorCode =
+  | "real_execution_blocked"
+  | "provider_not_supported"
+  | "model_not_supported"
+  | "capability_not_supported"
+  | "adapter_not_configured"
+  | "invalid_request"
+  | "unsafe_payload"
+  | "not_implemented";
+
+export interface AiProviderAdapterInput {
+  readonly provider: AiProviderKey;
+  readonly modelKey: string;
+  readonly modelAlias: AiModelAlias;
+  readonly operationKey: AiOperationKey;
+  readonly role: AiStepRole;
+  readonly pipelineMode: AiPipelineMode;
+  readonly executionMode: AiProviderAdapterExecutionMode;
+  readonly dryRun: boolean;
+  readonly promptSummary: string;
+  readonly safeInputText?: string;
+  readonly expectedOutputShape?: string;
+  readonly maxOutputTokens?: number;
+  readonly metadata?: Record<string, string | number | boolean | null>;
+}
+
+export interface AiProviderAdapterOutput {
+  readonly provider: AiProviderKey;
+  readonly modelKey: string;
+  readonly modelAlias: AiModelAlias;
+  readonly role: AiStepRole;
+  readonly executionMode: AiProviderAdapterExecutionMode;
+  readonly dryRun: boolean;
+  readonly outputText: string;
+  readonly estimatedInputTokens: number;
+  readonly estimatedOutputTokens: number;
+  readonly warnings: readonly string[];
+}
+
+export interface AiProviderAdapterResult {
+  readonly ok: boolean;
+  readonly output: AiProviderAdapterOutput | null;
+  readonly errorCode?: AiProviderAdapterErrorCode;
+  readonly errorMessage?: string;
+  readonly warnings: readonly string[];
+}
+
+export interface AiProviderAdapterDefinition {
+  readonly adapterKey: string;
+  readonly provider: AiProviderKey;
+  readonly status: AiProviderAdapterStatus;
+  readonly supportedModelKeys: readonly string[];
+  readonly supportedAliases: readonly AiModelAlias[];
+  readonly supportsRealExecution: false;
+  readonly notes: string;
+}
+
+export interface AiProviderAdapter {
+  readonly definition: AiProviderAdapterDefinition;
+  execute(input: AiProviderAdapterInput): Promise<AiProviderAdapterResult>;
+}

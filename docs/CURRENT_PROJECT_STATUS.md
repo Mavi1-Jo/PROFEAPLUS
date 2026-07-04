@@ -2,6 +2,19 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 ### Hito Actual (En Validación)
+**PROMPT 18.22 — Provider Adapter Interface + Gemini adapter dry-run guard:**
+- Se creó la interfaz oficial de Provider Adapters bajo `src/lib/ai-orchestration/provider-adapter-types.ts`.
+- Se creó el Provider Adapter Registry bajo `src/lib/ai-orchestration/provider-adapter-registry.ts`.
+- Se creó el Gemini Provider Adapter Skeleton bajo `src/lib/ai-orchestration/gemini-provider-adapter.ts`.
+- El adapter de Gemini funciona solo en `dry_run`/`mock` y bloquea toda ejecución real.
+- `supportsRealExecution` queda forzado en `false`.
+- No se importan SDKs reales de Gemini/OpenAI/DeepSeek/Anthropic.
+- No se leen `.env`, `.env.local` ni `process.env`.
+- No se crean clients reales ni llamadas de red.
+- No se integró en módulos productivos.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni modelos IA productivos.
+
 **PROMPT 18.21 — Benchmark interno + evaluación mensual de modelos:**
 - Se creó el Benchmark Engine bajo `src/lib/ai-orchestration/benchmark-engine.ts`.
 - Se crearon benchmark cases sintéticos y seguros bajo `src/lib/ai-orchestration/benchmark-cases.ts`.

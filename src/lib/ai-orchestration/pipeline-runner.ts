@@ -20,6 +20,7 @@ import { evaluateAiOutputQuality } from "./quality-evaluator";
 import { getAiQualityRubric } from "./quality-rubrics";
 import { estimateAiPipelineCost } from "./cost-estimator";
 import { buildAiSafeTelemetryEvent } from "./safe-telemetry";
+import { executeAiProviderAdapter } from "./provider-adapter-registry";
 import { AiSafeTelemetryEvent } from "./types";
 
 export function mapQualityDecisionToPipelineDecision(
@@ -269,18 +270,54 @@ export async function runAiPipeline<TOutput = unknown>(
       break;
     }
 
-    // Mock execution
+    // Adapter integration for dry-run
     const simulatedLatencyMs = 500;
+    let stepMockInputTokens = 100;
+    let stepMockOutputTokens = 150;
     
-    currentOutputText = buildMockPipelineStepOutput({
-      role: step.role,
-      operationKey: request.operationKey as AiOperationKey,
-      previousOutputText: currentOutputText,
-      forceMockOutputText: input.forceMockOutputText
-    });
+    if (aliasRes.selectedModel.provider === "google_gemini" && request.dryRun) {
+      const adapterRes = await executeAiProviderAdapter({
+        provider: "google_gemini",
+        modelKey: aliasRes.selectedModel.key,
+        modelAlias: step.modelAlias,
+        operationKey: request.operationKey as AiOperationKey,
+        role: step.role,
+        pipelineMode: effectiveMode,
+        executionMode: "dry_run",
+        dryRun: true,
+        promptSummary: `Pipeline request for ${step.role}`,
+        metadata: request.metadata as Record<string, string | number | boolean | null> | undefined
+      });
 
-    const stepMockInputTokens = 100;
-    const stepMockOutputTokens = 150;
+      if (!adapterRes.ok) {
+        stepResults.push({
+          stepId: step.stepId,
+          role: step.role,
+          modelAlias: step.modelAlias,
+          selectedModelKey: aliasRes.selectedModel.key,
+          status: "blocked",
+          inputSummary: `Adapter blocked execution`,
+          outputText: "",
+          warnings: adapterRes.warnings,
+          errorCode: adapterRes.errorCode || adapterRes.errorMessage || "Unknown error"
+        });
+        pipelineFailed = true;
+        pipelineBlockers.push(adapterRes.errorMessage || "Adapter error");
+        break;
+      }
+
+      currentOutputText = adapterRes.output?.outputText || "";
+      stepMockInputTokens = adapterRes.output?.estimatedInputTokens || stepMockInputTokens;
+      stepMockOutputTokens = adapterRes.output?.estimatedOutputTokens || stepMockOutputTokens;
+    } else {
+      // Mock execution for other providers
+      currentOutputText = buildMockPipelineStepOutput({
+        role: step.role,
+        operationKey: request.operationKey as AiOperationKey,
+        previousOutputText: currentOutputText,
+        forceMockOutputText: input.forceMockOutputText
+      });
+    }
 
     // Estimate step cost
     const stepCostEst = estimateAiPipelineCost({
