@@ -51,6 +51,82 @@ export type AiModelAlias =
   | "safety_review_current"
   | "context_distiller_current";
 
+export type AiModelStability =
+  | "stable"
+  | "experimental"
+  | "deprecated"
+  | "blocked"
+  | "fallback_only";
+
+export type AiModelCapability =
+  | "text"
+  | "json"
+  | "long_context"
+  | "vision"
+  | "pdf"
+  | "reasoning"
+  | "fast"
+  | "low_cost"
+  | "high_quality"
+  | "spanish_latam"
+  | "safety_review"
+  | "format_repair";
+
+export type AiDataSensitivityClass =
+  | "public_curricular"
+  | "educational_context"
+  | "student_safe_alias"
+  | "institutional_document"
+  | "sensitive_student_data"
+  | "blocked_sensitive_data";
+
+export interface AiProviderDefinition {
+  readonly key: AiProviderKey;
+  readonly displayName: string;
+  readonly enabled: boolean;
+  readonly envKeyName: string;
+  readonly baseUrlEnvKeyName?: string;
+  readonly supportsOpenAiCompatibleApi: boolean;
+  readonly allowedForTiers: readonly AiUserTier[];
+  readonly allowedSensitivityClasses: readonly AiDataSensitivityClass[];
+  readonly privacyScore: number;
+  readonly reliabilityScore: number;
+  readonly notes: string;
+}
+
+export interface AiModelDefinition {
+  readonly key: string;
+  readonly provider: AiProviderKey;
+  readonly providerModelId: string;
+  readonly displayName: string;
+  readonly enabled: boolean;
+  readonly stability: AiModelStability;
+  readonly roles: readonly AiStepRole[];
+  readonly capabilities: readonly AiModelCapability[];
+  readonly allowedForTiers: readonly AiUserTier[];
+  readonly allowedSensitivityClasses: readonly AiDataSensitivityClass[];
+  readonly inputCostUsdPer1M: number;
+  readonly outputCostUsdPer1M: number;
+  readonly cachedInputCostUsdPer1M?: number;
+  readonly maxContextTokens: number;
+  readonly maxOutputTokens: number;
+  readonly defaultTemperature: number;
+  readonly qualityScore: number;
+  readonly speedScore: number;
+  readonly safetyScore: number;
+  readonly jsonScore: number;
+  readonly lastPricingReviewAt?: string;
+  readonly notes: string;
+}
+
+export interface AiModelAliasDefinition {
+  readonly alias: AiModelAlias;
+  readonly defaultModelKey: string;
+  readonly fallbackModelKeys: readonly string[];
+  readonly allowedRoles: readonly AiStepRole[];
+  readonly description: string;
+}
+
 export interface AiOperationMetadata {
   readonly requestId?: string;
   readonly userIdHash?: string;

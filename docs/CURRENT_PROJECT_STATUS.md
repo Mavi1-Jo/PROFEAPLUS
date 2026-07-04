@@ -3,6 +3,15 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 18.16 — Provider Registry + Model Registry + Alias Resolver:**
+- Se creó el registro tipado de proveedores IA bajo `src/lib/ai-orchestration/`.
+- Se creó el registro tipado de modelos IA con metadata editable de capacidades, tiers, sensibilidad, costos manuales, scores y estabilidad.
+- Se creó el Alias Resolver para resolver aliases como `budget_text_current`, `balanced_text_current` y `premium_text_current`.
+- La capa no lee `.env`, no contiene secrets y no llama proveedores reales.
+- No se integró todavía en módulos productivos.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni modelos IA productivos.
+
 **PROMPT 18.15 — AI Operation Contract + estructura base del Orchestrator:**
 - Se creó la carpeta base `src/lib/ai-orchestration/`.
 - Se definieron tipos base, operation keys, contrato `AiSafeContextContract`, contrato `AiOperationRequest` y stub seguro `runAiOperation`.
