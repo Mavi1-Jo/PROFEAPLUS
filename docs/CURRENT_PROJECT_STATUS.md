@@ -3,6 +3,15 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 18.17 — Tier Policy Engine free/paid/admin/institutional:**
+- Se creó el motor puro de políticas por capa de usuario bajo `src/lib/ai-orchestration/tier-policy.ts`.
+- Se definieron límites iniciales para `free_trial`, `paid`, `admin`, `institutional` e `institutional_strict`.
+- Se definieron políticas por operation key para permitir/bloquear operaciones según tier, pipeline, alias, sensitivityClass, costo estimado y tokens estimados.
+- Se bloquearon operaciones pendientes de AI Safety para usuarios normales cuando corresponde.
+- La capa no consulta Supabase, no lee `.env`, no usa `process.env`, no llama proveedores reales y no se integra todavía en módulos productivos.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni modelos IA productivos.
+
 **PROMPT 18.16 — Provider Registry + Model Registry + Alias Resolver:**
 - Se creó el registro tipado de proveedores IA bajo `src/lib/ai-orchestration/`.
 - Se creó el registro tipado de modelos IA con metadata editable de capacidades, tiers, sensibilidad, costos manuales, scores y estabilidad.

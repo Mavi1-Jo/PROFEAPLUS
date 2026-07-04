@@ -72,6 +72,8 @@ export type AiModelCapability =
   | "safety_review"
   | "format_repair";
 
+import { AiOperationKey } from "./operation-keys";
+
 export type AiDataSensitivityClass =
   | "public_curricular"
   | "educational_context"
@@ -188,6 +190,77 @@ export interface AiOperationTrace {
   readonly estimatedCostUsd: number;
   readonly estimatedInputTokens: number;
   readonly estimatedOutputTokens: number;
+}
+
+export type AiTierPolicyDecisionCode =
+  | "allowed"
+  | "tier_not_allowed"
+  | "operation_not_allowed"
+  | "pipeline_mode_not_allowed"
+  | "model_alias_not_allowed"
+  | "sensitivity_not_allowed"
+  | "premium_finalizer_not_allowed"
+  | "document_too_large"
+  | "batch_not_allowed"
+  | "estimated_cost_exceeds_limit"
+  | "estimated_tokens_exceed_limit"
+  | "requires_paid_plan"
+  | "requires_admin"
+  | "requires_institutional"
+  | "blocked_pending_ai_safety"
+  | "blocked_high_risk_operation";
+
+export interface AiTierLimits {
+  readonly maxInputTokens: number;
+  readonly maxOutputTokens: number;
+  readonly maxEstimatedCostUsd: number;
+  readonly maxPipelineSteps: number;
+  readonly allowBatch: boolean;
+  readonly allowLongDocuments: boolean;
+  readonly allowPremiumFinalizer: boolean;
+  readonly allowModelOverride: boolean;
+  readonly allowBenchmarks: boolean;
+}
+
+export interface AiTierOperationPolicy {
+  readonly operationKey: AiOperationKey;
+  readonly riskLevel: AiRiskLevel;
+  readonly enabledForTiers: readonly AiUserTier[];
+  readonly allowedPipelineModes: readonly AiPipelineMode[];
+  readonly allowedModelAliases: readonly AiModelAlias[];
+  readonly allowedSensitivityClasses: readonly AiDataSensitivityClass[];
+  readonly limitsByTier: Partial<Record<AiUserTier, AiTierLimits>>;
+  readonly requiresHumanReview: true;
+  readonly requiresAiSafety: true;
+  readonly blockedReason?: string;
+}
+
+export interface AiTierPolicyRequest {
+  readonly userTier: AiUserTier;
+  readonly operationKey: AiOperationKey;
+  readonly requestedMode?: AiPipelineMode;
+  readonly requestedModelAlias?: AiModelAlias;
+  readonly sensitivityClass?: AiDataSensitivityClass;
+  readonly estimatedInputTokens?: number;
+  readonly estimatedOutputTokens?: number;
+  readonly estimatedCostUsd?: number;
+  readonly requiresPremiumFinalizer?: boolean;
+  readonly requiresLongDocument?: boolean;
+  readonly requiresBatch?: boolean;
+}
+
+export interface AiTierPolicyDecision {
+  readonly allowed: boolean;
+  readonly code: AiTierPolicyDecisionCode;
+  readonly reason: string;
+  readonly operationKey: AiOperationKey;
+  readonly userTier: AiUserTier;
+  readonly effectivePipelineMode?: AiPipelineMode;
+  readonly effectiveModelAlias?: AiModelAlias;
+  readonly limits?: AiTierLimits;
+  readonly requiresHumanReview: true;
+  readonly requiresAiSafety: true;
+  readonly warnings: readonly string[];
 }
 
 export interface AiOperationResult<TOutput = unknown> {
