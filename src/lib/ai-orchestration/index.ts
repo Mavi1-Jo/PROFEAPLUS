@@ -6,3 +6,5 @@ export * from "./provider-registry";
 export * from "./model-registry";
 export * from "./model-alias-resolver";
 export * from "./tier-policy";
+export * from "./quality-rubrics";
+export * from "./quality-evaluator";

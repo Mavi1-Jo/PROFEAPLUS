@@ -1,8 +1,17 @@
 # PROFEA — Estado actual del proyecto
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
-**Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 18.18 — Quality Measurement Engine + rúbricas por operación:**
+- Se creó el motor puro de evaluación de calidad bajo `src/lib/ai-orchestration/quality-evaluator.ts`.
+- Se crearon rúbricas por operation key bajo `src/lib/ai-orchestration/quality-rubrics.ts`.
+- Se definieron scores normalizados: estructura, formato, calidad pedagógica, seguridad, tono, riesgo de alucinación, aceptación docente, latencia, eficiencia de costo y calidad final.
+- Se definieron ponderaciones por módulo y señales requeridas por operación.
+- La capa no llama proveedores IA reales, no lee `.env`, no usa `process.env`, no consulta Supabase y no emite telemetría real.
+- No se integró todavía en módulos productivos.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni modelos IA productivos.
+
 **PROMPT 18.17 — Tier Policy Engine free/paid/admin/institutional:**
 - Se creó el motor puro de políticas por capa de usuario bajo `src/lib/ai-orchestration/tier-policy.ts`.
 - Se definieron límites iniciales para `free_trial`, `paid`, `admin`, `institutional` e `institutional_strict`.

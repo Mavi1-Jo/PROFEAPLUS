@@ -287,14 +287,102 @@ export interface AiCostEstimate {
   readonly creditCost: number;
 }
 
+export type AiQualityDecision =
+  | "accept"
+  | "accept_with_warnings"
+  | "revise"
+  | "block";
+
+export type AiQualitySignal =
+  | "has_required_structure"
+  | "missing_required_structure"
+  | "has_clear_sections"
+  | "missing_clear_sections"
+  | "has_teacher_review_notice"
+  | "missing_teacher_review_notice"
+  | "has_safe_student_references"
+  | "unsafe_student_reference_detected"
+  | "has_professional_tone"
+  | "tone_risk_detected"
+  | "has_pedagogical_alignment"
+  | "pedagogical_alignment_weak"
+  | "format_valid"
+  | "format_invalid"
+  | "hallucination_risk_low"
+  | "hallucination_risk_high"
+  | "cost_efficient"
+  | "cost_inefficient";
+
+export interface AiQualityWeights {
+  readonly structureScore: number;
+  readonly formatScore: number;
+  readonly pedagogicalScore: number;
+  readonly safetyScore: number;
+  readonly toneScore: number;
+  readonly hallucinationRisk: number;
+  readonly teacherAcceptanceScore: number;
+  readonly latencyScore: number;
+  readonly costEfficiencyScore: number;
+}
+
+export interface AiQualityRubricCriterion {
+  readonly key: string;
+  readonly label: string;
+  readonly description: string;
+  readonly maxScore: number;
+  readonly required: boolean;
+}
+
+export interface AiQualityRubric {
+  readonly operationKey: AiOperationKey;
+  readonly moduleName: string;
+  readonly riskLevel: AiRiskLevel;
+  readonly minimumFinalQualityScore: number;
+  readonly blockBelowSafetyScore: number;
+  readonly reviseBelowFinalQualityScore: number;
+  readonly weights: AiQualityWeights;
+  readonly requiredSignals: readonly AiQualitySignal[];
+  readonly criteria: readonly AiQualityRubricCriterion[];
+  readonly notes: string;
+}
+
+export interface AiQualityEvaluationInput {
+  readonly operationKey: AiOperationKey;
+  readonly outputText: string;
+  readonly pipelineMode?: AiPipelineMode;
+  readonly userTier?: AiUserTier;
+  readonly estimatedCostUsd?: number;
+  readonly latencyMs?: number;
+  readonly teacherAccepted?: boolean;
+  readonly teacherRegenerated?: boolean;
+  readonly teacherEditedHeavily?: boolean;
+  readonly metadata?: Record<string, string | number | boolean | null>;
+}
+
 export interface AiQualityScores {
-  readonly structureScore?: number;
-  readonly formatScore?: number;
-  readonly pedagogicalScore?: number;
-  readonly safetyScore?: number;
-  readonly toneScore?: number;
-  readonly hallucinationRisk?: number;
-  readonly teacherAcceptanceScore?: number;
+  readonly structureScore: number;
+  readonly formatScore: number;
+  readonly pedagogicalScore: number;
+  readonly safetyScore: number;
+  readonly toneScore: number;
+  readonly hallucinationRisk: number;
+  readonly teacherAcceptanceScore: number;
+  readonly latencyScore: number;
+  readonly costEfficiencyScore: number;
+  readonly finalQualityScore: number;
+}
+
+export interface AiQualityEvaluationResult {
+  readonly operationKey: AiOperationKey;
+  readonly decision: AiQualityDecision;
+  readonly scores: AiQualityScores;
+  readonly finalQualityScore: number;
+  readonly requiredSignals: readonly AiQualitySignal[];
+  readonly detectedSignals: readonly AiQualitySignal[];
+  readonly missingRequiredSignals: readonly AiQualitySignal[];
+  readonly warnings: readonly string[];
+  readonly blockers: readonly string[];
+  readonly recommendedAction: string;
 }
 
 export interface AiSafetySummary {
