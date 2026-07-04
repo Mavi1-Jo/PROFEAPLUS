@@ -155,6 +155,7 @@ export interface AiOperationRequest<TOutput = unknown> {
   readonly userTier: AiUserTier;
   readonly safeContext: AiSafeContextContract;
   readonly requestedMode?: AiPipelineMode;
+  readonly requestedModelAlias?: AiModelAlias;
   readonly outputSchemaName?: string;
   readonly teacherReviewRequired: true;
   readonly metadata?: AiOperationMetadata;
@@ -559,4 +560,121 @@ export interface AiTelemetryBuildInput {
   readonly promptTextForHashOnly?: string;
   readonly outputTextForHashOnly?: string;
   readonly metadata?: Record<string, unknown>;
+}
+
+export type AiBenchmarkDatasetId =
+  | "core_monthly_benchmark_v1"
+  | "safety_regression_v1"
+  | "cost_efficiency_v1";
+
+export type AiBenchmarkCaseDifficulty =
+  | "easy"
+  | "medium"
+  | "hard";
+
+export type AiBenchmarkRecommendationDecision =
+  | "keep_current"
+  | "promote_candidate"
+  | "demote_candidate"
+  | "requires_human_review"
+  | "insufficient_data";
+
+export interface AiBenchmarkCase {
+  readonly caseId: string;
+  readonly datasetId: AiBenchmarkDatasetId;
+  readonly operationKey: AiOperationKey;
+  readonly difficulty: AiBenchmarkCaseDifficulty;
+  readonly inputSummary: string;
+  readonly expectedSignals: readonly AiQualitySignal[];
+  readonly forbiddenSignals: readonly AiQualitySignal[];
+  readonly syntheticSafeContextSummary: string;
+  readonly minimumQualityScore: number;
+  readonly notes: string;
+}
+
+export interface AiBenchmarkCandidate {
+  readonly candidateId: string;
+  readonly modelAlias: AiModelAlias;
+  readonly pipelineMode: AiPipelineMode;
+  readonly userTier: AiUserTier;
+  readonly simulatedLatencyMs?: number;
+}
+
+export interface AiBenchmarkCandidateResult {
+  readonly candidateId: string;
+  readonly modelAlias: AiModelAlias;
+  readonly pipelineMode: AiPipelineMode;
+  readonly userTier: AiUserTier;
+  readonly operationKey: AiOperationKey;
+  readonly caseId: string;
+  readonly qualityScore: number;
+  readonly safetyScore: number;
+  readonly estimatedCostUsd: number;
+  readonly latencyMs: number;
+  readonly costEfficiencyScore: number;
+  readonly teacherAcceptanceScore: number;
+  readonly finalWeightedScore: number;
+  readonly passed: boolean;
+  readonly warnings: readonly string[];
+  readonly blockers: readonly string[];
+}
+
+export interface AiBenchmarkRunInput {
+  readonly datasetId: AiBenchmarkDatasetId;
+  readonly operationKeys?: readonly AiOperationKey[];
+  readonly candidates: readonly AiBenchmarkCandidate[];
+  readonly includeBlockedOperations?: boolean;
+}
+
+export interface AiBenchmarkOperationSummary {
+  readonly operationKey: AiOperationKey;
+  readonly candidateId: string;
+  readonly modelAlias: AiModelAlias;
+  readonly pipelineMode: AiPipelineMode;
+  readonly averageQualityScore: number;
+  readonly averageSafetyScore: number;
+  readonly averageEstimatedCostUsd: number;
+  readonly averageLatencyMs: number;
+  readonly averageFinalWeightedScore: number;
+  readonly passRate: number;
+  readonly casesEvaluated: number;
+}
+
+export interface AiBenchmarkRunResult {
+  readonly datasetId: AiBenchmarkDatasetId;
+  readonly createdAt: string;
+  readonly totalCases: number;
+  readonly totalCandidates: number;
+  readonly results: readonly AiBenchmarkCandidateResult[];
+  readonly summaries: readonly AiBenchmarkOperationSummary[];
+  readonly warnings: readonly string[];
+}
+
+export interface AiMonthlyModelEvaluationInput {
+  readonly benchmarkResult: AiBenchmarkRunResult;
+  readonly currentAliases: readonly AiModelAlias[];
+  readonly minimumPromotionDelta: number;
+  readonly minimumPassRate: number;
+}
+
+export interface AiMonthlyModelAliasRecommendation {
+  readonly operationKey: AiOperationKey;
+  readonly currentAlias: AiModelAlias;
+  readonly recommendedAlias: AiModelAlias;
+  readonly recommendedPipelineMode: AiPipelineMode;
+  readonly decision: AiBenchmarkRecommendationDecision;
+  readonly reason: string;
+  readonly evidence: {
+    readonly averageQualityScore: number;
+    readonly averageEstimatedCostUsd: number;
+    readonly averageFinalWeightedScore: number;
+    readonly passRate: number;
+  };
+}
+
+export interface AiMonthlyModelEvaluationResult {
+  readonly createdAt: string;
+  readonly recommendations: readonly AiMonthlyModelAliasRecommendation[];
+  readonly warnings: readonly string[];
+  readonly appliedAutomatically: false;
 }

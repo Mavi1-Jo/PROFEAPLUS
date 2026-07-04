@@ -4,6 +4,8 @@ export * from "./operation-keys";
 export * from "./operation-contract";
 export * from "./cost-estimator";
 export * from "./safe-telemetry";
+export * from "./benchmark-cases";
+export * from "./benchmark-engine";
 export * from "./provider-registry";
 export * from "./model-registry";
 export * from "./model-alias-resolver";

@@ -163,7 +163,7 @@ export async function runAiPipeline<TOutput = unknown>(
     userTier: request.userTier,
     operationKey: request.operationKey as AiOperationKey,
     requestedMode: request.requestedMode,
-    requestedModelAlias: undefined,
+    requestedModelAlias: request.requestedModelAlias,
     sensitivityClass: "educational_context", // from safeContext normally, simplified for mock
     requiresPremiumFinalizer
   });

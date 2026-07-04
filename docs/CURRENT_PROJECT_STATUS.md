@@ -2,6 +2,19 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 ### Hito Actual (En Validación)
+**PROMPT 18.21 — Benchmark interno + evaluación mensual de modelos:**
+- Se creó el Benchmark Engine bajo `src/lib/ai-orchestration/benchmark-engine.ts`.
+- Se crearon benchmark cases sintéticos y seguros bajo `src/lib/ai-orchestration/benchmark-cases.ts`.
+- Se definieron datasets internos: `core_monthly_benchmark_v1`, `safety_regression_v1` y `cost_efficiency_v1`.
+- Se implementó evaluación local de candidatos por alias, pipeline mode, calidad, seguridad, costo estimado, latencia simulada y score final ponderado.
+- Se implementó evaluación mensual con recomendaciones no aplicadas automáticamente.
+- Las recomendaciones nunca modifican Model Registry ni Alias Resolver.
+- La capa no llama proveedores IA reales, no lee `.env`, no usa `process.env`, no consulta Supabase y no emite telemetría real.
+- No se integró todavía en módulos productivos.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni modelos IA productivos.
+
+
 **PROMPT 18.20 — Cost Estimator + Telemetría segura:**
 - Se creó el Cost Estimator bajo `src/lib/ai-orchestration/cost-estimator.ts`.
 - Se creó el Safe Telemetry Builder bajo `src/lib/ai-orchestration/safe-telemetry.ts`.
