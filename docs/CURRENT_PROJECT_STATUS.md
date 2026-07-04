@@ -3,6 +3,15 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 18.15 — AI Operation Contract + estructura base del Orchestrator:**
+- Se creó la carpeta base `src/lib/ai-orchestration/`.
+- Se definieron tipos base, operation keys, contrato `AiSafeContextContract`, contrato `AiOperationRequest` y stub seguro `runAiOperation`.
+- `runAiOperation` solo permite dry-run en esta fase y no llama proveedores IA reales.
+- No se integró todavía en módulos productivos.
+- No se reemplazó LangChain todavía.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni modelos IA.
+
 **PROMPT 18.14 — AI Orchestration Architecture Audit:**
 - Se auditó la arquitectura IA actual de Profe A+.
 - Se mapearon llamadas IA, Server Actions, wrappers de uso/cobro/legal, AI Safety, operaciones existentes, UI IA, logs y migraciones/tablas relacionadas.
