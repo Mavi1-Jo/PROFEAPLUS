@@ -18,6 +18,9 @@ import { evaluateAiTierPolicy } from "./tier-policy";
 import { resolveAiModelAliasWithTrace } from "./model-alias-resolver";
 import { evaluateAiOutputQuality } from "./quality-evaluator";
 import { getAiQualityRubric } from "./quality-rubrics";
+import { estimateAiPipelineCost } from "./cost-estimator";
+import { buildAiSafeTelemetryEvent } from "./safe-telemetry";
+import { AiSafeTelemetryEvent } from "./types";
 
 export function mapQualityDecisionToPipelineDecision(
   decision: AiQualityDecision
@@ -223,10 +226,19 @@ export async function runAiPipeline<TOutput = unknown>(
 
   const stepResults: AiPipelineStepResult[] = [];
   const stepTraces: AiOperationStepTrace[] = [];
+  const telemetryEvents: AiSafeTelemetryEvent[] = [];
   
   let currentOutputText = "";
   let pipelineFailed = false;
   const pipelineBlockers: string[] = [];
+
+  telemetryEvents.push(buildAiSafeTelemetryEvent({
+    eventType: "ai_operation_started",
+    operationKey: request.operationKey as AiOperationKey,
+    userTier: request.userTier,
+    pipelineMode: effectiveMode,
+    success: true
+  }));
 
   for (const step of plan.steps) {
     let aliasRes;
@@ -267,6 +279,44 @@ export async function runAiPipeline<TOutput = unknown>(
       forceMockOutputText: input.forceMockOutputText
     });
 
+    const stepMockInputTokens = 100;
+    const stepMockOutputTokens = 150;
+
+    // Estimate step cost
+    const stepCostEst = estimateAiPipelineCost({
+      operationKey: request.operationKey as AiOperationKey,
+      pipelineMode: effectiveMode,
+      userTier: request.userTier,
+      steps: [{
+        stepId: step.stepId,
+        role: step.role,
+        modelAlias: step.modelAlias,
+        selectedModelKey: aliasRes.selectedModel.key,
+        estimatedInputTokens: stepMockInputTokens,
+        estimatedOutputTokens: stepMockOutputTokens
+      }]
+    });
+
+    const stepTotalCost = stepCostEst.estimatedCostUsd;
+    
+    // Telemetry for step complete
+    telemetryEvents.push(buildAiSafeTelemetryEvent({
+      eventType: "ai_operation_step_completed",
+      operationKey: request.operationKey as AiOperationKey,
+      userTier: request.userTier,
+      pipelineMode: effectiveMode,
+      provider: aliasRes.selectedModel.provider,
+      modelKey: aliasRes.selectedModel.key,
+      modelAlias: step.modelAlias,
+      stepRole: step.role,
+      inputTokens: stepMockInputTokens,
+      outputTokens: stepMockOutputTokens,
+      estimatedCostUsd: stepTotalCost,
+      latencyMs: simulatedLatencyMs,
+      success: true,
+      outputTextForHashOnly: currentOutputText
+    }));
+
     stepResults.push({
       stepId: step.stepId,
       role: step.role,
@@ -284,13 +334,37 @@ export async function runAiPipeline<TOutput = unknown>(
       modelAlias: step.modelAlias,
       provider: aliasRes.selectedModel.provider,
       durationMs: simulatedLatencyMs,
-      tokensIn: 100,
-      tokensOut: 150,
-      estimatedCostUsd: 0
+      tokensIn: stepMockInputTokens,
+      tokensOut: stepMockOutputTokens,
+      estimatedCostUsd: stepTotalCost
     });
   }
 
+  // Calculate full pipeline cost
+  const fullCostEst = estimateAiPipelineCost({
+    operationKey: request.operationKey as AiOperationKey,
+    pipelineMode: effectiveMode,
+    userTier: request.userTier,
+    steps: stepTraces.map(t => ({
+      stepId: t.stepId,
+      role: t.role,
+      modelAlias: t.modelAlias,
+      selectedModelKey: t.modelAlias, // Mock just passes alias here or actual if we had it mapped
+      estimatedInputTokens: t.tokensIn,
+      estimatedOutputTokens: t.tokensOut
+    }))
+  });
+
   if (pipelineFailed) {
+    telemetryEvents.push(buildAiSafeTelemetryEvent({
+      eventType: "ai_operation_blocked",
+      operationKey: request.operationKey as AiOperationKey,
+      userTier: request.userTier,
+      pipelineMode: effectiveMode,
+      success: false,
+      safetyBlocked: true
+    }));
+
     return {
       ok: false,
       dryRun: request.dryRun ?? false,
@@ -316,12 +390,16 @@ export async function runAiPipeline<TOutput = unknown>(
         blockers: pipelineBlockers,
         recommendedAction: "Blocked during pipeline steps"
       },
-      warnings: [],
+      warnings: fullCostEst.warnings,
       blockers: pipelineBlockers,
       trace: {
         ...baseTrace,
         effectiveMode,
-        executedSteps: stepTraces
+        executedSteps: stepTraces,
+        estimatedCostUsd: fullCostEst.estimatedCostUsd,
+        estimatedInputTokens: fullCostEst.estimatedInputTokens,
+        estimatedOutputTokens: fullCostEst.estimatedOutputTokens,
+        telemetryEvents
       }
     };
   }
@@ -331,9 +409,19 @@ export async function runAiPipeline<TOutput = unknown>(
     outputText: currentOutputText,
     pipelineMode: effectiveMode,
     userTier: request.userTier,
-    estimatedCostUsd: 0,
+    estimatedCostUsd: fullCostEst.estimatedCostUsd,
     latencyMs: 1500
   });
+
+  telemetryEvents.push(buildAiSafeTelemetryEvent({
+    eventType: "ai_operation_quality_evaluated",
+    operationKey: request.operationKey as AiOperationKey,
+    userTier: request.userTier,
+    pipelineMode: effectiveMode,
+    qualityScore: qualityRes.finalQualityScore,
+    qualityDecision: qualityRes.decision,
+    success: qualityRes.decision === "accept" || qualityRes.decision === "accept_with_warnings"
+  }));
 
   const finalDecision = mapQualityDecisionToPipelineDecision(qualityRes.decision);
   const isOk = finalDecision === "completed" || finalDecision === "completed_with_warnings";
@@ -347,11 +435,29 @@ export async function runAiPipeline<TOutput = unknown>(
       prechecked: true,
       postchecked: true
     },
+    estimatedCostUsd: fullCostEst.estimatedCostUsd,
+    estimatedInputTokens: fullCostEst.estimatedInputTokens,
+    estimatedOutputTokens: fullCostEst.estimatedOutputTokens,
     qualityScore: qualityRes.finalQualityScore,
     success: isOk,
     modelAlias: stepResults.length > 0 ? stepResults[stepResults.length - 1].modelAlias : undefined,
-    selectedModelKey: stepResults.length > 0 ? stepResults[stepResults.length - 1].selectedModelKey : undefined
+    selectedModelKey: stepResults.length > 0 ? stepResults[stepResults.length - 1].selectedModelKey : undefined,
+    telemetryEvents
   };
+
+  telemetryEvents.push(buildAiSafeTelemetryEvent({
+    eventType: "ai_operation_completed",
+    operationKey: request.operationKey as AiOperationKey,
+    userTier: request.userTier,
+    pipelineMode: effectiveMode,
+    success: isOk,
+    estimatedCostUsd: fullCostEst.estimatedCostUsd,
+    inputTokens: fullCostEst.estimatedInputTokens,
+    outputTokens: fullCostEst.estimatedOutputTokens,
+    qualityScore: qualityRes.finalQualityScore,
+    qualityDecision: qualityRes.decision,
+    outputTextForHashOnly: currentOutputText
+  }));
 
   return {
     ok: isOk,
@@ -363,7 +469,7 @@ export async function runAiPipeline<TOutput = unknown>(
     outputText: currentOutputText,
     steps: stepResults,
     quality: qualityRes,
-    warnings: qualityRes.warnings,
+    warnings: [...qualityRes.warnings, ...fullCostEst.warnings],
     blockers: finalBlockers,
     trace: finalTrace
   };

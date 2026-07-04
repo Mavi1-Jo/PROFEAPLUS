@@ -193,6 +193,7 @@ export interface AiOperationTrace {
   readonly estimatedOutputTokens: number;
   readonly modelAlias?: AiModelAlias;
   readonly selectedModelKey?: string;
+  readonly telemetryEvents?: readonly AiSafeTelemetryEvent[];
   readonly qualityScore?: number;
   readonly success: boolean;
 }
@@ -455,4 +456,107 @@ export interface AiSafetySummary {
   readonly blocked: boolean;
   readonly reason?: string;
   readonly flaggedTerms?: string[];
+}
+
+export interface AiTokenEstimateInput {
+  readonly text?: string;
+  readonly inputText?: string;
+  readonly outputText?: string;
+  readonly structuredPayload?: Record<string, unknown>;
+  readonly estimatedInputTokens?: number;
+  readonly estimatedOutputTokens?: number;
+}
+
+export interface AiPipelineStepCostEstimate {
+  readonly stepId: string;
+  readonly role: AiStepRole;
+  readonly modelAlias: AiModelAlias;
+  readonly selectedModelKey: string;
+  readonly provider: AiProviderKey;
+  readonly estimatedInputTokens: number;
+  readonly estimatedOutputTokens: number;
+  readonly inputCostUsd: number;
+  readonly outputCostUsd: number;
+  readonly totalCostUsd: number;
+}
+
+export interface AiPipelineCostEstimate {
+  readonly operationKey: AiOperationKey;
+  readonly pipelineMode: AiPipelineMode;
+  readonly userTier: AiUserTier;
+  readonly estimatedInputTokens: number;
+  readonly estimatedOutputTokens: number;
+  readonly estimatedCostUsd: number;
+  readonly maxAllowedCostUsd?: number;
+  readonly withinTierLimit: boolean;
+  readonly steps: readonly AiPipelineStepCostEstimate[];
+  readonly warnings: readonly string[];
+}
+
+export interface AiAcceptedOutputCostInput {
+  readonly totalCostUsd: number;
+  readonly acceptedOutputs: number;
+  readonly generatedOutputs: number;
+}
+
+export interface AiSafeTelemetryEvent {
+  readonly eventType:
+    | "ai_operation_started"
+    | "ai_operation_step_completed"
+    | "ai_operation_completed"
+    | "ai_operation_blocked"
+    | "ai_operation_quality_evaluated";
+
+  readonly operationKey: AiOperationKey;
+  readonly userTier: AiUserTier;
+  readonly pipelineMode: AiPipelineMode;
+  readonly provider?: AiProviderKey;
+  readonly modelKey?: string;
+  readonly modelAlias?: AiModelAlias;
+  readonly stepRole?: AiStepRole;
+
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly estimatedCostUsd?: number;
+  readonly latencyMs?: number;
+
+  readonly success: boolean;
+  readonly safetyBlocked: boolean;
+  readonly qualityScore?: number;
+  readonly qualityDecision?: AiQualityDecision;
+
+  readonly teacherAccepted?: boolean;
+  readonly teacherRegenerated?: boolean;
+  readonly teacherEditedHeavily?: boolean;
+
+  readonly promptHash?: string;
+  readonly outputHash?: string;
+
+  readonly createdAt: string;
+  readonly metadata: Record<string, string | number | boolean | null>;
+}
+
+export interface AiTelemetryBuildInput {
+  readonly eventType: AiSafeTelemetryEvent["eventType"];
+  readonly operationKey: AiOperationKey;
+  readonly userTier: AiUserTier;
+  readonly pipelineMode: AiPipelineMode;
+  readonly provider?: AiProviderKey;
+  readonly modelKey?: string;
+  readonly modelAlias?: AiModelAlias;
+  readonly stepRole?: AiStepRole;
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+  readonly estimatedCostUsd?: number;
+  readonly latencyMs?: number;
+  readonly success: boolean;
+  readonly safetyBlocked?: boolean;
+  readonly qualityScore?: number;
+  readonly qualityDecision?: AiQualityDecision;
+  readonly teacherAccepted?: boolean;
+  readonly teacherRegenerated?: boolean;
+  readonly teacherEditedHeavily?: boolean;
+  readonly promptTextForHashOnly?: string;
+  readonly outputTextForHashOnly?: string;
+  readonly metadata?: Record<string, unknown>;
 }

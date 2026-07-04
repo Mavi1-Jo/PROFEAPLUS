@@ -2,6 +2,18 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 ### Hito Actual (En Validación)
+**PROMPT 18.20 — Cost Estimator + Telemetría segura:**
+- Se creó el Cost Estimator bajo `src/lib/ai-orchestration/cost-estimator.ts`.
+- Se creó el Safe Telemetry Builder bajo `src/lib/ai-orchestration/safe-telemetry.ts`.
+- Se implementó estimación local de tokens, costo por step, costo total de pipeline y costo por salida aceptada.
+- Se implementó generación de eventos seguros con hashes de prompt/output sin guardar texto original.
+- Se implementó sanitización estricta de metadata para evitar PII.
+- La telemetría es no-op/local en esta fase: no persiste en Supabase ni escribe en `ai_gateway_metrics`.
+- La capa no llama proveedores IA reales, no lee `.env`, no usa `process.env`, no consulta Supabase y no emite telemetría real.
+- No se integró todavía en módulos productivos.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni modelos IA productivos.
+
 **PROMPT 18.19 — Pipeline Runner single/reviewed/validated/adaptive:**
 - Se creó el Pipeline Runner bajo `src/lib/ai-orchestration/pipeline-runner.ts`.
 - Se implementaron pipelines mock/determinísticos para `single`, `reviewed`, `validated`, `adaptive` y `mock`.
