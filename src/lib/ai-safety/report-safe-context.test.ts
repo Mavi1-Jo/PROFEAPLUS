@@ -28,7 +28,7 @@ async function runTests() {
     throw new Error("TEST FAILED: Should have blocked TEA");
   } catch (e: unknown) {
     const error = e as Error;
-    assertEqual(error.message.includes("Detectamos información sensible"), true, "Debe lanzar error de información sensible");
+    assertEqual(error.message.includes("Información sensible detectada"), true, "Debe lanzar error de información sensible");
   }
 
   // Test 3: Si notes tiene diagnóstico, lo dropea pero no bloquea si context está ok

@@ -3,6 +3,13 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 18.13B — Fix copy visible PROFEA+ y cierre final de Planificación mensual:**
+- Se revisaron ocurrencias de PROFEA+ / Profea+ / PROFEA PLUS en `src/app` y `src/components`.
+- Se corrigió cualquier copy visible al usuario a `Profe A+`.
+- Se verificó que no queden referencias legacy visibles de créditos, saldo, recargas, Plan Aula, Legacy, Ahorro, Estándar o Completo como modos IA.
+- Planificación mensual queda cerrada como módulo con AI Safety, sujeto a tests/lint/tsc/build y Preview target null.
+- No se tocaron Production, Supabase remoto, MercadoPago ni migraciones.
+
 **PROMPT 19.8 — Revisión de Pull Request y checks remotos:**
 - Se revisó el PR desde `release/pilot-candidate-18-7` hacia `main`.
 - Se validaron sincronización local/remota, checks técnicos locales, checks GitHub/Vercel si estuvieron disponibles, Preview del PR y auditoría de secretos.

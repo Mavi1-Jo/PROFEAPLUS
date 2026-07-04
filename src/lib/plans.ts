@@ -14,7 +14,7 @@ export const PLANS = {
   profeaplus: {
     limit: 50000, // Uso justo mensual estimado
     creditsMonthly: 0, // Ya no usa créditos explícitos
-    name: "PROFEA+",
+    name: "Profe A+",
     price: 22, // USD
   },
   aula: {
