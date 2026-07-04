@@ -182,6 +182,7 @@ export interface AiOperationTrace {
   readonly operationKey: string;
   readonly userTier: AiUserTier;
   readonly requestedMode?: AiPipelineMode;
+  readonly effectiveMode?: AiPipelineMode;
   readonly executedSteps: AiOperationStepTrace[];
   readonly safety: {
     readonly prechecked: boolean;
@@ -190,6 +191,71 @@ export interface AiOperationTrace {
   readonly estimatedCostUsd: number;
   readonly estimatedInputTokens: number;
   readonly estimatedOutputTokens: number;
+  readonly modelAlias?: AiModelAlias;
+  readonly selectedModelKey?: string;
+  readonly qualityScore?: number;
+  readonly success: boolean;
+}
+
+export type AiPipelineStepStatus =
+  | "pending"
+  | "skipped"
+  | "succeeded"
+  | "failed"
+  | "blocked";
+
+export type AiPipelineRunnerDecision =
+  | "completed"
+  | "completed_with_warnings"
+  | "needs_revision"
+  | "blocked"
+  | "not_implemented";
+
+export interface AiPipelineStepDefinition {
+  readonly stepId: string;
+  readonly role: AiStepRole;
+  readonly modelAlias: AiModelAlias;
+  readonly required: boolean;
+  readonly description: string;
+}
+
+export interface AiPipelinePlan {
+  readonly operationKey: AiOperationKey;
+  readonly pipelineMode: AiPipelineMode;
+  readonly steps: readonly AiPipelineStepDefinition[];
+  readonly reason: string;
+}
+
+export interface AiPipelineStepResult {
+  readonly stepId: string;
+  readonly role: AiStepRole;
+  readonly modelAlias: AiModelAlias;
+  readonly selectedModelKey: string;
+  readonly status: AiPipelineStepStatus;
+  readonly inputSummary: string;
+  readonly outputText: string;
+  readonly warnings: readonly string[];
+  readonly errorCode?: string;
+}
+
+export interface AiPipelineRunnerInput<TOutput = unknown> {
+  readonly request: AiOperationRequest<TOutput>;
+  readonly forceMockOutputText?: string;
+}
+
+export interface AiPipelineRunnerResult<TOutput = unknown> {
+  readonly ok: boolean;
+  readonly dryRun: boolean;
+  readonly operationKey: AiOperationKey;
+  readonly pipelineMode: AiPipelineMode;
+  readonly decision: AiPipelineRunnerDecision;
+  readonly output: TOutput | null;
+  readonly outputText: string;
+  readonly steps: readonly AiPipelineStepResult[];
+  readonly quality: AiQualityEvaluationResult;
+  readonly warnings: readonly string[];
+  readonly blockers: readonly string[];
+  readonly trace: AiOperationTrace;
 }
 
 export type AiTierPolicyDecisionCode =

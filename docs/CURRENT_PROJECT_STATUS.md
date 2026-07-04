@@ -2,6 +2,16 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 ### Hito Actual (En Validación)
+**PROMPT 18.19 — Pipeline Runner single/reviewed/validated/adaptive:**
+- Se creó el Pipeline Runner bajo `src/lib/ai-orchestration/pipeline-runner.ts`.
+- Se implementaron pipelines mock/determinísticos para `single`, `reviewed`, `validated`, `adaptive` y `mock`.
+- El runner integra contrato, Tier Policy, Alias Resolver y Quality Measurement Engine.
+- `runAiOperation` puede usar el Pipeline Runner solo en modo dry-run/mock, sin proveedores reales.
+- La capa no llama proveedores IA reales, no lee `.env`, no usa `process.env`, no consulta Supabase y no emite telemetría real.
+- No se integró todavía en módulos productivos.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni modelos IA productivos.
+
 **PROMPT 18.18 — Quality Measurement Engine + rúbricas por operación:**
 - Se creó el motor puro de evaluación de calidad bajo `src/lib/ai-orchestration/quality-evaluator.ts`.
 - Se crearon rúbricas por operation key bajo `src/lib/ai-orchestration/quality-rubrics.ts`.
