@@ -3,6 +3,14 @@
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 **Rama:** `release/pilot-candidate-18-7`  
 ### Hito Actual (En Validación)
+**PROMPT 18.14 — AI Orchestration Architecture Audit:**
+- Se auditó la arquitectura IA actual de Profe A+.
+- Se mapearon llamadas IA, Server Actions, wrappers de uso/cobro/legal, AI Safety, operaciones existentes, UI IA, logs y migraciones/tablas relacionadas.
+- Se diseñó la arquitectura objetivo del AI Orchestrator / AI Control Center.
+- Se definieron componentes futuros: Tier Policy Engine, Operation Policy Registry, Model Registry, Provider Registry, Alias Resolver, Cost Estimator, Pipeline Runner, Quality Measurement Engine, Telemetría segura, Benchmark Engine y Admin AI Control Center.
+- No se implementó código funcional ni cambios de lógica.
+- No se tocaron Production, Supabase remoto, MercadoPago ni migraciones.
+
 **PROMPT 18.13B — Fix copy visible PROFEA+ y cierre final de Planificación mensual:**
 - Se revisaron ocurrencias de PROFEA+ / Profea+ / PROFEA PLUS en `src/app` y `src/components`.
 - Se corrigió cualquier copy visible al usuario a `Profe A+`.
