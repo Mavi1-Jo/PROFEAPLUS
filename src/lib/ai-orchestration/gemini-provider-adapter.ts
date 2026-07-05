@@ -2,7 +2,8 @@ import {
   AiProviderAdapter,
   AiProviderAdapterDefinition,
   AiProviderAdapterInput,
-  AiProviderAdapterResult
+  AiProviderAdapterResult,
+  AiProviderAdapterErrorCode
 } from "./types";
 import {
   AI_PROVIDER_ADAPTER_SAFE_MOCK_NOTICE
@@ -129,11 +130,22 @@ export function createGeminiProviderAdapter(options?: {
             warnings: []
           };
         } catch (_error: unknown) {
+          let errorCode: AiProviderAdapterErrorCode = "adapter_not_configured";
+          let errorMessage = "Transport error (check configuration)";
+          
+          if (_error instanceof Error) {
+            errorMessage = _error.message;
+            const errRecord = _error as unknown as Record<string, unknown>;
+            if (typeof errRecord.errorCode === "string") {
+              errorCode = errRecord.errorCode as AiProviderAdapterErrorCode;
+            }
+          }
+
           return {
             ok: false,
             output: null,
-            errorCode: "adapter_not_configured",
-            errorMessage: "Transport error (check configuration)",
+            errorCode,
+            errorMessage,
             warnings: []
           };
         }

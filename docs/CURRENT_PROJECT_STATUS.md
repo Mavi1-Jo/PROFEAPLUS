@@ -1,5 +1,14 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**PROMPT 18.32 — Provider real adapter readiness patch sin ejecución real:**
+- Se implementó un patch mínimo para mejorar la clasificación segura de errores del provider real actual (`google_gemini`) sin ejecutar llamadas reales y sin usar API key.
+- Se agregó/ajustó taxonomía segura de errores para distinguir fallos como `invalid_api_key`, `permission_denied`, `quota_exceeded`, `model_not_available`, `safety_block`, `empty_response` y `sdk_error`.
+- El adapter preserva errorCode seguro cuando proviene del transport.
+- No se integró el provider real a módulos productivos.
+- `allowedForProductIntegration` permanece en `false`.
+- Readiness permanece `hold` con reason `real_retry_failed_safe`.
+- No se tocó Supabase, Billing, `ai_gateway_metrics`, migraciones ni Production.
+
 **PROMPT 18.29 — Controlled real Gemini retry with valid temporary key (Fail-safe):**
 - Se ejecutó una única llamada real controlada a Gemini usando el script `scripts/ai/gemini-manual-smoke.ts`.
 - La API key temporal (dummy) ingresó solo por stdin y no fue guardada, impresa ni serializada.

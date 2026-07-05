@@ -3,7 +3,7 @@ import {
   assertNoProviderSecretLeak 
 } from "./gemini-runtime-guard";
 import { executeAiProviderAdapter } from "./provider-adapter-registry";
-import { GeminiRealTransport } from "./gemini-real-transport";
+import { GeminiRealTransport, classifyProviderError, GeminiTransportError } from "./gemini-real-transport";
 
 async function runTests() {
   const errors: string[] = [];
@@ -226,6 +226,60 @@ async function runTests() {
       }
     });
     if (realNoReason.allowed) errors.push("Guard failed to block empty authorizationReason");
+
+    // 33. Error classification taxonomy tests
+    const errAuth = { status: 401, message: "API key not valid (leaked_key_here)" };
+    if (classifyProviderError(errAuth) !== "invalid_api_key") errors.push("Failed to classify invalid_api_key");
+    
+    const errPerm = { status: 403, message: "permission denied" };
+    if (classifyProviderError(errPerm) !== "permission_denied") errors.push("Failed to classify permission_denied");
+    
+    const errQuota = { status: 429, message: "quota exceeded" };
+    if (classifyProviderError(errQuota) !== "quota_exceeded") errors.push("Failed to classify quota_exceeded");
+    
+    const errModel = { status: 404, message: "model not found" };
+    if (classifyProviderError(errModel) !== "model_not_available") errors.push("Failed to classify model_not_available");
+    
+    const errSafety = { status: 400, message: "blocked by safety settings" };
+    if (classifyProviderError(errSafety) !== "safety_block") errors.push("Failed to classify safety_block");
+
+    const errGeneric = new Error("something failed");
+    if (classifyProviderError(errGeneric) !== "sdk_error") errors.push("Failed to classify sdk_error");
+
+    // 34. Adapter preserves secure errorCode
+    const failingTransport: GeminiRealTransport = {
+      async generate() {
+         throw new GeminiTransportError("quota_exceeded", "Quota test sanitized message");
+      }
+    };
+    
+    const realQuotaFail = await executeAiProviderAdapter({
+      provider: "google_gemini",
+      modelKey: "google_gemini.budget_text",
+      modelAlias: "budget_text_current",
+      operationKey: "monthly_planning.generate_weeks",
+      role: "generator",
+      pipelineMode: "single",
+      executionMode: "real",
+      dryRun: false,
+      promptSummary: "test",
+      runtime: {
+        allowRealProviderExecution: true,
+        provider: "google_gemini",
+        apiKey: "FAKE_API_KEY_FOR_TEST_ONLY",
+        authorizedBy: "developer_local_test",
+        authorizationReason: "test",
+        requestedAt: new Date().toISOString()
+      }
+    }, { geminiRealTransport: failingTransport });
+    
+    if (realQuotaFail.ok || realQuotaFail.errorCode !== "quota_exceeded") {
+      errors.push("Adapter failed to preserve errorCode from transport");
+    }
+
+    if (JSON.stringify(realQuotaFail).includes("FAKE_API_KEY")) {
+      errors.push("API Key leaked in failed adapter response");
+    }
 
   } catch (e: unknown) {
     errors.push(`Unhandled exception: ${e instanceof Error ? e.message : String(e)}`);

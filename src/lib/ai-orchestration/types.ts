@@ -721,7 +721,14 @@ export type AiProviderAdapterErrorCode =
   | "adapter_not_configured"
   | "invalid_request"
   | "unsafe_payload"
-  | "not_implemented";
+  | "not_implemented"
+  | "invalid_api_key"
+  | "permission_denied"
+  | "quota_exceeded"
+  | "model_not_available"
+  | "safety_block"
+  | "empty_response"
+  | "sdk_error";
 
 export interface AiProviderAdapterInput {
   readonly provider: AiProviderKey;
