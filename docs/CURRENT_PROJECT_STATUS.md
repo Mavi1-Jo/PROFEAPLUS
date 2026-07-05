@@ -1,5 +1,16 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**PROMPT 18.33 — Controlled real provider retry with verified valid key — DEFERRED:**
+- El dry-run y fake mode pasaron correctamente.
+- La llamada real no se completó porque el flujo `--api-key-stdin` quedó bloqueado por limitaciones de entrada interactiva del entorno.
+- No se usó API key en el proyecto, docs, logs, chat, `.env` ni CLI.
+- No se ejecutó una llamada real confirmada al provider.
+- No se reintentó con dummy key.
+- Readiness permanece en `hold`.
+- Reason queda como `real_retry_deferred_stdin_blocker`.
+- `allowedForProductIntegration` permanece en `false`.
+- El provider real NO queda autorizado para integración productiva.
+
 **PROMPT 18.32 — Provider real adapter readiness patch sin ejecución real:**
 - Se implementó un patch mínimo para mejorar la clasificación segura de errores del provider real actual (`google_gemini`) sin ejecutar llamadas reales y sin usar API key.
 - Se agregó/ajustó taxonomía segura de errores para distinguir fallos como `invalid_api_key`, `permission_denied`, `quota_exceeded`, `model_not_available`, `safety_block`, `empty_response` y `sdk_error`.
