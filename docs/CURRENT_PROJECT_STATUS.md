@@ -2,6 +2,16 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 ### Hito Actual (En Validación)
+**PROMPT 18.25 — Manual Gemini smoke test real controlado con API key temporal:**
+- Se ejecutó una prueba real manual y controlada del adapter Gemini usando el script `scripts/ai/gemini-manual-smoke.ts`.
+- La ejecución real usó triple candado: `--allow-real-provider-execution`, `--confirm REAL_PROVIDER_SMOKE_TEST` y `--api-key-stdin`.
+- La API key temporal ingresó solo por stdin y no fue guardada, impresa ni serializada.
+- No se usó `.env`, `.env.local` ni `process.env`.
+- No se tocó Supabase, Billing, `ai_gateway_metrics`, migraciones ni Production.
+- No se integró Gemini real en módulos productivos.
+- No se hizo push.
+- La API key temporal fue revocada/rotada después de la prueba: SÍ.
+
 **PROMPT 18.24 — Real-provider manual smoke test script sin Production:**
 - Se creó un script manual local para smoke test del provider Gemini bajo `scripts/ai/gemini-manual-smoke.ts`.
 - El script soporta `dry-run`, `fake` y `real`, pero el modo real exige triple candado: `--allow-real-provider-execution`, `--confirm REAL_PROVIDER_SMOKE_TEST` y `--api-key-stdin`.
