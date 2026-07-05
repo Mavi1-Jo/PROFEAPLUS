@@ -40,7 +40,7 @@ export function createGeminiSdkTransport(): GeminiRealTransport {
           inputTokens: response.usageMetadata?.promptTokenCount,
           outputTokens: response.usageMetadata?.candidatesTokenCount
         };
-      } catch (error: unknown) {
+      } catch (_error: unknown) {
         // Do not throw the original error as it might contain the API key in the message/stack
         throw new Error("Adapter execution failed during real transport call. Check configuration.");
       }

@@ -70,7 +70,7 @@ async function runTests() {
       provider: "google_gemini",
       runtime: {
         allowRealProviderExecution: true,
-        provider: "openai" as any,
+        provider: "openai" as unknown as any, // fake casting to test provider rejection
         apiKey: "FAKE_API_KEY_FOR_TEST_ONLY",
         authorizedBy: "developer_local_test",
         authorizationReason: "test",

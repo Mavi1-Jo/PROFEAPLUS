@@ -5,7 +5,6 @@ import {
   AiProviderAdapterResult
 } from "./types";
 import {
-  AI_PROVIDER_ADAPTER_REAL_EXECUTION_DISABLED_MESSAGE,
   AI_PROVIDER_ADAPTER_SAFE_MOCK_NOTICE
 } from "./provider-adapter-types";
 import { evaluateGeminiRealExecutionGuard } from "./gemini-runtime-guard";
@@ -29,7 +28,7 @@ export const GEMINI_PROVIDER_ADAPTER_DEFINITION: AiProviderAdapterDefinition = {
     "safety_review_current",
     "context_distiller_current"
   ],
-  supportsRealExecution: false as false, // Still must satisfy the AiProviderAdapterDefinition constraint in typescript but logically it can support it through runtime guard
+  supportsRealExecution: false, // Still must satisfy the AiProviderAdapterDefinition constraint in typescript but logically it can support it through runtime guard
   notes: "Skeleton adapter for dry-run only. Real execution is blocked unless runtime guard passes."
 };
 
@@ -43,7 +42,7 @@ export function createGeminiProviderAdapter(options?: {
   readonly realTransport?: GeminiRealTransport
 }): AiProviderAdapter {
   return {
-    definition: GEMINI_PROVIDER_ADAPTER_REAL_DEFINITION as any,
+    definition: GEMINI_PROVIDER_ADAPTER_REAL_DEFINITION as unknown as AiProviderAdapterDefinition,
     async execute(input: AiProviderAdapterInput): Promise<AiProviderAdapterResult> {
       if (input.provider !== "google_gemini") {
         return {
@@ -129,7 +128,7 @@ export function createGeminiProviderAdapter(options?: {
             },
             warnings: []
           };
-        } catch (error: unknown) {
+        } catch (_error: unknown) {
           return {
             ok: false,
             output: null,
