@@ -2,6 +2,14 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 ### Hito Actual (En Validación)
+**PROMPT 18.26 — Safe provider execution log local-only + decision gate:**
+- Se creó una capa local-only para registrar eventos seguros de ejecución de providers IA sin DB, sin Supabase y sin telemetría real.
+- Se creó un decision gate para impedir avanzar a integración productiva si no existe evidencia segura suficiente.
+- La capa no guarda API keys, prompts completos, outputs completos ni runtime completo.
+- `allowedForProductIntegration` permanece siempre en `false` en este hito.
+- Si 18.25 fue ejecutado con dummy key, el estado queda en `hold` por `dummy_key_only` / `real_provider_smoke_not_confirmed`.
+- No se tocaron módulos productivos, provider-gateway, LangChain, Billing, Admin, Supabase ni Production.
+
 **PROMPT 18.25 — Manual Gemini smoke test real controlado con API key temporal:**
 - Se ejecutó una prueba real manual y controlada del adapter Gemini usando el script `scripts/ai/gemini-manual-smoke.ts`.
 - La ejecución real usó triple candado: `--allow-real-provider-execution`, `--confirm REAL_PROVIDER_SMOKE_TEST` y `--api-key-stdin`.

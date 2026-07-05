@@ -10,6 +10,8 @@ export * from "./provider-adapter-registry";
 export * from "./gemini-provider-adapter";
 export * from "./gemini-runtime-guard";
 export * from "./gemini-real-transport";
+export * from "./provider-execution-log";
+export * from "./provider-decision-gate";
 export * from "./benchmark-engine";
 export * from "./provider-registry";
 export * from "./model-registry";

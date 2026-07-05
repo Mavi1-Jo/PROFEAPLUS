@@ -775,3 +775,67 @@ export interface AiProviderAdapter {
   readonly definition: AiProviderAdapterDefinition;
   execute(input: AiProviderAdapterInput): Promise<AiProviderAdapterResult>;
 }
+
+export type AiProviderExecutionLogEventType =
+  | "dry_run_smoke"
+  | "fake_smoke"
+  | "real_smoke_attempted"
+  | "real_smoke_succeeded"
+  | "real_smoke_failed_safe"
+  | "real_smoke_deferred"
+  | "dummy_key_fail_safe_validated";
+
+export type AiProviderExecutionDecision =
+  | "allow_next_step"
+  | "hold"
+  | "requires_human_review"
+  | "blocked";
+
+export type AiProviderExecutionDecisionReason =
+  | "real_provider_smoke_confirmed"
+  | "real_provider_smoke_not_confirmed"
+  | "dummy_key_only"
+  | "secret_safety_not_confirmed"
+  | "tests_not_confirmed"
+  | "production_safety_not_confirmed"
+  | "manual_approval_missing";
+
+export interface AiProviderExecutionLogEvent {
+  readonly eventId: string;
+  readonly eventType: AiProviderExecutionLogEventType;
+  readonly provider: AiProviderKey;
+  readonly createdAt: string;
+  readonly operationKey?: AiOperationKey;
+  readonly modelAlias?: AiModelAlias;
+  readonly modelKey?: string;
+  readonly ok: boolean;
+  readonly errorCode?: string;
+  readonly outputPreview?: string;
+  readonly warningsCount: number;
+  readonly usedRealProvider: boolean;
+  readonly usedDummyKey: boolean;
+  readonly apiKeyWasProvided: boolean;
+  readonly apiKeyWasPersisted: false;
+  readonly touchedProduction: false;
+  readonly touchedDatabase: false;
+  readonly touchedSupabase: false;
+  readonly notes: string;
+}
+
+export interface AiProviderExecutionDecisionInput {
+  readonly events: readonly AiProviderExecutionLogEvent[];
+  readonly humanApproved: boolean;
+  readonly testsPassed: boolean;
+  readonly productionUntouched: boolean;
+  readonly secretsSafe: boolean;
+}
+
+export interface AiProviderExecutionDecisionResult {
+  readonly decision: AiProviderExecutionDecision;
+  readonly reason: AiProviderExecutionDecisionReason;
+  readonly provider: AiProviderKey;
+  readonly allowedForProductIntegration: false;
+  readonly summary: string;
+  readonly blockers: readonly string[];
+  readonly warnings: readonly string[];
+}
