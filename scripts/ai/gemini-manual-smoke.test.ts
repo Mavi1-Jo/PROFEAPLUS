@@ -25,8 +25,9 @@ const runScript = (args: string[]) => {
   try {
     const output = execSync(`npx tsx ${scriptPath} ${args.join(" ")}`, { encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
     return { status: 0, output, stderr: "" };
-  } catch (error: any) {
-    return { status: error.status, output: error.stdout?.toString() || "", stderr: error.stderr?.toString() || "" };
+  } catch (error: unknown) {
+    const e = error as { status?: number; stdout?: Buffer | string; stderr?: Buffer | string };
+    return { status: e.status ?? 1, output: e.stdout ? e.stdout.toString() : "", stderr: e.stderr ? e.stderr.toString() : "" };
   }
 };
 

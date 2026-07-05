@@ -9,6 +9,13 @@
 - El readiness final permanece en `hold` con razón `real_retry_failed_safe`.
 - `allowedForProductIntegration` permanece en `false`.
 - No se tocaron módulos productivos, scripts, adapters, registries, provider-gateway, LangChain, Billing, Admin, Supabase ni Production.
+
+**PROMPT 18.29C — Minimal lint fix Gemini smoke test sin Gemini real:**
+- Se corrigió el bloqueo de lint detectado en `scripts/ai/gemini-manual-smoke.test.ts` por `@typescript-eslint/no-explicit-any`.
+- No se ejecutó Gemini real, no se usó API key y no se modificó `scripts/ai/gemini-manual-smoke.ts`.
+- `npm run lint` quedó con exit code 0.
+- Se mantuvo el estado consolidado de 18.29 como fail-safe: API key temporal válida NO usada, dummy key SÍ, `adapter_not_configured`, readiness `hold`, reason `real_retry_failed_safe`, `allowedForProductIntegration=false`.
+- No se tocaron módulos productivos, adapters, registries, provider-gateway, LangChain, Supabase, Billing, migraciones ni Production.
 **PROMPT 18.28 — Real Gemini retry troubleshooting checklist sin código productivo:**
 - Se creó una checklist de troubleshooting para preparar un futuro retry real de Gemini sin tocar código productivo.
 - No se ejecutó Gemini real.
