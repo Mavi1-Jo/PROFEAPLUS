@@ -10,6 +10,13 @@
 - `allowedForProductIntegration` permanece en `false`.
 - No se tocaron módulos productivos, scripts, adapters, registries, provider-gateway, LangChain, Billing, Admin, Supabase ni Production.
 
+**PROMPT 18.30 — Gemini real retry failure analysis sin código productivo:**
+- Se analizó el fallo `adapter_not_configured` heredado de 18.29 sin ejecutar Gemini real y sin usar API key.
+- No se modificaron scripts, adapters, registries, runtime guard, transport, provider-gateway, LangChain ni módulos productivos.
+- El estado consolidado de 18.29 permanece como fail-safe: API key temporal válida NO usada, dummy key SÍ, retry real exitoso NO, readiness `hold`, reason `real_retry_failed_safe`, `allowedForProductIntegration=false`.
+- Se documentó matriz de causa raíz y próximo paso seguro.
+- No se tocó Supabase, Billing, `ai_gateway_metrics`, migraciones ni Production.
+
 **PROMPT 18.29C — Minimal lint fix Gemini smoke test sin Gemini real:**
 - Se corrigió el bloqueo de lint detectado en `scripts/ai/gemini-manual-smoke.test.ts` por `@typescript-eslint/no-explicit-any`.
 - No se ejecutó Gemini real, no se usó API key y no se modificó `scripts/ai/gemini-manual-smoke.ts`.
