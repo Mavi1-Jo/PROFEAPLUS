@@ -1,6 +1,15 @@
-# PROFEA — Estado actual del proyecto
+## Estado del Proyecto (Hitos Aprobados)
 
-### Hito Actual (En Validación)
+**PROMPT 18.28 — Real Gemini retry troubleshooting checklist sin código productivo:**
+- Se creó una checklist de troubleshooting para preparar un futuro retry real de Gemini sin tocar código productivo.
+- No se ejecutó Gemini real.
+- No se modificaron scripts, adapters, registries, provider-gateway, LangChain ni módulos productivos.
+- Se documentaron posibles causas de fallo: API key inválida, permisos, restricciones, API no habilitada, cuota/billing, modelo no disponible, SDK incompatible, request shape, output parsing, runtime guard, red/proxy, rate limit y safety block.
+- Se definió el comando futuro permitido usando solo `--api-key-stdin`.
+- El estado permanece en `hold` con razón `real_retry_not_attempted`.
+- `allowedForProductIntegration` permanece en `false`.
+- No se tocó Supabase, Billing, `ai_gateway_metrics`, migraciones ni Production.
+
 **PROMPT 18.27 — Controlled real Gemini retry o Provider integration readiness checklist:**
 - Se creó una checklist de readiness para decidir si Gemini puede avanzar hacia revisión humana previa a integración.
 - `allowedForProductIntegration` permanece siempre en `false`.
