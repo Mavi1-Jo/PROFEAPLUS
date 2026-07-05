@@ -1,7 +1,14 @@
 # PROFEA — Estado actual del proyecto
 
-**Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 ### Hito Actual (En Validación)
+**PROMPT 18.27 — Controlled real Gemini retry o Provider integration readiness checklist:**
+- Se creó una checklist de readiness para decidir si Gemini puede avanzar hacia revisión humana previa a integración.
+- `allowedForProductIntegration` permanece siempre en `false`.
+- Si no se ejecutó retry real con API key temporal válida, el estado queda en `hold`.
+- Si solo existe dummy key/fail-safe, la razón queda `dummy_key_only` o `real_retry_not_attempted`.
+- Si se ejecutó un retry real exitoso, el máximo estado permitido es `ready_for_human_review`, nunca integración productiva.
+- No se tocaron módulos productivos, provider-gateway, LangChain, Billing, Admin, Supabase ni Production.
+
 **PROMPT 18.26 — Safe provider execution log local-only + decision gate:**
 - Se creó una capa local-only para registrar eventos seguros de ejecución de providers IA sin DB, sin Supabase y sin telemetría real.
 - Se creó un decision gate para impedir avanzar a integración productiva si no existe evidencia segura suficiente.

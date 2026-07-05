@@ -839,3 +839,43 @@ export interface AiProviderExecutionDecisionResult {
   readonly blockers: readonly string[];
   readonly warnings: readonly string[];
 }
+
+export type AiProviderReadinessStatus =
+  | "not_ready"
+  | "hold"
+  | "ready_for_human_review"
+  | "blocked";
+
+export type AiProviderReadinessReason =
+  | "dummy_key_only"
+  | "real_retry_not_attempted"
+  | "real_retry_failed_safe"
+  | "real_retry_succeeded_but_product_integration_disabled"
+  | "secret_safety_failed"
+  | "tests_failed"
+  | "production_safety_failed"
+  | "human_review_required";
+
+export interface AiProviderReadinessChecklistInput {
+  readonly provider: AiProviderKey;
+  readonly events: readonly AiProviderExecutionLogEvent[];
+  readonly decision: AiProviderExecutionDecisionResult;
+  readonly realRetryAttempted: boolean;
+  readonly realRetrySucceeded: boolean;
+  readonly dummyKeyUsed: boolean;
+  readonly secretsSafe: boolean;
+  readonly testsPassed: boolean;
+  readonly productionUntouched: boolean;
+  readonly humanReviewCompleted: boolean;
+}
+
+export interface AiProviderReadinessChecklistResult {
+  readonly provider: AiProviderKey;
+  readonly status: AiProviderReadinessStatus;
+  readonly reason: AiProviderReadinessReason;
+  readonly allowedForProductIntegration: false;
+  readonly readyForHumanReview: boolean;
+  readonly blockers: readonly string[];
+  readonly warnings: readonly string[];
+  readonly requiredNextActions: readonly string[];
+}
