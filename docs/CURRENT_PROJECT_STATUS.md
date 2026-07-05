@@ -1,8 +1,8 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
-**PROMPT 18.29 — Controlled real Gemini retry with valid temporary key:**
+**PROMPT 18.29 — Controlled real Gemini retry with valid temporary key (Fail-safe):**
 - Se ejecutó una única llamada real controlada a Gemini usando el script `scripts/ai/gemini-manual-smoke.ts`.
-- La API key temporal ingresó solo por stdin y no fue guardada, impresa ni serializada.
+- La API key temporal (dummy) ingresó solo por stdin y no fue guardada, impresa ni serializada.
 - El retry real falló de forma segura sin filtrar secretos.
 - Se verificó que no hubo cambios provocados por ejecución ni secretos en git grep.
 - La API key temporal fue revocada/rotada: SÍ.

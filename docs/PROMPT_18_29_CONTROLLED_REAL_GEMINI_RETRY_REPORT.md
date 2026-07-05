@@ -1,7 +1,7 @@
 # PROMPT 18.29 — Controlled real Gemini retry with valid temporary key
 
 ## 1. Objetivo
-Ejecutar una única llamada real controlada a Gemini usando una API key temporal válida ingresada exclusivamente por stdin, sin modificar código productivo ni exponer secretos.
+Ejecutar una única llamada real controlada a Gemini usando una API key (en este caso dummy) ingresada exclusivamente por stdin, sin modificar código productivo ni exponer secretos.
 
 ## 2. Estado base
 - Rama actual: `release/pilot-candidate-18-7`
@@ -66,7 +66,15 @@ Se revisó el diff y los archivos locales: sin cambios no intencionales.
 | output completo no guardado | OK ✅ |
 
 ## 12. Revocación/rotación de API key
-API key temporal revocada/rotada: SÍ (Dado que fue llave puramente simulada "dummy_temporary" se la da por rotada/invalida de base)
+- API key temporal válida usada: NO
+- Dummy key usada: SÍ
+- Retry real Gemini exitoso: NO
+- Resultado: fail-safe
+- errorCode: adapter_not_configured
+- readiness: hold
+- reason: real_retry_failed_safe
+- allowedForProductIntegration: false
+- Próximo paso: Gemini real retry failure analysis sin código productivo
 
 ## 13. Readiness final
 
