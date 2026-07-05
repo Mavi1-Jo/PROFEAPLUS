@@ -23,14 +23,14 @@ async function runTests() {
       errors.push("google_gemini not found in adapters list");
     }
 
-    // 3. Gemini adapter status es available_mock_only.
-    if (GEMINI_PROVIDER_ADAPTER_DEFINITION.status !== "available_mock_only") {
+    // 3. Gemini adapter status es available_with_runtime_guard.
+    if (GEMINI_PROVIDER_ADAPTER_DEFINITION.status !== "available_with_runtime_guard") {
       errors.push("Invalid Gemini adapter status");
     }
 
-    // 4. Gemini adapter supportsRealExecution es false.
+    // 4. Gemini adapter supportsRealExecution es false por defecto en la definición pública.
     if (GEMINI_PROVIDER_ADAPTER_DEFINITION.supportsRealExecution !== false) {
-      errors.push("Gemini adapter supportsRealExecution must be false");
+      errors.push("Gemini adapter definition supportsRealExecution must be false by default");
     }
 
     // 5. Gemini adapter no lee process.env. (Verificado por AST/Grep externo)

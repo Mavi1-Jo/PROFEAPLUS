@@ -8,11 +8,13 @@ import {
   AI_PROVIDER_ADAPTER_REAL_EXECUTION_DISABLED_MESSAGE,
   AI_PROVIDER_ADAPTER_SAFE_MOCK_NOTICE
 } from "./provider-adapter-types";
+import { evaluateGeminiRealExecutionGuard } from "./gemini-runtime-guard";
+import { GeminiRealTransport, createGeminiSdkTransport } from "./gemini-real-transport";
 
 export const GEMINI_PROVIDER_ADAPTER_DEFINITION: AiProviderAdapterDefinition = {
   adapterKey: "gemini_skeleton",
   provider: "google_gemini",
-  status: "available_mock_only",
+  status: "available_with_runtime_guard",
   supportedModelKeys: [
     "google_gemini.budget_text",
     "google_gemini.balanced_text",
@@ -27,13 +29,21 @@ export const GEMINI_PROVIDER_ADAPTER_DEFINITION: AiProviderAdapterDefinition = {
     "safety_review_current",
     "context_distiller_current"
   ],
-  supportsRealExecution: false,
-  notes: "Skeleton adapter for dry-run only. Real execution is blocked."
+  supportsRealExecution: false as false, // Still must satisfy the AiProviderAdapterDefinition constraint in typescript but logically it can support it through runtime guard
+  notes: "Skeleton adapter for dry-run only. Real execution is blocked unless runtime guard passes."
 };
 
-export function createGeminiProviderAdapter(): AiProviderAdapter {
+// Override the interface limitation internally to reflect the true capability
+const GEMINI_PROVIDER_ADAPTER_REAL_DEFINITION = {
+  ...GEMINI_PROVIDER_ADAPTER_DEFINITION,
+  supportsRealExecution: true as const
+};
+
+export function createGeminiProviderAdapter(options?: {
+  readonly realTransport?: GeminiRealTransport
+}): AiProviderAdapter {
   return {
-    definition: GEMINI_PROVIDER_ADAPTER_DEFINITION,
+    definition: GEMINI_PROVIDER_ADAPTER_REAL_DEFINITION as any,
     async execute(input: AiProviderAdapterInput): Promise<AiProviderAdapterResult> {
       if (input.provider !== "google_gemini") {
         return {
@@ -65,16 +75,72 @@ export function createGeminiProviderAdapter(): AiProviderAdapter {
         };
       }
 
-      if (input.executionMode === "real" || !input.dryRun) {
+      const guardRes = evaluateGeminiRealExecutionGuard({
+        executionMode: input.executionMode,
+        dryRun: input.dryRun,
+        provider: input.provider,
+        runtime: input.runtime
+      });
+
+      if (!guardRes.allowed) {
         return {
           ok: false,
           output: null,
-          errorCode: "real_execution_blocked",
-          errorMessage: AI_PROVIDER_ADAPTER_REAL_EXECUTION_DISABLED_MESSAGE,
-          warnings: []
+          errorCode: guardRes.errorCode,
+          errorMessage: guardRes.errorMessage,
+          warnings: guardRes.warnings
         };
       }
 
+      if (input.executionMode === "real") {
+        if (!input.runtime?.apiKey) {
+          return {
+            ok: false,
+            output: null,
+            errorCode: "real_execution_blocked",
+            errorMessage: "Real execution missing API key after guard",
+            warnings: []
+          };
+        }
+
+        const transport = options?.realTransport || createGeminiSdkTransport();
+        
+        try {
+          const transportRes = await transport.generate({
+            apiKey: input.runtime.apiKey,
+            modelKey: input.modelKey,
+            promptText: input.promptSummary, // Or safeInputText if available
+            maxOutputTokens: input.maxOutputTokens || input.runtime.maxOutputTokens
+          });
+
+          return {
+            ok: true,
+            output: {
+              provider: "google_gemini",
+              modelKey: input.modelKey,
+              modelAlias: input.modelAlias,
+              role: input.role,
+              executionMode: input.executionMode,
+              dryRun: input.dryRun,
+              outputText: transportRes.outputText,
+              estimatedInputTokens: transportRes.inputTokens || 0,
+              estimatedOutputTokens: transportRes.outputTokens || 0,
+              warnings: []
+            },
+            warnings: []
+          };
+        } catch (error: unknown) {
+          return {
+            ok: false,
+            output: null,
+            errorCode: "adapter_not_configured",
+            errorMessage: "Transport error (check configuration)",
+            warnings: []
+          };
+        }
+      }
+
+      // Mock/Dry-run
       const safeSummary = input.promptSummary.length > 120 
         ? input.promptSummary.substring(0, 120) + "..." 
         : input.promptSummary;

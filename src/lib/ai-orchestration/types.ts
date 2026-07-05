@@ -679,8 +679,31 @@ export interface AiMonthlyModelEvaluationResult {
   readonly appliedAutomatically: false;
 }
 
+export type AiProviderRuntimeAuthorizationSource =
+  | "manual_admin_test"
+  | "internal_benchmark_lab"
+  | "developer_local_test";
+
+export interface AiProviderRealExecutionRuntime {
+  readonly allowRealProviderExecution: boolean;
+  readonly provider: AiProviderKey;
+  readonly apiKey?: string;
+  readonly authorizedBy: AiProviderRuntimeAuthorizationSource;
+  readonly authorizationReason: string;
+  readonly requestedAt: string;
+  readonly maxOutputTokens?: number;
+}
+
+export interface AiProviderRuntimeGuardResult {
+  readonly allowed: boolean;
+  readonly errorCode?: AiProviderAdapterErrorCode;
+  readonly errorMessage?: string;
+  readonly warnings: readonly string[];
+}
+
 export type AiProviderAdapterStatus =
   | "available_mock_only"
+  | "available_with_runtime_guard"
   | "disabled"
   | "real_execution_blocked"
   | "not_configured";
@@ -714,6 +737,7 @@ export interface AiProviderAdapterInput {
   readonly expectedOutputShape?: string;
   readonly maxOutputTokens?: number;
   readonly metadata?: Record<string, string | number | boolean | null>;
+  readonly runtime?: AiProviderRealExecutionRuntime;
 }
 
 export interface AiProviderAdapterOutput {

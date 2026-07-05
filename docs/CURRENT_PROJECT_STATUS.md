@@ -2,6 +2,18 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 ### Hito Actual (En Validación)
+**PROMPT 18.23 — Gemini real adapter implementation behind explicit runtime flag:**
+- Se implementó el runtime guard para ejecución real controlada de Gemini.
+- Se implementó `GeminiRealTransport` con transport inyectable y fake transport para tests.
+- El adapter Gemini mantiene dry-run/mock seguro y solo permite ejecución real si recibe runtime explícito con `allowRealProviderExecution: true`, provider correcto, API key explícita por parámetro, autorización y `requestedAt` válido.
+- No se lee `.env`, `.env.local` ni `process.env`.
+- No se guardan API keys en outputs, traces, warnings ni errores.
+- Los tests usan fake transport y no hacen llamadas reales.
+- Pipeline Runner sigue sin activar real execution.
+- No se integró en módulos productivos.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni modelos IA productivos.
+
 **PROMPT 18.22 — Provider Adapter Interface + Gemini adapter dry-run guard:**
 - Se creó la interfaz oficial de Provider Adapters bajo `src/lib/ai-orchestration/provider-adapter-types.ts`.
 - Se creó el Provider Adapter Registry bajo `src/lib/ai-orchestration/provider-adapter-registry.ts`.

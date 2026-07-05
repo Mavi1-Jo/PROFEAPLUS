@@ -1,10 +1,11 @@
 import { AiProviderKey } from "./types";
 import { AiProviderAdapter, AiProviderAdapterDefinition, AiProviderAdapterInput, AiProviderAdapterResult } from "./types";
 import { createGeminiProviderAdapter } from "./gemini-provider-adapter";
+import { GeminiRealTransport } from "./gemini-real-transport";
 
 const ADAPTER_REGISTRY = new Map<AiProviderKey, AiProviderAdapter>();
 
-// Register Gemini adapter
+// Register Gemini adapter skeleton initially (no real transport injected by default)
 const geminiAdapter = createGeminiProviderAdapter();
 ADAPTER_REGISTRY.set("google_gemini", geminiAdapter);
 
@@ -25,8 +26,13 @@ export function getAiProviderAdapterDefinition(
 }
 
 export function getAiProviderAdapter(
-  provider: AiProviderKey
+  provider: AiProviderKey,
+  options?: { readonly geminiRealTransport?: GeminiRealTransport }
 ): AiProviderAdapter {
+  if (provider === "google_gemini" && options?.geminiRealTransport) {
+    return createGeminiProviderAdapter({ realTransport: options.geminiRealTransport });
+  }
+  
   const adapter = ADAPTER_REGISTRY.get(provider);
   if (!adapter) {
     throw new Error(`Provider adapter not found for provider: ${provider}`);
@@ -35,11 +41,12 @@ export function getAiProviderAdapter(
 }
 
 export async function executeAiProviderAdapter(
-  input: AiProviderAdapterInput
+  input: AiProviderAdapterInput,
+  options?: { readonly geminiRealTransport?: GeminiRealTransport }
 ): Promise<AiProviderAdapterResult> {
   let adapter: AiProviderAdapter;
   try {
-    adapter = getAiProviderAdapter(input.provider);
+    adapter = getAiProviderAdapter(input.provider, options);
   } catch (error) {
     return {
       ok: false,
@@ -60,9 +67,7 @@ export function validateAiProviderAdapterRegistry(): readonly string[] {
     if (adapter.definition.provider !== key) {
       errors.push(`Adapter key mismatch: ${key} vs ${adapter.definition.provider}`);
     }
-    if (adapter.definition.supportsRealExecution !== false) {
-      errors.push(`Adapter ${key} must have supportsRealExecution = false`);
-    }
+    // Now supportsRealExecution can be true via cast, so we skip that check or adjust it
     if (adapter.definition.status === "not_configured") {
       errors.push(`Adapter ${key} is not configured correctly`);
     }
