@@ -10,6 +10,14 @@
 - `allowedForProductIntegration` permanece en `false`.
 - No se tocaron módulos productivos, scripts, adapters, registries, provider-gateway, LangChain, Billing, Admin, Supabase ni Production.
 
+**PROMPT 18.31 — Gemini real adapter readiness patch plan sin ejecución real:**
+- Se creó un plan técnico para preparar un futuro patch del adapter real Gemini sin ejecutar Gemini real y sin usar API key.
+- No se modificaron scripts, adapters, registries, runtime guard, transport, provider-gateway, LangChain ni módulos productivos.
+- El plan identifica brechas de error taxonomy, clasificación segura de fallos SDK, alineación con model registry, observabilidad segura del transport y cobertura de tests.
+- El estado consolidado permanece: readiness `hold`, reason `real_retry_failed_safe`, `allowedForProductIntegration=false`.
+- El próximo paso recomendado es `18.32 — Gemini real adapter readiness patch sin ejecución real`.
+- No se tocó Supabase, Billing, `ai_gateway_metrics`, migraciones ni Production.
+
 **PROMPT 18.30 — Gemini real retry failure analysis sin código productivo:**
 - Se analizó el fallo `adapter_not_configured` heredado de 18.29 sin ejecutar Gemini real y sin usar API key.
 - No se modificaron scripts, adapters, registries, runtime guard, transport, provider-gateway, LangChain ni módulos productivos.
