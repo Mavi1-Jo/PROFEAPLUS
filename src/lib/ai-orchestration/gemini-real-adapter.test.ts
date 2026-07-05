@@ -70,7 +70,6 @@ async function runTests() {
       provider: "google_gemini",
       runtime: {
         allowRealProviderExecution: true,
-        // @ts-expect-error testing invalid provider
         provider: "openai",
         apiKey: "FAKE_API_KEY_FOR_TEST_ONLY",
         authorizedBy: "developer_local_test",
