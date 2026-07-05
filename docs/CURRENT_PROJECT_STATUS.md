@@ -2,6 +2,19 @@
 
 **Fecha de revisión:** 2026-06-28 (PROMPT 19.0)  
 ### Hito Actual (En Validación)
+**PROMPT 18.24 — Real-provider manual smoke test script sin Production:**
+- Se creó un script manual local para smoke test del provider Gemini bajo `scripts/ai/gemini-manual-smoke.ts`.
+- El script soporta `dry-run`, `fake` y `real`, pero el modo real exige triple candado: `--allow-real-provider-execution`, `--confirm REAL_PROVIDER_SMOKE_TEST` y `--api-key-stdin`.
+- El script no lee `.env`, `.env.local` ni `process.env`.
+- La API key solo puede ingresar por stdin en modo real y no se imprime, guarda ni serializa.
+- El payload de smoke es sintético, breve y sin datos personales.
+- La salida imprime solo un resumen seguro y truncado.
+- Se creó test local del script sin llamar Gemini real.
+- En este hito solo se ejecutó dry-run/fake; no se ejecutó Gemini real.
+- No se integró en módulos productivos.
+- No se crearon migraciones ni tablas.
+- No se tocaron Production, Supabase remoto, MercadoPago ni Billing.
+
 **PROMPT 18.23 — Gemini real adapter implementation behind explicit runtime flag:**
 - Se implementó el runtime guard para ejecución real controlada de Gemini.
 - Se implementó `GeminiRealTransport` con transport inyectable y fake transport para tests.

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsc --noEmit",
-    "smoke:ai-metrics:preview": "playwright test tests/e2e/ai-metrics-preview.smoke.spec.ts"
+    "smoke:ai-metrics:preview": "playwright test tests/e2e/ai-metrics-preview.smoke.spec.ts",
+    "ai:gemini:smoke:dry": "tsx scripts/ai/gemini-manual-smoke.ts --mode dry-run"
   },
   "dependencies": {
     "@base-ui/react": "^1.2.0",
