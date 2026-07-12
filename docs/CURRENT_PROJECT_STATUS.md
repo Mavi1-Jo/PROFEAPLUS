@@ -1,5 +1,18 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**PROMPT 18.35 — AulaGuard Educational Scope Guard:**
+- Se implementó el núcleo local y provider-agnostic de clasificación de alcance educativo de AulaGuard.
+- El guard distingue `allow`, `allow_bounded`, `clarify_local`, `deny_local`, `temporarily_throttled` y `blocked_pending_review`.
+- El modo predeterminado es `shadow`: calcula una decisión propuesta, pero no bloquea usuarios productivos.
+- Las operaciones estructuradas confiables no requieren justificar nuevamente su finalidad educativa, aunque sus campos abiertos siguen siendo revisados frente a hijacking explícito.
+- La programación, automatización, SQL, Python, HTML y tecnología se permiten cuando existe una finalidad docente razonable.
+- Las solicitudes técnicas ambiguas solicitan aclaración local en lugar de bloquearse.
+- Los mensajes de aclaración y reorientación son estáticos y no consumen providers.
+- El guard no usa red, API keys, SDKs de IA, Supabase ni persistencia.
+- No se integró todavía en módulos productivos.
+- `allowedForProductIntegration` permanece en `false`.
+- Próximo paso: `18.36 — AulaGuard Hard Cost Guard`.
+
 **PROMPT 18.34 — AulaGuard: política de uso, threat model y principios de experiencia:**
 - Se definió `AulaGuard`, la capa de protección inteligente del uso de IA de Profe A+.
 - AulaGuard protege propósito educativo, presupuesto, privacidad, reputación, conversión y experiencia docente.
