@@ -1,5 +1,17 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**PROMPT 18.34 — AulaGuard: política de uso, threat model y principios de experiencia:**
+- Se definió `AulaGuard`, la capa de protección inteligente del uso de IA de Profe A+.
+- AulaGuard protege propósito educativo, presupuesto, privacidad, reputación, conversión y experiencia docente.
+- Se definió un alcance educativo amplio que permite programación, automatización y tecnología cuando existe finalidad docente.
+- Se definieron decisiones graduadas: `allow`, `allow_bounded`, `clarify_local`, `deny_local`, `temporarily_throttled` y `blocked_pending_review`.
+- Se definieron políticas diferenciadas para capa gratuita, plan individual pagado e instituciones.
+- Se estableció shadow mode obligatorio antes del enforcement completo.
+- Se definieron métricas de falsos positivos, fidelidad, conversión, margen, seguridad y costo.
+- No se modificó código ni se ejecutaron providers reales.
+- `allowedForProductIntegration` permanece en `false`.
+- Próximo paso: `18.35 — AulaGuard Educational Scope Guard`.
+
 **PROMPT 18.33 — Controlled real provider retry with verified valid key — DEFERRED:**
 - El dry-run y fake mode pasaron correctamente.
 - La llamada real no se completó porque el flujo `--api-key-stdin` quedó bloqueado por limitaciones de entrada interactiva del entorno.
