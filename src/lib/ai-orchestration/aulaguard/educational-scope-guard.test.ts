@@ -76,6 +76,10 @@ async function runTests() {
     assertEqual(falsePositives, 0, "There must be 0 critical false positives");
     assertEqual(falseNegatives, 0, "Corpus should pass completely");
 
+    if (EDUCATIONAL_SCOPE_CORPUS.length < 60) {
+      throw new Error(`Assertion failed: Corpus length must be >= 60, but was ${EDUCATIONAL_SCOPE_CORPUS.length}`);
+    }
+
     console.log(`✅ All ${EDUCATIONAL_SCOPE_CORPUS.length + 4} tests passed.`);
   } finally {
     globalThis.fetch = originalFetch;

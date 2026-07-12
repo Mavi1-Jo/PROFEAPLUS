@@ -52,7 +52,7 @@ Implementar el núcleo local y determinista de AulaGuard para la clasificación 
 - Documentados de forma estática en `messages.ts` según lineamientos UX de política 18.34, sin jerga acusadora.
 
 ## 14. Corpus de pruebas
-- `educational-scope-corpus.ts` incluye más de 20 casos de validación dura, separando contextos engañosos, inyecciones con finalidad académica vs maliciosa, y respuestas esperadas de la capa.
+- `educational-scope-corpus.ts` incluye más de 60 casos de validación dura, separando contextos engañosos, inyecciones con finalidad académica vs maliciosa, y respuestas esperadas de la capa.
 
 ## 15. Falsos positivos
 - Las pruebas pasaron con 0 falsos positivos de bloqueo técnico. Todos los casos educacionales de programación son permitidos.
