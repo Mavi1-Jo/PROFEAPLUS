@@ -2,19 +2,92 @@ import { AulaGuardServerOperationContext } from "./types";
 import { evaluateAulaGuardPreflight } from "./aulaguard-preflight";
 import { runAiGateway, AiGatewayRequest, AiGatewayResponse } from "../../../ai/provider-gateway";
 import { buildAulaGuardServerContext } from "./server-context";
+import { AulaGuardEvidenceSink } from "../operational-evidence/sink";
+import { noopEvidenceSink } from "../operational-evidence/noop-sink";
+import { buildAulaGuardOperationalEvent } from "../operational-evidence/event-builder";
+import type { AulaGuardEvidenceResultClass, AulaGuardEvidenceSinkStatus } from "../operational-evidence/types";
 
 export async function runGuardedAiOperation<TResult>(input: {
   serverContext: AulaGuardServerOperationContext;
+  evidenceSink?: AulaGuardEvidenceSink;
   execute: () => Promise<TResult>;
 }): Promise<TResult> {
   // 1. Ejecuta AulaGuard preflight (en mode observe_only por defecto)
   const preflight = evaluateAulaGuardPreflight(input.serverContext);
+  const sink = input.evidenceSink || noopEvidenceSink;
+  const nowMs = Date.now();
+
+  let sinkStatus: AulaGuardEvidenceSinkStatus = "noop";
+  let executorCallsObserved = 0;
+
+  try {
+    const preflightEvent = buildAulaGuardOperationalEvent({
+      phase: "preflight_evaluated",
+      serverContext: input.serverContext,
+      preflight,
+      resultClass: "unknown",
+      executorCallsObserved: 0,
+      duplicateExecutionSuspected: false,
+      sinkStatus: "noop",
+      latencyMs: undefined,
+      nowMs
+    });
+    sinkStatus = await sink.record(preflightEvent).catch(() => "failed_safe" as const);
+  } catch (e) {
+    sinkStatus = "failed_safe";
+  }
 
   // 2. En observe_only, no bloquea ni rechaza.
   // En el futuro, si preflight.providerExecutionAllowedByCurrentMode es falso, lanzaríamos un error aquí.
   
   // 3. Llama execute exactamente una vez
-  return await input.execute();
+  let result: TResult;
+  let resultClass: AulaGuardEvidenceResultClass = "unknown";
+  try {
+    executorCallsObserved++;
+    result = await input.execute();
+    resultClass = "success";
+  } catch (e) {
+    resultClass = "application_error";
+    
+    try {
+      const failedEvent = buildAulaGuardOperationalEvent({
+        phase: "execution_failed",
+        serverContext: input.serverContext,
+        preflight,
+        resultClass,
+        executorCallsObserved,
+        duplicateExecutionSuspected: false,
+        sinkStatus,
+        latencyMs: Date.now() - nowMs,
+        nowMs: Date.now()
+      });
+      await sink.record(failedEvent).catch(() => {});
+    } catch (sinkErr) {
+      // ignore sink error
+    }
+
+    throw e;
+  }
+
+  try {
+    const completedEvent = buildAulaGuardOperationalEvent({
+      phase: "execution_completed",
+      serverContext: input.serverContext,
+      preflight,
+      resultClass,
+      executorCallsObserved,
+      duplicateExecutionSuspected: false,
+      sinkStatus,
+      latencyMs: Date.now() - nowMs,
+      nowMs: Date.now()
+    });
+    await sink.record(completedEvent).catch(() => {});
+  } catch (sinkErr) {
+    // ignore sink error
+  }
+
+  return result;
 }
 
 // Adapter para mantener compatibilidad de firma con el legacy AiGateway
@@ -47,6 +120,7 @@ export async function runGuardedAiGateway(request: AiGatewayRequest & {
 
   return await runGuardedAiOperation({
     serverContext,
+    evidenceSink: noopEvidenceSink, // By default we use noop in 18.39 unless there is a safe persistence available
     execute: () => runAiGateway(request)
   });
 }

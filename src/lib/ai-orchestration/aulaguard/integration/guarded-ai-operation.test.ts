@@ -1,4 +1,7 @@
-import { runGuardedAiGateway } from "./guarded-ai-operation";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { runGuardedAiGateway, runGuardedAiOperation } from "./guarded-ai-operation";
+import { InMemoryEvidenceSink } from "../operational-evidence/in-memory-sink";
+import { noopEvidenceSink } from "../operational-evidence/noop-sink";
 import { AiGatewayRequest } from "../../../ai/provider-gateway";
 import { DEFAULT_AULAGUARD_INTEGRATION_MODE } from "./constants";
 import { evaluateAulaGuardPreflight } from "./aulaguard-preflight";
@@ -6,6 +9,7 @@ import { buildAulaGuardServerContext } from "./server-context";
 
 let failed = false;
 
+async function runTests() {
 try {
   const context = buildAulaGuardServerContext({
     requestId: "test",
@@ -100,6 +104,101 @@ try {
     failed = true;
   }
 
+  // --- Sink Tests ---
+
+  const testServerContext = buildAulaGuardServerContext({
+    requestId: "test_sink_req",
+    idempotencyKey: "test_sink_idem",
+    userKey: "test_usr",
+    operationKey: "message_generate",
+    resolvedPlanTier: "paid",
+    resolvedPlanStatus: "resolved",
+    resolvedUsageStatus: "complete",
+    userText: "Hello test sink",
+    retryCount: 0,
+    nowMs: 12345
+  });
+
+  const memorySink = new InMemoryEvidenceSink();
+  
+  let executed = false;
+  const sinkSuccessResult = await runGuardedAiOperation({
+    serverContext: testServerContext,
+    evidenceSink: memorySink,
+    execute: async () => { executed = true; return "success"; }
+  });
+
+  if (sinkSuccessResult !== "success") {
+    console.error("❌ Result changed by runGuardedAiOperation");
+    failed = true;
+  }
+  if (!executed) {
+    console.error("❌ Executor not called");
+    failed = true;
+  }
+
+  const events1 = memorySink.getEvents();
+  if (events1.length !== 2) {
+    console.error("❌ Expected 2 events from successful execution");
+    failed = true;
+  }
+  if (events1[0].phase !== "preflight_evaluated" || events1[1].phase !== "execution_completed") {
+    console.error("❌ Events phase incorrect for success");
+    failed = true;
+  }
+  if (events1[1].executorCallsObserved !== 1) {
+    console.error("❌ Expected exactly 1 executor call observed");
+    failed = true;
+  }
+
+  // Sink failure before executor
+  memorySink.clear();
+  memorySink.setForceError(true);
+  let executed2 = false;
+  const sinkFailResult = await runGuardedAiOperation({
+    serverContext: testServerContext,
+    evidenceSink: memorySink,
+    execute: async () => { executed2 = true; return "success2"; }
+  });
+  
+  if (sinkFailResult !== "success2" || !executed2) {
+    console.error("❌ Sink failure blocked executor or changed result");
+    failed = true;
+  }
+
+  // Executor failure
+  memorySink.clear();
+  memorySink.setForceError(false);
+  let threw = false;
+  try {
+    await runGuardedAiOperation({
+      serverContext: testServerContext,
+      evidenceSink: memorySink,
+      execute: async () => { throw new Error("Original Error"); }
+    });
+  } catch (e: any) {
+    if (e.message !== "Original Error") {
+      console.error("❌ Error was altered");
+      failed = true;
+    }
+    threw = true;
+  }
+
+  if (!threw) {
+    console.error("❌ Expected exception was swallowed");
+    failed = true;
+  }
+
+  const events2 = memorySink.getEvents();
+  if (events2.length !== 2) {
+    console.error("❌ Expected 2 events from failed execution");
+    failed = true;
+  }
+  if (events2[1].phase !== "execution_failed" || events2[1].resultClass !== "application_error") {
+    console.error("❌ Execution failed event not generated correctly");
+    failed = true;
+  }
+
 } catch(e) {
   console.error(e);
   failed = true;
@@ -110,3 +209,5 @@ if (failed) {
 } else {
   console.log("✅ All guarded-ai-operation tests passed.");
 }
+}
+runTests();
