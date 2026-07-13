@@ -68,7 +68,7 @@ export function resolveAulaGuardPilotSink(
       collectionScope: policy.collectionScope,
       sampled: true,
       fallbackToNoop: true,
-      reasonCodes: ["persistent_adapter_incompatible"],
+      reasonCodes: ["persistent_adapter_incompatible", "private_persistence_ready_not_deployed"],
       exposedToClient: false,
     }
   };

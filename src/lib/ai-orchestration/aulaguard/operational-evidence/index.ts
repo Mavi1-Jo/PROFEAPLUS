@@ -19,5 +19,11 @@ export { ExistingMetricsAulaGuardEvidenceSink } from "./persistent-sink";
 export { resolveAulaGuardPilotSink } from "./pilot-sink-resolver";
 export type { ResolveAulaGuardPilotSinkInput, ResolvedAulaGuardPilotSink } from "./pilot-sink-resolver";
 export type { AulaGuardShadowPilotSnapshot } from "./pilot-aggregator";
-export { evaluateShadowPilotGate } from "./pilot-gate";
 export type { AulaGuardShadowPilotGateInput, AulaGuardShadowPilotGateResult } from "./pilot-gate";
+
+// Private Shadow Persistence (18.41)
+export * from "./private-persistence-types";
+export * from "./private-persistence-constants";
+export { resolvePrivatePersistenceDeploymentStatus } from "./private-persistence-resolver";
+export type { AulaGuardShadowEvidenceStore } from "./shadow-evidence-store";
+export { PrivateAulaGuardShadowEvidenceSink } from "./private-persistent-sink";

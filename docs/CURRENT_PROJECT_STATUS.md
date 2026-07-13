@@ -1,5 +1,20 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**PROMPT 18.41 — AulaGuard persistencia privada compatible para evidencia shadow:**
+- Se diseñó una persistencia dedicada para eventos shadow de AulaGuard, sin depender de `userId`, `tenantId` ni RLS basado en identidad.
+- El esquema almacena únicamente métricas minimizadas, buckets y decisiones generales.
+- No contiene prompts, outputs, archivos, datos de estudiantes, IDs crudos, IP, user-agent, cookies, headers ni tokens.
+- La tabla está diseñada con RLS forzado y sin permisos para `anon` o `authenticated`.
+- `eventId` funciona como clave idempotente y los eventos son append-only.
+- Se definió una retención de 30 días y una interfaz server-only para inserción y agregación.
+- El sink privado incluye timeout acotado, fail-safe y cero retries.
+- La migración fue preparada localmente, pero no se aplicó a Supabase remoto.
+- El sink privado permanece deshabilitado y `NoopEvidenceSink` sigue siendo el sink efectivo.
+- `evidenceCollectionActive` permanece en `false` y los eventos persistidos permanecen en `0`.
+- AulaGuard continúa en `observe_only`, Educational Scope en `shadow` y Hard Cost en `simulate`.
+- `activationAllowed` y `allowedForProductIntegration` permanecen en `false`.
+- No se modificaron precios, planes, costos, modos visibles ni `FREE_TRIAL_CREDITS`.
+- Próximo paso: revisar y aplicar el schema únicamente en una base Preview o staging aislada antes de activar la colección.
 **PROMPT 18.40 — AulaGuard Shadow Evidence Pilot sin revisión humana:**
 - Se implementó un piloto controlado de evidencia shadow para Vercel Preview.
 - La persistencia utiliza únicamente una abstracción server-side existente y segura, cuando es compatible; de lo contrario mantiene `NoopEvidenceSink`.

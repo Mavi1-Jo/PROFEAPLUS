@@ -41,6 +41,10 @@ async function runTests() {
     console.error("❌ Resolver must include persistent_adapter_incompatible reason code");
     failed = true;
   }
+  if (!resolvedPreview.resolution.reasonCodes.includes("private_persistence_ready_not_deployed")) {
+    console.error("❌ Resolver must include private_persistence_ready_not_deployed reason code");
+    failed = true;
+  }
   if (resolvedPreview.resolution.collectionState !== "disabled") {
     console.error("❌ Resolver must indicate collectionState=disabled");
     failed = true;
