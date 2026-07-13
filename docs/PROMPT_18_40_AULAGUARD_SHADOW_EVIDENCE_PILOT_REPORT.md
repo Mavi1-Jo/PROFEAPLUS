@@ -17,10 +17,22 @@ Se evaluó el helper de persistencia existente para determinar si podía ser reu
 - **Contrato:** Requiere explícitamente `userId` crudo en formato UUID para pasar restricciones tanto a nivel de aplicación como en la política RLS (Row Level Security: `auth.uid() = user_id`) de la base de datos `ai_gateway_metrics`.
 
 ## 5. Decisión de integración
-- **helper revisado:** `ai-metrics-persistence.ts`
-- **helper reutilizado:** NO (se clasifica como Caso C: Helper Incompatible)
-- **adapter creado:** SÍ (`ExistingMetricsAulaGuardEvidenceSink` que retorna `failed_safe`)
-- **Justificación:** El helper exige almacenar UUIDs crudos del usuario y fuerza validación en base a `auth.uid()`. Para cumplir con las reglas estrictas de minimización de datos operacionales de AulaGuard (no almacenar raw user_id/tenant_id) y asegurar el aislamiento, es imposible usar este helper. En consecuencia, el piloto implementa un **fail-safe seguro sin mutación de DB**.
+- **Helper revisado:** `ai-metrics-persistence.ts`
+- **Helper compatible:** NO (Caso C: Exige IDs crudos `userId` de formato UUID y exige política RLS `auth.uid() = user_id`, rompiendo el anonimato y la minimización).
+- **Helper reutilizado:** NO
+- **Adapter habilitado:** NO
+- **Sink efectivo en Preview:** `NoopEvidenceSink`
+- **Sink efectivo en Production:** `NoopEvidenceSink`
+- **Evidence collection ready:** true
+- **Evidence collection active:** false
+- **Persisted operational events:** 0
+- **Production shadow sample size:** null
+- **Operational coverage:** unknown
+- **Manual reviewed cases:** 0
+- **Human review completed:** false
+- **Operational evidence status:** collection_ready
+- **Collection can continue:** false
+- **Justificación:** El helper exige almacenar UUIDs crudos del usuario y fuerza validación en base a `auth.uid()`. Para cumplir con las reglas estrictas de minimización de datos operacionales de AulaGuard (no almacenar raw user_id/tenant_id) y asegurar el aislamiento, es imposible usar este helper de forma segura. En consecuencia, el piloto aplica el fallback obligatorio hacia `NoopEvidenceSink`.
 
 ## 6. Arquitectura
 Se definió e integró un *Shadow Pilot Resolver* que determina determinísticamente, antes de la ejecución del modelo de IA, la etapa de despliegue y si el `requestFingerprint` forma parte de la muestra configurada, con delegación estricta de fallback hacia `noopEvidenceSink`.
@@ -51,8 +63,8 @@ Los eventos sanitizados preflight y terminal generados omiten:
 - Durante el piloto, `tenantFingerprint` se trunca deliberadamente a `null` al entregar eventos hacia la capa de persistencia para mantener nula trazabilidad institucional.
 
 ## 12. Sink persistente
-- Se implementó `ExistingMetricsAulaGuardEvidenceSink` diseñado originalmente para traducir eventos hacia el helper heredado, pero su implementación se degradó para devolver siempre `failed_safe`, para cumplir con la regla de caso C (Helper Incompatible). 
-- **sink efectivo en Preview:** `ExistingMetricsAulaGuardEvidenceSink` (con fallback a Noop silencioso)
+- `ExistingMetricsAulaGuardEvidenceSink` se diseñó pero **NO** fue habilitado. Debido a la incompatibilidad contractual del helper heredado, el resolver fuerza inmediatamente la exclusión de este adapter.
+- **sink efectivo en Preview:** `NoopEvidenceSink`.
 - **sink efectivo en Production:** `NoopEvidenceSink`.
 
 ## 13. Fallback Noop
@@ -89,7 +101,7 @@ El resultado general expuesto por el *Pilot Gate* determina que no podemos trans
 
 ## 21. Estado de la colección
 - **evidenceCollectionReady:** true
-- **evidenceCollectionActive:** true (habilitada mediante el resolver de política para el piloto de preview, aunque la persistencia fallará segura).
+- **evidenceCollectionActive:** false
 - **persistedOperationalEvents:** 0
 - **atomicPersistenceReady:** false
 
@@ -127,4 +139,4 @@ Modificados:
 - **allowedForProductIntegration:** false
 
 ## 27. Próximo paso
-18.41 — AulaGuard análisis cuantitativo del piloto shadow.
+Recomendación: mantener observe_only y diseñar una persistencia compatible, privada y aprobada antes de iniciar la colección shadow real.

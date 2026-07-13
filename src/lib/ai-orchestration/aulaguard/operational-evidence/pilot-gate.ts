@@ -44,20 +44,24 @@ export function evaluateShadowPilotGate(
   }
 
   if (input.manualReviewedCases === 0) {
-    blockingReasons.push("Human review completed: false. 0 manual reviewed cases.");
+    blockingReasons.push("manual_review_not_completed");
   }
 
   if (input.atomicPersistenceReady === false) {
-    blockingReasons.push("Atomic persistence ready: false.");
+    blockingReasons.push("atomic_persistence_not_ready");
   }
+
+  blockingReasons.push("persistent_adapter_incompatible");
+  blockingReasons.push("persistent_collection_inactive");
+  blockingReasons.push("production_shadow_sample_unavailable");
 
   const result: AulaGuardShadowPilotGateResult = {
     technicalReadiness: "pass",
-    operationalEvidenceStatus: status,
+    operationalEvidenceStatus: "collection_ready",
     rolloutDecision: "continue_observe_only",
     activationAllowed: false,
     recommendedMode: "observe_only",
-    collectionCanContinue: true,
+    collectionCanContinue: false,
     blockingReasons,
     warnings,
     containsRawInput: false

@@ -57,15 +57,18 @@ export function resolveAulaGuardPilotSink(
     };
   }
 
+  // The existing persistent adapter (ExistingMetricsAulaGuardEvidenceSink) 
+  // is contractually incompatible (exige userId crudo y policy RLS con auth.uid()),
+  // thus we force Noop and mark the collection as disabled.
   return {
-    sink: new ExistingMetricsAulaGuardEvidenceSink(),
+    sink: noopEvidenceSink,
     resolution: {
-      collectionState: "active",
-      sinkKind: "existing_metrics_adapter",
+      collectionState: "disabled",
+      sinkKind: "noop",
       collectionScope: policy.collectionScope,
       sampled: true,
-      fallbackToNoop: false,
-      reasonCodes: ["active_preview_sink"],
+      fallbackToNoop: true,
+      reasonCodes: ["persistent_adapter_incompatible"],
       exposedToClient: false,
     }
   };

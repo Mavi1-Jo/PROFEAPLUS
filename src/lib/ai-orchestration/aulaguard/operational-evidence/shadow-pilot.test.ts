@@ -27,14 +27,23 @@ async function runTests() {
     failed = true;
   }
 
-  // 4. Preview permite adapter (si está en la política)
+  // 4. Preview usa NoopEvidenceSink porque el adapter es incompatible
   const resolvedPreview = resolveAulaGuardPilotSink({ deploymentStage: "preview", requestFingerprint: "req_preview" });
-  if (resolvedPreview.resolution.sinkKind === "noop") {
-    // Si la política está al 100%, preview debería resolver al adapter
-    if (AULAGUARD_SHADOW_PILOT_POLICY.enabled && AULAGUARD_SHADOW_PILOT_POLICY.samplePermille === 1000) {
-      console.error("❌ Preview should use adapter when fully sampled");
-      failed = true;
-    }
+  if (resolvedPreview.resolution.sinkKind !== "noop") {
+    console.error("❌ Preview should use Noop when adapter is incompatible");
+    failed = true;
+  }
+  if (!resolvedPreview.resolution.fallbackToNoop) {
+    console.error("❌ Resolver must indicate fallbackToNoop=true");
+    failed = true;
+  }
+  if (!resolvedPreview.resolution.reasonCodes.includes("persistent_adapter_incompatible")) {
+    console.error("❌ Resolver must include persistent_adapter_incompatible reason code");
+    failed = true;
+  }
+  if (resolvedPreview.resolution.collectionState !== "disabled") {
+    console.error("❌ Resolver must indicate collectionState=disabled");
+    failed = true;
   }
 
   // 5. Production fuerza Noop

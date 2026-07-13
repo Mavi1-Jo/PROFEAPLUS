@@ -50,10 +50,17 @@ async function runTests() {
   // En este punto, event.tenantFingerprint puede existir en el evento transitorio,
   // pero el sink de persistencia debe forzar failed_safe debido al caso C (helper incompatible).
 
+  const startTime = Date.now();
   const result = await sink.record(event);
+  const duration = Date.now() - startTime;
   
   if (result !== "failed_safe") {
     console.error("❌ Persistent sink did not return failed_safe (Caso C)");
+    failed = true;
+  }
+  
+  if (duration > 150) {
+    console.error("❌ Persistent sink timeout exceeded maximum expected time");
     failed = true;
   }
 
