@@ -47,7 +47,7 @@ export function evaluateAulaGuardPreflight(
 
   // Build Scope Input
   const scopeInput: AulaGuardInput = {
-    source: manifest ? manifest.source : "free_text",
+    source: (manifest?.acceptsFiles && context.fileMetadata && context.fileMetadata.fileCount > 0) ? "file_text" : (manifest ? manifest.source : "free_text"),
     text: context.userText,
     operationKey: context.operationKey,
     moduleKey: manifest ? manifest.moduleKey : undefined,

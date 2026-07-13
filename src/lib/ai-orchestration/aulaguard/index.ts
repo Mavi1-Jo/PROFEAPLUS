@@ -3,6 +3,7 @@ export { DEFAULT_AULAGUARD_MODE } from "./constants";
 export { AULAGUARD_MESSAGES } from "./messages";
 export * from "./hard-cost";
 export * from "./integration";
+export * from "./red-team";
 
 export type {
   AulaGuardMode,

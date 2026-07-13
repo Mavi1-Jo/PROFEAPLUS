@@ -1,5 +1,17 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**PROMPT 18.38 — AulaGuard Red Team y puerta de activación:**
+- AulaGuard fue sometido a un corpus adversarial local de al menos 96 casos únicos.
+- Se evaluaron usos educativos legítimos, solicitudes técnicas ambiguas, uso ajeno, prompt injection, archivos no confiables, spoofing del cliente, protección económica, idempotencia, concurrencia y aislamiento multi-tenant.
+- Se implementó una puerta determinista de activación.
+- La preparación técnica solo puede aprobarse con cero fallos críticos.
+- La activación productiva permanece bloqueada por falta de evidencia operacional representativa, revisión humana, rollback validado, kill switch productivo y persistencia atómica.
+- AulaGuard continúa en `observe_only`; Educational Scope permanece en `shadow` y Hard Cost en `simulate`.
+- No se activaron bloqueos visibles, reservas productivas, descuentos adicionales ni cambios de output.
+- No se agregaron providers, red, Supabase, DB writes ni `ai_gateway_metrics`.
+- `allowedForProductIntegration` permanece en `false`.
+- Recomendación: mantener `observe_only` y reunir evidencia operacional antes de cualquier enforcement.
+
 **PROMPT 18.37 — AulaGuard: integración transversal y políticas por plan:**
 - AulaGuard fue integrado mediante `runGuardedAiGateway` en la frontera server-owned de las operaciones productivas de IA.
 - Se actualizaron 13 server actions y se registraron 21 operaciones en el manifest central.
