@@ -9,7 +9,7 @@ import { assertTextWithinLimit, limitTextWithInfo, buildLimitNoticeMetadata, mer
 import { runQualityCheck } from "./quality-checks";
 import { buildInstitutionalDocumentAiSafeContext } from "@/lib/ai-safety/institutional-document-safe-context";
 
-import { runAiGateway } from "@/lib/ai/provider-gateway";
+import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
 
 // ─── TYPES ─────────────────────────────────────────────────────────────
 

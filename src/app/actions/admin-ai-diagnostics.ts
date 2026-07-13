@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { runAiGateway } from "@/lib/ai/provider-gateway";
+import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
 
 function getCleanGeminiApiKey(): string | undefined {
   const raw = process.env.GEMINI_API_KEY;

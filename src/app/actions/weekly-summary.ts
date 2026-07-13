@@ -9,7 +9,7 @@ import { limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { getCurrentWeekRange } from "@/lib/week-range";
 import { buildWeeklySummaryAiSafeContext } from "@/lib/ai-safety/weekly-summary-safe-context";
 
-import { runAiGateway } from "@/lib/ai/provider-gateway";
+import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
 
 export type WeeklyCounts = {
   evaluations_total: number;

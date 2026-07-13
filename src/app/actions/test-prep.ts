@@ -11,7 +11,7 @@ import { buildEvaluationAiSafeContext } from "@/lib/ai-safety/evaluation-safe-co
 
 import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
 
-import { runAiGateway } from "@/lib/ai/provider-gateway";
+import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 

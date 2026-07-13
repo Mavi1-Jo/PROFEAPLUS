@@ -13,7 +13,7 @@ import {
 } from "@/lib/credits";
 import { isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
 import { ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
-import { runAiGateway } from "@/lib/ai/provider-gateway";
+import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
 import { z } from "zod";
 import { buildReportAiSafeContext } from "@/lib/ai-safety/report-safe-context";
 

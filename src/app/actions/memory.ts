@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { runAiGateway } from "@/lib/ai/provider-gateway";
+import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { DATA_LIMITS } from "@/lib/data-limits";
 import { buildMemoryAiSafeContext } from "@/lib/ai-safety/memory-safe-context";
