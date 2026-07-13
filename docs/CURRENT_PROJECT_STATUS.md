@@ -1,5 +1,13 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**[BLOQUEADO] PROMPT 18.42 — Aplicación controlada del schema de AulaGuard en Preview aislado:**
+- La CLI de Supabase falló al intentar verificar las migraciones remotas en el entorno Preview aislado debido a un error de conexión (`unexpected login role status 544: Connection terminated due to connection timeout / Connect to your database by setting the env var: SUPABASE_DB_PASSWORD`).
+- Al estar prohibido leer variables de entorno como `.env.local` para recuperar secretos, no es posible establecer la conexión.
+- La migración de AulaGuard no fue aplicada.
+- La recolección permanece desactivada (`AULAGUARD_PRIVATE_PERSISTENCE_ENABLED=false`, `NoopEvidenceSink`).
+- El project-ref remoto fue comprobado como diferente del proyecto Production.
+- El entorno remoto quedó intacto sin modificaciones.
+
 **PROMPT 18.41 — AulaGuard persistencia privada compatible para evidencia shadow:**
 - Se diseñó una persistencia dedicada para eventos shadow de AulaGuard, sin depender de `userId`, `tenantId` ni RLS basado en identidad.
 - El esquema almacena únicamente métricas minimizadas, buckets y decisiones generales.
