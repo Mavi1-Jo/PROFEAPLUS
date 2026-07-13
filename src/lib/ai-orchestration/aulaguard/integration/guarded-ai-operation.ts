@@ -6,6 +6,9 @@ import { AulaGuardEvidenceSink } from "../operational-evidence/sink";
 import { noopEvidenceSink } from "../operational-evidence/noop-sink";
 import { buildAulaGuardOperationalEvent } from "../operational-evidence/event-builder";
 import type { AulaGuardEvidenceResultClass, AulaGuardEvidenceSinkStatus } from "../operational-evidence/types";
+import { resolveAulaGuardServerDeploymentStage } from "../operational-evidence/pilot-environment";
+import { resolveAulaGuardPilotSink } from "../operational-evidence/pilot-sink-resolver";
+import { createRequestFingerprint } from "../operational-evidence/fingerprint";
 
 export async function runGuardedAiOperation<TResult>(input: {
   serverContext: AulaGuardServerOperationContext;
@@ -14,7 +17,15 @@ export async function runGuardedAiOperation<TResult>(input: {
 }): Promise<TResult> {
   // 1. Ejecuta AulaGuard preflight (en mode observe_only por defecto)
   const preflight = evaluateAulaGuardPreflight(input.serverContext);
-  const sink = input.evidenceSink || noopEvidenceSink;
+  
+  let sink = input.evidenceSink;
+  if (!sink) {
+    const deploymentStage = resolveAulaGuardServerDeploymentStage();
+    const requestFingerprint = createRequestFingerprint(input.serverContext.requestId);
+    const resolved = resolveAulaGuardPilotSink({ deploymentStage, requestFingerprint });
+    sink = resolved.sink;
+  }
+  
   const nowMs = Date.now();
 
   let sinkStatus: AulaGuardEvidenceSinkStatus = "noop";

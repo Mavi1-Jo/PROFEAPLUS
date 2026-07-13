@@ -1,5 +1,21 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**PROMPT 18.40 — AulaGuard Shadow Evidence Pilot sin revisión humana:**
+- Se implementó un piloto controlado de evidencia shadow para Vercel Preview.
+- La persistencia utiliza únicamente una abstracción server-side existente y segura, cuando es compatible; de lo contrario mantiene `NoopEvidenceSink`.
+- El navegador no puede activar el piloto, cambiar el entorno, modificar el muestreo ni seleccionar el sink.
+- El muestreo es determinista y server-owned.
+- Se persisten como máximo dos eventos minimizados por request: preflight y terminal.
+- Los eventos no contienen prompts, outputs, archivos, datos de estudiantes, IDs crudos, IP, user-agent, headers, cookies ni tokens.
+- El tenant fingerprint no se persiste durante el piloto.
+- Los errores o timeouts del sink fallan de forma segura y no bloquean la operación docente.
+- La capa de evidencia no ejecuta providers, no crea reservas y no modifica capacidad ni costos.
+- El piloto no incluye revisión humana; `manualReviewedCases` permanece en `0`.
+- AulaGuard continúa en `observe_only`; Educational Scope en `shadow` y Hard Cost en `simulate`.
+- `AULAGUARD_FORCE_OBSERVE_ONLY` permanece en `true`.
+- `activationAllowed` y `allowedForProductIntegration` permanecen en `false`.
+- No se modificaron precios, planes, modos visibles ni `FREE_TRIAL_CREDITS`.
+- Próximo paso: permitir un periodo de observación en Preview y analizar exclusivamente métricas agregadas antes de cualquier decisión posterior.
 **PROMPT 18.39 — AulaGuard: evidencia operacional y rollout controlado:**
 - Se implementó el framework completo de recolección de evidencia operativa y el controlador de despliegue progresivo (*rollout*) para AulaGuard.
 - Noop es el sink predeterminado

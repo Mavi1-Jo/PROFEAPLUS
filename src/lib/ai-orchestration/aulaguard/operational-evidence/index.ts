@@ -9,3 +9,15 @@ export { evaluateOperationalEvidenceGate } from "./evidence-gate";
 export type { AulaGuardOperationalEvidenceCriteria, AulaGuardOperationalEvidenceGateResult, AulaGuardManualReviewOutcome, AulaGuardManualReviewSummary } from "./evidence-gate";
 export { evaluateAulaGuardRollout } from "./rollout-controller";
 export type { AulaGuardRolloutRequest, AulaGuardRolloutResult } from "./rollout-controller";
+
+// Pilot 18.40 Exports
+export * from "./pilot-types";
+export * from "./pilot-constants";
+export { shouldSampleAulaGuardPilot } from "./pilot-sampler";
+export { resolveAulaGuardServerDeploymentStage } from "./pilot-environment";
+export { ExistingMetricsAulaGuardEvidenceSink } from "./persistent-sink";
+export { resolveAulaGuardPilotSink } from "./pilot-sink-resolver";
+export type { ResolveAulaGuardPilotSinkInput, ResolvedAulaGuardPilotSink } from "./pilot-sink-resolver";
+export type { AulaGuardShadowPilotSnapshot } from "./pilot-aggregator";
+export { evaluateShadowPilotGate } from "./pilot-gate";
+export type { AulaGuardShadowPilotGateInput, AulaGuardShadowPilotGateResult } from "./pilot-gate";
