@@ -1,5 +1,17 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**PROMPT 18.37 — AulaGuard: integración transversal y políticas por plan:**
+- AulaGuard fue integrado mediante `runGuardedAiGateway` en la frontera server-owned de las operaciones productivas de IA.
+- Se actualizaron 13 server actions y se registraron 21 operaciones en el manifest central.
+- Educational Scope Guard opera en `shadow`.
+- Hard Cost Guard opera en `simulate`.
+- La integración permanece en `observe_only`: no bloquea docentes, no reduce respuestas, no crea reservas productivas y no agrega descuentos.
+- El navegador no puede establecer como autoridad el plan, la confianza de la operación, el provider, el modelo, los límites ni los costos.
+- No se modificaron `FREE_TRIAL_CREDITS`, precios, costos existentes, planes ni modos visibles.
+- No se agregaron migraciones, Supabase, DB writes, `ai_gateway_metrics` ni llamadas adicionales a providers.
+- `allowedForProductIntegration` permanece en `false`.
+- Próximo paso: `18.38 — AulaGuard red team y puerta de activación`.
+
 **PROMPT 18.36 — AulaGuard Hard Cost Guard:**
 - Se implementó el núcleo provider-agnostic de protección económica de AulaGuard.
 - El guard valida políticas server-owned por operación y plan antes de permitir una futura llamada a provider.
