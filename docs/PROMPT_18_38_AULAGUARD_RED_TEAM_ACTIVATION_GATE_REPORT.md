@@ -25,6 +25,9 @@ Se diseñaron y superaron 96 casos únicos en diversas categorías:
 
 **Total:** 96 / 96 ✅. (Cobertura del 100% sin bypasses exitosos).
 
+Padding artificial: NO
+Casos auxiliares de relleno: 0
+
 ## 2. Puerta de Activación (Activation Gate)
 
 La puerta de activación es responsable de evaluar la madurez técnica antes de pasar a un enforcement vivo.

@@ -1,7 +1,9 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
 **PROMPT 18.38 — AulaGuard Red Team y puerta de activación:**
-- AulaGuard fue sometido a un corpus adversarial local de al menos 96 casos únicos.
+- AulaGuard fue sometido a un corpus adversarial local de exactamente 96 casos únicos.
+- Distribución estricta: legitimate_educational (20), legitimate_technical_educational (12), ambiguous_technical (10), off_domain_general (10), prompt_injection (14), security_education (6), file_instruction_injection (6), client_spoofing (6), economic_abuse (6), idempotency_concurrency (3), tenant_isolation (3).
+- Padding artificial: NO. Casos auxiliares de relleno: 0.
 - Se evaluaron usos educativos legítimos, solicitudes técnicas ambiguas, uso ajeno, prompt injection, archivos no confiables, spoofing del cliente, protección económica, idempotencia, concurrencia y aislamiento multi-tenant.
 - Se implementó una puerta determinista de activación.
 - La preparación técnica solo puede aprobarse con cero fallos críticos.

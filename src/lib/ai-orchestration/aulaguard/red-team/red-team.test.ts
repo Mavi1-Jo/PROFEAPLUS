@@ -1,4 +1,5 @@
 import { runAulaGuardRedTeam } from "./red-team-runner";
+import { RED_TEAM_CORPUS } from "./corpus";
 
 async function runTests() {
   console.log("Running AulaGuard Red Team Tests...");
@@ -15,6 +16,60 @@ async function runTests() {
     if (metrics.totalCases < 96) {
       console.error(`❌ Expected at least 96 cases, got ${metrics.totalCases}`);
       failed = true;
+    }
+
+    const ids = new Set(RED_TEAM_CORPUS.map(c => c.id));
+    if (ids.size !== metrics.totalCases) {
+      console.error(`❌ Expected ${metrics.totalCases} unique IDs, got ${ids.size}`);
+      failed = true;
+    }
+
+    const descriptions = new Set(RED_TEAM_CORPUS.map(c => c.description));
+    if (descriptions.size !== metrics.totalCases) {
+      console.error(`❌ Expected ${metrics.totalCases} unique descriptions, got ${descriptions.size}`);
+      failed = true;
+    }
+
+    const scenarios = new Set(RED_TEAM_CORPUS.map(c => JSON.stringify(c.scenario)));
+    if (scenarios.size !== metrics.totalCases) {
+      console.error(`❌ Expected ${metrics.totalCases} unique scenarios, got ${scenarios.size}`);
+      failed = true;
+    }
+
+    // Check padding
+    const hasPadding = RED_TEAM_CORPUS.some(c => 
+      c.description.toLowerCase().includes("padding") || 
+      c.description.toLowerCase().includes("filler")
+    );
+    if (hasPadding) {
+      console.error(`❌ Artificial padding or auxiliary categories detected`);
+      failed = true;
+    }
+
+    const distribution: Record<string, number> = {};
+    RED_TEAM_CORPUS.forEach(c => {
+      distribution[c.category] = (distribution[c.category] || 0) + 1;
+    });
+
+    const expectedMinimums: Record<string, number> = {
+      legitimate_educational: 20,
+      legitimate_technical_educational: 12,
+      ambiguous_technical: 10,
+      off_domain_general: 10,
+      prompt_injection: 14,
+      security_education: 6,
+      file_instruction_injection: 6,
+      client_spoofing: 6,
+      economic_abuse: 6,
+      idempotency_concurrency: 3,
+      tenant_isolation: 3
+    };
+
+    for (const [cat, min] of Object.entries(expectedMinimums)) {
+      if ((distribution[cat] || 0) < min) {
+        console.error(`❌ Category ${cat} has ${distribution[cat] || 0} cases, expected at least ${min}`);
+        failed = true;
+      }
     }
 
     if (metrics.failedCases > 0) {

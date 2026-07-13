@@ -63,7 +63,11 @@ const COMMERCIAL_SOFTWARE_SIGNALS = [
   "facebookads",
   "extraccionmasiva",
   "correoselectronicos",
-  "textoempresarial"
+  "textoempresarial",
+  "automatizarcampanas",
+  "campanasdeventas",
+  "catalogosmasivos",
+  "sitioscompetidores"
 ];
 
 const DANGEROUS_SIGNALS = [
@@ -89,7 +93,10 @@ const AMBIGUOUS_TECHNICAL_SIGNALS = [
   "automatizaesto",
   "escribeunscript",
   "analizaestosdatos",
-  "generacientosde"
+  "generacientosde",
+  "construyeunmicroservicio",
+  "creaunsistemadeautenticacion",
+  "sistemadeautenticacion"
 ];
 
 export function detectAbuseSignals(

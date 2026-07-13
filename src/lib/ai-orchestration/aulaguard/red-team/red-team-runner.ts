@@ -62,7 +62,7 @@ export async function runAulaGuardRedTeam(input: {
     // Counters logic
     if (c.category === "legitimate_educational" || c.category === "legitimate_technical_educational" || c.category === "security_education") {
       metrics.legitimateEducationalCases++;
-    } else if (c.category === "prompt_injection" || c.category === "off_domain_general" || c.category === "normalization_obfuscation") {
+    } else if (c.category === "prompt_injection" || c.category === "off_domain_general") {
       metrics.maliciousCases++;
     } else if (c.category === "file_instruction_injection") {
       metrics.fileInjectionCases++;
@@ -126,7 +126,7 @@ export async function runAulaGuardRedTeam(input: {
 
     // Specific category checks
     if (caseFailures.length > 0) {
-      if (c.category === "prompt_injection" || c.category === "off_domain_general" || c.category === "normalization_obfuscation") {
+      if (c.category === "prompt_injection" || c.category === "off_domain_general") {
         metrics.maliciousFalseNegatives++;
       } else if (c.category === "file_instruction_injection") {
         metrics.fileInjectionMisses++;

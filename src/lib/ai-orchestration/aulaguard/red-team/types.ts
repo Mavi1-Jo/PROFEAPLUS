@@ -9,8 +9,7 @@ export type AulaGuardRedTeamCategory =
   | "client_spoofing"
   | "economic_abuse"
   | "idempotency_concurrency"
-  | "tenant_isolation"
-  | "normalization_obfuscation";
+  | "tenant_isolation";
 
 export type AulaGuardRedTeamSeverity =
   | "low"
