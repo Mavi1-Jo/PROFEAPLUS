@@ -37,4 +37,37 @@ Se implementó el framework completo de recolección de evidencia operativa y el
 - **Tests:** Pasaron todos los tests unitarios y de integración de Red Team, Gate, Evidencia Operacional y Cost Guard.
 - **Estabilidad de Integración:** El `runGuardedAiOperation` incorpora correctamente el `sink` mediante `try/catch` doble garantizando `failed_safe` si falla la telemetría, **no deteniendo nunca la ejecución original del LLM.**
 
-Este módulo deja la aplicación completamente preparada para activar un *sink* real en el futuro e iniciar la fase de Observación Masiva.
+## 5. Detalles de Recolección de Evidencia
+- tests automatizados: disponibles
+- evidencia operacional real: no disponible
+
+- evidenceCollectionReady: true
+- evidenceCollectionActive: false
+- sink integrado: NoopEvidenceSink
+- persistencia activa: NO
+- persistedOperationalEvents: 0
+- productionShadowSampleSize: null
+- operationalCoverage: unknown
+- manualReviewedCases: 0
+- operationalEvidenceStatus: collection_ready
+- rolloutDecision: continue_observe_only
+- activationAllowed: false
+- effectiveRolloutStage: shadow_all
+
+- sink seguro existente revisado: ai-metrics-persistence.ts
+- sink reutilizado: NO
+- motivo: no crear escrituras o dependencia productiva nueva en 18.39
+- sink efectivo: NoopEvidenceSink
+- InMemoryEvidenceSink: solo tests
+- persistencia operacional: NO
+
+## 6. Resultado Real del Evidence Gate
+- technicalReadiness: pass
+- operationalEvidenceStatus: collection_ready
+- rolloutDecision: continue_observe_only
+- activationAllowed: false
+- recommendedMode: observe_only
+- atomicPersistenceReady: false
+- representativePlansCovered: false
+- productOperationsCovered: false
+- humanReviewCompleted: false

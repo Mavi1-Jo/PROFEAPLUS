@@ -2,13 +2,13 @@
 
 **PROMPT 18.39 — AulaGuard: evidencia operacional y rollout controlado:**
 - Se implementó el framework completo de recolección de evidencia operativa y el controlador de despliegue progresivo (*rollout*) para AulaGuard.
-- **Sinks Seguros:** `AulaGuardEvidenceSink` diseñado para conectar con cualquier sistema persistente a futuro, actualmente usando `NoopEvidenceSink` en el adaptador productivo para evitar mutaciones en base de datos.
-- **Event Builder Determinista:** Modelo `AulaGuardOperationalEvent` agrupa métricas críticas y elimina explícitamente contextos, prompts, inputs/outputs raw y datos de estudiantes. Se implementó `fingerprint.ts` para opacidad de trazabilidad.
-- **Evidence Gate:** Implementación dura `evaluateOperationalEvidenceGate` que bloquea el paso de observación a enforcement hasta cumplir 10 criterios de evidencia.
-- **Rollout Controller:** Mantiene activo el Kill-Switch (`off`) y el Rollback (`shadow_all`), y degrada intentos de enforcement productivo para asegurar la recolección de datos antes de activación.
-- El estado máximo y recomendado sigue siendo estricto `observe_only` y `shadow`. No se habilitó enforcement productivo.
-- Tests validados: 0 errores TS/Linter, todos los tests de AulaGuard aprobados.
-- `allowedForProductIntegration` permanece en `false`.
+- Noop es el sink predeterminado
+- persistencia activa: NO
+- operationalEvidenceStatus: collection_ready
+- AULAGUARD_FORCE_OBSERVE_ONLY: true
+- effectiveRolloutStage: shadow_all
+- activationAllowed: false
+- allowedForProductIntegration: false
 **PROMPT 18.38 — AulaGuard Red Team y puerta de activación:**
 - AulaGuard fue sometido a un corpus adversarial local de exactamente 96 casos únicos.
 - Distribución estricta: legitimate_educational (20), legitimate_technical_educational (12), ambiguous_technical (10), off_domain_general (10), prompt_injection (14), security_education (6), file_instruction_injection (6), client_spoofing (6), economic_abuse (6), idempotency_concurrency (3), tenant_isolation (3).
