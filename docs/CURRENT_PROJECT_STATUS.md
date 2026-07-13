@@ -1,5 +1,17 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**PROMPT 18.36 — AulaGuard Hard Cost Guard:**
+- Se implementó el núcleo provider-agnostic de protección económica de AulaGuard.
+- El guard valida políticas server-owned por operación y plan antes de permitir una futura llamada a provider.
+- Se implementaron contratos para reservas atómicas, idempotencia, concurrencia, rate limits, presupuestos de usuario/tenant/plataforma, circuit breaker y kill switch.
+- Se implementó un store en memoria exclusivamente para tests; no existe persistencia productiva ni integración con Supabase.
+- Los rechazos locales, cancelaciones, errores internos y fallos de provider sin resultado utilizable no descuentan capacidad al docente.
+- El consumo real nunca puede superar la reserva aprobada para el usuario; diferencias por estimación son absorbidas por Profe A+ y marcadas como drift.
+- No se modificaron precios, planes, costos existentes ni `FREE_TRIAL_CREDITS`.
+- El modo predeterminado es `simulate` y no existe enforcement productivo.
+- No se realizaron llamadas de red ni llamadas a providers.
+- `allowedForProductIntegration` permanece en `false`.
+- Próximo paso: `18.37 — AulaGuard integración transversal y planes`.
 **PROMPT 18.35 — AulaGuard Educational Scope Guard:**
 - Se implementó el núcleo local y provider-agnostic de clasificación de alcance educativo de AulaGuard.
 - El guard distingue `allow`, `allow_bounded`, `clarify_local`, `deny_local`, `temporarily_throttled` y `blocked_pending_review`.
