@@ -1,12 +1,16 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
-**[BLOQUEADO] PROMPT 18.42 — Aplicación controlada del schema de AulaGuard en Preview aislado:**
-- La CLI de Supabase falló al intentar verificar las migraciones remotas en el entorno Preview aislado debido a un error de conexión (`unexpected login role status 544: Connection terminated due to connection timeout / Connect to your database by setting the env var: SUPABASE_DB_PASSWORD`).
-- Al estar prohibido leer variables de entorno como `.env.local` para recuperar secretos, no es posible establecer la conexión.
-- La migración de AulaGuard no fue aplicada.
-- La recolección permanece desactivada (`AULAGUARD_PRIVATE_PERSISTENCE_ENABLED=false`, `NoopEvidenceSink`).
-- El project-ref remoto fue comprobado como diferente del proyecto Production.
-- El entorno remoto quedó intacto sin modificaciones.
+**PROMPT 18.42 — Aplicación controlada del schema de AulaGuard en Preview aislado:**
+- Se ensayó localmente la aplicación de las 35 migraciones Git-tracked, validando el schema y las policies de AulaGuard exitosamente.
+- Se enlazó un nuevo staging limpio (`profeaplus-staging-clean-20260714`) y se aplicaron exactamente las 35 migraciones de manera controlada.
+- Se verificó remotamente la ausencia de datos personales (0 usuarios, 0 estudiantes, 0 cursos), ausencia de LangGraph y de buckets no técnicos.
+- La tabla de `aulaguard_shadow_evidence` fue creada correctamente con primary key, constraints, RLS y Force RLS. Los privilegios para `anon`, `authenticated` y `PUBLIC` permanecen revocados sin policies públicas.
+- Data Safety Check, AI Orchestrator y AulaGuard permanecen intactos sin modificaciones.
+- AulaGuard continúa en `observe_only`, y la recolección permanece desactivada (`AULAGUARD_PRIVATE_PERSISTENCE_ENABLED=false`, `NoopEvidenceSink`).
+- No se tocaron Production ni el staging anterior, protegiendo totalmente los datos productivos.
+- Se actualizó exitosamente Vercel Preview sin cambiar variables de entorno (Target null).
+- Todas las validaciones locales (tests, lint, build) pasaron exitosamente y se creó un commit documental.
+- Próximo paso: 18.43 — Store server-only y activación de colección shadow exclusivamente en Preview.
 
 **PROMPT 18.41 — AulaGuard persistencia privada compatible para evidencia shadow:**
 - Se diseñó una persistencia dedicada para eventos shadow de AulaGuard, sin depender de `userId`, `tenantId` ni RLS basado en identidad.
