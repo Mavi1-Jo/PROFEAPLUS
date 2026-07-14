@@ -38,8 +38,8 @@ async function runTests() {
     failed = true;
   }
 
-  if (!resolution.reasonCodes.includes("invalid_configuration")) {
-    console.error("❌ Reason codes must include invalid_configuration when disabled due to empty ENV (missing force_observe_only=true)");
+  if (!resolution.reasonCodes.includes("persistence_not_requested")) {
+    console.error("❌ Reason codes must include persistence_not_requested when disabled due to empty ENV (missing force_observe_only=true)");
     failed = true;
   }
 

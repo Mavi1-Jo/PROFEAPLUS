@@ -41,8 +41,8 @@ async function runTests() {
     console.error("❌ Resolver must include private_persistence_disabled reason code");
     failed = true;
   }
-  if (!resolvedPreview.resolution.reasonCodes.includes("invalid_configuration")) {
-    console.error("❌ Resolver must include invalid_configuration reason code when ENV is empty");
+  if (!resolvedPreview.resolution.reasonCodes.includes("persistence_not_requested")) {
+    console.error("❌ Resolver must include persistence_not_requested reason code when ENV is empty");
     failed = true;
   }
   if (resolvedPreview.resolution.collectionState !== "disabled") {

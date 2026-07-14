@@ -1,5 +1,5 @@
 import type { AulaGuardPrivatePersistenceResolution } from "./private-persistence-types";
-import { getAulaGuardServerConfig } from "./private-persistence-config.server";
+import { getAulaGuardServerConfig } from "./private-persistence-config";
 
 export function resolvePrivatePersistenceDeploymentStatus(): AulaGuardPrivatePersistenceResolution {
   let config;

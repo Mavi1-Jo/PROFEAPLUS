@@ -1,4 +1,4 @@
-import { getAulaGuardServerConfig } from "./private-persistence-config.server";
+import { getAulaGuardServerConfig } from "./private-persistence-config";
 import assert from "assert";
 
 async function runTests() {
