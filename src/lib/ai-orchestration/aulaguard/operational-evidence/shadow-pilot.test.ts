@@ -37,12 +37,12 @@ async function runTests() {
     console.error("❌ Resolver must indicate fallbackToNoop=true");
     failed = true;
   }
-  if (!resolvedPreview.resolution.reasonCodes.includes("persistent_adapter_incompatible")) {
-    console.error("❌ Resolver must include persistent_adapter_incompatible reason code");
+  if (!resolvedPreview.resolution.reasonCodes.includes("private_persistence_disabled")) {
+    console.error("❌ Resolver must include private_persistence_disabled reason code");
     failed = true;
   }
-  if (!resolvedPreview.resolution.reasonCodes.includes("private_persistence_ready_not_deployed")) {
-    console.error("❌ Resolver must include private_persistence_ready_not_deployed reason code");
+  if (!resolvedPreview.resolution.reasonCodes.includes("invalid_configuration")) {
+    console.error("❌ Resolver must include invalid_configuration reason code when ENV is empty");
     failed = true;
   }
   if (resolvedPreview.resolution.collectionState !== "disabled") {

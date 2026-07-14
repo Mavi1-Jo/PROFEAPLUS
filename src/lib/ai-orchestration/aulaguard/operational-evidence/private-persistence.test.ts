@@ -1,5 +1,5 @@
 import { resolvePrivatePersistenceDeploymentStatus } from "./private-persistence-resolver";
-import { AULAGUARD_PRIVATE_PERSISTENCE_ENABLED } from "./private-persistence-constants";
+
 
 async function runTests() {
   console.log("Running Private Persistence Resolver Tests...");
@@ -12,38 +12,34 @@ async function runTests() {
     failed = true;
   }
 
+  // Without VERCEL_ENV="preview" and missing credentials, it must be disabled by default
   if (resolution.schemaDeployed) {
-    console.error("❌ Schema should NOT be deployed in 18.41");
+    console.error("❌ Schema should NOT be deployed when ENV is empty");
     failed = true;
   }
 
   if (resolution.storeAvailable) {
-    console.error("❌ Store should NOT be available in 18.41");
+    console.error("❌ Store should NOT be available when ENV is empty");
     failed = true;
   }
 
   if (resolution.sinkEnabled) {
-    console.error("❌ Sink should NOT be enabled in 18.41");
+    console.error("❌ Sink should NOT be enabled when ENV is empty");
     failed = true;
   }
 
   if (resolution.effectiveSinkKind !== "noop") {
-    console.error("❌ Effective sink must be noop");
+    console.error("❌ Effective sink must be noop when ENV is empty");
     failed = true;
   }
 
   if (resolution.status !== "persistence_ready_not_deployed") {
-    console.error("❌ Status must be persistence_ready_not_deployed");
+    console.error("❌ Status must be persistence_ready_not_deployed when ENV is empty");
     failed = true;
   }
 
-  if (!resolution.reasonCodes.includes("schema_not_deployed") || !resolution.reasonCodes.includes("server_store_not_activated")) {
-    console.error("❌ Reason codes must include schema_not_deployed and server_store_not_activated");
-    failed = true;
-  }
-
-  if (!AULAGUARD_PRIVATE_PERSISTENCE_ENABLED && !resolution.reasonCodes.includes("private_persistence_disabled_by_policy")) {
-    console.error("❌ Reason codes must include private_persistence_disabled_by_policy when disabled");
+  if (!resolution.reasonCodes.includes("invalid_configuration")) {
+    console.error("❌ Reason codes must include invalid_configuration when disabled due to empty ENV (missing force_observe_only=true)");
     failed = true;
   }
 

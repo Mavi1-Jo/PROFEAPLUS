@@ -10,7 +10,8 @@ export type AulaGuardPilotCollectionState =
 
 export type AulaGuardPilotSinkKind =
   | "noop"
-  | "existing_metrics_adapter";
+  | "existing_metrics_adapter"
+  | "private_shadow_store";
 
 export interface AulaGuardShadowPilotPolicy {
   enabled: boolean;

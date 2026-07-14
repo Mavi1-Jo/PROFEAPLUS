@@ -1,10 +1,13 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
-**[BLOQUEADO] PROMPT 18.43 — Store server-only y activación de colección shadow exclusivamente en Preview:**
-- La activación se bloqueó porque las constantes que rigen la persistencia de evidencia (`AULAGUARD_PRIVATE_PERSISTENCE_ENABLED` y `isDeployed`) se encuentran **hardcodeadas** en el código fuente.
-- No es posible realizar la activación únicamente mediante configuración segura (variables de entorno) sin romper la regla estricta de **no modificar código productivo** durante este hito.
-- La rama Preview, el proyecto Supabase staging limpio y las variables de entorno se mantuvieron intactas.
-- Próximo paso: 18.43B — Refactorizar constantes hardcodeadas de AulaGuard hacia variables de entorno seguras, permitiendo inyectar configuración sin modificar código.
+**[COMPLETADO] PROMPT 18.43B / 18.43 — Store server-only y activación de colección shadow exclusivamente en Preview:**
+- Se refactorizaron las constantes hardcodeadas y se implementó un Configuration Seam server-only para leer variables de entorno (`AULAGUARD_PRIVATE_PERSISTENCE_ENABLED`, `AULAGUARD_PRIVATE_SCHEMA_DEPLOYED`, `AULAGUARD_FORCE_OBSERVE_ONLY`).
+- Se creó el `PrivateAulaGuardShadowEvidenceStore` utilizando un cliente Supabase con privilegios `service_role`.
+- La activación en Vercel Preview funciona ahora de forma remota, configurando los flags en el dashboard, sin requerir reescribir código.
+- El diseño sigue estrictamente fail-closed (recae a Noop si falta configuración o credenciales).
+- Se validó mediante prueba sintética contra el staging limpio.
+- No se modificó Data Safety Check, AI Orchestrator ni Provider Gateway.
+- Próximo paso: 18.44 — Monitoreo pasivo o activación de telemetría de negocio.
 
 **PROMPT 18.42 — Aplicación controlada del schema de AulaGuard en Preview aislado:**
 - Se ensayó localmente la aplicación de las 35 migraciones Git-tracked, validando el schema y las policies de AulaGuard exitosamente.
