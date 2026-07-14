@@ -1,5 +1,11 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**[BLOQUEADO] PROMPT 18.43 — Store server-only y activación de colección shadow exclusivamente en Preview:**
+- La activación se bloqueó porque las constantes que rigen la persistencia de evidencia (`AULAGUARD_PRIVATE_PERSISTENCE_ENABLED` y `isDeployed`) se encuentran **hardcodeadas** en el código fuente.
+- No es posible realizar la activación únicamente mediante configuración segura (variables de entorno) sin romper la regla estricta de **no modificar código productivo** durante este hito.
+- La rama Preview, el proyecto Supabase staging limpio y las variables de entorno se mantuvieron intactas.
+- Próximo paso: 18.43B — Refactorizar constantes hardcodeadas de AulaGuard hacia variables de entorno seguras, permitiendo inyectar configuración sin modificar código.
+
 **PROMPT 18.42 — Aplicación controlada del schema de AulaGuard en Preview aislado:**
 - Se ensayó localmente la aplicación de las 35 migraciones Git-tracked, validando el schema y las policies de AulaGuard exitosamente.
 - Se enlazó un nuevo staging limpio (`profeaplus-staging-clean-20260714`) y se aplicaron exactamente las 35 migraciones de manera controlada.
