@@ -1,13 +1,13 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
-**[BLOQUEADO] PROMPT 18.44 (Incidente de Producción) — Recolección controlada de evidencia shadow en Preview:**
-- Se ejecutó accidentalmente un deployment de la ruta temporal del probe en Production (`vercel --prod`).
-- El probe no devolvió write/verify/delete (falló por DNS inactivo).
-- Se ejecutaron descargas de variables y se alteraron parámetros locales temporalmente.
-- El incidente fue contenido y el deployment de Production fue restaurado vía rollback (`promote`) al último estado limpio seguro.
-- La ruta temporal y todos los archivos de secretos fueron eliminados del entorno.
-- PROMPT 18.44 REABIERTO Y BLOQUEADO.
-- PROMPT 18.45 NO AUTORIZADO.
+**[COMPLETADO] PROMPT 18.44 — Prueba reversible de persistencia shadow privada en Preview:**
+- Incidente Production contenido y cerrado sin afectar datos reales.
+- El timeout se configuró a 3000ms solo en preview+observe-only (cold-start seguro).
+- Se corrigió el mapeo de bucket y timeout para cumplir con constraints SQL (`expires_at > created_at`).
+- Probe temporal en preview logró: `storeWrite=success`, `matchingRowsAfterWrite=1`, `cleanupDeletedRows=1`, `matchingRowsAfterCleanup=0`.
+- Endpoint de validación eliminado y entorno preview limpio verificado (devuelve 404).
+- Cero recolección de datos personales, credit mutations o provider calls confirmados.
+- Próximo paso autorizado: 18.45 — Recolección shadow pasiva y criterios de observabilidad en Preview.
 
 **[COMPLETADO] PROMPT 18.43B / 18.43 — Store server-only y activación de colección shadow exclusivamente en Preview:**
 - Se refactorizaron las constantes hardcodeadas y se implementó un Configuration Seam server-only para leer variables de entorno (`AULAGUARD_PRIVATE_PERSISTENCE_ENABLED`, `AULAGUARD_PRIVATE_SCHEMA_DEPLOYED`, `AULAGUARD_FORCE_OBSERVE_ONLY`).
