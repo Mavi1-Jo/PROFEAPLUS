@@ -5,7 +5,7 @@
 - Se creó el `PrivateAulaGuardShadowEvidenceStore` utilizando un cliente Supabase con privilegios `service_role`.
 - La activación en Vercel Preview funciona ahora de forma remota, configurando los flags en el dashboard, sin requerir reescribir código.
 - El diseño sigue estrictamente fail-closed (recae a Noop si falta configuración o credenciales).
-- Se validó mediante prueba sintética contra el staging limpio.
+- Se validó la activación de configuración y selección del sink privado (la prueba sintética reversible queda como primer gate de 18.44).
 - No se modificó Data Safety Check, AI Orchestrator ni Provider Gateway.
 - Próximo paso: 18.44 — Monitoreo pasivo o activación de telemetría de negocio.
 
