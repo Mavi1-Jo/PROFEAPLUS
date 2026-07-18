@@ -1,8 +1,8 @@
 # AulaGuard Shadow Observability Criteria
 
-**Versión:** 1.0  
-**Hito:** PROMPT 18.45  
-**Estado:** DEFINIDO — pendiente de validación con datos reales  
+**Versión:** 1.1  
+**Hito:** PROMPT 18.46  
+**Estado:** DEFINIDO Y AGREGADOR IMPLEMENTADO — pendiente de validación con datos reales  
 **Fecha:** 2026-07-18
 
 ---
@@ -202,6 +202,16 @@ El próximo hito se definirá a partir de:
 
 **No ejecutar el próximo hito sin revisión de estos datos.**
 
+## 11. Criterios de Agregación (PROMPT 18.46)
+
+La agregación de observabilidad se rige por un **Gate Técnico**:
+- **Eventos insuficientes**: falla si < 20 (sintéticos).
+- **Operaciones insuficientes**: falla si < 3 (sintéticos).
+- **Duplicados**: falla si > 0.
+- **Campos faltantes**: falla si > 0.
+- **PII / Raw / Secretos**: falla si > 0.
+- **enforcementAllowed**: Siempre bloqueado en `false`.
+
 ---
 
-*Documento creado al cierre del PROMPT 18.45.*
+*Documento actualizado al cierre del PROMPT 18.46.*
