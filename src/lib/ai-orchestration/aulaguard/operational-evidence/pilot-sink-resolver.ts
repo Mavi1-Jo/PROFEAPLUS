@@ -80,8 +80,14 @@ export function resolveAulaGuardPilotSink(
           try {
             const { createPrivateAulaGuardShadowEvidenceStore } = await import("./private-shadow-evidence-store");
             const { PrivateAulaGuardShadowEvidenceSink } = await import("./private-persistent-sink");
+            const { getAulaGuardServerConfig } = await import("./private-persistence-config");
             const store = createPrivateAulaGuardShadowEvidenceStore();
-            lazySink = new PrivateAulaGuardShadowEvidenceSink({ store, timeoutMs: 250 });
+            const config = getAulaGuardServerConfig();
+            
+            const isPreviewObserveOnly = config.previewRuntime && config.forceObserveOnly;
+            const effectiveTimeout = isPreviewObserveOnly ? 3000 : 250;
+            
+            lazySink = new PrivateAulaGuardShadowEvidenceSink({ store, timeoutMs: effectiveTimeout });
           } catch (e) {
             return "failed_safe";
           }
