@@ -37,7 +37,8 @@ export class PrivateAulaGuardShadowEvidenceSink implements AulaGuardEvidenceSink
   }
 
   private mapToRecord(event: AulaGuardOperationalEvent): AulaGuardShadowEvidenceRecord {
-    const nowMs = event.occurredAtMinuteBucket * 60 * 1000;
+    // occurredAtMinuteBucket is already a Unix timestamp in ms (floor to minute)
+    const nowMs = event.occurredAtMinuteBucket;
     const retentionMs = AULAGUARD_SHADOW_EVIDENCE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
     const expiresAt = new Date(nowMs + retentionMs).toISOString();
 
