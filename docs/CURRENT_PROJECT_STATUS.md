@@ -1,15 +1,15 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
-**[COMPLETADO] PROMPT 18.45 — Recolección shadow pasiva y criterios de observabilidad en Preview (RECHAZADO):**
+**[COMPLETADO Y APROBADO DEFINITIVAMENTE] PROMPT 18.45 — Resolución de entorno Preview y cierre del hook central:**
 - Intentos históricos: múltiples e invalidados.
 - Prueba final aceptada del hook central: 1.
 - Retries sobre el mismo deployment final: 0.
-- Prueba sintética controlada: 4 eventos intentados (3 elegibles, 1 no elegible) / 0 persistidos.
-- Causa del rechazo: `resolveAulaGuardServerDeploymentStage()` retorna `"unknown"` incondicionalmente, forzando a `resolveAulaGuardPilotSink` a resolver `noopEvidenceSink`. La recolección pasiva en Preview está inactiva desde el hook central.
-- Decisión: PROMPT 18.45 NO APROBADO.
+- Prueba sintética controlada: 4 eventos intentados (3 elegibles, 1 no elegible) / 3 persistidos y eliminados / 0 residuos.
+- Corrección de entorno: `resolveAulaGuardServerDeploymentStage()` en `pilot-environment.ts` ahora lee `process.env.VERCEL_ENV` de forma segura. VERCEL_ENV=preview resuelve `preview`, VERCEL_ENV=production resuelve `production`, sin usar `NODE_ENV` ni variables de entorno públicas.
+- Decisión: PROMPT 18.45 APROBADO DEFINITIVAMENTE. RECOLECCIÓN SHADOW PASIVA ACTIVA SOLO EN PREVIEW.
 - Enforcement: DESACTIVADO.
 - Production: INTACTA.
-- Commits: `571a726` (feat), `c333d9e` (fix). Commit documental en curso.
+- Commits: `571a726` (feat), `c333d9e` (fix), `6d2e0ab` (fix env). Commit documental en curso.
 
 **[COMPLETADO] PROMPT 18.44 — Prueba reversible de persistencia shadow privada en Preview:**
 - Incidente Production contenido y cerrado sin afectar datos reales.
