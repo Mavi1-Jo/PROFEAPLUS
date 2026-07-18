@@ -17,7 +17,7 @@ Se reemplazaron las variables booleanas hardcodeadas por un mÃ³dulo puro de reso
 ## 4. Estado de Pruebas y Suite
 - Se restauraron todas las adaptaciones temporales.
 - `npm test` finalizÃ³ sin errores (`tsc --noEmit`).
-- `npm run lint` validÃ³ correctamente los componentes tocados por el hit.
+- `npm run lint` finalizó con exit code 0 tras aplicar una refactorización idiomática (import dinámico en proxy sink) que solucionó warnings preexistentes de require().`n- Se ejecutó la batería crítica completa abarcando 12 archivos de prueba y 12 suites con exit code 0.
 
 ## 5. Deployment a Preview
 - Se completÃ³ el build y despliegue a Vercel (`dpl_5Et7DgpcHb7t7Efr7Mc2bM184MQF`).
