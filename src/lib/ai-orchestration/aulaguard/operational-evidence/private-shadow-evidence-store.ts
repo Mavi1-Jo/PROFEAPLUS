@@ -16,10 +16,11 @@ export function createPrivateAulaGuardShadowEvidenceStore(): AulaGuardShadowEvid
         const { error } = await supabase
           .from("aulaguard_shadow_evidence")
           .insert({
+            schema_version: record.schemaVersion,
             event_id: record.eventId,
             request_fingerprint: record.requestFingerprint,
             occurred_at_minute_bucket: record.occurredAtMinuteBucket,
-            expires_at_minute_bucket: record.expiresAtMinuteBucket,
+            expires_at: record.expiresAt,
             phase: record.phase,
             operation_key: record.operationKey,
             module_key: record.moduleKey,
@@ -57,6 +58,27 @@ export function createPrivateAulaGuardShadowEvidenceStore(): AulaGuardShadowEvid
 
     async readAggregate(): Promise<AulaGuardPrivateAggregateSnapshot> {
       throw new Error("readAggregate not implemented for 18.43B");
+    },
+
+    async countProbeEvidenceByEventId(eventId: string): Promise<number> {
+      if (!eventId.startsWith("probe-")) return 0;
+      const supabase = createServiceClient();
+      const { count } = await supabase
+        .from("aulaguard_shadow_evidence")
+        .select("*", { count: "exact", head: true })
+        .eq("event_id", eventId);
+      return count ?? 0;
+    },
+
+    async deleteProbeEvidenceByEventId(eventId: string): Promise<number> {
+      if (!eventId.startsWith("probe-")) return 0;
+      const supabase = createServiceClient();
+      const { data } = await supabase
+        .from("aulaguard_shadow_evidence")
+        .delete()
+        .eq("event_id", eventId)
+        .select("event_id");
+      return data?.length ?? 0;
     }
   };
 }

@@ -44,7 +44,8 @@ async function runTests() {
     "contains_raw_input boolean not null default false check (contains_raw_input = false)",
     "contains_raw_output boolean not null default false check (contains_raw_output = false)",
     "contains_student_data boolean not null default false check (contains_student_data = false)",
-    "expires_at timestamptz not null"
+    "expires_at timestamptz not null",
+    "schema_version text not null check (schema_version = '1')"
   ];
 
   for (const required of mustContain) {

@@ -20,4 +20,7 @@ export interface AulaGuardShadowEvidenceStore {
   }): Promise<{
     deletedRows: number;
   }>;
+
+  countProbeEvidenceByEventId?(eventId: string): Promise<number>;
+  deleteProbeEvidenceByEventId?(eventId: string): Promise<number>;
 }

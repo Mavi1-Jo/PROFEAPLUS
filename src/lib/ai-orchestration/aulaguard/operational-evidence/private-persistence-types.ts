@@ -11,7 +11,7 @@ export interface AulaGuardShadowEvidenceRecord {
   requestFingerprint: string;
 
   occurredAtMinuteBucket: number;
-  expiresAtMinuteBucket: number;
+  expiresAt: string;
 
   phase:
     | "preflight_evaluated"

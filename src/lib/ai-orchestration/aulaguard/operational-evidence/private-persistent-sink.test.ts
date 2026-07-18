@@ -57,8 +57,20 @@ async function runTests() {
     console.error("❌ Mapped record exposure flags are not false");
     failed = true;
   }
-  if (!mappedRecord.expiresAtMinuteBucket || mappedRecord.expiresAtMinuteBucket <= mappedRecord.occurredAtMinuteBucket) {
+  if (mappedRecord.schemaVersion !== "1") {
+    console.error("❌ Mapped record missing or incorrect schemaVersion");
+    failed = true;
+  }
+  if ((mappedRecord as any).expiresAtMinuteBucket !== undefined) {
+    console.error("❌ Mapped record still contains expiresAtMinuteBucket");
+    failed = true;
+  }
+  if (!mappedRecord.expiresAt || new Date(mappedRecord.expiresAt).getTime() <= mappedRecord.occurredAtMinuteBucket) {
     console.error("❌ Mapped record expiration is invalid");
+    failed = true;
+  }
+  if (mappedRecord.eventId === undefined || mappedRecord.requestFingerprint === undefined || mappedRecord.occurredAtMinuteBucket === undefined || mappedRecord.phase === undefined) {
+    console.error("❌ Mapped record is missing mandatory fields");
     failed = true;
   }
 
