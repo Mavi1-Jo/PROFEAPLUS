@@ -1,5 +1,18 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**[COMPLETADO] PROMPT 18.44 — Recolección controlada de evidencia shadow en Preview:**
+- Se ejecutó un probe controlado y reversible del store privado de AulaGuard en el entorno Preview de Vercel.
+- El endpoint temporal utilizó `server-only`, verificación SHA-256 con `timingSafeEqual`, y acceso directo al schema real de la tabla `aulaguard_shadow_evidence`.
+- Ciclo completo verificado: 1 fila sintética insertada → 1 fila verificada → 1 fila eliminada en `finally` → 0 residuos confirmados vía `supabase db query` read-only.
+- Respuesta del probe: `storeWrite=success`, `matchingRowsAfterWrite=1`, `cleanupDeletedRows=1`, `matchingRowsAfterCleanup=0`, `providerCalls=0`, `creditMutations=0`, `personalDataFields=0`.
+- Tabla con RLS=true, Force RLS=true, grants anon=0, authenticated=0, PUBLIC=0, policies=0, migraciones pendientes=0.
+- Modo operativo confirmado: `integrationMode=observe_only`, `educationalScopeMode=shadow`, `hardCostMode=simulate`, `enforcementActive=false`, `activationAllowed=false`.
+- Staging efectivo: `jbwbmd...tjcq`. `VERCEL_ENV=preview` verificado en runtime.
+- Endpoint temporal eliminado después del probe. Deployment final limpio sin ruta probe (404 confirmado).
+- Deployment temporal (`profeaplus-1r37jrjwu...`) separado del deployment final (`profeaplus-1fymssbf3...`).
+- Ningún módulo productivo modificado. Ninguna clave rotada (decisión del propietario). Ninguna API modificada.
+- Próximo paso: 18.45 — Recolección shadow pasiva y criterios de observabilidad en Preview.
+
 **[COMPLETADO] PROMPT 18.43B / 18.43 — Store server-only y activación de colección shadow exclusivamente en Preview:**
 - Se refactorizaron las constantes hardcodeadas y se implementó un Configuration Seam server-only para leer variables de entorno (`AULAGUARD_PRIVATE_PERSISTENCE_ENABLED`, `AULAGUARD_PRIVATE_SCHEMA_DEPLOYED`, `AULAGUARD_FORCE_OBSERVE_ONLY`).
 - Se creó el `PrivateAulaGuardShadowEvidenceStore` utilizando un cliente Supabase con privilegios `service_role`.
