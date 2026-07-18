@@ -1,18 +1,13 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
-**[COMPLETADO] PROMPT 18.44 (Cierre Correctivo) — Recolección controlada de evidencia shadow en Preview:**
-- Se ejecutó un probe controlado y reversible del store privado de AulaGuard en el entorno Preview de Vercel (Cierre Correctivo).
-- Se alineó el mapping de campos con el schema real de base de datos (`schema_version`, `expires_at`).
-- El endpoint temporal utilizó `server-only`, verificación SHA-256 con `timingSafeEqual`, y acceso directo al schema real de la tabla `aulaguard_shadow_evidence`.
-- Ciclo completo verificado: 1 fila sintética insertada → 1 fila verificada → 1 fila eliminada en `finally` → 0 residuos confirmados.
-- Respuesta del probe: `storeWrite=success`, `matchingRowsAfterWrite=1`, `cleanupDeletedRows=1`, `matchingRowsAfterCleanup=0`, `providerCalls=0`, `creditMutations=0`, `personalDataFields=0`.
-- Tabla con RLS=true, Force RLS=true, grants anon=0, authenticated=0, PUBLIC=0, policies=0, migraciones pendientes=0.
-- Modo operativo confirmado: `integrationMode=observe_only`, `educationalScopeMode=shadow`, `hardCostMode=simulate`, `enforcementActive=false`, `activationAllowed=false`.
-- Staging efectivo: verificado. `VERCEL_ENV=preview` verificado en runtime.
-- Endpoint temporal eliminado después del probe. Deployment final limpio sin ruta probe (404 confirmado).
-- Deployment temporal separado del deployment final.
-- Ningún módulo productivo modificado. Ninguna clave rotada (decisión del propietario). Ninguna API modificada.
-- Próximo paso: 18.45 — Recolección shadow pasiva y criterios de observabilidad en Preview.
+**[BLOQUEADO] PROMPT 18.44 (Incidente de Producción) — Recolección controlada de evidencia shadow en Preview:**
+- Se ejecutó accidentalmente un deployment de la ruta temporal del probe en Production (`vercel --prod`).
+- El probe no devolvió write/verify/delete (falló por DNS inactivo).
+- Se ejecutaron descargas de variables y se alteraron parámetros locales temporalmente.
+- El incidente fue contenido y el deployment de Production fue restaurado vía rollback (`promote`) al último estado limpio seguro.
+- La ruta temporal y todos los archivos de secretos fueron eliminados del entorno.
+- PROMPT 18.44 REABIERTO Y BLOQUEADO.
+- PROMPT 18.45 NO AUTORIZADO.
 
 **[COMPLETADO] PROMPT 18.43B / 18.43 — Store server-only y activación de colección shadow exclusivamente en Preview:**
 - Se refactorizaron las constantes hardcodeadas y se implementó un Configuration Seam server-only para leer variables de entorno (`AULAGUARD_PRIVATE_PERSISTENCE_ENABLED`, `AULAGUARD_PRIVATE_SCHEMA_DEPLOYED`, `AULAGUARD_FORCE_OBSERVE_ONLY`).
