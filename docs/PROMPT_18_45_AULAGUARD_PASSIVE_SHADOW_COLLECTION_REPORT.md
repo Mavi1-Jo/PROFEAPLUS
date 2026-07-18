@@ -133,3 +133,6 @@
 - ENFORCEMENT ACTIVO: NO
 - Bloqueos: Ninguno. El entorno Preview recolecta pasivamente con `observe_only`, mientras que en Producción el stage se resuelve a "production" inhabilitando el sink.
 - Próxima acción: Monitorear la evidencia recogida a medida que se acumula tráfico docente orgánico en Preview para calibrar los thresholds y umbrales antes de activar Enforcement. No iniciar otro hito ahora.
+
+Los eventos sintéticos del PROMPT 18.45 validaron la ruta técnica.
+No constituyen evidencia real suficiente para una decisión de enforcement.
