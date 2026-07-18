@@ -10,6 +10,14 @@ import { resolveAulaGuardServerDeploymentStage } from "../operational-evidence/p
 import { resolveAulaGuardPilotSink } from "../operational-evidence/pilot-sink-resolver";
 import { createRequestFingerprint } from "../operational-evidence/fingerprint";
 
+export const AULAGUARD_PASSIVE_SHADOW_COHORT = [
+  "monthly_planning_analyze",
+  "monthly_planning_generate_materials",
+  "test_prep_suggest_blueprint",
+  "test_prep_generate_document",
+  "report_generate"
+];
+
 export async function runGuardedAiOperation<TResult>(input: {
   serverContext: AulaGuardServerOperationContext;
   evidenceSink?: AulaGuardEvidenceSink;
@@ -20,33 +28,21 @@ export async function runGuardedAiOperation<TResult>(input: {
   
   let sink = input.evidenceSink;
   if (!sink) {
-    const deploymentStage = resolveAulaGuardServerDeploymentStage();
-    const requestFingerprint = createRequestFingerprint(input.serverContext.requestId);
-    const resolved = resolveAulaGuardPilotSink({ deploymentStage, requestFingerprint });
-    sink = resolved.sink;
+    const isEligible = AULAGUARD_PASSIVE_SHADOW_COHORT.includes(input.serverContext.operationKey);
+    if (isEligible) {
+      const deploymentStage = resolveAulaGuardServerDeploymentStage();
+      const requestFingerprint = createRequestFingerprint(input.serverContext.requestId);
+      const resolved = resolveAulaGuardPilotSink({ deploymentStage, requestFingerprint });
+      sink = resolved.sink;
+    } else {
+      sink = noopEvidenceSink;
+    }
   }
   
   const nowMs = Date.now();
 
-  let sinkStatus: AulaGuardEvidenceSinkStatus = "noop";
+  const sinkStatus: AulaGuardEvidenceSinkStatus = "noop";
   let executorCallsObserved = 0;
-
-  try {
-    const preflightEvent = buildAulaGuardOperationalEvent({
-      phase: "preflight_evaluated",
-      serverContext: input.serverContext,
-      preflight,
-      resultClass: "unknown",
-      executorCallsObserved: 0,
-      duplicateExecutionSuspected: false,
-      sinkStatus: "noop",
-      latencyMs: undefined,
-      nowMs
-    });
-    sinkStatus = await sink.record(preflightEvent).catch(() => "failed_safe" as const);
-  } catch (e) {
-    sinkStatus = "failed_safe";
-  }
 
   // 2. En observe_only, no bloquea ni rechaza.
   // En el futuro, si preflight.providerExecutionAllowedByCurrentMode es falso, lanzaríamos un error aquí.
@@ -74,7 +70,7 @@ export async function runGuardedAiOperation<TResult>(input: {
         nowMs: Date.now()
       });
       await sink.record(failedEvent).catch(() => {});
-    } catch (sinkErr) {
+    } catch {
       // ignore sink error
     }
 
@@ -94,7 +90,7 @@ export async function runGuardedAiOperation<TResult>(input: {
       nowMs: Date.now()
     });
     await sink.record(completedEvent).catch(() => {});
-  } catch (sinkErr) {
+  } catch {
     // ignore sink error
   }
 
@@ -131,7 +127,7 @@ export async function runGuardedAiGateway(request: AiGatewayRequest & {
 
   return await runGuardedAiOperation({
     serverContext,
-    evidenceSink: noopEvidenceSink, // By default we use noop in 18.39 unless there is a safe persistence available
+    evidenceSink: undefined, // Resolved dynamically if eligible
     execute: () => runAiGateway(request)
   });
 }

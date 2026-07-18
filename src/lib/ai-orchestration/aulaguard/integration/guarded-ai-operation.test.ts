@@ -138,15 +138,15 @@ try {
   }
 
   const events1 = memorySink.getEvents();
-  if (events1.length !== 2) {
-    console.error("❌ Expected 2 events from successful execution");
+  if (events1.length !== 1) {
+    console.error("❌ Expected 1 event from successful execution");
     failed = true;
   }
-  if (events1[0].phase !== "preflight_evaluated" || events1[1].phase !== "execution_completed") {
+  if (events1[0].phase !== "execution_completed") {
     console.error("❌ Events phase incorrect for success");
     failed = true;
   }
-  if (events1[1].executorCallsObserved !== 1) {
+  if (events1[0].executorCallsObserved !== 1) {
     console.error("❌ Expected exactly 1 executor call observed");
     failed = true;
   }
@@ -190,11 +190,11 @@ try {
   }
 
   const events2 = memorySink.getEvents();
-  if (events2.length !== 2) {
-    console.error("❌ Expected 2 events from failed execution");
+  if (events2.length !== 1) {
+    console.error("❌ Expected 1 event from failed execution");
     failed = true;
   }
-  if (events2[1].phase !== "execution_failed" || events2[1].resultClass !== "application_error") {
+  if (events2[0].phase !== "execution_failed" || events2[0].resultClass !== "application_error") {
     console.error("❌ Execution failed event not generated correctly");
     failed = true;
   }
