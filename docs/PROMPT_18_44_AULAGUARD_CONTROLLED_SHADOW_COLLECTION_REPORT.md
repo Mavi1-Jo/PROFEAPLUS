@@ -9,7 +9,7 @@
 
 ## Objetivo verificado
 
-Demostrar que la arquitectura de shadow persistence de AulaGuard puede operar de forma reversible, segura y sin residuos en el entorno Preview de Vercel.
+Demostrar que la arquitectura de shadow persistence de AulaGuard puede operar de forma reversible, segura y sin residuos en el entorno Preview de Vercel. Este documento refleja el Cierre Correctivo de la fase, habiendo alineado el store privado con el schema de base de datos de producción (`schema_version`, `expires_at`).
 
 ---
 
@@ -64,8 +64,8 @@ Demostrar que la arquitectura de shadow persistence de AulaGuard puede operar de
 - Lifecycle: creado → deployment temporal → probe → eliminado → deployment final limpio
 
 ### Deployments
-- Deployment temporal: `profeaplus-1r37jrjwu-mavi-innovaitions-projects.vercel.app` (eliminado después del probe)
-- Deployment final: `profeaplus-1fymssbf3-mavi-innovaitions-projects.vercel.app` (sin ruta probe)
+- Deployment temporal: `profeaplus-fd77inmyy-mavi-innovaitions-projects.vercel.app` (eliminado después del probe)
+- Deployment final: `profeaplus-mue61v00g-mavi-innovaitions-projects.vercel.app` (sin ruta probe)
 
 ---
 
