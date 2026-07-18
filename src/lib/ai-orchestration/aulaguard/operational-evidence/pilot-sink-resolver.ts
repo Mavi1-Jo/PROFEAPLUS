@@ -5,6 +5,8 @@ import { AULAGUARD_SHADOW_PILOT_POLICY } from "./pilot-constants";
 import { shouldSampleAulaGuardPilot } from "./pilot-sampler";
 import { noopEvidenceSink } from "./noop-sink";
 import { ExistingMetricsAulaGuardEvidenceSink } from "./persistent-sink";
+import { resolvePrivatePersistenceDeploymentStatus } from "./private-persistence-resolver";
+import type { AulaGuardOperationalEvent, AulaGuardEvidenceSinkStatus } from "./types";
 
 export interface ResolveAulaGuardPilotSinkInput {
   deploymentStage: AulaGuardServerDeploymentStage;
@@ -57,51 +59,49 @@ export function resolveAulaGuardPilotSink(
     };
   }
 
-  // The existing persistent adapter (ExistingMetricsAulaGuardEvidenceSink) 
+  // The existing persistent adapter (ExistingMetricsAulaGuardEvidenceSink)
   // is contractually incompatible (exige userId crudo y policy RLS con auth.uid()),
   // thus we now delegate to the private persistence resolver.
-  
+
   // Note: Since this function can be called synchronously in environments where
   // we might not want to synchronously import the store factory, we should ideally
   // have the store passed in, or we do a dynamic import. However, we are required
   // to return a synchronous sink here. The sink itself can lazy load the store when recording.
   // We will import resolvePrivatePersistenceDeploymentStatus.
-  const { resolvePrivatePersistenceDeploymentStatus } = require("./private-persistence-resolver");
   const privateStatus = resolvePrivatePersistenceDeploymentStatus();
 
   if (privateStatus.sinkEnabled) {
-    const { createPrivateAulaGuardShadowEvidenceStore } = require("./private-shadow-evidence-store");
-    const { PrivateAulaGuardShadowEvidenceSink } = require("./private-persistent-sink");
-    
-    try {
-      const store = createPrivateAulaGuardShadowEvidenceStore();
-      const sink = new PrivateAulaGuardShadowEvidenceSink({ store, timeoutMs: 250 });
-      return {
-        sink,
-        resolution: {
-          collectionState: "active",
-          sinkKind: "private_shadow_store",
-          collectionScope: policy.collectionScope,
-          sampled: true,
-          fallbackToNoop: false,
-          reasonCodes: [],
-          exposedToClient: false,
+    let lazySink: AulaGuardEvidenceSink | null = null;
+
+    const wrapperSink: AulaGuardEvidenceSink = {
+      sinkName: "private_shadow_store",
+      async record(event: AulaGuardOperationalEvent): Promise<AulaGuardEvidenceSinkStatus> {
+        if (!lazySink) {
+          try {
+            const { createPrivateAulaGuardShadowEvidenceStore } = await import("./private-shadow-evidence-store");
+            const { PrivateAulaGuardShadowEvidenceSink } = await import("./private-persistent-sink");
+            const store = createPrivateAulaGuardShadowEvidenceStore();
+            lazySink = new PrivateAulaGuardShadowEvidenceSink({ store, timeoutMs: 250 });
+          } catch (e) {
+            return "failed_safe";
+          }
         }
-      };
-    } catch (e) {
-      return {
-        sink: noopEvidenceSink,
-        resolution: {
-          collectionState: "disabled",
-          sinkKind: "noop",
-          collectionScope: policy.collectionScope,
-          sampled: true,
-          fallbackToNoop: true,
-          reasonCodes: ["private_store_factory_failed", ...privateStatus.reasonCodes],
-          exposedToClient: false,
-        }
-      };
-    }
+        return lazySink.record(event);
+      }
+    };
+
+    return {
+      sink: wrapperSink,
+      resolution: {
+        collectionState: "active",
+        sinkKind: "private_shadow_store",
+        collectionScope: policy.collectionScope,
+        sampled: true,
+        fallbackToNoop: false,
+        reasonCodes: [],
+        exposedToClient: false,
+      }
+    };
   }
 
   return {
