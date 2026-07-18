@@ -6,9 +6,28 @@ export type AulaGuardServerDeploymentStage =
   | "test"
   | "unknown";
 
-export function resolveAulaGuardServerDeploymentStage(): AulaGuardServerDeploymentStage {
-  // Blocked: there is no secure server-owned helper to resolve VERCEL_ENV exposed 
-  // safely for use in lib. Thus, we return "unknown" to fail-safe and prevent
-  // writing to the wrong persistent sink.
+type EnvironmentSource = Readonly<{
+  vercelEnv?: string;
+  qaInternal?: boolean;
+}>;
+
+export function resolveAulaGuardServerDeploymentStage(
+  source: EnvironmentSource = {
+    vercelEnv: process.env.VERCEL_ENV,
+    qaInternal: false, // No existe señal canónica actual para qa_internal, se deja fail-closed
+  }
+): AulaGuardServerDeploymentStage {
+  if (source.vercelEnv === "production") {
+    return "production";
+  }
+
+  if (source.vercelEnv === "preview") {
+    return "preview";
+  }
+
+  if (source.qaInternal === true) {
+    return "qa_internal";
+  }
+
   return "unknown";
 }
