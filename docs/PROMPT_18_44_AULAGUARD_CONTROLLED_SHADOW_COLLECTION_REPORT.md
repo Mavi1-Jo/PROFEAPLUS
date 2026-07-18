@@ -34,6 +34,18 @@ El probe ejecutado contra el entorno Preview de Vercel (con proxy a Staging) arr
 
 La tabla en Supabase mantuvo cero filas residuales verificadas independientemente a través de SQL en modo read-only. Las llamadas de proveedores, consumo de créditos y recolección de datos personales fueron absolutamente anuladas (valores 0 confirmados).
 
+## 4. Trazabilidad de Invocaciones y Seguridad
+- Invocaciones HTTP totales: 2
+  - primera invocación: intento anterior al commit correctivo;
+  - segunda invocación: prueba final exitosa sobre el commit afdcbb14...
+- retries sobre el mismo deployment: 0
+- RLS, Force RLS, grants y policies:
+  - previamente verificados en el staging limpio;
+  - no modificados durante el cierre final;
+  - no presentarlos como consultas repetidas en la última ejecución si no se ejecutaron nuevamente.
+
+Esta corrección no modifica la aprobación técnica del PROMPT 18.44.
+
 ## 4. Limpieza Final y Restauración de Integridad
 - El endpoint de validación temporal y los tokens/hash fueron erradicados (`Remove-Item -Force -Recurse`).
 - Se realizó un último despliegue a Preview (limpio), certificando que la URL `/api/internal/aulaguard-shadow-probe` arroja 404, mientras `/app` y `/` resuelven la aplicación correctamente sin rastros de boilerplate.
