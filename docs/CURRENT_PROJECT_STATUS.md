@@ -1,5 +1,16 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
+**[COMPLETADO] PROMPT 18.45 — Recolección shadow pasiva y criterios de observabilidad en Preview:**
+- Recolección pasiva de evidencia shadow activada exclusivamente en Vercel Preview.
+- Modo: `observe_only / shadow / simulate`. Enforcement: `false`. Production: intacta.
+- Cohorte elegible: `monthly_planning_analyze`, `monthly_planning_generate_materials`, `test_prep_suggest_blueprint`, `test_prep_generate_document`, `report_generate`.
+- Punto central: `runGuardedAiOperation` en `guarded-ai-operation.ts`. Semántica: `awaited` con timeout 3000ms bounded best-effort.
+- Bug corregido: `expires_at` overflow en `PrivateAulaGuardShadowEvidenceSink.mapToRecord()` — `occurredAtMinuteBucket` ya está en ms, multiplicación por `60*1000` era incorrecta.
+- Prueba sintética controlada: 3 eventos intentados / 3 persistidos / 3 eliminados / 0 residuales / 0 personal data / 0 raw content / 0 provider calls.
+- Criterios de observabilidad definidos en `docs/AULAGUARD_SHADOW_OBSERVABILITY_CRITERIA.md`.
+- Commits: `571a726` (feat), `c333d9e` (fix), commit documental pendiente.
+- Próximo hito: definir a partir de la evidencia recogida y del roadmap canónico. No ejecutar en esta sesión.
+
 **[COMPLETADO] PROMPT 18.44 — Prueba reversible de persistencia shadow privada en Preview:**
 - Incidente Production contenido y cerrado sin afectar datos reales.
 - El timeout se configuró a 3000ms solo en preview+observe-only (cold-start seguro).
