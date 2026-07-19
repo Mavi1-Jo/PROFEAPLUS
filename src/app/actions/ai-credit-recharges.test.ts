@@ -1,11 +1,29 @@
-/* eslint-disable */
-// @ts-nocheck
 import { createCreditRechargeCheckout } from "./ai-credit-recharges";
 
-describe("Legacy Topups (createCreditRechargeCheckout)", () => {
-  it("should fail closed and throw disabled error", async () => {
-    await expect(createCreditRechargeCheckout("recharge_1000_90d")).rejects.toThrow(
-      "El sistema de recargas ha sido deshabilitado. La cuenta operará bajo el nuevo modelo Profe A+."
+function assertEqual(actual: unknown, expected: unknown, message: string) {
+  if (actual !== expected) {
+    throw new Error(`TEST FAILED: ${message} | Expected: ${expected}, Actual: ${actual}`);
+  }
+}
+
+async function runTests() {
+  console.log("Running Legacy Topups tests...");
+  let failed = false;
+  try {
+    await createCreditRechargeCheckout("recharge_1000_90d");
+    failed = true;
+  } catch (error: unknown) {
+    assertEqual(
+      (error as Error).message.includes("El sistema de recargas ha sido deshabilitado"),
+      true,
+      "Should fail closed and throw disabled error"
     );
-  });
+  }
+  if (failed) throw new Error("Should have thrown");
+  console.log("Legacy Topups tests passed! ✅");
+}
+
+runTests().catch((e) => {
+  console.error(e);
+  process.exit(1);
 });

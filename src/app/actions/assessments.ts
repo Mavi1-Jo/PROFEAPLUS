@@ -24,5 +24,5 @@ export async function saveAssessment(_params: {
   aiSuggestionJson: Record<string, unknown>;
   finalGrade: string;
 }): Promise<{ success: true }> {
-  throw new Error("El guardado de evaluaciones estará disponible en la próxima versión. Puedes copiar tu borrador.");
+  throw new Error("No pudimos guardar este contenido todavía. Puedes mantenerlo abierto o copiarlo antes de salir.");
 }

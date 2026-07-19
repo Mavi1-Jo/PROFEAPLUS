@@ -21,9 +21,9 @@ export async function createRubric(
   _name: string,
   _criteria: RubricCriterion[]
 ): Promise<{ success?: true; error?: string }> {
-  return { error: "El guardado de rúbricas estará disponible en la próxima versión. Puedes copiar tu borrador." };
+  return { error: "No pudimos guardar este contenido todavía. Puedes mantenerlo abierto o copiarlo antes de salir." };
 }
 
 export async function deleteRubric(_id: string): Promise<void> {
-  throw new Error("El borrado de rúbricas estará disponible en la próxima versión.");
+  throw new Error("No pudimos guardar este contenido todavía. Puedes mantenerlo abierto o copiarlo antes de salir.");
 }

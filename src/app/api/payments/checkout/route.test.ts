@@ -1,18 +1,34 @@
-/* eslint-disable */
-// @ts-nocheck
 import { POST } from "./route";
 
-describe("Legacy Checkout Endpoint", () => {
-  it("should fail closed with 410 Gone", async () => {
-    const req = new Request("http://localhost/api/payments/checkout", {
-      method: "POST",
-      body: JSON.stringify({ plan: "profea" })
-    });
+function assertEqual(actual: unknown, expected: unknown, message: string) {
+  if (actual !== expected) {
+    throw new Error(`TEST FAILED: ${message} | Expected: ${expected}, Actual: ${actual}`);
+  }
+}
 
-    const res = await POST(req);
-    expect(res.status).toBe(410);
-    
-    const body = await res.json();
-    expect(body.error).toContain("El sistema de pagos ha sido actualizado");
+async function runTests() {
+  console.log("Running Legacy Checkout Endpoint tests...");
+
+  // Mock Request
+  const req = new Request("http://localhost/api/payments/checkout", {
+    method: "POST",
+    body: JSON.stringify({ plan: "profe_a_plus" })
   });
+
+  const response = await POST(req);
+  assertEqual(response.status, 410, "Should return 410 Gone status");
+
+  const data = await response.json();
+  assertEqual(
+    data.error,
+    "El sistema de pagos ha sido actualizado. Por favor recargue la página.",
+    "Should return updated system error"
+  );
+
+  console.log("Legacy Checkout Endpoint tests passed! ✅");
+}
+
+runTests().catch((e) => {
+  console.error(e);
+  process.exit(1);
 });

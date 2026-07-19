@@ -20,9 +20,9 @@ export async function saveDocument(_params: {
   docType: string;
   outputText: string;
 }): Promise<{ success: true }> {
-  throw new Error("El guardado de documentos estará disponible en la próxima versión. Puedes copiar tu borrador.");
+  throw new Error("No pudimos guardar este contenido todavía. Puedes mantenerlo abierto o copiarlo antes de salir.");
 }
 
 export async function deleteDocument(_id: string): Promise<void> {
-  throw new Error("El borrado de documentos estará disponible en la próxima versión.");
+  throw new Error("No pudimos guardar este contenido todavía. Puedes mantenerlo abierto o copiarlo antes de salir.");
 }
