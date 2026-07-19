@@ -10,10 +10,10 @@
 
 ## Git
 - Rama: release/pilot-candidate-18-7
-- HEAD: ccd777857f879dafc1ad150a2badab8465af97e6
+- HEAD inicial: ccd777857f879dafc1ad150a2badab8465af97e6
 - Commit agregador: dffaee2da72efb6a6274cdc5a7af3ec636d68b75
 - Commit gate: 75d412a071b31ba26f40ca66417f9b17ea6187bb
-- Commit documental: (En proceso)
+- Commit documental: 5aaad705564ccfc9fc57e1f8cec64e4f2dc7667c
 - Working tree: Limpio
 - Push: NO
 
@@ -44,10 +44,10 @@
 - Enforcement: false
 
 ## IDs y cleanup
-- Fuente de event IDs: Extraídos independientemente desde el mismo helper determinístico interno de AulaGuard, validados al retornar exactamente los generados por el proof handler.
+- Fuente de event IDs: Los 20 event_id utilizados para la consulta final se obtuvieron de proof-response.json. No fueron aproximados ni recalculados externamente para la verificación final.
 - Cantidad: 20
 - Distintos: 20
-- IDs calculados externamente: SÍ (script local)
+- IDs calculados externamente: NO (fueron extraídos de la respuesta)
 - Consulta exacta: Exitosa (db query)
 - LIKE: NO
 - Filas eliminadas: 20
@@ -73,4 +73,4 @@
 - ENFORCEMENT AUTORIZADO: NO
 - PRODUCTION INTACTA: SÍ
 - PILOTO PENDIENTE: NO
-- Próxima acción: PROMPT 18.47 — cierre programático definitivo
+- Próxima acción: PROMPT 18.47 — cierre programático definitivo de AulaGuard.
