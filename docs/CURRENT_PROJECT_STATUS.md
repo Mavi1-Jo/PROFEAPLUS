@@ -1,9 +1,10 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
-**[COMPLETADO Y APROBADO DEFINITIVAMENTE] PROMPT 18.46 — Agregación privada de observabilidad y gate de evaluación:**
-- Agregador privado implementado: `shadow-observability-reader.ts` lee de Supabase usando server-only, estricto y sin PII.
-- Gate técnico implementado: Verifica umbrales de privacidad, completitud y cantidad de eventos.
-- Prueba sintética exitosa: 20 eventos de 3 operaciones insertados y evaluados en Preview, luego eliminados sin residuos.
+**[COMPLETADO Y APROBADO DEFINITIVAMENTE] PROMPT 18.46 — Agregación privada de observabilidad y gate de evaluación (Cierre Probatorio):**
+- Agregador privado implementado y validado remotamente.
+- Gate técnico corregido: Exige estrictamente 20 eventos y 3 operaciones en todo momento (sintético y no sintético).
+- Prueba remota capturada (JSON): `proof-response.json` verificó la inserción y evaluación exitosa.
+- Limpieza garantizada: La consulta externa con los 20 `event_id` exactos retornó 0 filas residuales.
 - Qualification: `syntheticQualification = true`, `enforcementAllowed = false`.
 - Production: INTACTA.
 - Próximo paso: Diseñar piloto interno con usuarios designados. No ejecutar enforcement.

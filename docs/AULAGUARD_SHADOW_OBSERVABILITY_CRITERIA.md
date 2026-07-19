@@ -205,8 +205,8 @@ El próximo hito se definirá a partir de:
 ## 11. Criterios de Agregación (PROMPT 18.46)
 
 La agregación de observabilidad se rige por un **Gate Técnico**:
-- **Eventos insuficientes**: falla si < 20 (sintéticos).
-- **Operaciones insuficientes**: falla si < 3 (sintéticos).
+- **Eventos insuficientes**: falla si < 20.
+- **Operaciones insuficientes**: falla si < 3.
 - **Duplicados**: falla si > 0.
 - **Campos faltantes**: falla si > 0.
 - **PII / Raw / Secretos**: falla si > 0.

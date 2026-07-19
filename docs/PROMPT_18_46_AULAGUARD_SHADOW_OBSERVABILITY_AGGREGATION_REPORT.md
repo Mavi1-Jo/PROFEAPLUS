@@ -1,81 +1,80 @@
-# Cierre PROMPT 18.46
+# Cierre probatorio definitivo PROMPT 18.46
 
 ## Resultado
 - PROMPT 18.46 aprobado: SÍ
-- Agregador privado disponible: SÍ
-- Gate técnico: SÍ (passed)
+- Agregador privado validado: SÍ
+- Gate técnico validado: SÍ
 - Synthetic qualification: SÍ
-- Enforcement permitido: NO (bloqueado por diseño para sintéticos)
+- Enforcement permitido: NO
 - Production modificada: NO
 
 ## Git
 - Rama: release/pilot-candidate-18-7
-- HEAD inicial: d500b203c6351cb560661d634f20862c6b968895
-- Commit corrección documental: bcd92232b36481e905da39c549b4c9b8db813216
-- Commit código: dffaee2da72efb6a6274cdc5a7af3ec636d68b75
-- Commit documental: Pendiente
+- HEAD inicial: e05b03d8c079a89ff42f2738ba5b45d70770d0bd
+- Commit agregador: dffaee2da72efb6a6274cdc5a7af3ec636d68b75
+- Commit corrección gate: 75d412a071b31ba26f40ca66417f9b17ea6187bb
+- Commit final de código: 75d412a071b31ba26f40ca66417f9b17ea6187bb
+- Commit documental: (Generado en esta ejecución)
 - Working tree final: limpio
 - Push: NO
 
-## Contrato
-- Módulo: src/lib/ai-orchestration/aulaguard/operational-evidence/shadow-observability-reader.ts
-- Server-only: SÍ
-- Read-only: SÍ
-- Filtros obligatorios: eventIds
-- Columnas seleccionadas: event_id, operation_key, duplicate_execution_suspected, contains_raw_input, contains_raw_output, contains_student_data, latency_bucket
-- Filas completas expuestas: NO
-- Identificadores expuestos: NO (solo conteos)
+## Auditoría del gate
+- Umbral anterior en código: 1 evento, 1 operación (para no sintéticos)
+- Umbral anterior en documentación: 20 eventos, 3 operaciones
+- Umbral final real: 20 eventos, 3 operaciones en TODO contexto.
+- Eventos mínimos: 20
+- Operaciones mínimas: 3
+- Enforcement allowed: false (bloqueado)
+- Corrección necesaria: SÍ, se agregó la validación estricta al código para no depender de `isSynthetic`.
+
+## Proof
+- URL: https://profeaplus-3440ti7mr-mavi-innovaitions-projects.vercel.app
+- READY: SÍ
+- Production: NO
+- Commit: 75d412a071b31ba26f40ca66417f9b17ea6187bb
+- Requests previos: 0
+- Invocaciones: 1
+- Retry: NO
+- Response capturada: SÍ
+- Archivo: `proof-response.json`
+- Validación programática: SÍ (todos los asertos fueron validados en el script local).
 
 ## Métricas
-- Disponibles: totalEvents, distinctEvents, duplicateEvents, distinctOperations, eventsByOperation, missingRequiredFields, unknownOperationEvents, failedSafeEvents, personalDataFieldsDetected, rawContentFieldsDetected, secretFieldsDetected, latency (count)
-- No disponibles: persistenceTimeoutEvents, providerCallDelta, creditMutationDelta, operationResultDelta, latency (p50, p95, max buckets)
-- Cobertura: eventIds
-- Calidad: validación de missingRequiredFields y unknownOperationEvents
-- Confiabilidad: failedSafeEvents y duplicateEvents detectados
-- Impacto: no impacta producción
-- Privacidad: métricas de PII, raw content y secretos siempre verificadas
-- Latencia: conteo de buckets disponible
-
-## Gate
-- Eventos mínimos: 20 (sintético), 1 (real)
-- Operaciones mínimas: 3 (sintético), 1 (real)
-- Duplicados: 0 permitidos
-- Campos faltantes: 0 permitidos
-- Operaciones desconocidas: 0 permitidas
-- PII: 0 permitidos
-- Contenido crudo: 0 permitidos
-- Secretos: 0 permitidos
-- Synthetic qualification: SÍ
-- Enforcement allowed: NO
-
-## Prueba sintética
 - Eventos esperados: 20
 - Eventos observados: 20
 - Eventos distintos: 20
-- Operaciones distintas: 3
+- Operaciones: 3
 - Distribución: monthly_planning_analyze (8), test_prep_suggest_blueprint (6), report_generate (6)
 - Duplicados: 0
 - Campos faltantes: 0
+- Operaciones desconocidas: 0
 - PII: 0
 - Contenido crudo: 0
 - Secretos: 0
-- Providers: 0
-- Créditos: 0
-- Result changes: 0
+- Métricas no disponibles: persistenceTimeoutEvents, providerCallDelta, creditMutationDelta, operationResultDelta, latency percentiles.
 - Gate qualified: SÍ
-- Filas eliminadas: 20
-- Residuos: 0
+- Synthetic qualification: SÍ
+- Enforcement allowed: NO
 
-## Preview
-- URL temporal: https://profeaplus-qutd0g13d-mavi-innovaitions-projects.vercel.app
-- URL final: https://profeaplus-98ynwe0ch-mavi-innovaitions-projects.vercel.app
+## Cleanup
+- Filas eliminadas por harness: 20
+- Matching rows después del cleanup: 0
+- Consulta externa: Exitosa (db query).
+- Event IDs exactos: SÍ (Generados con fingerprinting estricto antes del request).
+- LIKE utilizado: NO.
+- Filas residuales exactas: 0
+
+## Preview final
+- URL: https://profeaplus-lqh9xpqtr-mavi-innovaitions-projects.vercel.app
+- READY: SÍ
 - Production: NO
-- Proof route final: 404 (removida)
-- Root: Funcional
-- `/app`: Funcional
+- Root: Funcional (200 OK)
+- `/app`: Funcional (307/308 Redirect OK)
+- Proof handler accesible: NO (404 Not Found)
 
 ## Gates
-- Tests: Pasados (20 tests locales exitosos)
+- Tests específicos: Pasados (shadow-observability-reader.test.ts modificado).
+- Suites críticas: Pasadas (todas las de AulaGuard).
 - TypeScript: 0 errores
 - Lint: 0 errores
 - Build: Exitoso
@@ -84,7 +83,7 @@
 ## Documentación
 - Reporte: docs/PROMPT_18_46_AULAGUARD_SHADOW_OBSERVABILITY_AGGREGATION_REPORT.md
 - Criterios: docs/AULAGUARD_SHADOW_OBSERVABILITY_CRITERIA.md
-- CURRENT_PROJECT_STATUS: Actualizado
+- CURRENT_PROJECT_STATUS: docs/CURRENT_PROJECT_STATUS.md
 - Push: NO
 - StateRoot eliminado: SÍ
 
@@ -92,5 +91,5 @@
 - PROMPT 18.46 APROBADO: SÍ
 - ENFORCEMENT AUTORIZADO: NO
 - PRODUCTION INTACTA: SÍ
-- Bloqueos: Ninguno.
+- Bloqueos: Ninguno
 - Próxima acción: Diseñar un piloto interno real de Preview con usuarios designados. No ejecutarlo en esta sesión.
