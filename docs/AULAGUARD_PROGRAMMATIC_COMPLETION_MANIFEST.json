@@ -1,5 +1,6 @@
 {
-  "signature_hash": "9259fdc14de5e9eca29569a30bf849072611aa0a",
+  "commit": "3424e0e0e8aeacebc5a2606ce2f6f0257290b10e",
+  "status": "programmatically_complete",
   "invariants_verified": [
     "1. Preview resuelve preview",
     "2. Production resuelve production",
@@ -36,7 +37,7 @@
   "gates_status": "passed",
   "privacy_exposure": "zero",
   "production_safety": "verified",
-  "timestamp": "2026-07-19T01:10:00Z",
+  "timestamp": "2026-07-19T01:15:00Z",
   "test_counts": {
     "archivos": 17,
     "tests": 67,
@@ -44,8 +45,10 @@
     "failed": 0,
     "skipped": 0
   },
-  "pendingAulaGuardPrompts": 0,
   "enforcement": false,
   "activationAllowed": false,
-  "allowedForProductIntegration": false
+  "allowedForProductIntegration": false,
+  "pilotRequired": false,
+  "manualTestingRequired": false,
+  "pendingAulaGuardPrompts": 0
 }

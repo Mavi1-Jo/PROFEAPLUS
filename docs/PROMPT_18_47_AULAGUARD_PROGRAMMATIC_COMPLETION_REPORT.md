@@ -5,7 +5,7 @@
 **Estado:** Finalizado y Certificado Programáticamente
 
 ## 1. Resumen Ejecutivo
-Este documento certifica el cierre programático y definitivo de la arquitectura de persistencia, observabilidad y evaluación de AulaGuard. Se ha implementado y ejecutado exitosamente una suite de pruebas de aseguramiento (`aulaguard-final-programmatic-assurance.test.ts`) que garantiza 30 invariantes arquitectónicas críticas. El sistema se encuentra ahora en modo observacional pasivo seguro (`observe_only`, `shadow`, `simulate`), con enforcement desactivado y privacidad de datos asegurada.
+Este documento certifica el cierre programático y definitivo de la arquitectura de persistencia, observabilidad y evaluación de AulaGuard. Se ha implementado y ejecutado exitosamente una suite de pruebas de aseguramiento (`aulaguard-final-programmatic-assurance.test.ts`) que garantiza 30 invariantes arquitectónicas críticas. El sistema se encuentra ahora en modo observacional pasivo seguro (`observe_only`, `shadow`, `simulate`).
 
 ## 2. Invariantes Verificadas
 La suite de aseguramiento cubrió y validó exitosamente los siguientes dominios:
@@ -24,6 +24,11 @@ Durante el proceso de validación, los siguientes impedimentos técnicos fueron 
 3. El type assertion para el objecto abstracto de `mockSink` fue corregido utilizando un pattern `as const` en conjunción con validaciones mockeadas que previnieron el derrame de un status code erróneo a la capa de persistencia simulada.
 
 ## 4. Conclusión
-AulaGuard ha sido validado programáticamente en su totalidad. No quedan hitos pendientes ni requerimientos de pruebas manuales, pilotos o intervenciones. La infraestructura queda preparada para una recolección pasiva segura que proveerá analítica operacional sin intervenir en la experiencia docente en producción.
 
-**Head Final de Cierre:** `ded9f95cadecd5cdd26a26aaf7ebee0653a09e59`
+- **Commit de código y certificación programática:** `3424e0e0e8aeacebc5a2606ce2f6f0257290b10e`
+- El commit documental de cierre se conserva en Git y no se embebe dentro del propio manifiesto para evitar una referencia circular.
+
+AulaGuard está programáticamente completo conforme al alcance probado.
+Production no fue modificada.
+Enforcement permanece desactivado.
+No hay pilotos, pruebas manuales ni prompts AulaGuard pendientes.

@@ -1,14 +1,9 @@
 ## Estado del Proyecto (Hitos Aprobados)
 
 **[COMPLETADO Y CERTIFICADO DEFINITIVAMENTE] PROMPT 18.47 — Cierre programático definitivo de AulaGuard:**
-- Implementada la suite de aseguramiento programático (`aulaguard-final-programmatic-assurance.test.ts`) certificando 30 invariantes.
-- Comprobada estrictamente la resolución dinámica de entornos (Preview local vs Production) y aislamiento del sink privado shadow.
-- Garantía programática del resguardo de fallos (fallback a noop) sin intervenir a la capa ejecutiva.
-- Privacidad comprobada: la evidencia interceptada por el gate despoja inputs crudos, outputs y datos de estudiante.
-- Evaluaciones matemáticas consolidadas en el gate observacional (exige 20 eventos y 3 operaciones).
-- Cero exposición de datos agregados en reportes (eventIds, timestamps, fingerprints ocultos).
-- Generado manifiesto programático formal indicando zero technical debt.
-- Fin del ciclo AulaGuard para el roadmap actual. El enforcement se mantiene apagado indefinidamente.
+- AULAGUARD PROGRAMMATICALLY COMPLETE
+- pending AulaGuard prompts = 0
+- next action = retomar roadmap general de Profe A+
 
 **[COMPLETADO Y APROBADO DEFINITIVAMENTE] PROMPT 18.46 — Agregación privada de observabilidad y gate de evaluación (Cierre Probatorio):**
 - Agregador privado implementado y validado remotamente.
