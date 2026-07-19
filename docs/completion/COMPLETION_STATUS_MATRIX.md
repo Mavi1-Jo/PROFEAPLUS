@@ -3,13 +3,13 @@
 | ID | Dominio | Descripción | Severidad | Archivo(s) | Evidencia | Estado inicial | Completion responsable | Dependencias | Criterio de cierre | Estado final | Commit |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | C-001 | Evaluaciones | Rúbricas con persistencia simulada | Alta | `src/app/actions/rubrics.ts` | Error devuelto | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | COMPLETADO | |
-| C-002 | Evaluaciones | Rúbricas (Rubrics) | Alta | `teacher_rubrics` | Implementado | NO CONFIRMADO | C-01 | | `teacher_rubrics` implementado y actions migradas | COMPLETADO | |
-| C-003 | Evaluaciones | Historial de Correcciones (Assessments) | Alta | `gradebook_entries` | Implementado | NO CONFIRMADO | C-01 | | `gradebook_entries` y `assessment_submissions` implementados | COMPLETADO | |
+| C-002 | Evaluaciones | Historial legacy de grading con persistencia simulada | Alta | `src/app/actions/assessments.ts` | Error devuelto | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | COMPLETADO | |
+| C-003 | Reportes | Informes legacy con persistencia simulada | Alta | `src/app/actions/documents.ts` | Error devuelto | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | COMPLETADO | |
 | C-004 | Memoria | Memoria pedagógica incompleta | Media | `src/app/actions/memory.ts` | Por confirmar | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | COMPLETADO | |
-| C-005 | Memoria | Informes Pedagógicos (Documents) | Media | `pedagogical_reports` | Implementado | NO CONFIRMADO | C-01 | | `pedagogical_reports` implementado y actions migradas | COMPLETADO | |
+| C-005 | Memoria | Memoria guardada sin aprobación docente | Media | `src/app/actions/memory.ts` | Por confirmar | NO CONFIRMADO | C-00 | | Guardar con aprobación | COMPLETADO | |
 | C-006 | Seguridad | Adjuntos visuales sin saneamiento integral | Alta | `src/app/actions/grading.ts` | Bloqueado en input | NO CONFIRMADO | C-00 | | Bloqueo server-side | COMPLETADO | |
 | C-007 | Evaluaciones | Grading fuera del gateway | Media | `src/app/actions/quality-checks.ts` | Por confirmar | NO CONFIRMADO | C-01 | | Gateway integrado | PENDIENTE | |
-| C-008 | Reportes | Memoria Pedagógica e Historial | Media | `student_memories` | Implementado | NO CONFIRMADO | C-01 | | `student_memories` alterado para ciclo de vida y unificación | COMPLETADO | |
+| C-008 | Reportes | Informes fuera del gateway | Media | `src/app/actions/report.ts` | Por confirmar | NO CONFIRMADO | C-01 | | Gateway integrado | PENDIENTE | |
 | C-009 | Seguridad | Legal guard ausente en grading | Alta | `src/app/actions/grading.ts` | Agregado requireCurrentLegalAcceptance | NO CONFIRMADO | C-00 | | requireCurrentLegalAcceptance() | COMPLETADO | |
 | C-010 | Seguridad | Legal guard ausente en memoria | Alta | `src/app/actions/memory.ts` | Agregado requireCurrentLegalAcceptance | NO CONFIRMADO | C-00 | | requireCurrentLegalAcceptance() | COMPLETADO | |
 | C-011 | Seguridad | Legal guard ausente en estilo | Alta | `src/app/actions/style.ts` | Agregado requireCurrentLegalAcceptance | NO CONFIRMADO | C-00 | | requireCurrentLegalAcceptance() | COMPLETADO | |

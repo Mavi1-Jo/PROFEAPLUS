@@ -1,15 +1,19 @@
 # ZERO VALUE FILE AUDIT
 
-## Evaluaciones (Assessments)
-- `src/app/actions/assessments.ts`: Implementación canónica (mantenida). Migrada hacia `grading_records` y fachada para `getAssessments`.
+## Eliminados
+| Ruta | Hash | Razón | Referencias | Validación posterior |
+|---|---|---|---|---|
+| `src/components/billing/upgrade-plan-button.tsx` | `legacy` | Botón sin renderizar consumía endpoint de pago legacy (/api/payments/checkout). | 0 (Búsqueda global) | Build TS ok |
 
-## Rúbricas (Rubrics)
-- `src/app/actions/rubrics.ts`: Implementación canónica (mantenida). Provee CRUD seguro con `teacher_rubrics`.
+## Conservados aunque parezcan obsoletos
+| Ruta | Razón para conservar | Completion futura responsable |
+|---|---|---|
+| `src/app/actions/rubrics.ts` | Usado por UI, transformado a error explícito | COMPLETION-01 |
+| `src/app/actions/assessments.ts` | Usado por UI, transformado a error explícito | COMPLETION-01 |
+| `src/app/actions/documents.ts` | Usado por UI, transformado a error explícito | COMPLETION-01 |
+| `src/app/api/payments/checkout/route.ts` | End-point bloqueado de forma explícita | Cierre Comercial |
 
-## Reportes (Documents)
-- `src/app/actions/documents.ts`: Implementación canónica (mantenida). Funciona sobre `pedagogical_reports` respetando el flujo de aprobación.
-
-## Memoria Pedagógica (Memory)
-- `src/app/actions/memory.ts`: Implementación canónica (mantenida). Incorpora unificación de historial con `getStudentHistory` y maneja borradores vs memoria aprobada/superseded.
-
-No se eliminaron las actions porque todas poseen consumidores locales (ej. las interfaces del dashboard `page.tsx` o `evaluar/page.tsx`) y fueron reutilizadas de forma efectiva en la COMPLETION-01, cumpliendo el rol de fachadas hacia la capa de datos canónica.
+## Candidatos no concluyentes
+| Ruta |
+|---|
+| Dependencias en endpoints webhook legacy |
