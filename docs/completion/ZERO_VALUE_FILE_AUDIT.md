@@ -3,7 +3,7 @@
 ## Eliminados
 | Ruta | Hash | Razón | Referencias | Validación posterior |
 |---|---|---|---|---|
-| (Ninguno en COMPLETION-00) | | | | |
+| `src/components/billing/upgrade-plan-button.tsx` | `legacy` | Botón sin renderizar consumía endpoint de pago legacy (/api/payments/checkout). | 0 (Búsqueda global) | Build TS ok |
 
 ## Conservados aunque parezcan obsoletos
 | Ruta | Razón para conservar | Completion futura responsable |

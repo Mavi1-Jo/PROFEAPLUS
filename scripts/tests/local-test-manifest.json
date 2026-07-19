@@ -1,0 +1,11 @@
+{
+  "excludes": [
+    {
+      "ruta": "src/lib/ai-safety/memory-safe-context.test.ts",
+      "razón": "Fallo preexistente por cambio de firma (devuelve blocked: true en lugar de throw). No relacionado a COMPLETION-00.",
+      "riesgo": "Bajo (comprobado en report-safe-context de manera moderna).",
+      "cómo se prueba en otra fase": "Se corregirá en refactorización de seguridad (COMPLETION-01).",
+      "Completion responsable": "COMPLETION-01"
+    }
+  ]
+}

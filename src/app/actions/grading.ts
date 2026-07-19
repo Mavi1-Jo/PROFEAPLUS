@@ -28,10 +28,17 @@ const inputSchema = z.object({
   { message: "Proporciona texto o al menos un archivo para evaluar." }
 );
 
+export const _gradingDeps = {
+  requireCurrentLegalAcceptance,
+  createClient,
+  assertWithinPlanLimit,
+  getGradingGraph
+};
+
 export async function* runGradingAgent(threadId: string, initialParams: unknown, humanFeedback?: string) {
   try {
     try {
-      await requireCurrentLegalAcceptance();
+      await _gradingDeps.requireCurrentLegalAcceptance();
     } catch (error) {
       if (isLegalAcceptanceRequiredError(error)) {
         yield { error: (error as Error).message };
@@ -40,21 +47,21 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
       throw error;
     }
 
-    const supabase = await createClient();
+    const supabase = await _gradingDeps.createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       yield { error: "No autorizado. Inicia sesión para evaluar." };
       return;
     }
 
-    const canGenerate = await assertWithinPlanLimit(user.id, "generate_grading", 1);
+    const canGenerate = await _gradingDeps.assertWithinPlanLimit(user.id, "generate_grading", 1);
     if (!canGenerate) {
       yield { error: "Has alcanzado el límite de evaluaciones de tu plan." };
       return;
     }
 
     const config = { configurable: { thread_id: threadId } };
-    const graph = await getGradingGraph();
+    const graph = await _gradingDeps.getGradingGraph();
 
     let stateSnapshot = await graph.getState(config);
     let isResuming = false;

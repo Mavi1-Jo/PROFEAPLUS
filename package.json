@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsc --noEmit",
+    "test": "npm run test:types && npm run test:local",
+    "test:types": "tsc --noEmit",
+    "test:local": "node scripts/tests/run-local-tests.mjs",
     "smoke:ai-metrics:preview": "playwright test tests/e2e/ai-metrics-preview.smoke.spec.ts",
     "ai:gemini:smoke:dry": "tsx scripts/ai/gemini-manual-smoke.ts --mode dry-run"
   },
