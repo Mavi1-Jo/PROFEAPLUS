@@ -1,7 +1,60 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, describe } from "node:test";
 import assert from "node:assert";
 import { generateStudentMemory, __setMemoryDeps } from "./memory";
+import type { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";
+import type { createClient } from "@/lib/supabase/server";
+import type { AiGatewayResponse } from "@/lib/ai/provider-gateway";
+import type { DataSafetyCheckResult } from "@/lib/ai-safety/data-safety-check";
+
+type LegalResult = Awaited<ReturnType<typeof requireCurrentLegalAcceptance>>;
+type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+/** Minimal stub that satisfies SupabaseClient for unit tests only. */
+function makeSupabaseStub(authCallback?: () => void): SupabaseClient {
+  const queryChain = {
+    single: async () => ({ data: {}, error: null }),
+    eq(..._args: unknown[]) { return queryChain; },
+    select(..._args: unknown[]) { return queryChain; },
+  };
+  return {
+    auth: {
+      getUser: async () => {
+        authCallback?.();
+        return { data: { user: { id: "123" } }, error: null };
+      },
+    },
+    from: () => queryChain,
+  } as unknown as SupabaseClient;
+}
+
+/** Minimal safe-context result for tests — no PII detected. */
+const safeContextStub = {
+  safePromptContext: "",
+  alias: "",
+  safetyCheck: {
+    level: "green",
+    findings: [],
+    shouldBlock: false,
+    sanitizedText: "",
+  } satisfies Partial<DataSafetyCheckResult> as DataSafetyCheckResult,
+};
+
+/** Minimal conformant AiGatewayResponse for tests. */
+function makeGatewayResponse(text: string): AiGatewayResponse {
+  return {
+    text,
+    provider: "gemini",
+    operation: "memory_generate",
+    metrics: {
+      estimatedInputTokens: 0,
+      estimatedOutputTokens: 0,
+      estimatedTotalTokens: 0,
+      estimatedCostUsd: 0,
+      latencyMs: 0,
+      blockedBeforeProvider: false,
+    },
+  };
+}
 
 describe("Memory Behavioral Guard", () => {
   test("Without legal acceptance", async () => {
@@ -12,14 +65,14 @@ describe("Memory Behavioral Guard", () => {
     let usageRecorded = 0;
 
     await __setMemoryDeps({
-      requireCurrentLegalAcceptance: async () => {
+      requireCurrentLegalAcceptance: async (): Promise<LegalResult> => {
         legalGuardCalled++;
         throw new Error("Legal guard blocked");
       },
       assertWithinPlanLimit: async () => { limitCalled++; return true; },
-      buildMemoryAiSafeContext: () => { buildSafeContextCalled++; return { safePromptContext: "", alias: "", safetyCheck: { shouldBlock: false, sanitizedText: "", hasMatches: false } as any }; },
-      runAiGateway: async () => { gatewayCalled++; return { text: "{}" } as any; },
-      recordUsageEvent: async () => { usageRecorded++; }
+      buildMemoryAiSafeContext: () => { buildSafeContextCalled++; return safeContextStub; },
+      runAiGateway: async () => { gatewayCalled++; return makeGatewayResponse("{}"); },
+      recordUsageEvent: async () => { usageRecorded++; },
     });
 
     let error: Error | null = null;
@@ -47,19 +100,14 @@ describe("Memory Behavioral Guard", () => {
     const callOrder: string[] = [];
 
     await __setMemoryDeps({
-      requireCurrentLegalAcceptance: async () => {
+      requireCurrentLegalAcceptance: async (): Promise<LegalResult> => {
         legalGuardCalled++;
         callOrder.push("legal");
-        return { userId: "123", user: {} as any };
+        return { userId: "123", user: { id: "123" } as LegalResult["user"] };
       },
-      createClient: async () => {
+      createClient: async (): Promise<SupabaseClient> => {
         callOrder.push("auth");
-        return { 
-          auth: { getUser: async () => ({ data: { user: { id: "123" } } }) },
-          from: () => ({
-            select: () => ({ eq: () => ({ single: async () => ({ data: {} }), eq: () => ({ single: async () => ({ data: {} }) }) }) })
-          })
-        } as any;
+        return makeSupabaseStub();
       },
       assertWithinPlanLimit: async () => {
         limitCalled++;
@@ -69,17 +117,19 @@ describe("Memory Behavioral Guard", () => {
       buildMemoryAiSafeContext: () => {
         buildSafeContextCalled++;
         callOrder.push("safeContext");
-        return { safePromptContext: "", alias: "", safetyCheck: { shouldBlock: false, sanitizedText: "", hasMatches: false } as any };
+        return safeContextStub;
       },
       runAiGateway: async () => {
         gatewayCalled++;
         callOrder.push("gateway");
-        return { text: "{\"strengths\":[],\"improvements\":[],\"evolution\":\"\",\"action_plan\":\"\"}" } as any;
+        return makeGatewayResponse(
+          "{\"strengths\":[],\"improvements\":[],\"evolution\":\"\",\"action_plan\":\"\"}"
+        );
       },
       recordUsageEvent: async () => {
         usageRecorded++;
         callOrder.push("recordUsage");
-      }
+      },
     });
 
     await generateStudentMemory("student-1", "course-1", {});
@@ -89,6 +139,8 @@ describe("Memory Behavioral Guard", () => {
     assert.strictEqual(buildSafeContextCalled, 1);
     assert.strictEqual(gatewayCalled, 1);
     assert.strictEqual(usageRecorded, 1);
-    assert.deepStrictEqual(callOrder, ["legal", "auth", "limits", "safeContext", "gateway", "recordUsage"]);
+    assert.deepStrictEqual(callOrder, [
+      "legal", "auth", "limits", "safeContext", "gateway", "recordUsage",
+    ]);
   });
 });

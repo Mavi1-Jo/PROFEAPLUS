@@ -29,3 +29,5 @@
 | C-025 | Seguridad | RLS multi-tenant sin E2E completo | Media | Migraciones | Por confirmar | NO CONFIRMADO | C-01 | | Tests E2E RLS | PENDIENTE | |
 | C-026 | Arquitectura | Planificación semanal ambigua | Media | `src/app/actions/monthly-planning.ts` | Por confirmar | NO CONFIRMADO | C-01 | | Unificada | PENDIENTE | |
 | C-027 | Arquitectura | Código legacy y archivos sin valor no clasificados | Baja | Repositorio | Realizado análisis inicial | NO CONFIRMADO | C-00 | | Evaluados y eliminados | COMPLETADO | |
+
+> **R6 (2026-07-19):** Se retiraron los dos `eslint-disable` de archivo introducidos en R5 de `memory-behavioral.test.ts` y `style-behavioral.test.ts`. Behavioral tests tipados sin bypasses usando `AiGatewayResponse`, `DataSafetyCheckResult`, `ReturnType<>` y `satisfies`.
