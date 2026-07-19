@@ -5,7 +5,7 @@ import {
   aggregateShadowEvidence,
   readShadowObservability,
   AggregationRow
-} from "./shadow-observability-reader";
+} from "./shadow-observability-gate";
 
 describe("Shadow Observability Reader and Gate", () => {
   const mockFetchRows = async (columns: string, eventIds: readonly string[]): Promise<readonly Partial<AggregationRow>[]> => {

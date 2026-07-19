@@ -1,5 +1,4 @@
-process.env.SUPABASE_SERVICE_ROLE_KEY = "mock_key";
-process.env.VERCEL_ENV = "preview";
+// Env globals removed for clean environment
 
 import test from "node:test";
 import assert from "node:assert";
@@ -7,12 +6,13 @@ import assert from "node:assert";
 test("AulaGuard Final Programmatic Assurance", async (t) => {
   const { resolveAulaGuardServerDeploymentStage } = await import("./operational-evidence/pilot-environment");
   const { buildAulaGuardOperationalEvent } = await import("./operational-evidence/event-builder");
-  const { evaluateShadowObservabilityGate, readShadowObservability } = await import("./operational-evidence/shadow-observability-reader");
+  const { evaluateShadowObservabilityGate, readShadowObservability } = await import("./operational-evidence/shadow-observability-gate");
   const { runGuardedAiOperation } = await import("./integration/guarded-ai-operation");
   const { buildAulaGuardServerContext } = await import("./integration/server-context");
   const { evaluateAulaGuardPreflight } = await import("./integration/aulaguard-preflight");
   const { resolveAulaGuardPilotSink } = await import("./operational-evidence/pilot-sink-resolver");
   const { PrivateAulaGuardShadowEvidenceSink } = await import("./operational-evidence/private-persistent-sink");
+  const { evaluateAulaGuardRollout } = await import("./operational-evidence/rollout-controller");
 
   await t.test("1. Preview resuelve preview", () => {
     process.env.VERCEL_ENV = "preview";
@@ -145,11 +145,27 @@ test("AulaGuard Final Programmatic Assurance", async (t) => {
   });
 
   await t.test("13. Enforcement permanece false", () => {
-    assert.strictEqual(preflight.providerExecutionAllowedByCurrentMode, true);
+    const rollout = evaluateAulaGuardRollout({
+      requestedStage: "shadow_all",
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      evidenceGate: { rolloutDecision: "hold" } as any,
+      killSwitchActive: false,
+      rollbackRequested: false,
+      serverOwnedInternalAudience: false
+    });
+    assert.strictEqual(rollout.enforcementActive, false);
   });
 
   await t.test("14. Activation allowed permanece false", () => {
-    assert.strictEqual(preflight.providerExecutionAllowedByCurrentMode, true);
+    const rollout = evaluateAulaGuardRollout({
+      requestedStage: "shadow_all",
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      evidenceGate: { rolloutDecision: "hold" } as any,
+      killSwitchActive: false,
+      rollbackRequested: false,
+      serverOwnedInternalAudience: false
+    });
+    assert.strictEqual(rollout.activationAllowed, false);
   });
 
   const event = buildAulaGuardOperationalEvent({
