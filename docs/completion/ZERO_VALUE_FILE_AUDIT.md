@@ -1,0 +1,19 @@
+# ZERO VALUE FILE AUDIT
+
+## Eliminados
+| Ruta | Hash | Razón | Referencias | Validación posterior |
+|---|---|---|---|---|
+| (Ninguno en COMPLETION-00) | | | | |
+
+## Conservados aunque parezcan obsoletos
+| Ruta | Razón para conservar | Completion futura responsable |
+|---|---|---|
+| `src/app/actions/rubrics.ts` | Usado por UI, transformado a error explícito | COMPLETION-01 |
+| `src/app/actions/assessments.ts` | Usado por UI, transformado a error explícito | COMPLETION-01 |
+| `src/app/actions/documents.ts` | Usado por UI, transformado a error explícito | COMPLETION-01 |
+| `src/app/api/payments/checkout/route.ts` | End-point bloqueado de forma explícita | Cierre Comercial |
+
+## Candidatos no concluyentes
+| Ruta |
+|---|
+| Dependencias en endpoints webhook legacy |

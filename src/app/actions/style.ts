@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
+import { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";
 
 const SYSTEM_PROMPT = `
 Eres un analista experto en sociolingüística y redacción docente. 
@@ -13,6 +14,8 @@ Debes analizar las muestras y entregar un JSON con esta estructura exacta según
 `;
 
 export async function generateStyleProfile(samples: string) {
+  await requireCurrentLegalAcceptance();
+  
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 

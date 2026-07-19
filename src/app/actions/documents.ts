@@ -10,6 +10,7 @@ export interface Document {
 }
 
 export async function getDocuments(): Promise<Document[]> {
+  // TODO: Completar modelo de persistencia definitivo (COMPLETION-01)
   return [];
 }
 
@@ -19,9 +20,9 @@ export async function saveDocument(_params: {
   docType: string;
   outputText: string;
 }): Promise<{ success: true }> {
-  return { success: true };
+  throw new Error("El guardado de documentos estará disponible en la próxima versión. Puedes copiar tu borrador.");
 }
 
 export async function deleteDocument(_id: string): Promise<void> {
-  return;
+  throw new Error("El borrado de documentos estará disponible en la próxima versión.");
 }

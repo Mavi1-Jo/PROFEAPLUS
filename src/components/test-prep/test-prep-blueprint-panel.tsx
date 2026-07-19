@@ -307,7 +307,7 @@ export function TestPrepBlueprintPanel({
         <div className="border-t pt-3 rounded-lg bg-primary/5 border-primary/20 p-3 -mx-4 -mb-4 rounded-t-none border-x-0 border-b-0">
           <p className="text-[11px] text-muted-foreground flex items-start gap-1.5">
             <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-            El siguiente paso será generar las preguntas finales del material (PROMPT 15.5 — próximamente).
+            El siguiente paso será generar las preguntas finales del material.
           </p>
         </div>
 

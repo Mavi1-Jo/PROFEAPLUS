@@ -11,6 +11,7 @@ export interface Assessment {
 }
 
 export async function getAssessments(): Promise<Assessment[]> {
+  // TODO: Completar modelo de persistencia definitivo (COMPLETION-01)
   return [];
 }
 
@@ -23,5 +24,5 @@ export async function saveAssessment(_params: {
   aiSuggestionJson: Record<string, unknown>;
   finalGrade: string;
 }): Promise<{ success: true }> {
-  return { success: true };
+  throw new Error("El guardado de evaluaciones estará disponible en la próxima versión. Puedes copiar tu borrador.");
 }

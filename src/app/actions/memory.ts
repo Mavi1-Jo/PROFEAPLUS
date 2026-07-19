@@ -6,8 +6,11 @@ import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aula
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { DATA_LIMITS } from "@/lib/data-limits";
 import { buildMemoryAiSafeContext } from "@/lib/ai-safety/memory-safe-context";
+import { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";
 
 export async function generateStudentMemory(studentId: string, courseId: string, history: Record<string, unknown>) {
+  await requireCurrentLegalAcceptance();
+  
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 

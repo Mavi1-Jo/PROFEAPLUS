@@ -274,7 +274,7 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     printWindow.document.write(`
       <!DOCTYPE html>
       <html><head>
-        <title>${docLabel} - Profe A+</title>
+        <title>Impresión - Profe A+</title>
         <style>
           @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
           body { font-family: 'Inter', sans-serif; max-width: 700px; margin: 40px auto; padding: 20px; color: #1a1a1a; line-height: 1.8; }
@@ -286,15 +286,23 @@ export function ReportWizard({ courses }: ReportWizardProps) {
         </style>
       </head><body>
         <div class="header">
-          <h1>${docLabel}</h1>
-          <p>Curso: ${selectedCourse?.name || ""} ${selectedCourse?.level ? `(${selectedCourse.level})` : ""}</p>
-          ${selectedStudent ? `<p>Alumno: ${selectedStudent.first_name} ${selectedStudent.last_name}</p>` : ""}
-          <p>Fecha: ${new Date().toLocaleDateString("es-CL")}</p>
+          <h1 id="doc-title"></h1>
+          <p id="doc-course"></p>
+          <p id="doc-student"></p>
+          <p id="doc-date"></p>
         </div>
-        <div class="content">${editedReport}</div>
+        <div id="content" class="content"></div>
         <div class="footer">Generado con Profe A+</div>
       </body></html>
     `);
+
+    printWindow.document.getElementById("doc-title")!.textContent = docLabel;
+    printWindow.document.getElementById("doc-course")!.textContent = `Curso: ${selectedCourse?.name || ""} ${selectedCourse?.level ? `(${selectedCourse.level})` : ""}`;
+    if (selectedStudent) {
+      printWindow.document.getElementById("doc-student")!.textContent = `Alumno: ${selectedStudent.first_name} ${selectedStudent.last_name}`;
+    }
+    printWindow.document.getElementById("doc-date")!.textContent = `Fecha: ${new Date().toLocaleDateString("es-CL")}`;
+    printWindow.document.getElementById("content")!.textContent = editedReport;
     printWindow.document.close();
     printWindow.focus();
     setTimeout(() => printWindow.print(), 250);

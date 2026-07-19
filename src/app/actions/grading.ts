@@ -4,6 +4,7 @@ import { getGradingGraph } from "@/lib/ai/graph/grading/workflow";
 import { createClient } from "@/lib/supabase/server";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
+import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
 import { runDeterministicReinforcementEngine } from "@/app/actions/reinforcement-engine";
 import { z } from "zod";
@@ -29,6 +30,16 @@ const inputSchema = z.object({
 
 export async function* runGradingAgent(threadId: string, initialParams: unknown, humanFeedback?: string) {
   try {
+    try {
+      await requireCurrentLegalAcceptance();
+    } catch (error) {
+      if (isLegalAcceptanceRequiredError(error)) {
+        yield { error: (error as Error).message };
+        return;
+      }
+      throw error;
+    }
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
@@ -52,6 +63,11 @@ export async function* runGradingAgent(threadId: string, initialParams: unknown,
       const parsedParams = inputSchema.safeParse(initialParams);
       if (!parsedParams.success) {
         yield { error: "Datos de entrada inválidos. Verifica que el título y la respuesta estén completos." };
+        return;
+      }
+
+      if (parsedParams.data.files && parsedParams.data.files.length > 0) {
+        yield { error: "La revisión de archivos estará disponible cuando podamos proteger automáticamente los datos personales contenidos en ellos. Por ahora, puedes pegar el texto de la respuesta." };
         return;
       }
       
