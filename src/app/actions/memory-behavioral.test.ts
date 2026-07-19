@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, describe } from "node:test";
 import assert from "node:assert";
 import { generateStudentMemory, __setMemoryDeps } from "./memory";
@@ -65,7 +66,11 @@ describe("Memory Behavioral Guard", () => {
         callOrder.push("limits");
         return true;
       },
-      buildMemoryAiSafeContext: () => { buildSafeContextCalled++; return { safePromptContext: "", alias: "", safetyCheck: { shouldBlock: false, sanitizedText: "", hasMatches: false } as any }; },
+      buildMemoryAiSafeContext: () => {
+        buildSafeContextCalled++;
+        callOrder.push("safeContext");
+        return { safePromptContext: "", alias: "", safetyCheck: { shouldBlock: false, sanitizedText: "", hasMatches: false } as any };
+      },
       runAiGateway: async () => {
         gatewayCalled++;
         callOrder.push("gateway");
