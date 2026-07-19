@@ -66,12 +66,12 @@ export function evaluateShadowObservabilityGate(
   const blockers: string[] = [];
   const warnings: string[] = [];
 
-  if (summary.totalEvents < (isSynthetic ? 20 : 1)) {
-    blockers.push(`Insufficient events: expected at least ${isSynthetic ? 20 : 1}, got ${summary.totalEvents}`);
+  if (summary.totalEvents < 20) {
+    blockers.push(`Insufficient events: expected at least 20, got ${summary.totalEvents}`);
   }
 
-  if (summary.distinctOperations < (isSynthetic ? 3 : 1)) {
-    blockers.push(`Insufficient operations covered: expected at least ${isSynthetic ? 3 : 1}, got ${summary.distinctOperations}`);
+  if (summary.distinctOperations < 3) {
+    blockers.push(`Insufficient operations covered: expected at least 3, got ${summary.distinctOperations}`);
   }
 
   if (summary.duplicateEvents > 0) {

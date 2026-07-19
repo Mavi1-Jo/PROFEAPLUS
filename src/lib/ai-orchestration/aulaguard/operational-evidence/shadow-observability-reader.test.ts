@@ -63,6 +63,46 @@ describe("Shadow Observability Reader and Gate", () => {
     assert.strictEqual(gate.blockers.some(b => b.includes("Insufficient operations")), true);
   });
 
+  test("blocks if events < 20 for real evaluation", () => {
+    const rows = Array.from({ length: 19 }, (_, i) => ({
+      event_id: `evt_${i}`,
+      operation_key: i % 3 === 0 ? "op1" : i % 3 === 1 ? "op2" : "op3",
+    }));
+    
+    const summary = aggregateShadowEvidence(rows);
+    const gate = evaluateShadowObservabilityGate(summary, false);
+    
+    assert.strictEqual(gate.qualified, false);
+    assert.strictEqual(gate.blockers.some(b => b.includes("Insufficient events")), true);
+  });
+
+  test("blocks if distinct operations < 3 for real evaluation", () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({
+      event_id: `evt_${i}`,
+      operation_key: i % 2 === 0 ? "op1" : "op2",
+    }));
+    
+    const summary = aggregateShadowEvidence(rows);
+    const gate = evaluateShadowObservabilityGate(summary, false);
+    
+    assert.strictEqual(gate.qualified, false);
+    assert.strictEqual(gate.blockers.some(b => b.includes("Insufficient operations")), true);
+  });
+
+  test("real evaluation success with 20 events and 3 operations", () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({
+      event_id: `evt_${i}`,
+      operation_key: i % 3 === 0 ? "op1" : i % 3 === 1 ? "op2" : "op3",
+    }));
+    
+    const summary = aggregateShadowEvidence(rows);
+    const gate = evaluateShadowObservabilityGate(summary, false);
+    
+    assert.strictEqual(gate.qualified, true);
+    assert.strictEqual(gate.enforcementAllowed, false);
+    assert.strictEqual(gate.blockers.length, 0);
+  });
+
   test("blocks on duplicates", () => {
     const rows = Array.from({ length: 20 }, (_, i) => ({
       event_id: `evt_${i}`,
