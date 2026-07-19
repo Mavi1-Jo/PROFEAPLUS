@@ -8,10 +8,23 @@ import { DATA_LIMITS } from "@/lib/data-limits";
 import { buildMemoryAiSafeContext } from "@/lib/ai-safety/memory-safe-context";
 import { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";
 
+const _memoryDeps = {
+  requireCurrentLegalAcceptance,
+  createClient,
+  assertWithinPlanLimit,
+  runAiGateway,
+  buildMemoryAiSafeContext,
+  recordUsageEvent
+};
+
+export async function __setMemoryDeps(mocks: Partial<typeof _memoryDeps>) {
+  Object.assign(_memoryDeps, mocks);
+}
+
 export async function generateStudentMemory(studentId: string, courseId: string, history: Record<string, unknown>) {
-  await requireCurrentLegalAcceptance();
+  await _memoryDeps.requireCurrentLegalAcceptance();
   
-  const supabase = await createClient();
+  const supabase = await _memoryDeps.createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
@@ -22,7 +35,7 @@ export async function generateStudentMemory(studentId: string, courseId: string,
     throw new Error("Faltan parámetros requeridos (studentId, courseId, history).");
   }
 
-  const canGenerate = await assertWithinPlanLimit(user.id, "generate_memory", 1);
+  const canGenerate = await _memoryDeps.assertWithinPlanLimit(user.id, "generate_memory", 1);
   if (!canGenerate) {
     throw new Error("Has alcanzado el límite de tu plan este mes.");
   }
@@ -50,7 +63,7 @@ export async function generateStudentMemory(studentId: string, courseId: string,
 
   const styleTone = (styleProfile?.style_summary as { tone?: string } | null)?.tone ?? "profesional y empático";
 
-  const { safePromptContext } = buildMemoryAiSafeContext({
+  const { safePromptContext } = _memoryDeps.buildMemoryAiSafeContext({
     studentFirstName: student?.first_name || "",
     studentLastName: student?.last_name || "",
     studentId,
@@ -60,7 +73,7 @@ export async function generateStudentMemory(studentId: string, courseId: string,
     styleTone
   });
 
-  const response = await runAiGateway({
+  const response = await _memoryDeps.runAiGateway({
         userId: user.id,
         persistMetrics: true,
     operation: "memory_generate",
@@ -104,7 +117,7 @@ export async function generateStudentMemory(studentId: string, courseId: string,
 
   const parsedMemory = JSON.parse(memoryText);
 
-  await recordUsageEvent(user.id, "generate_memory", 1, { model: "gemini-2.5-flash", student_id: studentId });
+  await _memoryDeps.recordUsageEvent(user.id, "generate_memory", 1, { model: "gemini-2.5-flash", student_id: studentId });
 
   return parsedMemory;
 }

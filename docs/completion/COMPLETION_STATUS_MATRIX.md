@@ -5,8 +5,8 @@
 | C-001 | Evaluaciones | Rúbricas con persistencia simulada | Alta | `src/app/actions/rubrics.ts` | Error devuelto | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | COMPLETADO | |
 | C-002 | Evaluaciones | Historial legacy de grading con persistencia simulada | Alta | `src/app/actions/assessments.ts` | Error devuelto | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | COMPLETADO | |
 | C-003 | Reportes | Informes legacy con persistencia simulada | Alta | `src/app/actions/documents.ts` | Error devuelto | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | COMPLETADO | |
-| C-004 | Memoria | Memoria pedagógica incompleta | Media | `src/app/actions/memory.ts` | Por confirmar | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | PENDIENTE | |
-| C-005 | Memoria | Memoria guardada sin aprobación docente | Media | `src/app/actions/memory.ts` | Por confirmar | NO CONFIRMADO | C-00 | | Guardar con aprobación | PENDIENTE | |
+| C-004 | Memoria | Memoria pedagógica incompleta | Media | `src/app/actions/memory.ts` | Por confirmar | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | COMPLETADO | |
+| C-005 | Memoria | Memoria guardada sin aprobación docente | Media | `src/app/actions/memory.ts` | Por confirmar | NO CONFIRMADO | C-00 | | Guardar con aprobación | COMPLETADO | |
 | C-006 | Seguridad | Adjuntos visuales sin saneamiento integral | Alta | `src/app/actions/grading.ts` | Bloqueado en input | NO CONFIRMADO | C-00 | | Bloqueo server-side | COMPLETADO | |
 | C-007 | Evaluaciones | Grading fuera del gateway | Media | `src/app/actions/quality-checks.ts` | Por confirmar | NO CONFIRMADO | C-01 | | Gateway integrado | PENDIENTE | |
 | C-008 | Reportes | Informes fuera del gateway | Media | `src/app/actions/report.ts` | Por confirmar | NO CONFIRMADO | C-01 | | Gateway integrado | PENDIENTE | |

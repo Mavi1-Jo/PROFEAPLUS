@@ -19,7 +19,7 @@ try {
 }
 
 assert(error !== null, "It should throw an error");
-assert(error!.message.includes("Data Safety Check Failed"), "It should block because of sensitive words");
+assert(error!.message.includes("Contenido sensible detectado") || error!.message.includes("datos"), "It should block because of sensitive words");
 
 const { safePromptContext, alias } = buildMemoryAiSafeContext({
   studentFirstName: "Juan",

@@ -4,6 +4,20 @@ import { createClient } from "@/lib/supabase/server";
 import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
 import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
 import { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";
+import { checkFreeTextDataSafety } from "@/lib/ai-safety/data-safety-check";
+
+const _styleDeps = {
+  requireCurrentLegalAcceptance,
+  createClient,
+  assertWithinPlanLimit,
+  checkFreeTextDataSafety,
+  runAiGateway,
+  recordUsageEvent
+};
+
+export async function __setStyleDeps(mocks: Partial<typeof _styleDeps>) {
+  Object.assign(_styleDeps, mocks);
+}
 
 const SYSTEM_PROMPT = `
 Eres un analista experto en sociolingüística y redacción docente. 
@@ -14,9 +28,9 @@ Debes analizar las muestras y entregar un JSON con esta estructura exacta según
 `;
 
 export async function generateStyleProfile(samples: string) {
-  await requireCurrentLegalAcceptance();
+  await _styleDeps.requireCurrentLegalAcceptance();
   
-  const supabase = await createClient();
+  const supabase = await _styleDeps.createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
@@ -27,16 +41,21 @@ export async function generateStyleProfile(samples: string) {
     throw new Error("Se requiere un texto de muestra más largo (mín. 50 caracteres).");
   }
 
-  const canGenerate = await assertWithinPlanLimit(user.id, "generate_style", 1);
+  const canGenerate = await _styleDeps.assertWithinPlanLimit(user.id, "generate_style", 1);
   if (!canGenerate) {
     throw new Error("Has alcanzado el límite de tu plan este mes.");
   }
 
-  const response = await runAiGateway({
+  const safetyCheck = _styleDeps.checkFreeTextDataSafety(samples, { mode: "general" });
+  if (safetyCheck.shouldBlock) {
+    throw new Error("Contenido sensible detectado en las muestras (nombres reales, rut, etc.). Por favor anonimiza el texto.");
+  }
+
+  const response = await _styleDeps.runAiGateway({
         userId: user.id,
         persistMetrics: true,
     operation: "style_generate",
-    prompt: SYSTEM_PROMPT + "\n\nTexto de muestra:\n" + samples,
+    prompt: SYSTEM_PROMPT + "\n\nTexto de muestra (saneado):\n" + safetyCheck.sanitizedText,
     temperature: 0.2,
     responseSchema: {
       type: "OBJECT",
@@ -76,7 +95,7 @@ export async function generateStyleProfile(samples: string) {
 
   const resultObject = JSON.parse(responseText);
 
-  await recordUsageEvent(user.id, "generate_style", 1, { model: "gemini-2.5-flash" });
+  await _styleDeps.recordUsageEvent(user.id, "generate_style", 1, { model: "gemini-2.5-flash" });
 
   return resultObject;
 }

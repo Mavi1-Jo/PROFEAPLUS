@@ -16,7 +16,11 @@ async function runTests() {
   let clientCalled = false;
 
   // Mock dependencies
-  _gradingDeps.requireCurrentLegalAcceptance = async () => { legalCalled = true; };
+  _gradingDeps.requireCurrentLegalAcceptance = async () => {
+    legalCalled = true;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return { userId: "123", user: {} as any };
+  };
   _gradingDeps.createClient = async () => {
     clientCalled = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,6 +30,7 @@ async function runTests() {
   _gradingDeps.getGradingGraph = async () => ({
     getState: async () => ({ next: [], values: {} }),
     stream: async function* () { yield {}; }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any);
 
   const agentStream = runGradingAgent("test-thread", {
