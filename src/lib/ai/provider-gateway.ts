@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, Type, type GenerateContentConfig, type SchemaUnion } from "@google/genai";
 import { estimateAiRequestCostUsd, estimateTokensFromText } from "./token-cost-estimator";
 import { persistAiGatewayMetricsSafe } from "./ai-metrics-persistence";
 
@@ -45,16 +45,59 @@ const SENSITIVE_AI_OPERATIONS = new Set<AiOperationName>([
   "memory_generate",
 ]);
 
+export type AiGatewayTextPart = {
+  type: "text";
+  text: string;
+};
+
+export type AiGatewayImagePart = {
+  type: "image";
+  mimeType: string;
+  data: string;
+};
+
+export type AiGatewayContentPart = AiGatewayTextPart | AiGatewayImagePart;
+
+export type AiGatewayJsonSchema =
+  | {
+      type: "object" | "OBJECT";
+      description?: string;
+      properties: Record<string, AiGatewayJsonSchema>;
+      required?: string[];
+    }
+  | {
+      type: "array" | "ARRAY";
+      description?: string;
+      items: AiGatewayJsonSchema;
+    }
+  | {
+      type: "string" | "STRING";
+      description?: string;
+      enum?: string[];
+    }
+  | {
+      type: "number" | "NUMBER";
+      description?: string;
+    }
+  | {
+      type: "integer" | "INTEGER";
+      description?: string;
+    }
+  | {
+      type: "boolean" | "BOOLEAN";
+      description?: string;
+    };
+
 export interface AiGatewayRequest {
   provider?: AiProviderId;
   operation: AiOperationName;
   model?: string;
   systemInstruction?: string;
   prompt: string;
+  content?: AiGatewayContentPart[];
   temperature?: number;
   maxOutputTokens?: number;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  responseSchema?: any; // Simple type for now, can be narrowed later
+  responseSchema?: AiGatewayJsonSchema;
   safetyMetadata?: {
     safeContextApplied: boolean;
     dataSafetyCheckApplied: boolean;
@@ -64,6 +107,19 @@ export interface AiGatewayRequest {
   userId?: string | null;
   persistMetrics?: boolean;
 }
+
+type ProviderTextPart = {
+  text: string;
+};
+
+type ProviderImagePart = {
+  inlineData: {
+    mimeType: string;
+    data: string;
+  };
+};
+
+type ProviderPart = ProviderTextPart | ProviderImagePart;
 
 export interface AiGatewayResponse {
   text: string;
@@ -82,7 +138,6 @@ export interface AiGatewayMetrics {
   blockedBeforeProvider: boolean;
 }
 
-// Ensure the GoogleGenAI instance is shared to avoid excessive instantiations
 let _aiInstance: GoogleGenAI | null = null;
 function getGeminiClient(): GoogleGenAI {
   if (!_aiInstance) {
@@ -92,6 +147,19 @@ function getGeminiClient(): GoogleGenAI {
     _aiInstance = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   }
   return _aiInstance;
+}
+
+function isValidBase64(str: string): boolean {
+  if (!str || typeof str !== "string" || str.trim() === "") return false;
+  if (str.startsWith("data:")) return false;
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(str)) return false;
+
+  const noPadding = str.replace(/=/g, "");
+  if (noPadding.length === 0) return false;
+  if (noPadding.length % 4 === 1) return false;
+  if (str.includes("=") && str.length % 4 !== 0) return false;
+
+  return true;
 }
 
 export function validateAiGatewaySafetyMetadata(request: AiGatewayRequest) {
@@ -106,6 +174,81 @@ export function validateAiGatewaySafetyMetadata(request: AiGatewayRequest) {
   }
 }
 
+export function buildProviderParts(request: AiGatewayRequest): ProviderPart[] {
+  const parts: ProviderPart[] = [];
+
+  if (!request.prompt || typeof request.prompt !== "string" || request.prompt.trim() === "") {
+    throw new Error("Text prompt cannot be empty and must be a string.");
+  }
+  parts.push({ text: request.prompt });
+
+  if (request.content && Array.isArray(request.content)) {
+    for (const part of request.content) {
+      if (!part || typeof part !== "object") {
+        throw new Error("Content part must be an object.");
+      }
+      if (part.type === "text") {
+        if (!part.text || typeof part.text !== "string" || part.text.trim() === "") {
+          throw new Error("Text part cannot be empty.");
+        }
+        parts.push({ text: part.text });
+      } else if (part.type === "image") {
+        if (!part.mimeType || typeof part.mimeType !== "string" || !part.mimeType.startsWith("image/")) {
+          throw new Error("Image part must include a valid mimeType.");
+        }
+        if (!isValidBase64(part.data)) {
+          throw new Error("Image part must include valid base64 data.");
+        }
+        parts.push({
+          inlineData: {
+            mimeType: part.mimeType,
+            data: part.data
+          }
+        });
+      } else {
+        throw new Error("Unknown content part type");
+      }
+    }
+  }
+
+  return parts;
+}
+
+function convertGatewaySchemaToProviderSchema(schema: AiGatewayJsonSchema): SchemaUnion {
+  const type = schema.type.toLowerCase();
+  if (type === "object" && "properties" in schema) {
+    const properties: Record<string, SchemaUnion> = {};
+    for (const [k, v] of Object.entries(schema.properties)) {
+      properties[k] = convertGatewaySchemaToProviderSchema(v);
+    }
+    return {
+      type: Type.OBJECT,
+      description: schema.description,
+      properties,
+      required: schema.required
+    };
+  } else if (type === "array" && "items" in schema) {
+    return {
+      type: Type.ARRAY,
+      description: schema.description,
+      items: convertGatewaySchemaToProviderSchema(schema.items)
+    };
+  } else if (type === "string") {
+    return {
+      type: Type.STRING,
+      description: schema.description,
+      enum: "enum" in schema ? schema.enum : undefined
+    };
+  } else if (type === "number") {
+    return { type: Type.NUMBER, description: schema.description };
+  } else if (type === "integer") {
+    return { type: Type.INTEGER, description: schema.description };
+  } else if (type === "boolean") {
+    return { type: Type.BOOLEAN, description: schema.description };
+  }
+  throw new Error("Unsupported schema type");
+}
+
 export async function runAiGateway(request: AiGatewayRequest): Promise<AiGatewayResponse> {
   validateAiGatewaySafetyMetadata(request);
 
@@ -116,44 +259,51 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
 
   const model = request.model || "gemini-2.5-flash";
   const operation = request.operation;
+  const parts = buildProviderParts(request);
 
-  // Calculate input tokens
-  const fullInputText = (request.systemInstruction || "") + "\n" + request.prompt;
+  let fullInputText = request.systemInstruction || "";
+  if ("prompt" in request && typeof request.prompt === "string" && request.prompt.trim() !== "") {
+    fullInputText += "\n" + request.prompt;
+  }
+  if (request.content && Array.isArray(request.content)) {
+    for (const part of request.content) {
+      if (part.type === "text" && typeof part.text === "string") {
+        fullInputText += "\n" + part.text;
+      }
+    }
+  }
   const estimatedInputTokens = estimateTokensFromText(fullInputText);
-
   const startTime = Date.now();
 
   try {
     const ai = getGeminiClient();
-    
-    // Construct request config
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const config: any = {
+
+    const config: GenerateContentConfig = {
       temperature: request.temperature ?? 0.7,
     };
-    
+
     if (request.maxOutputTokens) {
       config.maxOutputTokens = request.maxOutputTokens;
     }
-    
+
     if (request.systemInstruction) {
       config.systemInstruction = request.systemInstruction;
     }
-    
+
     if (request.responseSchema) {
       config.responseMimeType = "application/json";
-      config.responseSchema = request.responseSchema;
+      config.responseSchema = convertGatewaySchemaToProviderSchema(request.responseSchema);
     }
 
     const aiResult = await ai.models.generateContent({
       model,
-      contents: [{ role: "user", parts: [{ text: request.prompt }] }],
+      contents: [{ role: "user", parts }],
       config,
     });
 
+    const responseText = aiResult.text || "";
     const latencyMs = Date.now() - startTime;
-    const outputText = aiResult.text || "";
-    const estimatedOutputTokens = estimateTokensFromText(outputText);
+    const estimatedOutputTokens = estimateTokensFromText(responseText);
     const estimatedTotalTokens = estimatedInputTokens + estimatedOutputTokens;
     const estimatedCostUsd = estimateAiRequestCostUsd(estimatedInputTokens, estimatedOutputTokens, { provider, model, operation });
 
@@ -166,17 +316,14 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       blockedBeforeProvider: request.safetyMetadata?.blockedBeforeProvider || false,
     };
 
-    const shouldPersist = request.persistMetrics ?? !!request.userId;
-    if (shouldPersist) {
+    if (request.persistMetrics !== false) {
       const defaultSafetyMetadata = {
         safeContextApplied: false,
         dataSafetyCheckApplied: false,
         teacherReviewRequired: false
       };
-      
-      // Best-effort, do not await if we don't want to block, but we can await safely because it catches errors
       await persistAiGatewayMetricsSafe({
-        userId: request.userId,
+        userId: request.userId || null,
         operation,
         provider,
         model,
@@ -187,45 +334,38 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     }
 
     return {
-      text: outputText,
+      text: responseText,
       provider,
       model,
       operation,
       metrics,
     };
-  } catch (error: unknown) {
-    console.error("[AI_GATEWAY_ERROR]", error);
-    
-    const shouldPersist = request.persistMetrics ?? !!request.userId;
-    if (shouldPersist) {
+  } catch (error) {
+    if (request.persistMetrics !== false) {
+      const latencyMs = Date.now() - startTime;
       const defaultSafetyMetadata = {
         safeContextApplied: false,
         dataSafetyCheckApplied: false,
         teacherReviewRequired: false
       };
-      const latencyMs = Date.now() - startTime;
-      
-      const errCode = (error as { code?: string })?.code || (error as { status?: string })?.status || "provider_error";
-      
       await persistAiGatewayMetricsSafe({
-        userId: request.userId,
-        operation: request.operation,
-        provider: request.provider || "gemini",
-        model: request.model || "gemini-2.5-flash",
+        userId: request.userId || null,
+        operation,
+        provider,
+        model,
         metrics: {
           estimatedInputTokens,
           estimatedOutputTokens: 0,
           estimatedTotalTokens: estimatedInputTokens,
-          estimatedCostUsd: 0, // Hard to estimate on failure without output
+          estimatedCostUsd: 0,
           latencyMs,
-          blockedBeforeProvider: request.safetyMetadata?.blockedBeforeProvider || false,
+          blockedBeforeProvider: false,
         },
         safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
-        success: false,
-        errorCode: errCode
+        success: false
       });
     }
-
+    console.error("[AI_GATEWAY_ERROR]", error);
     throw error;
   }
 }

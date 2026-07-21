@@ -1,26 +1,7 @@
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
-import { HumanMessage } from "@langchain/core/messages";
 import { z } from "zod";
 import { GradingStateAnnotation, RubricCriteria } from "./state";
-import { GEMINI_GRADING_MODEL } from "@/lib/ai/models";
-
-// Validación de API Key
-if (!process.env.GEMINI_API_KEY) {
-  console.warn("[AI_CONFIG_WARNING] GEMINI_API_KEY is not set. Grading will fail.");
-}
-
-// Modelos a utilizar
-const liteModel = new ChatGoogleGenerativeAI({
-  model: GEMINI_GRADING_MODEL,
-  temperature: 0.3,
-  apiKey: process.env.GEMINI_API_KEY,
-});
-
-const flashModel = new ChatGoogleGenerativeAI({
-  model: GEMINI_GRADING_MODEL,
-  temperature: 0.4,
-  apiKey: process.env.GEMINI_API_KEY,
-});
+import { GEMINI_GRADING_MODEL } from "../../models";
+import { runAiGateway, AiGatewayRequest, AiGatewayContentPart, AiGatewayJsonSchema } from "../../provider-gateway";
 
 // Zod schema para forzar estructura estructurada garantizando el JSON de salida
 export const evaluationSchema = z.object({
@@ -31,13 +12,41 @@ export const evaluationSchema = z.object({
   feedback_for_student: z.string().describe("Retroalimentación empática en segunda persona para el alumno"),
 });
 
-const structuredLiteModel = liteModel.withStructuredOutput(evaluationSchema, {
-  name: "evaluation_result"
+const reviewSchema = z.object({
+  status: z.enum(["BIEN", "MAL"]).describe("BIEN si el borrador es justo y alineado con la rúbrica. MAL si es demasiado estricto, demasiado blando, tiene errores factuales o no se alinea con los criterios."),
+  feedback: z.string().describe("Explicación detallada de los problemas encontrados (si MAL) o confirmación de calidad (si BIEN).")
 });
 
-const structuredFlashModel = flashModel.withStructuredOutput(evaluationSchema, {
-  name: "evaluation_result"
-});
+const evaluationGatewaySchema: AiGatewayJsonSchema = {
+  type: "object",
+  properties: {
+    suggested_grade: { type: "string" },
+    justification: { type: "string" },
+    strengths: { type: "array", items: { type: "string" } },
+    improvements: { type: "array", items: { type: "string" } },
+    feedback_for_student: { type: "string" }
+  },
+  required: ["suggested_grade", "justification", "strengths", "improvements", "feedback_for_student"]
+};
+
+const reviewGatewaySchema: AiGatewayJsonSchema = {
+  type: "object",
+  properties: {
+    status: { type: "string", enum: ["BIEN", "MAL"] },
+    feedback: { type: "string" }
+  },
+  required: ["status", "feedback"]
+};
+
+function parseAndValidateJson<T>(text: string, schema: z.ZodSchema<T>): T {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("Response is not valid JSON.");
+  }
+  return schema.parse(parsed);
+}
 
 // ---------------------------------------------------------------------------
 // Helpers de rúbrica (basados en rubric_instructions_templates de grading.json)
@@ -90,21 +99,45 @@ REGLAS:
 4. Si hay rúbrica, la justificación debe referirse a los criterios específicos.
 5. Asigna la nota considerando el nivel real del trabajo, sin ser excesivamente permisivo ni punitivo.`;
 
-  type MsgPart = { type: "text"; text: string } | { type: "image_url"; image_url: string };
-  const messageContent: MsgPart[] = [{ type: "text", text: textPrompt }];
+  const content: AiGatewayContentPart[] = [];
 
   if (state.files && state.files.length > 0) {
     for (const file of state.files) {
       if (file.base64 && file.type) {
-        messageContent.push({
-          type: "image_url",
-          image_url: `data:${file.type};base64,${file.base64}`
+        let mimeType = file.type;
+        let base64 = file.base64;
+
+        if (base64.startsWith("data:")) {
+          const match = base64.match(/^data:([^;]+);base64,(.+)$/);
+          if (!match) {
+            throw new Error("Invalid or malformed data URL provided in files.");
+          }
+          mimeType = match[1];
+          base64 = match[2];
+        }
+
+        content.push({
+          type: "image",
+          mimeType,
+          data: base64
         });
       }
     }
   }
 
-  const draft = await structuredLiteModel.invoke([new HumanMessage({ content: messageContent })]);
+  const request: AiGatewayRequest = {
+    operation: "grading_feedback",
+    model: GEMINI_GRADING_MODEL,
+    prompt: textPrompt,
+    responseSchema: evaluationGatewaySchema,
+    temperature: 0.3
+  };
+  if (content.length > 0) {
+    request.content = content;
+  }
+
+  const response = await runAiGateway(request);
+  const draft = parseAndValidateJson(response.text, evaluationSchema);
 
   return { draftEvaluation: draft };
 }
@@ -112,11 +145,6 @@ REGLAS:
 // ---------------------------------------------------------------------------
 // 2. REVISOR
 // ---------------------------------------------------------------------------
-const reviewSchema = z.object({
-  status: z.enum(["BIEN", "MAL"]).describe("BIEN si el borrador es justo y alineado con la rúbrica. MAL si es demasiado estricto, demasiado blando, tiene errores factuales o no se alinea con los criterios."),
-  feedback: z.string().describe("Explicación detallada de los problemas encontrados (si MAL) o confirmación de calidad (si BIEN).")
-});
-
 export async function reviewerNode(state: typeof GradingStateAnnotation.State) {
   const rubricInstructions = buildRubricInstructions(state.rubricCriteria);
 
@@ -139,8 +167,16 @@ INSTRUCCIONES DE REVISIÓN:
 4. Si detectas que el borrador es excesivamente severo, excesivamente permisivo, o contiene obviedades genéricas, márcalo como MAL con instrucciones claras de corrección.
 5. Si el borrador es justo, coherente y bien fundamentado, márcalo como BIEN.`;
 
-  const reviewModel = flashModel.withStructuredOutput(reviewSchema, { name: "review_result" });
-  const review = await reviewModel.invoke(prompt);
+  const request: AiGatewayRequest = {
+    operation: "grading_feedback",
+    model: GEMINI_GRADING_MODEL,
+    prompt,
+    responseSchema: reviewGatewaySchema,
+    temperature: 0.4
+  };
+
+  const response = await runAiGateway(request);
+  const review = parseAndValidateJson(response.text, reviewSchema);
 
   return {
     revisorStatus: review.status,
@@ -175,7 +211,16 @@ INSTRUCCIONES:
 4. La retroalimentación al alumno debe seguir siendo empática y en segunda persona.
 5. No ignores ningún punto del feedback; cada observación debe reflejarse en el resultado.`;
 
-  const fixedDraft = await structuredFlashModel.invoke(prompt);
+  const request: AiGatewayRequest = {
+    operation: "grading_feedback",
+    model: GEMINI_GRADING_MODEL,
+    prompt,
+    responseSchema: evaluationGatewaySchema,
+    temperature: 0.4
+  };
+
+  const response = await runAiGateway(request);
+  const fixedDraft = parseAndValidateJson(response.text, evaluationSchema);
 
   return {
     draftEvaluation: fixedDraft,
@@ -201,7 +246,16 @@ INSTRUCCIONES:
 4. Asegúrate de que las fortalezas y mejoras estén expresadas de forma concreta, no genérica.
 5. El tono final debe ser el de un docente que cree en el potencial de su estudiante.`;
 
-  const finalDraft = await structuredFlashModel.invoke(prompt);
+  const request: AiGatewayRequest = {
+    operation: "grading_feedback",
+    model: GEMINI_GRADING_MODEL,
+    prompt,
+    responseSchema: evaluationGatewaySchema,
+    temperature: 0.4
+  };
+
+  const response = await runAiGateway(request);
+  const finalDraft = parseAndValidateJson(response.text, evaluationSchema);
 
   return { draftEvaluation: finalDraft };
 }
