@@ -8,7 +8,7 @@
 | C-004 | Memoria | Memoria pedagógica incompleta | Media | `src/app/actions/memory.ts` | Por confirmar | NO CONFIRMADO | C-00 | | Fallar explícito o persistir | COMPLETADO | |
 | C-005 | Memoria | Memoria guardada sin aprobación docente | Media | `src/app/actions/memory.ts` | Por confirmar | NO CONFIRMADO | C-00 | | Guardar con aprobación | COMPLETADO | |
 | C-006 | Seguridad | Adjuntos visuales sin saneamiento integral | Alta | `src/app/actions/grading.ts` | Bloqueado en input | NO CONFIRMADO | C-00 | | Bloqueo server-side | COMPLETADO | |
-| C-007 | Evaluaciones | Grading fuera del gateway | Media | `src/app/actions/quality-checks.ts` | Por confirmar | NO CONFIRMADO | C-01 | | Gateway integrado | PENDIENTE | |
+| C-007 | Evaluaciones | Grading fuera del gateway | Media | `src/app/actions/quality-checks.ts` | grading routes all four AI nodes through runAiGateway<br>direct provider SDK/API-key bypass removed<br>multimodal attachments preserved<br>structured output converted through gateway<br>runtime responses validated with Zod<br>focused tests, TypeScript, lint and build passed | NO CONFIRMADO | C-01 | | Gateway integrado | COMPLETADO | 8f0a2eacb62455c888e595717a6e438322a44df1 |
 | C-008 | Reportes | Informes fuera del gateway | Media | `src/app/actions/report.ts` | Por confirmar | NO CONFIRMADO | C-01 | | Gateway integrado | PENDIENTE | |
 | C-009 | Seguridad | Legal guard ausente en grading | Alta | `src/app/actions/grading.ts` | Agregado requireCurrentLegalAcceptance | NO CONFIRMADO | C-00 | | requireCurrentLegalAcceptance() | COMPLETADO | |
 | C-010 | Seguridad | Legal guard ausente en memoria | Alta | `src/app/actions/memory.ts` | Agregado requireCurrentLegalAcceptance | NO CONFIRMADO | C-00 | | requireCurrentLegalAcceptance() | COMPLETADO | |
