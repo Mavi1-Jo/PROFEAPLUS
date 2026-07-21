@@ -16,6 +16,7 @@ import { ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
 import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
 import { z } from "zod";
 import { buildReportAiSafeContext } from "@/lib/ai-safety/report-safe-context";
+import { prepareReportFreeTextForAi } from "@/lib/ai-safety/data-safety-check";
 
 const SIMPLE_REPORT_MODEL = "gemini-2.5-flash";
 
@@ -146,7 +147,7 @@ interface EnrichedReportParamsWithMode extends EnrichedReportParams {
   creditMode?: "ahorro" | "standard" | "completo";
 }
 
-async function generateSimpleStudentReport(params: EnrichedReportParamsWithMode): Promise<string> {
+async function generateSimpleStudentReport(params: EnrichedReportParamsWithMode, userId: string): Promise<string> {
   const { docTypeLabel, courseName, courseLevel, studentInfo, styleInstructions, context, creditMode } = params;
 
   const modeSuffix =
@@ -183,7 +184,7 @@ Datos:
 ${contextLines}`;
 
   const response = await runAiGateway({
-        userId: null,
+        userId: userId,
         persistMetrics: false,
     operation: "report_generate",
     prompt: prompt,
@@ -429,27 +430,64 @@ export async function* runReportAgent(
       initialParams = enrichedParams;
     }
 
+    let runConfig: Record<string, unknown> = config;
+
     if (stateSnapshot.next?.length > 0 && humanFeedback !== undefined) {
       isResuming = true;
+      let safeHumanFeedback = humanFeedback;
 
       if (humanFeedback.trim() !== "") {
+        const feedbackCheck = prepareReportFreeTextForAi(humanFeedback);
+        if (feedbackCheck.safetyResult.shouldBlock) {
+          yield { error: feedbackCheck.safetyResult.teacherMessage || "Feedback contiene contenido sensible o prohibido." };
+          return;
+        }
+        safeHumanFeedback = feedbackCheck.safeText ?? "";
+      }
+
+      runConfig = {
+        configurable: {
+          thread_id: threadId,
+          userId: user.id,
+          reportSafetyMetadata: {
+            safeContextApplied: true,
+            dataSafetyCheckApplied: true,
+            teacherReviewRequired: true,
+            blockedBeforeProvider: false,
+          },
+        },
+      };
+
+      if (safeHumanFeedback.trim() !== "") {
         yield { status: "streaming", step: "Aplicando correcciones del profesor..." };
         await graph.updateState(
-          config,
-          { humanFeedback },
+          runConfig,
+          { humanFeedback: safeHumanFeedback },
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           "corrector" as any
         );
       } else {
-        yield { status: "streaming", step: "Profesor aprobó. Generando versión final..." };
+        yield { status: "streaming", step: "Profesor aprob�. Generando versi�n final..." };
       }
     } else {
       yield { status: "streaming", step: "Redactor inicial generando borrador del informe..." };
+      runConfig = {
+        configurable: {
+          thread_id: threadId,
+          userId: user.id,
+          reportSafetyMetadata: {
+            safeContextApplied: true,
+            dataSafetyCheckApplied: true,
+            teacherReviewRequired: true,
+            blockedBeforeProvider: false,
+          },
+        },
+      };
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const events = await graph.stream(isResuming ? null : (initialParams as any), {
-      ...config,
+      ...runConfig,
       streamMode: "updates",
     });
 
@@ -530,7 +568,7 @@ export async function* runReportAgent(
   if (!infraErrorOnNewGen || !enrichedParams) return;
 
   try {
-    const text = await generateSimpleStudentReport(enrichedParams);
+    const text = await generateSimpleStudentReport(enrichedParams, user.id);
     await commitReportCredits(user.id, reservationId, usingLegacy, "simple");
     yield {
       status: "completed",

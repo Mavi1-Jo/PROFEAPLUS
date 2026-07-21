@@ -1,44 +1,74 @@
-import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { z } from "zod";
+import type { RunnableConfig } from "@langchain/core/runnables";
 import { ReportStateAnnotation } from "./state";
-import { GEMINI_REPORT_MODEL } from "@/lib/ai/models";
 
-// Validación de API Key
-if (!process.env.GEMINI_API_KEY) {
-  console.warn("[AI_CONFIG_WARNING] GEMINI_API_KEY is not set. Reports will fail.");
+import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import type { AiGatewayRequest, AiGatewayJsonSchema } from "@/lib/ai/provider-gateway";
+
+export type ReportGatewayConfigurable = {
+  userId: string;
+  reportSafetyMetadata: NonNullable<AiGatewayRequest["safetyMetadata"]>;
+};
+
+function getGatewayConfig(config?: RunnableConfig): { userId: string; safetyMetadata: NonNullable<AiGatewayRequest["safetyMetadata"]> } {
+  const configurable = config?.configurable as ReportGatewayConfigurable | undefined;
+
+  if (!configurable?.userId || typeof configurable.userId !== "string" || configurable.userId.trim() === "") {
+    throw new Error("Missing or invalid userId in RunnableConfig");
+  }
+
+  const safety = configurable.reportSafetyMetadata;
+  if (!safety) {
+    throw new Error("Missing reportSafetyMetadata in RunnableConfig");
+  }
+
+  if (!safety.safeContextApplied || !safety.dataSafetyCheckApplied || !safety.teacherReviewRequired) {
+    throw new Error("Missing required safety flags in reportSafetyMetadata");
+  }
+
+  if (safety.blockedBeforeProvider === true) {
+    throw new Error("Execution blocked before provider due to safety checks");
+  }
+
+  return { userId: configurable.userId, safetyMetadata: safety };
 }
 
-// Modelos a utilizar
-const liteModel = new ChatGoogleGenerativeAI({
-  model: GEMINI_REPORT_MODEL,
-  temperature: 0.7,
-  apiKey: process.env.GEMINI_API_KEY,
-});
+function parseStructuredResponse<T>(text: string, schema: z.ZodType<T>): T {
+  return schema.parse(JSON.parse(text));
+}
 
-const flashModel = new ChatGoogleGenerativeAI({
-  model: GEMINI_REPORT_MODEL,
-  temperature: 0.7,
-  apiKey: process.env.GEMINI_API_KEY,
-});
+const reportGatewaySchema: AiGatewayJsonSchema = {
+  type: "OBJECT",
+  properties: {
+    body: { type: "STRING", description: "El texto completo del informe pedagógico (2-4 párrafos, sin encabezados)" }
+  },
+  required: ["body"]
+};
 
-// Zod schema para forzar estructura del output
 export const reportSchema = z.object({
   body: z.string().describe("El texto completo del informe pedagógico (2-4 párrafos, sin encabezados)")
 });
 
-const structuredLiteModel = liteModel.withStructuredOutput(reportSchema, {
-  name: "report_result"
-});
+const reviewGatewaySchema: AiGatewayJsonSchema = {
+  type: "OBJECT",
+  properties: {
+    status: { type: "STRING", description: "BIEN si el informe es profesional, coherente y alineado con el tipo solicitado. MAL si tiene problemas de tono, contenido genérico, o no se ajusta al contexto." },
+    feedback: { type: "STRING", description: "Explicación detallada de los problemas encontrados (si MAL) o confirmación de calidad (si BIEN)." }
+  },
+  required: ["status", "feedback"]
+};
 
-const structuredFlashModel = flashModel.withStructuredOutput(reportSchema, {
-  name: "report_result"
+const reviewSchema = z.object({
+  status: z.enum(["BIEN", "MAL"]).describe("BIEN si el informe es profesional, coherente y alineado con el tipo solicitado. MAL si tiene problemas de tono, contenido genérico, o no se ajusta al contexto."),
+  feedback: z.string().describe("Explicación detallada de los problemas encontrados (si MAL) o confirmación de calidad (si BIEN).")
 });
 
 // ---------------------------------------------------------------------------
 // 1. REDACTOR INICIAL
-// Prompt basado en: PROFEAPLUS prompts/v1/report.json (system_instructions + prompt_template)
 // ---------------------------------------------------------------------------
-export async function redactorNode(state: typeof ReportStateAnnotation.State) {
+export async function redactorNode(state: typeof ReportStateAnnotation.State, config?: RunnableConfig) {
+  const gatewayConfig = getGatewayConfig(config);
+
   const prompt = `Eres un asistente experto en redacción educativa chilena. Tu tarea es redactar un informe pedagógico para un profesor y devolverlo en formato estructurado.
 
 REDACTA UN INFORME PEDAGÓGICO ESTRUCTURADO
@@ -61,7 +91,17 @@ REGLAS DE CONTENIDO:
 6. Si hay datos del alumno, personaliza el informe. Si no hay alumno específico, genera un informe de curso general.
 7. Termina con una nota positiva o una sugerencia constructiva.`;
 
-  const draft = await structuredLiteModel.invoke(prompt);
+  const response = await runAiGateway({
+    operation: "report_generate",
+    userId: gatewayConfig.userId,
+    safetyMetadata: gatewayConfig.safetyMetadata,
+    model: "gemini-2.5-pro",
+    temperature: 0.7,
+    prompt: prompt,
+    responseSchema: reportGatewaySchema
+  });
+
+  const draft = parseStructuredResponse(response.text || "", reportSchema);
 
   return { draftReport: draft };
 }
@@ -69,12 +109,9 @@ REGLAS DE CONTENIDO:
 // ---------------------------------------------------------------------------
 // 2. REVISOR
 // ---------------------------------------------------------------------------
-const reviewSchema = z.object({
-  status: z.enum(["BIEN", "MAL"]).describe("BIEN si el informe es profesional, coherente y alineado con el tipo solicitado. MAL si tiene problemas de tono, contenido genérico, o no se ajusta al contexto."),
-  feedback: z.string().describe("Explicación detallada de los problemas encontrados (si MAL) o confirmación de calidad (si BIEN).")
-});
+export async function reviewerNode(state: typeof ReportStateAnnotation.State, config?: RunnableConfig) {
+  const gatewayConfig = getGatewayConfig(config);
 
-export async function reviewerNode(state: typeof ReportStateAnnotation.State) {
   const prompt = `Eres un Jefe de UTP experimentado en el sistema educativo. Tu rol es auditar borradores de informes pedagógicos antes de entregarlos al profesor.
 
 TIPO DE INFORME SOLICITADO: ${state.docTypeLabel}
@@ -99,8 +136,17 @@ RESPONDE EXCLUSIVAMENTE con un JSON con estos dos campos:
 - "status": "BIEN" o "MAL"
 - "feedback": tu explicación detallada`;
 
-  const reviewModel = flashModel.withStructuredOutput(reviewSchema, { name: "review_result" });
-  const review = await reviewModel.invoke(prompt);
+  const response = await runAiGateway({
+    operation: "report_generate",
+    userId: gatewayConfig.userId,
+    safetyMetadata: gatewayConfig.safetyMetadata,
+    model: "gemini-2.5-pro",
+    temperature: 0.7,
+    prompt: prompt,
+    responseSchema: reviewGatewaySchema
+  });
+
+  const review = parseStructuredResponse(response.text || "", reviewSchema);
 
   return {
     revisorStatus: review.status,
@@ -111,7 +157,9 @@ RESPONDE EXCLUSIVAMENTE con un JSON con estos dos campos:
 // ---------------------------------------------------------------------------
 // 3. CORRECTOR
 // ---------------------------------------------------------------------------
-export async function correctorNode(state: typeof ReportStateAnnotation.State) {
+export async function correctorNode(state: typeof ReportStateAnnotation.State, config?: RunnableConfig) {
+  const gatewayConfig = getGatewayConfig(config);
+
   const isHuman = !!state.humanFeedback;
   const feedbackToApply = isHuman ? state.humanFeedback : state.revisorFeedback;
   const feedbackOrigin = isHuman ? "el profesor (feedback humano)" : "el revisor automático";
@@ -137,7 +185,17 @@ INSTRUCCIONES:
 4. Extensión: 2-4 párrafos.
 5. No ignores ningún punto del feedback.`;
 
-  const fixedDraft = await structuredFlashModel.invoke(prompt);
+  const response = await runAiGateway({
+    operation: "report_generate",
+    userId: gatewayConfig.userId,
+    safetyMetadata: gatewayConfig.safetyMetadata,
+    model: "gemini-2.5-pro",
+    temperature: 0.7,
+    prompt: prompt,
+    responseSchema: reportGatewaySchema
+  });
+
+  const fixedDraft = parseStructuredResponse(response.text || "", reportSchema);
 
   return {
     draftReport: fixedDraft,
@@ -150,7 +208,9 @@ INSTRUCCIONES:
 // ---------------------------------------------------------------------------
 // 4. MAESTRO FINAL
 // ---------------------------------------------------------------------------
-export async function finalMasterNode(state: typeof ReportStateAnnotation.State) {
+export async function finalMasterNode(state: typeof ReportStateAnnotation.State, config?: RunnableConfig) {
+  const gatewayConfig = getGatewayConfig(config);
+
   const prompt = `Eres el Revisor Maestro de informes pedagógicos chilenos. Tu único trabajo es pulir la redacción final de un informe ya aprobado.
 
 BORRADOR FINAL APROBADO:
@@ -166,7 +226,17 @@ INSTRUCCIONES:
 5. Termina con una nota positiva o sugerencia constructiva.
 6. NO agregues encabezados tipo "Informe de..." al inicio.`;
 
-  const finalDraft = await structuredFlashModel.invoke(prompt);
+  const response = await runAiGateway({
+    operation: "report_generate",
+    userId: gatewayConfig.userId,
+    safetyMetadata: gatewayConfig.safetyMetadata,
+    model: "gemini-2.5-pro",
+    temperature: 0.7,
+    prompt: prompt,
+    responseSchema: reportGatewaySchema
+  });
+
+  const finalDraft = parseStructuredResponse(response.text || "", reportSchema);
 
   return { draftReport: finalDraft };
 }
