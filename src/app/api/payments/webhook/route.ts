@@ -1,14 +1,8 @@
 import { NextResponse } from "next/server";
 import { mpClient } from "@/lib/mercadopago";
-import { Payment, PreApproval } from "mercadopago";
+import { PreApproval } from "mercadopago";
 import { createServiceClient } from "@/lib/supabase/service";
 import { verifyMercadoPagoWebhookSignature } from "@/lib/mercadopago-webhook";
-import { CreditError } from "@/lib/credits";
-import {
-  isCreditRechargeMetadata,
-  extractRechargeMetadata,
-  applyApprovedCreditRechargePayment,
-} from "@/lib/ai-credit-recharges";
 
 /**
  * Webhook IPN de MercadoPago.
@@ -79,6 +73,11 @@ export async function POST(req: Request) {
     const preapproval = new PreApproval(mpClient);
     const subscription = await preapproval.get({ id: preapprovalId });
 
+    if (!subscription.id || subscription.id !== preapprovalId) {
+      console.warn(`[MP Webhook] 🔒 SECURITY REJECT: Resource ID mismatch (solicitado: ${preapprovalId}, recibido: ${subscription.id})`);
+      return NextResponse.json({ received: true });
+    }
+
     const externalRef = subscription.external_reference || "";
     const [userId, plan] = externalRef.split("__");
 
@@ -89,46 +88,60 @@ export async function POST(req: Request) {
 
     const supabase = createServiceClient();
 
-    // 4. Upsert en tabla subscriptions para tracking
-    await supabase
+    // 4. Verify local subscription (anti blind-insert)
+    const { data: localSub, error: findError } = await supabase
       .from("subscriptions")
-      .upsert({
-        user_id: userId,
-        provider: "mercadopago",
-        mp_preapproval_id: preapprovalId,
-        mp_status: subscription.status,
-        mp_plan: plan,
-        mp_external_reference: externalRef,
-        mp_last_event_at: new Date().toISOString(),
-        mp_metadata: {
+      .select("mp_external_reference, user_id, mp_plan")
+      .eq("provider", "mercadopago")
+      .eq("mp_preapproval_id", preapprovalId)
+      .single();
+
+    if (findError || !localSub) {
+      console.error(`[MP Webhook] 🔒 SECURITY REJECT: No existe binding local para preapproval_id ${preapprovalId}`);
+      return NextResponse.json({ error: "Suscripción local no encontrada" }, { status: 400 });
+    }
+
+    // 5. Ownership verification
+    if (localSub.user_id !== userId) {
+      console.error(`[MP Webhook] 🔒 SECURITY REJECT: user_id no coincide (local: ${localSub.user_id}, payload: ${userId})`);
+      return NextResponse.json({ error: "Propiedad inválida" }, { status: 400 });
+    }
+    if (localSub.mp_external_reference !== externalRef) {
+      console.error(`[MP Webhook] 🔒 SECURITY REJECT: external_reference no coincide`);
+      return NextResponse.json({ error: "Referencia inválida" }, { status: 400 });
+    }
+    if (localSub.mp_plan !== plan) {
+      console.error(`[MP Webhook] 🔒 SECURITY REJECT: plan no coincide`);
+      return NextResponse.json({ error: "Plan inválido" }, { status: 400 });
+    }
+
+    // 6. Ejecutar RPC atómico
+    const { data: syncResult, error: syncError } = await supabase
+      .rpc("sync_mp_subscription_to_entitlements", {
+        p_user_id: userId,
+        p_mp_preapproval_id: preapprovalId,
+        p_mp_external_reference: externalRef,
+        p_mp_status: subscription.status,
+        p_mp_plan: plan,
+        p_provider_updated_at: subscription.last_modified || subscription.date_created || new Date().toISOString(),
+        p_current_period_end: subscription.next_payment_date || null,
+        p_metadata: {
           last_event_type: notificationType,
           payer_email: subscription.payer_email,
         }
-      }, {
-        onConflict: "mp_preapproval_id"
       });
 
-    // 5. Sincronizar profiles.plan (fuente efectiva para gating)
-    switch (subscription.status) {
-      case "authorized":
-        await supabase
-          .from("profiles")
-          .update({ plan })
-          .eq("user_id", userId);
-        console.log(`[MP Webhook] ✅ Usuario ${userId} actualizado a plan ${plan}`);
-        break;
+    if (syncError) {
+      console.error(`[MP Webhook] Error en RPC sync_mp_subscription_to_entitlements para ${userId}:`, syncError);
+      return NextResponse.json({ error: "Error sincronizando pagos" }, { status: 500 });
+    }
 
-      case "cancelled":
-      case "paused":
-        await supabase
-          .from("profiles")
-          .update({ plan: "free" })
-          .eq("user_id", userId);
-        console.log(`[MP Webhook] ⚠️ Usuario ${userId} revertido a plan free (status: ${subscription.status})`);
-        break;
-
-      default:
-        console.log(`[MP Webhook] Estado no manejado: ${subscription.status} para usuario ${userId}`);
+    if (syncResult?.stale) {
+      console.info(`[MP Webhook] Evento ignorado (stale) para ${userId}`);
+    } else if (syncResult?.idempotent) {
+      console.info(`[MP Webhook] Evento idempotente para ${userId} (status: ${syncResult.final_status})`);
+    } else {
+      console.info(`[MP Webhook] ✅ Usuario ${userId} sincronizado atómicamente a estado ${syncResult?.final_status}`);
     }
 
     return NextResponse.json({ received: true });
