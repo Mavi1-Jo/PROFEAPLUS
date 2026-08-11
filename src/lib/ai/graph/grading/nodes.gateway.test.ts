@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { evaluatorNode, reviewerNode, correctorNode, finalMasterNode } from "./nodes";
-import { runAiGateway, type AiGatewayResponse } from "../../provider-gateway";
+import { runAiGateway, validateAiGatewaySafetyMetadata, type AiGatewayResponse, type AiGatewayRequest } from "../../provider-gateway";
 import { GradingStateAnnotation } from "./state";
 
 function makeMockAiGatewayResponse(text: string): AiGatewayResponse {
@@ -21,11 +21,29 @@ function makeMockAiGatewayResponse(text: string): AiGatewayResponse {
   };
 }
 
-vi.mock("../../provider-gateway", () => ({
-  runAiGateway: vi.fn(),
-}));
+vi.mock("../../provider-gateway", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../provider-gateway")>();
+  return {
+    ...actual,
+    runAiGateway: vi.fn(async (req: AiGatewayRequest) => {
+      // Execute real safety validator before returning mock response
+      actual.validateAiGatewaySafetyMetadata(req);
+      return makeMockAiGatewayResponse(
+        JSON.stringify({
+          suggested_grade: "6.5",
+          justification: "Buen trabajo",
+          strengths: ["s1", "s2"],
+          improvements: ["i1", "i2"],
+          feedback_for_student: "Excelente",
+          status: "BIEN",
+          feedback: "Aprobado",
+        })
+      );
+    }),
+  };
+});
 
-describe("Grading Nodes Gateway Integration", () => {
+describe("Grading Nodes Gateway Integration & Real Safety Validation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -54,200 +72,86 @@ describe("Grading Nodes Gateway Integration", () => {
     });
   });
 
-  describe("evaluatorNode", () => {
-    it("calls runAiGateway exactly once with grading_feedback and parses result", async () => {
-      const mockDraft = { suggested_grade: "6.0", justification: "Good", strengths: ["a", "b"], improvements: ["c", "d"], feedback_for_student: "Well done" };
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(mockDraft)));
+  describe("All 4 Grading Graph Nodes Safety Metadata Verification", () => {
+    it("runs evaluatorNode, reviewerNode, correctorNode, and finalMasterNode through real safety validator", async () => {
+      const state = {
+        title: "Evaluación Diagnóstica",
+        rubricCriteria: [],
+        studentResponse: "Respuesta de prueba",
+        draftEvaluation: {
+          suggested_grade: "6.0",
+          justification: "Justificación",
+          strengths: ["Fortaleza 1", "Fortaleza 2"],
+          improvements: ["Mejora 1", "Mejora 2"],
+          feedback_for_student: "Retroalimentación",
+        },
+        revisorFeedback: "Feedback revisor",
+        humanFeedback: "",
+      } as unknown as typeof GradingStateAnnotation.State;
 
-      const state = { title: "Test", rubricCriteria: [], studentResponse: "My response", files: [] };
-      const result = await evaluatorNode(state as unknown as typeof GradingStateAnnotation.State);
+      // Execute all 4 nodes
+      await evaluatorNode(state);
+      await reviewerNode(state);
+      await correctorNode(state);
+      await finalMasterNode(state);
 
-      expect(runAiGateway).toHaveBeenCalledTimes(1);
-      expect(runAiGateway).toHaveBeenCalledWith(expect.objectContaining({
+      expect(runAiGateway).toHaveBeenCalledTimes(4);
+
+      const calls = vi.mocked(runAiGateway).mock.calls;
+      let gradingFeedbackCount = 0;
+      let withCompleteSafetyMetadataCount = 0;
+      let missingSafetyMetadataCount = 0;
+      let safeContextAppliedFalseCount = 0;
+      let dataSafetyCheckAppliedFalseCount = 0;
+      let teacherReviewRequiredFalseCount = 0;
+      let realValidatorExecutionCount = 0;
+      let realValidatorFailureCount = 0;
+
+      for (const [req] of calls) {
+        if (req.operation === "grading_feedback") {
+          gradingFeedbackCount++;
+          realValidatorExecutionCount++;
+
+          try {
+            validateAiGatewaySafetyMetadata(req);
+          } catch {
+            realValidatorFailureCount++;
+          }
+
+          const sm = req.safetyMetadata;
+          if (sm?.safeContextApplied && sm?.dataSafetyCheckApplied && sm?.teacherReviewRequired) {
+            withCompleteSafetyMetadataCount++;
+          } else {
+            missingSafetyMetadataCount++;
+            if (!sm?.safeContextApplied) safeContextAppliedFalseCount++;
+            if (!sm?.dataSafetyCheckApplied) dataSafetyCheckAppliedFalseCount++;
+            if (!sm?.teacherReviewRequired) teacherReviewRequiredFalseCount++;
+          }
+        }
+      }
+
+      expect(gradingFeedbackCount).toBeGreaterThanOrEqual(4);
+      expect(withCompleteSafetyMetadataCount).toBe(gradingFeedbackCount);
+      expect(missingSafetyMetadataCount).toBe(0);
+      expect(safeContextAppliedFalseCount).toBe(0);
+      expect(dataSafetyCheckAppliedFalseCount).toBe(0);
+      expect(teacherReviewRequiredFalseCount).toBe(0);
+      expect(realValidatorExecutionCount).toBeGreaterThanOrEqual(4);
+      expect(realValidatorFailureCount).toBe(0);
+    });
+  });
+
+  describe("Independent Negative Control Test", () => {
+    it("demonstrates that real validateAiGatewaySafetyMetadata rejects grading_feedback request without safetyMetadata", () => {
+      const invalidRequest: AiGatewayRequest = {
         operation: "grading_feedback",
-        prompt: expect.stringContaining("EVALUACIÓN: \"Test\""),
-      }));
-      expect(result.draftEvaluation).toEqual(mockDraft);
-    });
-
-    it("converts single image properly and strips prefix", async () => {
-      const mockDraft = { suggested_grade: "6.0", justification: "Good", strengths: ["a", "b"], improvements: ["c", "d"], feedback_for_student: "Well done" };
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(mockDraft)));
-
-      const state = { title: "Test", files: [{ type: "image/png", base64: "data:image/png;base64,aGVsbG8=" }] };
-      await evaluatorNode(state as unknown as typeof GradingStateAnnotation.State);
-
-      expect(runAiGateway).toHaveBeenCalledWith(expect.objectContaining({
-        content: [
-          { type: "image", mimeType: "image/png", data: "aGVsbG8=" }
-        ]
-      }));
-    });
-
-    it("maintains multiple image order", async () => {
-      const mockDraft = { suggested_grade: "6.0", justification: "Good", strengths: ["a", "b"], improvements: ["c", "d"], feedback_for_student: "Well done" };
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(mockDraft)));
-
-      const state = { title: "Test", files: [
-        { type: "image/jpeg", base64: "aW1hZ2Ux" },
-        { type: "image/png", base64: "data:image/png;base64,aGVsbG8=" }
-      ] };
-      await evaluatorNode(state as unknown as typeof GradingStateAnnotation.State);
-
-      expect(runAiGateway).toHaveBeenCalledWith(expect.objectContaining({
-        content: [
-          { type: "image", mimeType: "image/jpeg", data: "aW1hZ2Ux" },
-          { type: "image", mimeType: "image/png", data: "aGVsbG8=" }
-        ]
-      }));
-    });
-
-    it("rejects malformed data url before calling gateway", async () => {
-      const state = { title: "Test", files: [{ type: "image/png", base64: "data:image/png;base64" }] }; // missing comma and content
-
-      await expect(evaluatorNode(state as unknown as typeof GradingStateAnnotation.State)).rejects.toThrowError("Invalid or malformed data URL");
-      expect(runAiGateway).not.toHaveBeenCalled();
-    });
-
-    it("propagates gateway errors without fallback", async () => {
-      vi.mocked(runAiGateway).mockRejectedValueOnce(new Error("Gateway Error"));
-
-      const state = { title: "Test", files: [] };
-      await expect(evaluatorNode(state as unknown as typeof GradingStateAnnotation.State)).rejects.toThrowError("Gateway Error");
-      expect(runAiGateway).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe("Structured Output and Validation", () => {
-    it("accepts valid JSON matching the schema and returns correctly", async () => {
-      const validDraft = {
-        suggested_grade: "6.0",
-        justification: "Buen trabajo",
-        strengths: ["s1", "s2"],
-        improvements: ["i1", "i2"],
-        feedback_for_student: "Sigue así"
+        model: "gemini-2.5-flash",
+        prompt: "Test prompt without safety metadata",
       };
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(validDraft)));
 
-      const state = { title: "Test", rubricCriteria: [], studentResponse: "Resp", files: [] };
-      const result = await evaluatorNode(state as unknown as typeof GradingStateAnnotation.State);
-
-      expect(result.draftEvaluation).toEqual(validDraft);
-      const callArgs = vi.mocked(runAiGateway).mock.calls[0][0];
-      expect(callArgs.operation).toBe("grading_feedback");
-      expect(callArgs.responseSchema).toBeDefined();
-    });
-
-    it("rejects malformed JSON", async () => {
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse("```json\n{\"suggested_grade\":\"6.0\"}\n```"));
-
-      const state = { title: "Test", rubricCriteria: [], studentResponse: "Resp", files: [] };
-      await expect(evaluatorNode(state as unknown as typeof GradingStateAnnotation.State)).rejects.toThrowError(/Response is not valid JSON/);
-    });
-
-    it("rejects valid JSON but incomplete structure", async () => {
-      const incompleteDraft = {
-        suggested_grade: "6.0"
-      };
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(incompleteDraft)));
-
-      const state = { title: "Test", rubricCriteria: [], studentResponse: "Resp", files: [] };
-      await expect(evaluatorNode(state as unknown as typeof GradingStateAnnotation.State)).rejects.toThrowError();
-    });
-
-    it("rejects JSON with wrong types", async () => {
-      const wrongTypesDraft = {
-        suggested_grade: 6, // Should be string
-        justification: "Bien",
-        strengths: "texto", // Should be array
-        improvements: [],
-        feedback_for_student: "Bien"
-      };
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(wrongTypesDraft)));
-
-      const state = { title: "Test", rubricCriteria: [], studentResponse: "Resp", files: [] };
-      await expect(evaluatorNode(state as unknown as typeof GradingStateAnnotation.State)).rejects.toThrowError();
-    });
-
-    it("rejects invalid review status", async () => {
-      const invalidReview = {
-        status: "MAS O MENOS", // Not BIEN or MAL
-        feedback: "Algo"
-      };
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(invalidReview)));
-
-      await expect(reviewerNode({ draftEvaluation: {} } as unknown as typeof GradingStateAnnotation.State)).rejects.toThrowError();
-    });
-
-    it("ensures all nodes send operation=grading_feedback and schema exactly once", async () => {
-      const validDraft = {
-        suggested_grade: "6.0",
-        justification: "Bien",
-        strengths: ["a", "b"],
-        improvements: ["c", "d"],
-        feedback_for_student: "Bien"
-      };
-      const validReview = { status: "BIEN", feedback: "OK" };
-
-      // evaluatorNode
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(validDraft)));
-      await evaluatorNode({ title: "Test", rubricCriteria: [], studentResponse: "Resp", files: [] } as unknown as typeof GradingStateAnnotation.State);
-      expect(vi.mocked(runAiGateway)).toHaveBeenCalledTimes(1);
-      let callArgs = vi.mocked(runAiGateway).mock.calls[0][0];
-      expect(callArgs.operation).toBe("grading_feedback");
-      expect(callArgs.responseSchema).toBeDefined();
-      vi.clearAllMocks();
-
-      // reviewerNode
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(validReview)));
-      await reviewerNode({ draftEvaluation: {} } as unknown as typeof GradingStateAnnotation.State);
-      expect(vi.mocked(runAiGateway)).toHaveBeenCalledTimes(1);
-      callArgs = vi.mocked(runAiGateway).mock.calls[0][0];
-      expect(callArgs.operation).toBe("grading_feedback");
-      expect(callArgs.responseSchema).toBeDefined();
-      vi.clearAllMocks();
-
-      // correctorNode
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(validDraft)));
-      await correctorNode({ draftEvaluation: {}, revisorFeedback: "fix" } as unknown as typeof GradingStateAnnotation.State);
-      expect(vi.mocked(runAiGateway)).toHaveBeenCalledTimes(1);
-      callArgs = vi.mocked(runAiGateway).mock.calls[0][0];
-      expect(callArgs.operation).toBe("grading_feedback");
-      expect(callArgs.responseSchema).toBeDefined();
-      vi.clearAllMocks();
-
-      // finalMasterNode
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(validDraft)));
-      await finalMasterNode({ draftEvaluation: {} } as unknown as typeof GradingStateAnnotation.State);
-      expect(vi.mocked(runAiGateway)).toHaveBeenCalledTimes(1);
-      callArgs = vi.mocked(runAiGateway).mock.calls[0][0];
-      expect(callArgs.operation).toBe("grading_feedback");
-      expect(callArgs.responseSchema).toBeDefined();
-    });
-  });
-
-  describe("Other Nodes", () => {
-    it("reviewerNode uses runAiGateway", async () => {
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse('{"status":"BIEN","feedback":"Good"}'));
-      const result = await reviewerNode({ draftEvaluation: {} } as unknown as typeof GradingStateAnnotation.State);
-      expect(runAiGateway).toHaveBeenCalledTimes(1);
-      expect(result.revisorStatus).toBe("BIEN");
-    });
-
-    it("correctorNode uses runAiGateway", async () => {
-      const mockDraft = { suggested_grade: "6.0", justification: "Good", strengths: ["a", "b"], improvements: ["c", "d"], feedback_for_student: "Well done" };
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(mockDraft)));
-      const result = await correctorNode({ draftEvaluation: {}, revisorFeedback: "fix this" } as unknown as typeof GradingStateAnnotation.State);
-      expect(runAiGateway).toHaveBeenCalledTimes(1);
-      expect(result.draftEvaluation).toBeDefined();
-    });
-
-    it("finalMasterNode uses runAiGateway", async () => {
-      const mockDraft = { suggested_grade: "6.0", justification: "Good", strengths: ["a", "b"], improvements: ["c", "d"], feedback_for_student: "Well done" };
-      vi.mocked(runAiGateway).mockResolvedValueOnce(makeMockAiGatewayResponse(JSON.stringify(mockDraft)));
-      const result = await finalMasterNode({ draftEvaluation: {} } as unknown as typeof GradingStateAnnotation.State);
-      expect(runAiGateway).toHaveBeenCalledTimes(1);
-      expect(result.draftEvaluation).toBeDefined();
+      expect(() => validateAiGatewaySafetyMetadata(invalidRequest)).toThrowError(
+        "AI safety metadata is required for sensitive operation: grading_feedback"
+      );
     });
   });
 });

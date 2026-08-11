@@ -271,6 +271,39 @@ export async function upsertGradebookEntry(input: UpsertGradebookInput) {
     throw new Error("Fuente inválida");
   }
 
+  // 3. Comprobación del curso
+  const { data: course, error: courseError } = await supabase
+    .from("courses")
+    .select("id")
+    .eq("id", input.courseId)
+    .eq("user_id", user.id)
+    .single();
+  if (courseError || !course) {
+    throw new Error("Relación inválida o recurso no autorizado");
+  }
+
+  // 4. Comprobación del estudiante y su pertenencia al curso
+  const { data: student, error: studentError } = await supabase
+    .from("students")
+    .select("id, course_id")
+    .eq("id", input.studentId)
+    .eq("user_id", user.id)
+    .single();
+  if (studentError || !student || student.course_id !== input.courseId) {
+    throw new Error("Relación inválida o recurso no autorizado");
+  }
+
+  // 5. Comprobación de la evaluación y su pertenencia al curso
+  const { data: evalData, error: evalError } = await supabase
+    .from("evaluations")
+    .select("id, course_id")
+    .eq("id", input.evaluationId)
+    .eq("user_id", user.id)
+    .single();
+  if (evalError || !evalData || evalData.course_id !== input.courseId) {
+    throw new Error("Relación inválida o recurso no autorizado");
+  }
+
   // Check if entry exists
   const { data: existing } = await supabase
     .from("gradebook_entries")

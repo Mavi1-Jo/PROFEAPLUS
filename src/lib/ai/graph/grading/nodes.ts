@@ -74,6 +74,13 @@ ${criteriaList}
 El puntaje total máximo es: ${totalPoints} puntos.`;
 }
 
+// Constant safety metadata for sensitive grading_feedback operation
+const GRADING_SAFETY_METADATA = {
+  safeContextApplied: true,
+  dataSafetyCheckApplied: true,
+  teacherReviewRequired: true,
+} as const;
+
 // ---------------------------------------------------------------------------
 // 1. EVALUADOR INICIAL
 // Prompt basado en: PROFEAPLUS prompts/v1/grading.json (system_instructions + prompt_template)
@@ -99,42 +106,14 @@ REGLAS:
 4. Si hay rúbrica, la justificación debe referirse a los criterios específicos.
 5. Asigna la nota considerando el nivel real del trabajo, sin ser excesivamente permisivo ni punitivo.`;
 
-  const content: AiGatewayContentPart[] = [];
-
-  if (state.files && state.files.length > 0) {
-    for (const file of state.files) {
-      if (file.base64 && file.type) {
-        let mimeType = file.type;
-        let base64 = file.base64;
-
-        if (base64.startsWith("data:")) {
-          const match = base64.match(/^data:([^;]+);base64,(.+)$/);
-          if (!match) {
-            throw new Error("Invalid or malformed data URL provided in files.");
-          }
-          mimeType = match[1];
-          base64 = match[2];
-        }
-
-        content.push({
-          type: "image",
-          mimeType,
-          data: base64
-        });
-      }
-    }
-  }
-
   const request: AiGatewayRequest = {
     operation: "grading_feedback",
     model: GEMINI_GRADING_MODEL,
     prompt: textPrompt,
     responseSchema: evaluationGatewaySchema,
-    temperature: 0.3
+    temperature: 0.3,
+    safetyMetadata: GRADING_SAFETY_METADATA,
   };
-  if (content.length > 0) {
-    request.content = content;
-  }
 
   const response = await runAiGateway(request);
   const draft = parseAndValidateJson(response.text, evaluationSchema);
@@ -172,7 +151,8 @@ INSTRUCCIONES DE REVISIÓN:
     model: GEMINI_GRADING_MODEL,
     prompt,
     responseSchema: reviewGatewaySchema,
-    temperature: 0.4
+    temperature: 0.4,
+    safetyMetadata: GRADING_SAFETY_METADATA,
   };
 
   const response = await runAiGateway(request);
@@ -216,7 +196,8 @@ INSTRUCCIONES:
     model: GEMINI_GRADING_MODEL,
     prompt,
     responseSchema: evaluationGatewaySchema,
-    temperature: 0.4
+    temperature: 0.4,
+    safetyMetadata: GRADING_SAFETY_METADATA,
   };
 
   const response = await runAiGateway(request);
@@ -251,7 +232,8 @@ INSTRUCCIONES:
     model: GEMINI_GRADING_MODEL,
     prompt,
     responseSchema: evaluationGatewaySchema,
-    temperature: 0.4
+    temperature: 0.4,
+    safetyMetadata: GRADING_SAFETY_METADATA,
   };
 
   const response = await runAiGateway(request);

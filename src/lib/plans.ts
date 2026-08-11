@@ -53,6 +53,20 @@ export const PLANS = {
 // Créditos gratis otorgados una sola vez al registrarse (~10 acciones livianas).
 export const FREE_TRIAL_CREDITS = 100;
 
+export const CANONICAL_PRICING_POLICY = {
+  planId: "profea_plus",
+  displayCurrency: "USD",
+  displayMonthlyPrice: 22,
+  checkoutByMarket: {
+    CL: {
+      provider: "mercadopago",
+      currency: "CLP",
+      monthlyAmount: 22000,
+      pricingPolicy: "FIXED_LOCAL_PRICE",
+    },
+  },
+} as const;
+
 export const OFFICIAL_PLAN_IDS = ["profeaplus"] as const;
 export type OfficialPlanId = (typeof OFFICIAL_PLAN_IDS)[number];
 

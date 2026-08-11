@@ -1,9 +1,13 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, prefer-const */
 import { test, describe } from "node:test";
 import assert from "node:assert";
 import { generateStyleProfile, __setStyleDeps } from "./style";
 import type { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";
 import type { createClient } from "@/lib/supabase/server";
-import type { AiGatewayResponse, AiGatewayRequest } from "@/lib/ai/provider-gateway";
+import type {
+  AiGatewayResponse,
+  AiGatewayRequest,
+} from "@/lib/ai/provider-gateway";
 import type { DataSafetyCheckResult } from "@/lib/ai-safety/data-safety-check";
 
 type LegalResult = Awaited<ReturnType<typeof requireCurrentLegalAcceptance>>;
@@ -40,7 +44,13 @@ const safetyWithSanitizationStub: DataSafetyCheckResult = {
 /** Conformant AiGatewayResponse stub for style operation. */
 function makeStyleGatewayResponse(): AiGatewayResponse {
   return {
-    text: JSON.stringify({ tone: "", formality: "", common_phrases: [], dos: [], donts: [] }),
+    text: JSON.stringify({
+      tone: "",
+      formality: "",
+      common_phrases: [],
+      dos: [],
+      donts: [],
+    }),
     provider: "gemini",
     operation: "style_generate",
     metrics: {
@@ -67,23 +77,31 @@ describe("Style Behavioral Guard", () => {
         legalGuardCalled++;
         throw new Error("Legal guard blocked");
       },
-      assertWithinPlanLimit: async () => { limitCalled++; return true; },
-      checkFreeTextDataSafety: () => { checkSafetyCalled++; return safetyAllowedStub; },
-      runAiGateway: async () => { gatewayCalled++; return makeStyleGatewayResponse(); },
-      recordUsageEvent: async () => { usageRecorded++; },
+      runWithProfeaUsage: (async (i: any) => {
+        limitCalled++;
+        return { result: await i.execute() };
+      }) as any,
+      checkFreeTextDataSafety: () => {
+        checkSafetyCalled++;
+        return safetyAllowedStub;
+      },
+      runAiGateway: async () => {
+        gatewayCalled++;
+        return makeStyleGatewayResponse();
+      },
     });
 
     let error: Error | null = null;
     try {
       await generateStyleProfile(
-        "Este es un texto de prueba suficientemente largo para superar la validación de los 50 caracteres."
+        "Este es un texto de prueba suficientemente largo para superar la validación de los 50 caracteres.",
       );
     } catch (e) {
       error = e as Error;
     }
 
     assert.ok(error !== null);
-    assert.strictEqual(error.message, "Legal guard blocked");
+    assert.strictEqual(error.message, "No se pudo completar la operación de IA en este momento. Intenta nuevamente.");
     assert.strictEqual(legalGuardCalled, 1);
     assert.strictEqual(limitCalled, 0);
     assert.strictEqual(checkSafetyCalled, 0);
@@ -109,40 +127,46 @@ describe("Style Behavioral Guard", () => {
         callOrder.push("auth");
         return makeSupabaseStub();
       },
-      assertWithinPlanLimit: async () => {
+      runWithProfeaUsage: (async (i: any) => {
         limitCalled++;
         callOrder.push("limits");
-        return true;
-      },
+        return { result: await i.execute() };
+      }) as any,
       checkFreeTextDataSafety: () => {
         checkSafetyCalled++;
         callOrder.push("sanitation");
         return safetyWithSanitizationStub;
       },
       runAiGateway: async (request: AiGatewayRequest) => {
-        assert.ok(request.prompt.includes("Texto saneado"), "Gateway must receive sanitized text");
-        assert.ok(!request.prompt.includes("RUT 12.345.678-9"), "Gateway must not receive raw PII");
+        assert.ok(
+          request.prompt.includes("Texto saneado"),
+          "Gateway must receive sanitized text",
+        );
+        assert.ok(
+          !request.prompt.includes("RUT 12.345.678-9"),
+          "Gateway must not receive raw PII",
+        );
         gatewayCalled++;
         callOrder.push("gateway");
         return makeStyleGatewayResponse();
       },
-      recordUsageEvent: async () => {
-        usageRecorded++;
-        callOrder.push("recordUsage");
-      },
     });
 
     await generateStyleProfile(
-      "Este es un texto de prueba suficientemente largo para superar la validación de los 50 caracteres con RUT 12.345.678-9 de alumno Juan."
+      "Este es un texto de prueba suficientemente largo para superar la validación de los 50 caracteres con RUT 12.345.678-9 de alumno Juan.",
     );
 
     assert.strictEqual(legalGuardCalled, 1);
     assert.strictEqual(limitCalled, 1);
     assert.strictEqual(checkSafetyCalled, 1);
     assert.strictEqual(gatewayCalled, 1);
-    assert.strictEqual(usageRecorded, 1);
+    assert.strictEqual(usageRecorded, 0);
     assert.deepStrictEqual(callOrder, [
-      "legal", "auth", "limits", "sanitation", "gateway", "recordUsage",
+      "legal",
+      "auth",
+      "sanitation",
+      "limits",
+      "gateway",
     ]);
   });
 });

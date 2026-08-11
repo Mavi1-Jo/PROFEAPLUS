@@ -219,8 +219,10 @@ function answerKeyParagraphs(q: TestPrepQuestionForExport): Paragraph[] {
 export async function buildTestPrepDocxBuffer(args: {
   document: TestPrepDocumentForExport;
   questions: TestPrepQuestionForExport[];
+  version?: "student" | "teacher";
 }): Promise<Buffer> {
-  const { document: doc, questions } = args;
+  const { document: doc, questions, version = "teacher" } = args;
+  const isStudent = version === "student";
 
   const sorted = [...questions].sort(
     (a, b) => a.order_index - b.order_index || a.question_number - b.question_number
@@ -348,7 +350,7 @@ export async function buildTestPrepDocxBuffer(args: {
   }
 
   // ── Answer key ──────────────────────────────────────────────────────────────
-  if (doc.include_answers && sorted.length > 0) {
+  if (!isStudent && doc.include_answers && sorted.length > 0) {
     children.push(
       dividerParagraph(),
       new Paragraph({

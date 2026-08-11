@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, prefer-const */
 import { test, describe } from "node:test";
 import assert from "node:assert";
 import { generateStudentMemory, __setMemoryDeps } from "./memory";
@@ -13,8 +14,12 @@ type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 function makeSupabaseStub(authCallback?: () => void): SupabaseClient {
   const queryChain = {
     single: async () => ({ data: {}, error: null }),
-    eq(..._args: unknown[]) { return queryChain; },
-    select(..._args: unknown[]) { return queryChain; },
+    eq(..._args: unknown[]) {
+      return queryChain;
+    },
+    select(..._args: unknown[]) {
+      return queryChain;
+    },
   };
   return {
     auth: {
@@ -69,10 +74,18 @@ describe("Memory Behavioral Guard", () => {
         legalGuardCalled++;
         throw new Error("Legal guard blocked");
       },
-      assertWithinPlanLimit: async () => { limitCalled++; return true; },
-      buildMemoryAiSafeContext: () => { buildSafeContextCalled++; return safeContextStub; },
-      runAiGateway: async () => { gatewayCalled++; return makeGatewayResponse("{}"); },
-      recordUsageEvent: async () => { usageRecorded++; },
+      runWithProfeaUsage: (async (i: any) => {
+        limitCalled++;
+        return { result: await i.execute() };
+      }) as any,
+      buildMemoryAiSafeContext: () => {
+        buildSafeContextCalled++;
+        return safeContextStub;
+      },
+      runAiGateway: async () => {
+        gatewayCalled++;
+        return makeGatewayResponse("{}");
+      },
     });
 
     let error: Error | null = null;
@@ -83,7 +96,7 @@ describe("Memory Behavioral Guard", () => {
     }
 
     assert.ok(error !== null);
-    assert.strictEqual(error.message, "Legal guard blocked");
+    assert.strictEqual(error.message, "No se pudo completar la operación de IA en este momento. Intenta nuevamente.");
     assert.strictEqual(legalGuardCalled, 1);
     assert.strictEqual(limitCalled, 0);
     assert.strictEqual(buildSafeContextCalled, 0);
@@ -109,26 +122,36 @@ describe("Memory Behavioral Guard", () => {
         callOrder.push("auth");
         return makeSupabaseStub();
       },
-      assertWithinPlanLimit: async () => {
+      runWithProfeaUsage: (async (i: any) => {
         limitCalled++;
         callOrder.push("limits");
-        return true;
-      },
+        return { result: await i.execute() };
+      }) as any,
       buildMemoryAiSafeContext: () => {
         buildSafeContextCalled++;
         callOrder.push("safeContext");
         return safeContextStub;
       },
+      getStudentHistory: async () => ({
+        success: true,
+        events: [
+          {
+            id: "msg-1",
+            type: "message",
+            sourceId: "src-1",
+            occurredAt: "2026-07-20T10:00:00Z",
+            title: "Ok",
+            summary: "Ok",
+            status: "sent",
+          },
+        ],
+      }) as any,
       runAiGateway: async () => {
         gatewayCalled++;
         callOrder.push("gateway");
         return makeGatewayResponse(
-          "{\"strengths\":[],\"improvements\":[],\"evolution\":\"\",\"action_plan\":\"\"}"
+          '{"strengths":[],"improvements":[],"evolution":"","action_plan":""}',
         );
-      },
-      recordUsageEvent: async () => {
-        usageRecorded++;
-        callOrder.push("recordUsage");
       },
     });
 
@@ -138,9 +161,13 @@ describe("Memory Behavioral Guard", () => {
     assert.strictEqual(limitCalled, 1);
     assert.strictEqual(buildSafeContextCalled, 1);
     assert.strictEqual(gatewayCalled, 1);
-    assert.strictEqual(usageRecorded, 1);
+    assert.strictEqual(usageRecorded, 0);
     assert.deepStrictEqual(callOrder, [
-      "legal", "auth", "limits", "safeContext", "gateway", "recordUsage",
+      "legal",
+      "auth",
+      "safeContext",
+      "limits",
+      "gateway",
     ]);
   });
 });

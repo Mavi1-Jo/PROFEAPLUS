@@ -6,6 +6,7 @@ import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aula
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, DATA_LIMITS, limitTextWithInfo, limitText } from "@/lib/data-limits";
+import { assertResourceWithinLimit } from "@/lib/entitlement-service";
 import { buildMonthlyPlanningAiSafeContext } from "@/lib/ai-safety/monthly-planning-safe-context";
 
 // ─── TYPES ─────────────────────────────────────────────────────────────────────
@@ -272,6 +273,12 @@ export async function createMonthlyPlan(
   } = await supabase.auth.getUser();
 
   if (!user) return { ok: false, error: "No autenticado" };
+
+  try {
+    await assertResourceWithinLimit(user.id, "monthly_plannings");
+  } catch (err: unknown) {
+    return { ok: false, error: err instanceof Error ? err.message : "Límite alcanzado." };
+  }
 
   if (!input.subject?.trim()) return { ok: false, error: "La asignatura es obligatoria" };
   if (!input.month_year || !isValidMonthYear(input.month_year)) {
@@ -1141,7 +1148,7 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
         const rawWeeks = parsed.weeks ?? [];
 
         if (rawWeeks.length === 0) {
-          throw new Error("La IA no generó semanas para este documento. Intenta nuevamente o cambia a modo Completo.");
+          throw new Error("La IA no generó semanas para este documento. Intenta nuevamente o cambia a modo Avanzado.");
         }
 
         // Respetar weeks_count del plan: cap si la IA devuelve más
@@ -1158,21 +1165,49 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
           status: "proposed" as const,
         }));
 
-        // Reemplazar semanas existentes (clean slate)
-        // Riesgo documentado: si delete pasa pero insert falla, el plan queda sin semanas.
-        // Mitigación: el throw provoca refund de créditos y el status del plan no se actualiza.
-        // Futura mejora: mover a RPC transaccional en Postgres cuando se aplique la migración remota.
-        await supabase
+        // Reemplazar semanas de forma atómica vía RPC transaccional DB (M06)
+        const { data: rpcRes, error: rpcErr } = await supabase.rpc("replace_monthly_plan_weeks_atomic", {
+          p_plan_id: planId,
+          p_weeks: weekRows,
+        });
+
+        if (!rpcErr && rpcRes && (rpcRes as { ok?: boolean }).ok) {
+          return weekRows.length;
+        }
+
+        // Fallback seguro para entorno local/mock sin RPC remoto:
+        // Leer semanas previas para restaurar en caso de fallo y evitar vaciar el plan
+        const { data: previousWeeks } = await supabase
+          .from("monthly_plan_weeks")
+          .select("*")
+          .eq("plan_id", planId)
+          .eq("user_id", user.id);
+
+        const { error: deleteErr } = await supabase
           .from("monthly_plan_weeks")
           .delete()
           .eq("plan_id", planId)
           .eq("user_id", user.id);
 
+        if (deleteErr) {
+          throw new Error("No pudimos actualizar el mapa mensual. Intenta nuevamente.");
+        }
+
         const { error: insertError } = await supabase
           .from("monthly_plan_weeks")
           .insert(weekRows);
 
-        if (insertError) throw new Error("No pudimos guardar el mapa mensual. Intenta nuevamente.");
+        if (insertError) {
+          if (previousWeeks && previousWeeks.length > 0) {
+            // Restaurar semanas previas de forma atómica para evitar corrupción de plan vacío
+            const restoreRows = previousWeeks.map(w => {
+              const { id: _id, created_at: _created_at, updated_at: _updated_at, ...rest } = w;
+              return rest;
+            });
+            await supabase.from("monthly_plan_weeks").insert(restoreRows);
+          }
+          throw new Error("No pudimos guardar el mapa mensual. Intenta nuevamente.");
+        }
 
         // Actualizar estado del plan
         await supabase

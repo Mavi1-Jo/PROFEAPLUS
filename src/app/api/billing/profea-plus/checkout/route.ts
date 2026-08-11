@@ -1,17 +1,34 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { mpClient } from "@/lib/mercadopago";
 import { createClient } from "@/lib/supabase/server";
-import { PLANS } from "@/lib/plans";
+import { CANONICAL_PRICING_POLICY } from "@/lib/plans";
 import { PreApproval } from "mercadopago";
 import { isMercadoPagoConfiguredForStaging, assertMercadoPagoNotProduction } from "@/lib/mercadopago/config";
 
-export async function POST() {
+export async function POST(req?: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    }
+
+    if (req) {
+      try {
+        const body = await req.json().catch(() => ({}));
+        if (body?.planId) {
+          const validPlans = ["profeaplus", "profea_plus"];
+          if (!validPlans.includes(body.planId)) {
+            return NextResponse.json({ error: "Plan no válido o descontinuado." }, { status: 400 });
+          }
+        }
+        if (body?.recharge || body?.productCode) {
+          return NextResponse.json({ error: "El producto de recarga ya no está disponible." }, { status: 400 });
+        }
+      } catch {
+        // Safe fallback for empty body
+      }
     }
 
     // Security guards
@@ -23,7 +40,7 @@ export async function POST() {
 
     assertMercadoPagoNotProduction();
 
-    const planInfo = PLANS["profeaplus"];
+    const priceConfig = CANONICAL_PRICING_POLICY.checkoutByMarket.CL;
     const preapproval = new PreApproval(mpClient);
 
     const appUrl = process.env.APP_URL;
@@ -34,16 +51,14 @@ export async function POST() {
 
     const externalReference = `${user.id}__profeaplus__staging`;
 
-    // OPTION B: Subscription without associated plan (for STAGING compatibility)
-    // Later we can migrate to Option A (preapproval_plan) if supported by sandbox.
     const result = await preapproval.create({
       body: {
         reason: `Profe A+ STAGING — Acceso Mensual`,
         auto_recurring: {
           frequency: 1,
           frequency_type: "months",
-          transaction_amount: planInfo.price * 1000, // Approx to CLP for STAGING testing if needed, or keep logic simple
-          currency_id: "CLP",
+          transaction_amount: priceConfig.monthlyAmount, // Canonical CLP 22000
+          currency_id: priceConfig.currency,
         },
         back_url: `${appUrl}/app/billing?mp_status=returned`,
         external_reference: externalReference,

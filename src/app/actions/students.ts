@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
+import { assertResourceWithinLimit } from "@/lib/entitlement-service";
 import { revalidatePath } from "next/cache";
 
 export async function getStudentsByCourse(courseId: string) {
@@ -33,6 +34,12 @@ export async function createStudent(courseId: string, formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) throw new Error("Unauthorized");
+
+  try {
+    await assertResourceWithinLimit(user.id, "students");
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : "Límite del plan Gratis alcanzado." };
+  }
 
   const { error } = await supabase.from("students").insert({
     user_id: user.id,

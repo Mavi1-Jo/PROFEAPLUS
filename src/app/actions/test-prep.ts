@@ -4,7 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
+import { assertResourceWithinLimit } from "@/lib/entitlement-service";
 import { buildTestPrepDocxBuffer } from "@/lib/test-prep-docx";
+import { buildTestPrepPdfBuffer } from "@/lib/test-prep-pdf";
 import { sanitizeFilename } from "@/lib/export/document-export";
 import crypto from "crypto";
 import { buildEvaluationAiSafeContext } from "@/lib/ai-safety/evaluation-safe-context";
@@ -95,6 +97,12 @@ const ERROR_MESSAGES: Record<string, string> = {
     "No pudimos guardar las preguntas generadas. Intenta nuevamente.",
   QUESTION_NOT_FOUND:
     "La pregunta no fue encontrada o no tienes acceso.",
+  REINFORCEMENT_NOT_FOUND:
+    "La sugerencia de reforzamiento seleccionada no fue encontrada o no te pertenece.",
+  EVALUATION_NOT_FOUND:
+    "La evaluación seleccionada no fue encontrada o no te pertenece.",
+  QUESTION_BANK_ITEM_NOT_FOUND:
+    "La pregunta del banco seleccionada no fue encontrada o no te pertenece.",
   UNKNOWN_ERROR: "Ocurrió un error inesperado. Intenta nuevamente.",
 };
 
@@ -247,6 +255,8 @@ export type CreateTestPrepDocumentInput = {
   source_type?: TestPrepSourceType;
   source_plan_id?: string | null;
   source_week_ids?: string[];
+  source_reinforcement_id?: string | null;
+  source_evaluation_id?: string | null;
   contents_text?: string | null;
   objective_text?: string | null;
   skills_text?: string | null;
@@ -1528,6 +1538,8 @@ export async function createTestPrepDocument(
     } = await supabase.auth.getUser();
     if (!user) throw new Error("AUTH_REQUIRED");
 
+    await assertResourceWithinLimit(user.id, "test_preparations");
+
     const title = validateRequiredText(
       "title",
       input.title,
@@ -1574,8 +1586,6 @@ export async function createTestPrepDocument(
     const sourceType = input.source_type ?? "manual";
     if (!(TEST_PREP_SOURCE_TYPES as readonly string[]).includes(sourceType))
       throw new Error("INVALID_SOURCE_TYPE");
-    if (sourceType === "reinforcement" || sourceType === "evaluation")
-      throw new Error("SOURCE_TYPE_NOT_IMPLEMENTED");
 
     const difficulty = input.difficulty ?? "mixed";
     if (!(TEST_PREP_DIFFICULTIES as readonly string[]).includes(difficulty))
@@ -1605,6 +1615,8 @@ export async function createTestPrepDocument(
 
     let sourcePlanId: string | null = null;
     let sourceWeekIds: string[] = [];
+    let sourceReinforcementId: string | null = null;
+    let sourceEvaluationId: string | null = null;
 
     if (sourceType === "monthly_plan") {
       const rawPlanId = input.source_plan_id ?? null;
@@ -1618,6 +1630,28 @@ export async function createTestPrepDocument(
       if (rawWeekIds.length > 0)
         await assertMonthlyWeeksOwnership(supabase, user.id, sourcePlanId, rawWeekIds);
       sourceWeekIds = rawWeekIds;
+    } else if (sourceType === "reinforcement") {
+      const rawReinfId = input.source_reinforcement_id ?? null;
+      if (!rawReinfId) throw new Error("REINFORCEMENT_NOT_FOUND");
+      const { data: reinf, error: rErr } = await supabase
+        .from("reinforcement_suggestions")
+        .select("id, user_id")
+        .eq("id", rawReinfId)
+        .eq("user_id", user.id)
+        .single();
+      if (rErr || !reinf) throw new Error("REINFORCEMENT_NOT_FOUND");
+      sourceReinforcementId = rawReinfId;
+    } else if (sourceType === "evaluation") {
+      const rawEvalId = input.source_evaluation_id ?? null;
+      if (!rawEvalId) throw new Error("EVALUATION_NOT_FOUND");
+      const { data: evalRow, error: eErr } = await supabase
+        .from("evaluations")
+        .select("id, user_id")
+        .eq("id", rawEvalId)
+        .eq("user_id", user.id)
+        .single();
+      if (eErr || !evalRow) throw new Error("EVALUATION_NOT_FOUND");
+      sourceEvaluationId = rawEvalId;
     }
 
     const { data, error } = await supabase
@@ -1631,6 +1665,8 @@ export async function createTestPrepDocument(
         source_type: sourceType,
         source_plan_id: sourcePlanId,
         source_week_ids: sourceWeekIds,
+        source_reinforcement_id: sourceReinforcementId,
+        source_evaluation_id: sourceEvaluationId,
         contents_text: contentsText,
         objective_text: objectiveText,
         skills_text: skillsText,
@@ -3124,7 +3160,8 @@ export async function deleteTestPrepQuestion(
 // ─── EXPORT ───────────────────────────────────────────────────────────────────
 
 export async function exportTestPrepDocumentDocx(
-  documentId: string
+  documentId: string,
+  version: "student" | "teacher" = "teacher"
 ): Promise<ActionResult<{ exportId: string; filename: string }>> {
   try {
     const supabase = await createClient();
@@ -3195,6 +3232,7 @@ export async function exportTestPrepDocumentDocx(
         calculation_steps: string | null;
         points: number;
       }[],
+      version,
     });
 
     const slug = sanitizeFilename(doc.title as string);
@@ -3202,7 +3240,8 @@ export async function exportTestPrepDocumentDocx(
       .toISOString()
       .replace(/[-:T]/g, "")
       .slice(0, 12);
-    const filename = `preparacion-prueba-${slug}-${ts}.docx`;
+    const versionSuffix = version === "student" ? "-estudiante" : "-docente";
+    const filename = `preparacion-prueba-${slug}${versionSuffix}-${ts}.docx`;
     const storagePath = `${user.id}/${documentId}/${filename}`;
 
     const { error: uploadError } = await supabase.storage
@@ -3248,6 +3287,133 @@ export async function exportTestPrepDocumentDocx(
   }
 }
 
+export async function exportTestPrepDocumentPdf(
+  documentId: string,
+  version: "student" | "teacher" = "teacher"
+): Promise<ActionResult<{ exportId: string; filename: string }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select(
+        "id, user_id, title, subject, level, instructions_text, study_tips_text, include_answers, total_questions, total_points, status, created_at"
+      )
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+
+    if (!["generated", "reviewed"].includes(doc.status as string)) {
+      return {
+        ok: false,
+        error:
+          "El material debe tener preguntas generadas antes de exportar. Genera las preguntas primero.",
+        code: "DOCUMENT_NOT_READY_FOR_EXPORT",
+      };
+    }
+
+    const { data: questions, error: qError } = await supabase
+      .from("test_prep_questions")
+      .select(
+        "id, order_index, question_number, section_label, question_text, question_type, options, correct_answer, explanation, calculation_steps, points"
+      )
+      .eq("document_id", documentId)
+      .eq("user_id", user.id)
+      .order("order_index", { ascending: true });
+
+    if (qError || !questions || questions.length === 0) {
+      return {
+        ok: false,
+        error:
+          "Este material no tiene preguntas. Genera las preguntas primero.",
+        code: "NO_QUESTIONS_TO_EXPORT",
+      };
+    }
+
+    const buffer = await buildTestPrepPdfBuffer({
+      document: {
+        title: doc.title as string,
+        subject: doc.subject as string,
+        level: (doc.level as string | null) ?? null,
+        instructions_text: (doc.instructions_text as string | null) ?? null,
+        study_tips_text: (doc.study_tips_text as string | null) ?? null,
+        include_answers: (doc.include_answers as boolean) ?? false,
+        total_questions: (doc.total_questions as number | null) ?? null,
+        total_points: (doc.total_points as number | null) ?? null,
+        created_at: doc.created_at as string,
+      },
+      questions: questions as {
+        order_index: number;
+        question_number: number;
+        section_label: string | null;
+        question_text: string;
+        question_type: string;
+        options: unknown;
+        correct_answer: string | null;
+        explanation: string | null;
+        calculation_steps: string | null;
+        points: number;
+      }[],
+      version,
+    });
+
+    const slug = sanitizeFilename(doc.title as string);
+    const ts = new Date()
+      .toISOString()
+      .replace(/[-:T]/g, "")
+      .slice(0, 12);
+    const versionSuffix = version === "student" ? "-estudiante" : "-docente";
+    const filename = `preparacion-prueba-${slug}${versionSuffix}-${ts}.pdf`;
+    const storagePath = `${user.id}/${documentId}/${filename}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("test-prep-exports")
+      .upload(storagePath, buffer, {
+        contentType: "application/pdf",
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error("[TEST_PREP_PDF_EXPORT_UPLOAD_FAILED]", {
+        code: uploadError.message,
+      });
+      throw new Error("TEST_PREP_EXPORT_UPLOAD_FAILED");
+    }
+
+    const { data: exportRow, error: insertError } = await supabase
+      .from("test_prep_exports")
+      .insert({
+        document_id: documentId,
+        user_id: user.id,
+        format: "pdf",
+        storage_bucket: "test-prep-exports",
+        storage_path: storagePath,
+        file_size_bytes: buffer.byteLength,
+        status: "ready",
+      })
+      .select("id")
+      .single();
+
+    if (insertError || !exportRow) {
+      console.error("[TEST_PREP_PDF_EXPORT_DB_INSERT_FAILED]", {
+        code: insertError?.message,
+      });
+      throw new Error("UNKNOWN_ERROR");
+    }
+
+    revalidatePath(`/app/preparacion-pruebas/${documentId}`);
+    return { ok: true, data: { exportId: exportRow.id as string, filename } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
 // ─── SHARE LINKS ──────────────────────────────────────────────────────────────
 
 function createShareToken(): string {
@@ -3279,6 +3445,8 @@ export async function createTestPrepShareLink(input: {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) throw new Error("AUTH_REQUIRED");
+
+    await assertResourceWithinLimit(user.id, "active_share_links");
 
     const { data: doc, error: docError } = await supabase
       .from("test_prep_documents")
@@ -3428,6 +3596,203 @@ export async function revokeTestPrepShareLink(
 
     revalidatePath(`/app/preparacion-pruebas/${link.document_id as string}`);
     return { ok: true, data: { linkId } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+// ─── QUESTION BANK INTEGRATION (T08) ──────────────────────────────────────────
+
+export async function getQuestionBankItemsForTestPrep(filters?: {
+  subject?: string;
+  difficulty?: string;
+}): Promise<
+  ActionResult<
+    Array<{
+      id: string;
+      question_text: string;
+      answer_key: string | null;
+      explanation: string | null;
+      question_type: string;
+      subject: string | null;
+      difficulty: string;
+    }>
+  >
+> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    let query = supabase
+      .from("question_bank_items")
+      .select("id, question_text, answer_key, explanation, question_type, subject, difficulty")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .order("created_at", { ascending: false });
+
+    if (filters?.subject) query = query.eq("subject", filters.subject);
+    if (filters?.difficulty) query = query.eq("difficulty", filters.difficulty);
+
+    const { data, error } = await query;
+    if (error) throw new Error("UNKNOWN_ERROR");
+
+    return { ok: true, data: data ?? [] };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+export async function importQuestionBankItemsToTestPrep(
+  documentId: string,
+  questionBankItemIds: string[]
+): Promise<ActionResult<{ importedCount: number }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select("id, user_id, status")
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+
+    if (questionBankItemIds.length === 0) {
+      return { ok: true, data: { importedCount: 0 } };
+    }
+
+    const { data: bankItems, error: bankError } = await supabase
+      .from("question_bank_items")
+      .select("id, question_text, answer_key, explanation, question_type, difficulty, subject")
+      .in("id", questionBankItemIds)
+      .eq("user_id", user.id);
+
+    if (bankError || !bankItems || bankItems.length === 0) {
+      throw new Error("QUESTION_BANK_ITEM_NOT_FOUND");
+    }
+
+    const { data: existingQuestions } = await supabase
+      .from("test_prep_questions")
+      .select("question_number, order_index, question_text")
+      .eq("document_id", documentId)
+      .eq("user_id", user.id)
+      .order("question_number", { ascending: false });
+
+    let startNum = 1;
+    let startIdx = 0;
+    const existingTexts = new Set<string>();
+
+    if (existingQuestions && existingQuestions.length > 0) {
+      startNum = Math.max(...existingQuestions.map((q) => q.question_number)) + 1;
+      startIdx = Math.max(...existingQuestions.map((q) => q.order_index)) + 1;
+      for (const eq of existingQuestions) {
+        existingTexts.add(eq.question_text.trim().toLowerCase());
+      }
+    }
+
+    const toInsert = [];
+    for (const item of bankItems) {
+      const normText = item.question_text.trim().toLowerCase();
+      if (existingTexts.has(normText)) continue;
+      existingTexts.add(normText);
+
+      toInsert.push({
+        document_id: documentId,
+        user_id: user.id,
+        question_number: startNum++,
+        order_index: startIdx++,
+        question_text: item.question_text,
+        question_type: item.question_type === "open" ? "short_answer" : item.question_type,
+        correct_answer: item.answer_key || "Ver respuesta esperada",
+        explanation: item.explanation || "Pregunta importada desde Banco de Preguntas.",
+        difficulty: item.difficulty || "medium",
+        points: 1,
+      });
+    }
+
+    if (toInsert.length > 0) {
+      const { error: insertError } = await supabase
+        .from("test_prep_questions")
+        .insert(toInsert);
+
+      if (insertError) throw new Error("TEST_PREP_QUESTIONS_SAVE_FAILED");
+
+      if (doc.status === "draft" || doc.status === "blueprint_ready") {
+        await supabase
+          .from("test_prep_documents")
+          .update({ status: "generated" })
+          .eq("id", documentId)
+          .eq("user_id", user.id);
+      }
+    }
+
+    revalidatePath(`/app/preparacion-pruebas/${documentId}`);
+    return { ok: true, data: { importedCount: toInsert.length } };
+  } catch (err) {
+    return safeError(err);
+  }
+}
+
+export async function saveTestPrepQuestionsToBank(
+  documentId: string,
+  questionIds: string[]
+): Promise<ActionResult<{ savedCount: number }>> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw new Error("AUTH_REQUIRED");
+
+    const { data: doc, error: docError } = await supabase
+      .from("test_prep_documents")
+      .select("id, user_id, subject, level")
+      .eq("id", documentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (docError || !doc) throw new Error("DOCUMENT_NOT_FOUND");
+
+    const { data: questions, error: qError } = await supabase
+      .from("test_prep_questions")
+      .select("id, question_text, correct_answer, explanation, question_type, difficulty, topic, skill")
+      .in("id", questionIds)
+      .eq("document_id", documentId)
+      .eq("user_id", user.id);
+
+    if (qError || !questions || questions.length === 0) {
+      throw new Error("QUESTION_NOT_FOUND");
+    }
+
+    const toInsert = questions.map((q) => ({
+      user_id: user.id,
+      question_text: q.question_text,
+      answer_key: q.correct_answer,
+      explanation: q.explanation,
+      question_type: q.question_type === "short_answer" ? "open" : q.question_type,
+      subject: doc.subject,
+      level: doc.level,
+      skill: q.skill,
+      difficulty: q.difficulty || "medium",
+      source_type: "ai",
+      status: "active",
+    }));
+
+    const { error: insertError } = await supabase
+      .from("question_bank_items")
+      .insert(toInsert);
+
+    if (insertError) throw new Error("UNKNOWN_ERROR");
+
+    return { ok: true, data: { savedCount: toInsert.length } };
   } catch (err) {
     return safeError(err);
   }

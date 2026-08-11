@@ -1,4 +1,4 @@
-﻿-- Migration: 20260721200000_atomic_payment_entitlement_sync.sql
+-- Migration: 20260721200000_atomic_payment_entitlement_sync.sql
 
 -- 1. Create the RPC for atomic synchronization
 CREATE OR REPLACE FUNCTION public.sync_mp_subscription_to_entitlements(

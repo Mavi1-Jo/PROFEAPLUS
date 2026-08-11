@@ -3,6 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
+import { assertResourceWithinLimit } from "@/lib/entitlement-service";
+
 export async function getCourses() {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -23,6 +25,12 @@ export async function createCourse(formData: FormData) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) throw new Error("Unauthorized");
+
+  try {
+    await assertResourceWithinLimit(user.id, "courses");
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : "Límite del plan Gratis alcanzado." };
+  }
 
   const { error } = await supabase.from("courses").insert({
     user_id: user.id,

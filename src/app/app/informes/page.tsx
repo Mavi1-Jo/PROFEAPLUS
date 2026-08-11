@@ -1,5 +1,5 @@
 import { getCourses } from "@/app/actions/courses";
-import { getDocuments } from "@/app/actions/documents";
+import { listPedagogicalReports } from "@/app/actions/reports-persistence";
 import { ReportWizard } from "@/components/reports/report-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, Clock, Info } from "lucide-react";
@@ -14,7 +14,21 @@ export default async function InformesPage() {
   const { data: { user } } = await supabase.auth.getUser();
 
   const courses = user ? await getCourses() : [];
-  const documents = user ? await getDocuments() : [];
+
+  let documents: import("@/lib/supabase/repositories/persistence-types").PedagogicalReport[] = [];
+  if (user) {
+    const result = await listPedagogicalReports();
+    if (!result.ok) {
+      return (
+        <div className="space-y-8 max-w-4xl mx-auto p-4">
+          <div className="bg-destructive/10 text-destructive p-4 rounded-md">
+            Hubo un problema al cargar los informes. Por favor, intenta de nuevo más tarde.
+          </div>
+        </div>
+      );
+    }
+    documents = result.data;
+  }
 
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
@@ -78,33 +92,34 @@ export default async function InformesPage() {
               <Card key={doc.id} className="hover:shadow-sm transition-shadow">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-sm font-medium flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-blue-500" />
-                      {doc.doc_type === "informe_semestral" ? "Informe Semestral" :
-                       doc.doc_type === "informe_conductual" ? "Informe Conductual" :
-                       doc.doc_type === "informe_progreso" ? "Informe de Progreso" :
-                       doc.doc_type === "informe_personalidad" ? "Informe de Personalidad" :
-                       "Informe"}
+                    <CardTitle className="text-sm font-medium">
+                      <Link href={`/app/informes/${doc.id}`} className="flex items-center gap-2 hover:underline text-primary">
+                        <FileText className="w-4 h-4 text-blue-500" />
+                        {doc.report_type === "informe_semestral" ? "Informe Semestral" :
+                         doc.report_type === "informe_conductual" ? "Informe Conductual" :
+                         doc.report_type === "informe_progreso" ? "Informe de Progreso" :
+                         doc.report_type === "informe_personalidad" ? "Informe de Personalidad" :
+                         "Informe"}
+                      </Link>
                     </CardTitle>
                     <div className="flex items-center gap-2 shrink-0">
+                      {doc.status === "archived" && (
+                        <span className="bg-secondary px-2 py-0.5 rounded-full text-xs font-medium">Archivado</span>
+                      )}
                       <span className="text-xs text-muted-foreground">
                         {new Date(doc.created_at).toLocaleDateString("es-CL", {
                           day: "numeric", month: "short", year: "numeric",
                         })}
                       </span>
-                      {doc.output_text && (
+                      {(doc.teacher_edited_content || doc.ai_draft_content) && (
                         <DownloadDocxButton href={`/api/exports/report/${doc.id}`} />
                       )}
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm text-muted-foreground mb-1">
-                    {doc.courses?.name}
-                    {doc.students ? ` • ${doc.students.first_name} ${doc.students.last_name}` : ""}
-                  </p>
                   <p className="text-sm text-foreground line-clamp-3">
-                    {doc.output_text}
+                    {doc.teacher_edited_content || doc.ai_draft_content}
                   </p>
                 </CardContent>
               </Card>

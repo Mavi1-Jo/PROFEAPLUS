@@ -113,11 +113,15 @@ export async function runWithProfeaUsage<T>(input: {
   const supabase = createServiceClient();
 
   // 1. Resolver entitlement
-  const { data: entitlementData } = await supabase
+  const { data: entitlementData, error: entitlementError } = await supabase
     .from("user_entitlements")
     .select("*")
     .eq("user_id", userId)
     .single();
+
+  if (entitlementError && entitlementError.code !== "PGRST116") {
+    throw new Error("No fue posible verificar tus permisos de suscripción. Por favor reintenta en unos instantes.");
+  }
 
   let planKey: PlanKey = "free";
   if (entitlementData) {
@@ -146,13 +150,17 @@ export async function runWithProfeaUsage<T>(input: {
 
   // 3. Verificar cooldown para tareas pesadas
   if (taskDef.isHeavy) {
-    const { data: cooldownData } = await supabase
+    const { data: cooldownData, error: cooldownError } = await supabase
       .from("feature_cooldowns")
       .select("*")
       .eq("user_id", userId)
       .eq("feature_key", taskDef.taskClass)
       .gte("cooldown_until", new Date().toISOString())
       .single();
+
+    if (cooldownError && cooldownError.code !== "PGRST116") {
+      throw new Error("No fue posible verificar la disponibilidad de funciones avanzadas. Por favor reintenta en unos instantes.");
+    }
 
     if (cooldownData) {
       throw new Error("Esta función usa IA avanzada y estará disponible nuevamente en unas horas.");
@@ -170,8 +178,7 @@ export async function runWithProfeaUsage<T>(input: {
     .gte("created_at", startOfWeek);
 
   if (eventsError) {
-    // Si la tabla no existe aún, hacemos bypass en desarrollo pero loggeamos
-    console.warn("[profea-usage-bridge] Fallo al consultar ai_usage_events (¿migración pendiente?):", eventsError.message);
+    throw new Error("No fue posible verificar tu uso disponible en este momento. Por favor reintenta en unos instantes.");
   }
 
   const usage = {

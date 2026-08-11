@@ -7,11 +7,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Loader2, Sparkles, Save, ThumbsUp, AlertTriangle, MessageCircle, CheckCircle, Bot, UserCheck, Send, BookOpen } from "lucide-react";
+import { Loader2, Sparkles, Save, ThumbsUp, AlertTriangle, MessageCircle, CheckCircle, Bot, UserCheck, Send, BookOpen, ShieldCheck } from "lucide-react";
 import { saveAssessment } from "@/app/actions/assessments";
-import { runGradingAgent, approveAiGradingToGradebook } from "@/app/actions/grading";
+import { runGradingAgent, approveAndSyncGradingAction } from "@/app/actions/grading";
+import { createGradingRecord } from "@/app/actions/grading-persistence";
+import {
+  createAttachmentUploadSession,
+  finalizeAttachmentUpload,
+  deletePrivateAttachment,
+} from "@/app/actions/grading-attachments";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isAuthError } from "@/lib/auth-errors";
 import { AI_TRUNCATION_MARKER, DATA_LIMITS } from "@/lib/data-limits";
 import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
@@ -57,6 +64,14 @@ interface AssessmentWizardProps {
   evaluations: Evaluation[];
 }
 
+interface UploadedAttachment {
+  id: string;
+  name: string;
+  size: number;
+  mimeType: string;
+  bytes: Uint8Array;
+}
+
 export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWizardProps) {
   // Steps: 1=Config, 2=Student input, 3=HITL Review, 4=Final Result
   const [step, setStep] = useState(1);
@@ -65,7 +80,8 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
   const [rubricId, setRubricId] = useState("");
   const [title, setTitle] = useState("");
   const [inputText, setInputText] = useState("");
-  const [selectedFiles, setSelectedFiles] = useState<{ name: string; type: string; base64: string }[]>([]);
+  const [uploadedAttachments, setUploadedAttachments] = useState<UploadedAttachment[]>([]);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -100,17 +116,26 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
   const [targetEvaluationId, setTargetEvaluationId] = useState("");
   const [registering, setRegistering] = useState(false);
   const [registered, setRegistered] = useState(false);
+  const [currentGradingRecordId, setCurrentGradingRecordId] = useState<string | null>(null);
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
   useEffect(() => {
-    if (!courseId) { setStudents([]); setStudentId(""); return; }
+    if (!courseId) {
+      setStudents([]);
+      setStudentId("");
+      return;
+    }
     async function fetchStudents() {
       setLoadingStudents(true);
       try {
         const res = await fetch(`/api/students?courseId=${courseId}`);
         const data = await res.json();
         setStudents(data || []);
-      } catch { setStudents([]); }
-      finally { setLoadingStudents(false); }
+      } catch {
+        setStudents([]);
+      } finally {
+        setLoadingStudents(false);
+      }
     }
     fetchStudents();
   }, [courseId]);
@@ -120,72 +145,115 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
     logsEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [agentLogs]);
 
-  const selectedRubric = rubrics.find(r => r.id === rubricId);
+  const selectedRubric = rubrics.find((r) => r.id === rubricId);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!requireAuth()) return;
+    if (!courseId) {
+      toast.error("Selecciona un curso antes de adjuntar archivos.");
+      e.target.value = "";
+      return;
+    }
+
     const files = Array.from(e.target.files || []);
-    
-    files.forEach(file => {
-      if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
+    if (files.length === 0) return;
+
+    if (uploadedAttachments.length + files.length > 5) {
+      toast.error("Puedes adjuntar un máximo de 5 archivos por evaluación.");
+      e.target.value = "";
+      return;
+    }
+
+    setUploadingFile(true);
+
+    for (const file of files) {
+      const mime = file.type.toLowerCase().trim();
+      if (!mime.startsWith("image/") && mime !== "application/pdf") {
         toast.error(`El archivo ${file.name} no es válido. Sube imágenes o PDFs.`);
-        return;
+        continue;
       }
-      
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result as string;
-        if (result) {
-          const base64Data = result.split(',')[1];
-          setSelectedFiles(prev => [...prev, { name: file.name, type: file.type, base64: base64Data }]);
-        }
-      };
-      reader.readAsDataURL(file);
-    });
-    
-    e.target.value = '';
+
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error(`El archivo ${file.name} supera el límite de 10 MB.`);
+        continue;
+      }
+
+      try {
+        const arrayBuf = await file.arrayBuffer();
+        const bytes = new Uint8Array(arrayBuf);
+        const fileId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `att-${Date.now()}-${Math.random().toString(36).substring(2)}`;
+
+        setUploadedAttachments((prev) => [
+          ...prev,
+          {
+            id: fileId,
+            name: file.name,
+            size: file.size,
+            mimeType: mime,
+            bytes,
+          },
+        ]);
+
+        toast.success(`Archivo ${file.name} preparado de forma privada.`);
+      } catch (err) {
+        toast.error(`No pudimos leer ${file.name} de forma segura.`);
+      }
+    }
+
+    setUploadingFile(false);
+    e.target.value = "";
   };
 
   const removeFile = (index: number) => {
-    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+    setUploadedAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 
   // --- MULTIAGENT EVALUATION ---
   async function handleEvaluate() {
     if (!requireAuth()) return;
-    if ((!inputText || inputText.length < 10) && selectedFiles.length === 0) {
+    if ((!inputText || inputText.length < 10) && uploadedAttachments.length === 0) {
       toast.error("Escribe la respuesta del alumno o adjunta un archivo.");
       return;
     }
-    
+
     setLoading(true);
     setAgentLogs([]);
     setAgentStep("Iniciando sistema multiagente...");
     setDraftSuggestion(null);
-    
+
     const newThreadId = `grading-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     setThreadId(newThreadId);
     setStep(3); // Move to the HITL review step immediately to show progress
-    
+
     try {
       const stream = await runGradingAgent(newThreadId, {
         title: title || "Evaluación",
+        courseLevel: courses.find((c) => c.id === courseId)?.level || "",
+        courseId: courseId || undefined,
+        studentId: studentId || undefined,
+        evaluationId: targetEvaluationId || undefined,
         rubricCriteria: selectedRubric?.criteria_json || [],
         studentResponse: inputText,
-        files: selectedFiles,
+        attachments: uploadedAttachments.map((a) => ({
+          bytes: a.bytes,
+          mimeType: a.mimeType,
+          filename: a.name,
+        })),
       });
 
-      for await (const event of stream) {
-        if ("error" in event) {
-          toast.error(event.error as string);
+      for await (const chunk of stream) {
+        if (chunk.error) {
+          toast.error(chunk.error);
           setStep(2);
-          break;
+          setLoading(false);
+          return;
         }
 
-        const { status, step: stepMsg, draft } = event as { status?: string; step?: string; draft?: AISuggestion };
-        
+        const { status, step: stepMsg, draft } = chunk;
+
         if (stepMsg) {
           setAgentStep(stepMsg);
-          setAgentLogs(prev => [...prev, stepMsg]);
+          setAgentLogs((prev) => [...prev, stepMsg]);
         }
 
         if (draft) {
@@ -193,14 +261,13 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
         }
 
         if (status === "requires_human_approval") {
-          // The graph has paused — waiting for the teacher
+          setIsResuming(false);
           setLoading(false);
-          toast.info("Borrador listo. Revísalo antes de finalizar.");
-          return; // Exit the loop, the teacher will resume manually
+          toast.info("Revisión completada. Por favor valida el borrador.");
+          return;
         }
 
         if (status === "completed") {
-          // The graph finished (this happens on resume path)
           setSuggestion(draft ?? null);
           setFinalGrade(draft?.suggested_grade || "");
           setStep(4);
@@ -213,38 +280,35 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
       if (isAuthError(e)) {
         setAuthDialogOpen(true);
         setStep(2);
+        setLoading(false);
         return;
       }
-      console.error("Grading agent error:", e);
-      toast.error("Error en el sistema de evaluación.");
+      console.error("Agent error:", e);
+      toast.error("Ocurrió un error al procesar la evaluación.");
       setStep(2);
-    } finally {
       setLoading(false);
-      setSelectedFiles([]);
     }
   }
 
-  // --- RESUME AFTER HUMAN REVIEW ---
-  async function handleResumeWithFeedback(feedback: string) {
+  async function handleResumeAgent(feedbackText: string) {
     if (!requireAuth()) return;
+    if (!threadId) return;
     setIsResuming(true);
-    setAgentStep("Procesando tu feedback...");
-    setAgentLogs(prev => [...prev, `👨‍🏫 Profesor: "${feedback || 'Aprobado sin cambios'}"`]);
-    
     try {
-      const stream = await runGradingAgent(threadId, {}, feedback);
+      const stream = await runGradingAgent(threadId, null, feedbackText);
 
-      for await (const event of stream) {
-        if ("error" in event) {
-          toast.error(event.error as string);
-          break;
+      for await (const chunk of stream) {
+        if (chunk.error) {
+          toast.error(chunk.error);
+          setIsResuming(false);
+          return;
         }
 
-        const { status, step: stepMsg, draft } = event as { status?: string; step?: string; draft?: AISuggestion };
-        
+        const { status, step: stepMsg, draft } = chunk;
+
         if (stepMsg) {
           setAgentStep(stepMsg);
-          setAgentLogs(prev => [...prev, stepMsg]);
+          setAgentLogs((prev) => [...prev, stepMsg]);
         }
 
         if (draft) {
@@ -252,7 +316,6 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
         }
 
         if (status === "requires_human_approval") {
-          // Another round of review requested
           setIsResuming(false);
           toast.info("Borrador actualizado. Revisa nuevamente.");
           return;
@@ -284,23 +347,44 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
     if (!suggestion || !studentId || !targetEvaluationId) return;
     setRegistering(true);
     try {
-      const gradeNum = finalGrade ? parseFloat(finalGrade) : null;
-      await approveAiGradingToGradebook({
-        evaluationId: targetEvaluationId,
-        studentId,
-        gradeNumeric: gradeNum && !isNaN(gradeNum) ? gradeNum : null,
-        gradeText: finalGrade || null,
-        feedback: suggestion.feedback_for_student || null,
-        aiSuggestionJson: suggestion,
+      const gradeNum = finalGrade ? parseFloat(finalGrade) : 0;
+      let recId = currentGradingRecordId;
+      if (!recId) {
+        const created = await createGradingRecord({
+          courseId,
+          studentId,
+          evaluationId: targetEvaluationId,
+          rubricId: rubricId || null,
+          inputType: "ai",
+          aiDraftFeedback: suggestion.feedback_for_student || "",
+          suggestedScore: gradeNum,
+        });
+        if (!created.ok) {
+          toast.error("No se pudo iniciar la aprobación.");
+          return;
+        }
+        recId = created.data.id;
+        setCurrentGradingRecordId(recId);
+      }
+
+      const res = await approveAndSyncGradingAction({
+        gradingRecordId: recId,
+        approvedScore: gradeNum,
       });
-      setRegistered(true);
-      toast.success("Nota registrada en el libro de notas.");
+
+      if (res.success) {
+        setRegistered(true);
+        setConfirmDialogOpen(false);
+        toast.success("La corrección fue aprobada y la calificación quedó registrada.");
+      } else {
+        toast.error(res.error || "No se pudo aprobar y registrar la calificación. Inténtalo nuevamente.");
+      }
     } catch (e) {
       if (isAuthError(e)) {
         setAuthDialogOpen(true);
         return;
       }
-      toast.error(e instanceof Error ? e.message : "Error al registrar la nota.");
+      toast.error(e instanceof Error ? e.message : "No se pudo aprobar y registrar la calificación. Inténtalo nuevamente.");
     } finally {
       setRegistering(false);
     }
@@ -309,14 +393,23 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
   async function handleSave() {
     if (!requireAuth()) return;
     if (!suggestion) return;
+    if (!studentId) {
+      toast.error("Selecciona un alumno antes de guardar.");
+      return;
+    }
+    if (!targetEvaluationId) {
+      toast.error("Selecciona una evaluación antes de guardar.");
+      return;
+    }
     setSaving(true);
     try {
       await saveAssessment({
         courseId,
         studentId: studentId || null,
+        evaluationId: targetEvaluationId,
         rubricId: rubricId || null,
         title: title || "Evaluación",
-        inputText: selectedFiles.length > 0 ? `${inputText}\n[+ ${selectedFiles.length} archivos adjuntos]` : inputText,
+        inputText: uploadedAttachments.length > 0 ? `${inputText}\n[+ ${uploadedAttachments.length} archivos procesados en privado]` : inputText,
         aiSuggestionJson: suggestion as unknown as Record<string, unknown>,
         finalGrade,
       });
@@ -326,424 +419,441 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
       setSuggestion(null);
       setDraftSuggestion(null);
       setInputText("");
+      setSelectedFilesCount(0);
+      setUploadedAttachments([]);
       setTitle("");
-      setFinalGrade("");
-      setSelectedFiles([]);
-      setAgentLogs([]);
-      setAgentStep("");
-      setHumanComment("");
-      setTargetEvaluationId("");
-      setRegistered(false);
     } catch (e) {
       if (isAuthError(e)) {
         setAuthDialogOpen(true);
         return;
       }
-      toast.error("Error al guardar.");
+      toast.error("No se pudo guardar la evaluación.");
     } finally {
       setSaving(false);
     }
   }
 
+  const [selectedFilesCount, setSelectedFilesCount] = useState(0);
+
   const authDialog = (
     <AuthRequiredDialog
       open={authDialogOpen}
       onOpenChange={setAuthDialogOpen}
-      featureName="evaluación asistida con IA"
+      title="Inicia sesión para evaluar"
+      description="Para usar el asistente de evaluación con IA y guardar los resultados en tu cuenta de Profe A+, por favor inicia sesión."
     />
   );
 
-  // --- STEP 1: Configuration ---
+  // --- STEP 1: CONFIGURATION ---
   if (step === 1) {
     return (
       <>
         {authDialog}
-        <Card className="shadow-sm">
-        <CardHeader>
-          <CardTitle>Paso 1: Configurar Evaluación</CardTitle>
-          <CardDescription>Selecciona curso, alumno (opcional) y rúbrica (opcional).</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>Título de la Evaluación</Label>
-            <Input placeholder="Ej: Ensayo sobre la Independencia" value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
-          <div className="space-y-2">
-            <Label>Curso</Label>
-            <select className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-              <option value="">-- Selecciona --</option>
-              {courses.map(c => <option key={c.id} value={c.id}>{c.name} {c.level ? `(${c.level})` : ""}</option>)}
-            </select>
-          </div>
-          <div className="space-y-2">
-            <Label>Alumno (Opcional)</Label>
-            <select className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card" value={studentId} onChange={(e) => setStudentId(e.target.value)} disabled={!courseId || loadingStudents}>
-              <option value="">-- General --</option>
-              {students.map(s => <option key={s.id} value={s.id}>{s.last_name}, {s.first_name}</option>)}
-            </select>
-          </div>
-          <div className="space-y-2">
-            <Label>Rúbrica (Opcional)</Label>
-            <select className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card" value={rubricId} onChange={(e) => setRubricId(e.target.value)}>
-              <option value="">-- Sin rúbrica (evaluación general) --</option>
-              {rubrics.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-          </div>
-        </CardContent>
-        <CardFooter className="flex justify-end">
-          <Button type="button" onClick={() => setStep(2)} disabled={!courseId}>Siguiente</Button>
-        </CardFooter>
-      </Card>
+        <Card className="max-w-2xl mx-auto shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-xl font-bold flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-indigo-600" />
+              Nueva Evaluación con IA
+            </CardTitle>
+            <CardDescription>Configura los parámetros para evaluar una respuesta.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="title">Título de la Evaluación</Label>
+              <Input
+                id="title"
+                placeholder="Ej: Prueba 1 - Comprensión Lectora"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="course">Curso *</Label>
+                <select
+                  id="course"
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                  value={courseId}
+                  onChange={(e) => setCourseId(e.target.value)}
+                >
+                  <option value="">Selecciona un curso</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} {c.level ? `(${c.level})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="student">Alumno (Opcional)</Label>
+                <select
+                  id="student"
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                  value={studentId}
+                  onChange={(e) => setStudentId(e.target.value)}
+                  disabled={!courseId || loadingStudents}
+                >
+                  <option value="">{loadingStudents ? "Cargando alumnos..." : "Selecciona un alumno"}</option>
+                  {students.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.first_name} {s.last_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="rubric">Rúbrica (Opcional)</Label>
+                <select
+                  id="rubric"
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                  value={rubricId}
+                  onChange={(e) => setRubricId(e.target.value)}
+                >
+                  <option value="">Sin rúbrica (Evaluación general)</option>
+                  {rubrics.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="eval">Evaluación en Libreta (Opcional)</Label>
+                <select
+                  id="eval"
+                  className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                  value={targetEvaluationId}
+                  onChange={(e) => setTargetEvaluationId(e.target.value)}
+                >
+                  <option value="">No registrar en libreta por ahora</option>
+                  {evaluations.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.title} {ev.courses?.name ? `(${ev.courses.name})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </CardContent>
+          <CardFooter className="flex justify-end">
+            <Button
+              type="button"
+              onClick={() => {
+                if (!courseId) {
+                  toast.error("Selecciona un curso antes de continuar.");
+                  return;
+                }
+                setStep(2);
+              }}
+              disabled={!courseId}
+            >
+              Siguiente →
+            </Button>
+          </CardFooter>
+        </Card>
       </>
     );
   }
 
-  // --- STEP 2: Student Input ---
+  // --- STEP 2: STUDENT INPUT & ATTACHMENT UPLOAD ---
   if (step === 2) {
     return (
       <>
         {authDialog}
-      <Card className="shadow-sm">
-        <CardHeader>
-          <CardTitle>Paso 2: Respuesta del Alumno</CardTitle>
-          <CardDescription>Pega el texto, o sube imágenes/PDF del trabajo del alumno.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Textarea
-            placeholder="Pega aquí el texto de la respuesta del alumno (opcional si subes archivos)..."
-            className="min-h-[160px] text-base resize-none"
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-          />
-          
-          <div className="flex flex-col gap-3">
-            <Label className="text-muted-foreground">Archivos Adjuntos</Label>
-            
-            {selectedFiles.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {selectedFiles.map((file, i) => (
-                  <div key={i} className="flex items-center gap-2 bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 px-3 py-1.5 rounded-full text-sm text-indigo-700 dark:text-indigo-300">
-                    <span className="truncate max-w-[200px]">{file.name}</span>
-                    <button onClick={() => removeFile(i)} className="text-indigo-400 hover:text-indigo-700 transition-colors">
-                      <span className="sr-only">Quitar {file.name}</span>
-                      ✕
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div>
-              <input 
-                type="file" 
-                id="file-upload" 
-                className="hidden" 
-                multiple 
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                onChange={handleFileChange}
+        <Card className="max-w-2xl mx-auto shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-xl font-bold">Respuesta del Estudiante</CardTitle>
+            <CardDescription>Ingresa el texto o adjunta la imagen/PDF del desarrollo del alumno.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="input-text">Texto de la Respuesta</Label>
+              <Textarea
+                id="input-text"
+                rows={6}
+                placeholder="Escribe o pega aquí la respuesta del alumno..."
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
               />
-              <Label 
-                htmlFor="file-upload" 
-                className="inline-flex items-center justify-center rounded-md text-sm font-medium border border-border bg-card hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2 cursor-pointer transition-colors"
-              >
-                + Adjuntar Imagen/PDF
-              </Label>
             </div>
-          </div>
-          
-          <SafeModeNotice variant="yellow" compact={true} className="mt-4" />
 
-        </CardContent>
-        <CardFooter className="flex justify-between">
-          <Button type="button" variant="outline" onClick={() => setStep(1)}>Atrás</Button>
-          <Button type="button" onClick={handleEvaluate} disabled={loading} className="gap-2">
-            {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Evaluando...</> : <><Sparkles className="w-4 h-4" /> Evaluar con IA</>}
-          </Button>
-        </CardFooter>
-      </Card>
+            <div className="flex flex-col gap-3">
+              <Label className="text-muted-foreground">Archivos Adjuntos Privados (Máx. 5)</Label>
+
+              {uploadedAttachments.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {uploadedAttachments.map((file, i) => (
+                    <div
+                      key={file.id}
+                      className="flex items-center gap-2 bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900 px-3 py-1.5 rounded-full text-sm text-indigo-700 dark:text-indigo-300"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+                      <span className="truncate max-w-[200px]">{file.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeFile(i)}
+                        className="text-indigo-400 hover:text-indigo-700 transition-colors ml-1"
+                      >
+                        <span className="sr-only">Quitar {file.name}</span>
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <input
+                  type="file"
+                  id="file-upload"
+                  className="hidden"
+                  multiple
+                  accept="image/jpeg,image/png,application/pdf"
+                  onChange={handleFileChange}
+                  disabled={uploadingFile}
+                />
+                <Label
+                  htmlFor="file-upload"
+                  className={`inline-flex items-center justify-center rounded-md text-sm font-medium border border-border bg-card hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2 cursor-pointer transition-colors ${
+                    uploadingFile ? "opacity-50 cursor-not-allowed" : ""
+                  }`}
+                >
+                  {uploadingFile ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" /> Subiendo de forma privada...
+                    </>
+                  ) : (
+                    "+ Adjuntar Imagen/PDF Privado"
+                  )}
+                </Label>
+              </div>
+
+              <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                Los archivos se almacenan en un espacio privado owner-scoped, se procesan localmente y se eliminan tras la extracción.
+              </p>
+            </div>
+
+            <SafeModeNotice variant="yellow" compact={true} className="mt-4" />
+          </CardContent>
+          <CardFooter className="flex justify-between">
+            <Button type="button" variant="outline" onClick={() => setStep(1)}>
+              Atrás
+            </Button>
+            <Button type="button" onClick={handleEvaluate} disabled={loading || uploadingFile} className="gap-2">
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Evaluando...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" /> Evaluar con IA
+                </>
+              )}
+            </Button>
+          </CardFooter>
+        </Card>
       </>
     );
   }
 
-  // --- STEP 3: HITL Review (Human-in-the-Loop) ---
+  // --- STEP 3: HITL REVIEW ---
   if (step === 3) {
     return (
       <>
         {authDialog}
-      <div className="space-y-4">
-        {/* Agent Progress Card */}
-        <Card className="shadow-sm border-indigo-200 dark:border-indigo-800">
-          <CardHeader className="bg-indigo-50/50 dark:bg-indigo-950/30 rounded-t-xl border-b border-indigo-100 dark:border-indigo-900">
-            <CardTitle className="text-indigo-700 dark:text-indigo-400 flex items-center gap-2 text-base">
-              <Bot className="w-5 h-5" />
-              Sistema Multiagente
-            </CardTitle>
-            <CardDescription>
-              {loading || isResuming
-                ? <span className="flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" /> {agentStep}</span>
-                : "Evaluación lista para tu revisión."
-              }
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-4">
-            <div className="bg-muted/50 rounded-lg p-3 max-h-[180px] overflow-y-auto font-mono text-xs space-y-1 border border-border">
-              {agentLogs.map((log, i) => (
-                <div key={i} className="text-muted-foreground">
-                  <span className="text-muted-foreground/50 select-none">[{i + 1}] </span>
-                  {log}
-                </div>
-              ))}
-              <div ref={logsEndRef} />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Draft Preview + Human Review */}
-        {draftSuggestion && !loading && (
-          <Card className="shadow-sm border-amber-200 dark:border-amber-800">
-            <CardHeader className="bg-amber-50/50 dark:bg-amber-950/30 rounded-t-xl border-b border-amber-100 dark:border-amber-900">
-              <CardTitle className="text-amber-700 dark:text-amber-400 flex items-center gap-2">
-                <UserCheck className="w-5 h-5" />
-                Revisión del Profesor
+        <div className="space-y-4 max-w-3xl mx-auto">
+          <Card className="shadow-sm border-indigo-200 dark:border-indigo-800">
+            <CardHeader className="bg-indigo-50/50 dark:bg-indigo-950/30 rounded-t-xl border-b border-indigo-100 dark:border-indigo-900">
+              <CardTitle className="text-indigo-700 dark:text-indigo-400 flex items-center gap-2 text-base">
+                <Bot className="w-5 h-5" />
+                Sistema Multiagente
               </CardTitle>
               <CardDescription>
-                Este es el borrador generado por la IA. Puedes aprobarlo directamente o agregar comentarios para que los agentes lo mejoren.
+                {loading || isResuming ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="w-3 h-3 animate-spin" /> {agentStep}
+                  </span>
+                ) : (
+                  "Evaluación lista para tu revisión."
+                )}
               </CardDescription>
             </CardHeader>
-            <CardContent className="pt-6 space-y-5">
-              {/* Draft Grade */}
-              <div className="flex items-center gap-4 p-4 bg-muted rounded-lg border border-border">
-                <div>
-                  <Label className="text-sm text-muted-foreground uppercase tracking-wider">Nota Sugerida (Borrador)</Label>
-                  <p className="text-3xl font-bold text-amber-600 dark:text-amber-400 mt-1">{draftSuggestion.suggested_grade}</p>
-                </div>
-              </div>
-
-              {/* Draft Justification */}
-              <div>
-                <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-2">Justificación</h4>
-                <p className="text-sm text-foreground bg-muted p-3 rounded-md border border-border">{draftSuggestion.justification}</p>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-4">
-                <div className="p-3 rounded-lg border bg-green-50/50 dark:bg-green-950/20">
-                  <h4 className="font-semibold text-sm text-green-600 uppercase tracking-wider mb-2 flex items-center gap-1">
-                    <ThumbsUp className="w-3.5 h-3.5" /> Fortalezas
-                  </h4>
-                  <ul className="list-disc list-inside text-sm text-foreground space-y-1">
-                    {draftSuggestion.strengths.map((s, i) => <li key={i}>{s}</li>)}
-                  </ul>
-                </div>
-                <div className="p-3 rounded-lg border bg-amber-50/50 dark:bg-amber-950/20">
-                  <h4 className="font-semibold text-sm text-amber-600 uppercase tracking-wider mb-2 flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5" /> Áreas de Mejora
-                  </h4>
-                  <ul className="list-disc list-inside text-sm text-foreground space-y-1">
-                    {draftSuggestion.improvements.map((s, i) => <li key={i}>{s}</li>)}
-                  </ul>
-                </div>
-              </div>
-
-              {/* Feedback for student */}
-              <div>
-                <h4 className="font-semibold text-sm text-purple-600 uppercase tracking-wider mb-2 flex items-center gap-1">
-                  <MessageCircle className="w-3.5 h-3.5" /> Retroalimentación para el Alumno
-                </h4>
-                {(draftSuggestion.feedback_for_student.length > DATA_LIMITS.gradebookTeacherFeedback ||
-                  draftSuggestion.feedback_for_student.includes(AI_TRUNCATION_MARKER)) && (
-                  <ContentLimitNotice className="mb-2" />
-                )}
-                <p className="text-sm bg-purple-50/50 dark:bg-purple-950/20 p-3 rounded-md border border-purple-100 dark:border-purple-900 leading-relaxed">
-                  {draftSuggestion.feedback_for_student}
-                </p>
-              </div>
-
-              {/* Human Feedback Input */}
-              <div className="border-t border-border pt-4 space-y-3">
-                <Label className="text-sm font-medium">¿Algún ajuste? (Opcional)</Label>
-                <Textarea
-                  placeholder='Ej: "Sube la nota a 6.0, el alumno fue creativo" o "El feedback debería ser más motivador"'
-                  className="min-h-[80px] resize-none text-sm"
-                  value={humanComment}
-                  onChange={(e) => setHumanComment(e.target.value)}
-                  disabled={isResuming}
-                />
+            <CardContent className="pt-4">
+              <div className="bg-muted/50 rounded-lg p-3 max-h-[180px] overflow-y-auto font-mono text-xs space-y-1 border border-border">
+                {agentLogs.map((log, i) => (
+                  <div key={i} className="text-muted-foreground">
+                    <span className="text-muted-foreground/50 select-none">[{i + 1}] </span>
+                    {log}
+                  </div>
+                ))}
+                <div ref={logsEndRef} />
               </div>
             </CardContent>
-            <CardFooter className="flex justify-between border-t border-border bg-muted/50 pt-6">
-              <Button variant="outline" onClick={() => { setStep(1); setDraftSuggestion(null); setAgentLogs([]); }}>
-                Cancelar
-              </Button>
-              <div className="flex gap-2">
-                {humanComment.trim() && (
-                  <Button
-                    variant="outline"
-                    onClick={() => handleResumeWithFeedback(humanComment)}
-                    disabled={isResuming}
-                    className="gap-2"
-                  >
-                    {isResuming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                    Enviar Corrección
-                  </Button>
-                )}
+          </Card>
+
+          {draftSuggestion && !loading && (
+            <Card className="shadow-sm border-amber-200 dark:border-amber-800">
+              <CardHeader className="bg-amber-50/50 dark:bg-amber-950/30 rounded-t-xl border-b border-amber-100 dark:border-amber-900">
+                <CardTitle className="text-amber-700 dark:text-amber-400 flex items-center gap-2">
+                  <UserCheck className="w-5 h-5" />
+                  Revisión del Profesor (Borrador)
+                </CardTitle>
+                <CardDescription>
+                  Revisa el borrador generado por la IA. Puedes aprobarlo directamente o agregar correcciones pedagógicas.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-6 space-y-5">
+                <div className="flex items-center gap-4 p-4 bg-muted rounded-lg border border-border">
+                  <div>
+                    <Label className="text-xs text-muted-foreground uppercase tracking-wider">Calificación Sugerida</Label>
+                    <div className="text-2xl font-bold text-indigo-600">{draftSuggestion.suggested_grade}</div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="font-semibold text-sm">Retroalimentación para el Estudiante (Borrador)</Label>
+                  <div className="p-3 bg-card rounded-md border border-border text-sm whitespace-pre-wrap">
+                    {draftSuggestion.feedback_for_student}
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <Label htmlFor="human-comment" className="font-semibold text-sm">
+                    ¿Quieres solicitar ajustes antes de finalizar?
+                  </Label>
+                  <Textarea
+                    id="human-comment"
+                    placeholder="Ej: Sé más empático en la retroalimentación, recalca el uso de puntuación..."
+                    value={humanComment}
+                    onChange={(e) => setHumanComment(e.target.value)}
+                    rows={2}
+                  />
+                </div>
+              </CardContent>
+              <CardFooter className="flex justify-between bg-muted/30 rounded-b-xl border-t border-border pt-4">
                 <Button
-                  onClick={() => handleResumeWithFeedback("")}
-                  disabled={isResuming}
+                  type="button"
+                  variant="outline"
+                  onClick={() => handleResumeAgent(humanComment)}
+                  disabled={isResuming || !humanComment.trim()}
                   className="gap-2"
                 >
-                  {isResuming ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-                  {humanComment.trim() ? "Aprobar Sin Cambios" : "Aprobar y Finalizar"}
+                  {isResuming ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
+                  Solicitar Ajustes
                 </Button>
-              </div>
-            </CardFooter>
-          </Card>
-        )}
-      </div>
+
+                <Button
+                  type="button"
+                  onClick={() => handleResumeAgent("")}
+                  disabled={isResuming}
+                  className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  {isResuming ? <Loader2 className="w-4 h-4 animate-spin" /> : <ThumbsUp className="w-4 h-4" />}
+                  Aprobar Borrador
+                </Button>
+              </CardFooter>
+            </Card>
+          )}
+        </div>
       </>
     );
   }
 
-  // --- STEP 4: Final Results ---
-  if (!suggestion) return null;
-
-  return (
-    <>
-      {authDialog}
-    <Card className="shadow-sm border-blue-200 dark:border-blue-800">
-      <CardHeader className="bg-blue-50/50 dark:bg-blue-950/30 rounded-t-xl border-b border-blue-100 dark:border-blue-900">
-        <CardTitle className="text-blue-700 dark:text-blue-400 flex items-center gap-2">
-          <Sparkles className="w-5 h-5" /> Resultado Final de la Evaluación
-        </CardTitle>
-        <CardDescription className="text-blue-600/80">
-          Evaluación finalizada por el sistema multiagente y aprobada por ti. ¡Tú decides la nota final!
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="pt-6 space-y-6">
-        {/* Grade */}
-        <div className="flex items-center gap-4 p-4 bg-muted rounded-lg border border-border">
-          <div className="flex-1">
-            <Label className="text-sm text-muted-foreground uppercase tracking-wider">Nota Sugerida por IA</Label>
-            <p className="text-3xl font-bold text-blue-600 mt-1">{suggestion.suggested_grade}</p>
-          </div>
-          <div className="flex-1">
-            <Label className="text-sm text-muted-foreground uppercase tracking-wider">Tu Nota Final</Label>
-            <Input
-              className="text-2xl font-bold text-center mt-1 border-2 border-blue-300 focus:border-blue-500"
-              value={finalGrade}
-              onChange={(e) => setFinalGrade(e.target.value)}
-            />
-          </div>
-        </div>
-
-        {/* Justification */}
-        <div>
-          <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
-            <CheckCircle className="w-4 h-4" /> Justificación
-          </h4>
-          <p className="text-sm text-foreground bg-muted p-3 rounded-md border border-border">{suggestion.justification}</p>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-4">
-          {/* Strengths */}
-          <div className="p-4 rounded-lg border bg-green-50/50 dark:bg-green-950/20">
-            <h4 className="font-semibold text-sm text-green-600 uppercase tracking-wider mb-2 flex items-center gap-1">
-              <ThumbsUp className="w-4 h-4" /> Fortalezas
-            </h4>
-            <ul className="list-disc list-inside text-sm text-foreground space-y-1">
-              {suggestion.strengths.map((s, i) => <li key={i}>{s}</li>)}
-            </ul>
-          </div>
-
-          {/* Improvements */}
-          <div className="p-4 rounded-lg border bg-amber-50/50 dark:bg-amber-950/20">
-            <h4 className="font-semibold text-sm text-amber-600 uppercase tracking-wider mb-2 flex items-center gap-1">
-              <AlertTriangle className="w-4 h-4" /> Áreas de Mejora
-            </h4>
-            <ul className="list-disc list-inside text-sm text-foreground space-y-1">
-              {suggestion.improvements.map((s, i) => <li key={i}>{s}</li>)}
-            </ul>
-          </div>
-        </div>
-
-        {/* Feedback */}
-        <div>
-          <h4 className="font-semibold text-sm text-purple-600 uppercase tracking-wider mb-2 flex items-center gap-1">
-            <MessageCircle className="w-4 h-4" /> Retroalimentación para el Alumno
-          </h4>
-          {(suggestion.feedback_for_student.length > DATA_LIMITS.gradebookTeacherFeedback ||
-            suggestion.feedback_for_student.includes(AI_TRUNCATION_MARKER)) && (
-            <ContentLimitNotice className="mb-2" />
-          )}
-          <p className="text-sm text-foreground bg-purple-50/50 dark:bg-purple-950/20 p-4 rounded-md border border-purple-100 dark:border-purple-900 leading-relaxed">{suggestion.feedback_for_student}</p>
-        </div>
-
-        {/* Register in Gradebook */}
-        {studentId && (
-          <div className="border-t border-border pt-5 space-y-3">
-            <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-              <BookOpen className="w-4 h-4" /> Registrar en libro de notas
-            </h4>
-            {evaluations.filter(ev => ev.courses?.id === courseId).length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No tienes evaluaciones para este curso.{" "}
-                <Link href="/app/evaluaciones" className="underline hover:text-foreground">Crea una evaluación</Link>{" "}
-                para poder registrar la nota aquí.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Evaluación</Label>
-                  <select
-                    className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card"
-                    value={targetEvaluationId}
-                    onChange={(e) => { setTargetEvaluationId(e.target.value); setRegistered(false); }}
-                    disabled={registering || registered}
-                  >
-                    <option value="">-- Selecciona la evaluación del alumno --</option>
-                    {evaluations
-                      .filter(ev => ev.courses?.id === courseId)
-                      .map(ev => (
-                        <option key={ev.id} value={ev.id}>{ev.title}</option>
-                      ))
-                    }
-                  </select>
-                </div>
-                {registered ? (
-                  <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 border border-green-200 rounded px-3 py-2">
-                    <CheckCircle className="w-4 h-4" />
-                    Nota registrada en el libro de notas.
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    onClick={handleRegisterInGradebook}
-                    disabled={!targetEvaluationId || registering}
-                    className="gap-2 bg-green-600 hover:bg-green-700 text-white"
-                  >
-                    {registering ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookOpen className="w-4 h-4" />}
-                    Aprobar y registrar nota
-                  </Button>
-                )}
-                {!targetEvaluationId && !registered && (
-                  <p className="text-xs text-muted-foreground">
-                    Selecciona la evaluación en la que está inscrito el alumno para registrar la nota.
-                  </p>
-                )}
+  // --- STEP 4: FINAL RESULT ---
+  if (step === 4 && suggestion) {
+    return (
+      <>
+        {authDialog}
+        <Card className="max-w-3xl mx-auto shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-xl font-bold flex items-center gap-2">
+              <CheckCircle className="w-5 h-5 text-emerald-600" />
+              Resultado de la Evaluación
+            </CardTitle>
+            <CardDescription>Borrador revisado y aprobado por el profesor.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center gap-4 p-4 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg border border-emerald-200 dark:border-emerald-900">
+              <div>
+                <Label className="text-xs text-emerald-800 dark:text-emerald-300 uppercase tracking-wider font-semibold">
+                  Calificación Final Aprobada
+                </Label>
+                <Input
+                  className="w-24 mt-1 font-bold text-lg"
+                  value={finalGrade}
+                  onChange={(e) => setFinalGrade(e.target.value)}
+                />
               </div>
-            )}
-          </div>
-        )}
-      </CardContent>
-      <CardFooter className="flex justify-between border-t border-border bg-muted/50 pt-6">
-        <Button variant="outline" onClick={() => { setStep(1); setSuggestion(null); setDraftSuggestion(null); setAgentLogs([]); setTargetEvaluationId(""); setRegistered(false); }}>
-          Nueva Evaluación
-        </Button>
-        <Button type="button" onClick={handleSave} disabled={saving} className="gap-2">
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          Guardar Evaluación
-        </Button>
-      </CardFooter>
-    </Card>
-    </>
-  );
+            </div>
+
+            <div className="space-y-2">
+              <Label className="font-semibold">Justificación Pedagógica</Label>
+              <div className="p-3 bg-muted rounded-md text-sm whitespace-pre-wrap">{suggestion.justification}</div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="font-semibold text-emerald-600">Fortalezas</Label>
+                <ul className="list-disc list-inside space-y-1 text-sm bg-emerald-50/50 dark:bg-emerald-950/20 p-3 rounded-md border border-emerald-100 dark:border-emerald-900">
+                  {suggestion.strengths.map((s, i) => (
+                    <li key={i}>{s}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="font-semibold text-amber-600">Aspectos a Mejorar</Label>
+                <ul className="list-disc list-inside space-y-1 text-sm bg-amber-50/50 dark:bg-amber-950/20 p-3 rounded-md border border-amber-100 dark:border-amber-900">
+                  {suggestion.improvements.map((imp, i) => (
+                    <li key={i}>{imp}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="font-semibold">Retroalimentación Final para el Alumno</Label>
+              <Textarea
+                rows={4}
+                value={suggestion.feedback_for_student}
+                onChange={(e) => setSuggestion({ ...suggestion, feedback_for_student: e.target.value })}
+              />
+            </div>
+          </CardContent>
+          <CardFooter className="flex flex-wrap justify-between gap-2">
+            <Button type="button" variant="outline" onClick={() => setStep(2)}>
+              Reevaluar
+            </Button>
+            <div className="flex items-center gap-2">
+              {studentId && targetEvaluationId && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleRegisterInGradebook}
+                  disabled={registering || registered}
+                  className="gap-2"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  {registered ? "Registrado en Libreta ✓" : registering ? "Registrando..." : "Aprobar y Registrar en Libreta"}
+                </Button>
+              )}
+              <Button type="button" onClick={handleSave} disabled={saving} className="gap-2">
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Guardar
+              </Button>
+            </div>
+          </CardFooter>
+        </Card>
+      </>
+    );
+  }
+
+  return null;
 }

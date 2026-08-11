@@ -1,0 +1,79 @@
+{
+  "schema": 5,
+  "title": "Nombre del Decision Loop aprobado",
+  "goal": "Objetivo único, observable y verificable",
+  "sourceAssessment": {
+    "status": "CURRENT_CONSISTENT",
+    "authorities": [
+      "Git/working tree actual",
+      "Closure Engine + evidencia reciente pertinente"
+    ],
+    "notes": "Sin conflicto canónico material"
+  },
+  "stageContract": {
+    "stageId": 2,
+    "targetRequirementIds": [
+      "S11"
+    ]
+  },
+  "requiredSkills": [
+    "profea-stage-contract",
+    "profea-regression-guard",
+    "profea-ai-privacy",
+    "profea-supabase-rls",
+    "profea-verification"
+  ],
+  "testMutationPolicy": {
+    "mode": "FORBID_EXISTING",
+    "editableExistingTests": []
+  },
+  "risk": "high",
+  "decisionPolicy": "bounded-autonomy-v1",
+  "scopeEnvelope": {
+    "writeRoots": [
+      "src/example",
+      "tests/integration"
+    ],
+    "maxFilesPerTask": 8,
+    "maxAutoReplans": 2,
+    "allowNewMigration": false
+  },
+  "maxIterations": 4,
+  "maxRepairsPerTask": 2,
+  "maxMinutes": 90,
+  "maxChangedLinesPerTask": 350,
+  "finalVerify": [
+    "npm run test:types",
+    "npm run lint",
+    "npm run test:local",
+    "npm run build"
+  ],
+  "tasks": [
+    {
+      "id": "L01",
+      "title": "Slice verificable",
+      "goal": "Resultado concreto",
+      "decisionClass": "security",
+      "allowedFiles": [
+        "src/example/feature.ts"
+      ],
+      "acceptanceCriteria": [
+        "Comportamiento implementado",
+        "Regresión cubierta"
+      ],
+      "verify": [
+        "npx vitest run tests/integration/example.test.ts"
+      ],
+      "review": "security",
+      "allowNoop": false
+    }
+  ],
+  "version": "6.0.0",
+  "evidencePolicy": {
+    "browserAcceptance": {
+      "mode": "NOT_REQUIRED",
+      "reason": "Default template evidence policy",
+      "specs": []
+    }
+  }
+}

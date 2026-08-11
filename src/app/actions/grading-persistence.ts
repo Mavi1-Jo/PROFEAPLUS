@@ -182,3 +182,45 @@ export async function deleteGradingRecordDraft(id: string): Promise<ActionResult
     return mapDatabaseError(err);
   }
 }
+
+export interface ApproveAndSyncGradingResult {
+  grading_record_id: string;
+  assessment_submission_id: string;
+  evaluation_student_id: string;
+  gradebook_entry_id: string;
+  status: string;
+  grade_numeric: number;
+}
+
+export async function approveAndSyncGrading(
+  gradingRecordId: string,
+  input: { approvedScore: number }
+): Promise<ActionResult<ApproveAndSyncGradingResult>> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return failure("UNAUTHENTICATED", "No autorizado");
+
+    if (!z.string().uuid().safeParse(gradingRecordId).success) {
+      return failure("VALIDATION_ERROR", "ID inválido");
+    }
+
+    const parsed = approveGradingSchema.safeParse(input);
+    if (!parsed.success) {
+      return failure("VALIDATION_ERROR", "Datos inválidos", parsed.error.flatten().fieldErrors);
+    }
+
+    const { data: result, error } = await supabase.rpc("approve_and_sync_grading", {
+      p_grading_record_id: gradingRecordId,
+      p_approved_score: parsed.data.approvedScore,
+    });
+
+    if (error) {
+      return mapDatabaseError(error);
+    }
+
+    return success(result as ApproveAndSyncGradingResult);
+  } catch (err) {
+    return mapDatabaseError(err);
+  }
+}

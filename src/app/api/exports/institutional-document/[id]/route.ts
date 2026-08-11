@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { generateDocxBuffer, sanitizeFilename } from "@/lib/export/document-export";
+import { checkResourceLimit } from "@/lib/entitlement-service";
 
 function safeErrorInfo(error: unknown) {
   return {
@@ -8,6 +10,8 @@ function safeErrorInfo(error: unknown) {
     message: error instanceof Error ? error.message : String(error),
   };
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   utp_report: "Informe UTP",
@@ -28,6 +32,13 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+    if (!id || !UUID_REGEX.test(id)) {
+      return new NextResponse("Identificador de documento no válido.", {
+        status: 400,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+
     const supabase = await createClient();
     const {
       data: { user },
@@ -36,7 +47,22 @@ export async function GET(
     if (!user) {
       return new NextResponse(
         "Debes iniciar sesión para descargar este archivo.",
-        { status: 401 }
+        {
+          status: 401,
+          headers: { "Cache-Control": "no-store" },
+        }
+      );
+    }
+
+    // Server-side export limit check for Free tier
+    const limitCheck = await checkResourceLimit(user.id, "exports");
+    if (!limitCheck.allowed) {
+      return new NextResponse(
+        limitCheck.message || "Alcanzaste el límite de exportaciones del plan Gratis.",
+        {
+          status: 403,
+          headers: { "Cache-Control": "no-store" },
+        }
       );
     }
 
@@ -52,20 +78,27 @@ export async function GET(
     if (error || !doc) {
       return new NextResponse("No se encontró el documento solicitado.", {
         status: 404,
+        headers: { "Cache-Control": "no-store" },
       });
     }
 
     if (doc.status !== "approved") {
       return new NextResponse(
         "Debes aprobar este documento antes de exportarlo.",
-        { status: 403 }
+        {
+          status: 403,
+          headers: { "Cache-Control": "no-store" },
+        }
       );
     }
 
     if (!doc.content_md?.trim()) {
       return new NextResponse(
         "El documento no tiene contenido exportable.",
-        { status: 400 }
+        {
+          status: 400,
+          headers: { "Cache-Control": "no-store" },
+        }
       );
     }
 
@@ -79,7 +112,21 @@ export async function GET(
       createdAt: doc.created_at,
     });
 
-    const fileBase = sanitizeFilename(`${doc.title}_PROFEA`);
+    const fileBase = sanitizeFilename(`${doc.title}_ProfeA_Plus`);
+
+    // Record export usage event server-side
+    const serviceClient = createServiceClient();
+    await serviceClient.from("ai_usage_events").insert({
+      user_id: user.id,
+      operation: "export_document",
+      task_class: "generic",
+      model_tier: "basic",
+      requested_tier: "basic",
+      applied_tier: "basic",
+      task_weight: 1,
+      was_degraded: false,
+      was_blocked: false,
+    });
 
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
@@ -94,7 +141,10 @@ export async function GET(
     console.error("[DOCX_EXPORT_ERROR]", safeErrorInfo(err));
     return new NextResponse(
       "No se pudo generar el archivo. Intenta nuevamente.",
-      { status: 500 }
+      {
+        status: 500,
+        headers: { "Cache-Control": "no-store" },
+      }
     );
   }
 }

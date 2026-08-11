@@ -2,12 +2,13 @@ import { createClient } from "@/lib/supabase/server";
 import { getStudentHistory, getStudentMemory } from "@/app/actions/memory";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Clock, Lightbulb, TrendingUp } from "lucide-react";
+import { ArrowLeft, BookOpen, Lightbulb, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { GenerateMemoryButton } from "@/components/memory/generate-memory-button";
 import { Markdown } from "@/components/ui/markdown";
 import { EditStudentModal } from "@/components/courses/edit-student-modal";
 import { DeleteStudentButton } from "@/components/courses/delete-student-button";
+import { StudentHistoryTimeline } from "@/components/students/student-history-timeline";
 
 export default async function StudentProfilePage({
   params,
@@ -21,6 +22,7 @@ export default async function StudentProfilePage({
     .from("students")
     .select("*, courses(name)")
     .eq("id", studentId)
+    .eq("course_id", courseId)
     .single();
 
   if (!student) notFound();
@@ -28,7 +30,6 @@ export default async function StudentProfilePage({
   const history = await getStudentHistory(studentId);
   const memory = await getStudentMemory(studentId);
 
-  const hasHistory = history.documents.length > 0 || history.assessments.length > 0 || history.messages.length > 0;
   const content = memory?.content_json;
 
   return (
@@ -88,7 +89,7 @@ export default async function StudentProfilePage({
                        <TrendingUp className="w-4 h-4 mr-1 text-green-600" /> Fortalezas Detectadas
                     </h4>
                     <ul className="list-disc pl-5 space-y-1 text-sm text-foreground">
-                      {(content.strengths || []).map((s: string, i: number) => <li key={i}><Markdown content={s} className="inline" /></li>)}
+                      {(Array.isArray(content?.strengths) ? content.strengths : []).map((s: unknown, i: number) => <li key={i}><Markdown content={String(s)} className="inline" /></li>)}
                     </ul>
                   </div>
                   <div>
@@ -97,16 +98,16 @@ export default async function StudentProfilePage({
                       Áreas de Mejora
                     </h4>
                     <ul className="list-disc pl-5 space-y-1 text-sm text-foreground">
-                      {(content.improvements || []).map((s: string, i: number) => <li key={i}><Markdown content={s} className="inline" /></li>)}
+                      {(Array.isArray(content?.improvements) ? content.improvements : []).map((s: unknown, i: number) => <li key={i}><Markdown content={String(s)} className="inline" /></li>)}
                     </ul>
                   </div>
                   <div className="bg-blue-50/70 dark:bg-blue-950/30 p-4 rounded-xl border border-blue-100/50 dark:border-blue-900/50">
                     <h4 className="font-semibold text-blue-900 dark:text-blue-300 mb-2">Evolución General</h4>
-                    <Markdown content={content.evolution} className="text-sm text-blue-800 dark:text-blue-200 leading-relaxed" />
+                    <Markdown content={typeof content?.evolution === 'string' ? content.evolution : ""} className="text-sm text-blue-800 dark:text-blue-200 leading-relaxed" />
                   </div>
                   <div className="bg-indigo-50/70 dark:bg-indigo-950/30 p-4 rounded-xl border border-indigo-100/50 dark:border-indigo-900/50">
                     <h4 className="font-semibold text-indigo-900 dark:text-indigo-300 mb-2">Plan de Acción / Sugerencias</h4>
-                    <Markdown content={content.action_plan} className="text-sm text-indigo-800 dark:text-indigo-200 leading-relaxed" />
+                    <Markdown content={typeof content?.action_plan === 'string' ? content.action_plan : ""} className="text-sm text-indigo-800 dark:text-indigo-200 leading-relaxed" />
                   </div>
                   
                   <p className="text-xs text-right text-muted-foreground">Última actualización: {new Date(memory.updated_at).toLocaleDateString()}</p>
@@ -117,52 +118,10 @@ export default async function StudentProfilePage({
         </div>
 
         <div>
-          <Card className="h-full">
-            <CardHeader>
-              <CardTitle className="flex items-center text-lg">
-                <Clock className="w-4 h-4 mr-2 text-muted-foreground" />
-                Historial Alumno
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {!hasHistory ? (
-                <p className="text-sm text-muted-foreground text-center py-6 bg-muted rounded-lg">No hay interacciones registradas aún en el semestre.</p>
-              ) : (
-                <div className="space-y-4">
-                  <div className="text-xs font-semibold text-muted-foreground tracking-wider uppercase mb-1">Total: {history.documents.length + history.assessments.length + history.messages.length} registros</div>
-                  
-                  {history.documents.map((d: { id: string; created_at: string; doc_type: string }) => (
-                    <div key={d.id} className="text-sm pb-3 border-b last:border-0 border-border">
-                      <div className="flex justify-between items-start">
-                        <span className="font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded text-xs mb-1 inline-block">Informe</span>
-                        <span className="text-[10px] text-muted-foreground">{new Date(d.created_at).toLocaleDateString()}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{d.doc_type}</p>
-                    </div>
-                  ))}
-                  {history.assessments.map((a: { id: string; created_at: string; title: string; final_grade?: string }) => (
-                    <div key={a.id} className="text-sm pb-3 border-b last:border-0 border-border">
-                      <div className="flex justify-between items-start">
-                        <span className="font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-xs mb-1 inline-block">Evaluación</span>
-                        <span className="text-[10px] text-muted-foreground">{new Date(a.created_at).toLocaleDateString()}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-1 font-medium">{a.title}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">Nota Final: {a.final_grade || "Pendiente"}</p>
-                    </div>
-                  ))}
-                  {history.messages.map((m: { id: string; created_at: string; message_type: string; tone: string }) => (
-                    <div key={m.id} className="text-sm pb-3 border-b last:border-0 border-border">
-                       <div className="flex justify-between items-start">
-                        <span className="font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-xs mb-1 inline-block">Comunicación</span>
-                        <span className="text-[10px] text-muted-foreground">{new Date(m.created_at).toLocaleDateString()}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-1 capitalize">{m.message_type} • Tono {m.tone}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <StudentHistoryTimeline
+            events={history.success ? history.events : []}
+            error={!history.success ? history.error : null}
+          />
         </div>
       </div>
     </div>

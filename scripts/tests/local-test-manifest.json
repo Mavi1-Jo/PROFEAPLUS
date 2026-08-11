@@ -1,5 +1,56 @@
 {
   "excludes": [
-
+    {
+      "ruta": "src/app/actions/completion-01a-actions.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/app/actions/completion-07-usage-errors.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/app/actions/grading.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/app/actions/legal-guards.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/app/actions/memory-behavioral.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/app/actions/report.gateway.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/app/actions/stubs.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/app/actions/style-behavioral.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/app/api/billing/profea-plus/checkout/route.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/app/api/payments/webhook/route.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/lib/ai/graph/grading/nodes.gateway.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/lib/ai/graph/report/nodes.gateway.test.ts",
+      "razón": "Requiere runner de Vitest"
+    },
+    {
+      "ruta": "src/lib/ai/provider-gateway.test.ts",
+      "razón": "Requiere runner de Vitest"
+    }
   ]
 }

@@ -26,13 +26,6 @@ import {
   Shield,
   PlayCircle,
   Sparkles,
-  FlaskConical,
-  ServerCog,
-  UserCog,
-  MessageCircleMore,
-  FileWarning,
-  Database,
-  Rocket,
   Settings2,
   ChevronDown,
   FileQuestion,
@@ -96,6 +89,7 @@ const mainGroups: NavGroup[] = [
       { name: "Crear evaluaciones", href: "/app/evaluaciones", icon: ClipboardList, exact: true },
       { name: "Corregir con IA", href: "/app/evaluar", icon: CheckSquare },
       { name: "Notas y resultados", href: "/app/evaluaciones/resultados", icon: BarChart2 },
+      { name: "Rúbricas", href: "/app/evaluaciones/rubricas", icon: Library },
       { name: "Banco de preguntas", href: "/app/banco-preguntas", icon: BookOpenCheck },
     ],
   },
@@ -148,14 +142,7 @@ const adminGroup: NavGroup = {
   id: "administracion",
   title: "Administración",
   items: [
-    { name: "Piloto docente", href: "/app/admin/piloto-docente", icon: FlaskConical },
-    { name: "Diagnóstico del sistema", href: "/app/admin/diagnostico", icon: ServerCog },
     { name: "Diagnóstico IA", href: "/app/admin/ai-diagnostics", icon: Brain },
-    { name: "Cuentas piloto", href: "/app/admin/cuentas-piloto", icon: UserCog },
-    { name: "Feedback de docentes", href: "/app/admin/feedback", icon: MessageCircleMore },
-    { name: "Logs y errores", href: "/app/admin/logs", icon: FileWarning },
-    { name: "Migraciones", href: "/app/admin/migraciones", icon: Database },
-    { name: "Checklist deploy", href: "/app/admin/checklist-deploy", icon: Rocket },
     { name: "Configuración interna", href: "/app/admin/configuracion", icon: Settings2 },
     { name: "Uso y métricas", href: "/app/admin/usage", icon: BarChart2 },
   ],
@@ -180,14 +167,12 @@ export function AppSidebar({
   >(() => getInitialExpandedGroups(isAuthenticated, initialExpandedGroups));
 
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
     if (typeof window !== "undefined") {
       // Hydrate isCollapsed
       if (window.localStorage.getItem("profea.sidebar.collapsed") === "true") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setIsCollapsed(true);
       }
       

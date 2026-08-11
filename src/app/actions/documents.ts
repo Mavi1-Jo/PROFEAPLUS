@@ -1,5 +1,12 @@
 "use server";
 
+import {
+  createPedagogicalReport,
+  listPedagogicalReports,
+  approvePedagogicalReport,
+  deletePedagogicalReportDraft,
+} from "./reports-persistence";
+
 export interface Document {
   id: string;
   doc_type: string;
@@ -10,19 +17,55 @@ export interface Document {
 }
 
 export async function getDocuments(): Promise<Document[]> {
-  // TODO: Completar modelo de persistencia definitivo (COMPLETION-01)
-  return [];
+  const result = await listPedagogicalReports();
+  if (!result.ok) {
+    throw new Error(result.error.message);
+  }
+
+  return result.data.map((r) => ({
+    id: r.id,
+    doc_type: r.report_type,
+    created_at: r.created_at || new Date().toISOString(),
+    output_text: r.ai_draft_content, // O teacher_edited_content
+    courses: null,
+    students: null,
+  }));
 }
 
-export async function saveDocument(_params: {
+export async function saveDocument(params: {
   courseId: string;
   studentId: string | null;
   docType: string;
   outputText: string;
-}): Promise<{ success: true }> {
-  throw new Error("No pudimos guardar este contenido todavía. Puedes mantenerlo abierto o copiarlo antes de salir.");
+}): Promise<{ success: true; id?: string }> {
+  // Crear el informe como borrador
+  const result = await createPedagogicalReport({
+    courseId: params.courseId,
+    studentId: params.studentId,
+    reportType: params.docType,
+    title: `Informe ${params.docType}`,
+    aiDraftContent: params.outputText,
+  });
+
+  if (!result.ok) {
+    throw new Error(result.error.message);
+  }
+
+  // Aprobar el informe con el texto editado por el profesor
+  const approveResult = await approvePedagogicalReport(result.data.id, {
+    teacherEditedContent: params.outputText,
+  });
+
+  if (!approveResult.ok) {
+    throw new Error(approveResult.error.message);
+  }
+
+  return { success: true, id: result.data.id };
 }
 
-export async function deleteDocument(_id: string): Promise<void> {
-  throw new Error("No pudimos guardar este contenido todavía. Puedes mantenerlo abierto o copiarlo antes de salir.");
+export async function deleteDocument(id: string): Promise<void> {
+  const result = await deletePedagogicalReportDraft(id);
+  if (!result.ok) {
+    throw new Error(result.error.message);
+  }
 }

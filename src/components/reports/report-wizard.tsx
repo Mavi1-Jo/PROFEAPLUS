@@ -261,51 +261,41 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     toast.success("Texto copiado al portapapeles.");
   }
 
-  function handleExportPDF() {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      toast.error("No se pudo abrir la ventana de impresión. Permite las ventanas emergentes.");
-      return;
-    }
-    const selectedCourse = courses.find(c => c.id === courseId);
-    const selectedStudent = students.find(s => s.id === studentId);
-    const docLabel = DOC_TYPES.find(d => d.value === docType)?.label || "Informe";
+  async function handleExportPDF() {
+    const selectedCourse = courses.find((c) => c.id === courseId);
+    const selectedStudent = students.find((s) => s.id === studentId);
+    const docLabel = DOC_TYPES.find((d) => d.value === docType)?.label || "Informe";
 
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html><head>
-        <title>Impresión - Profe A+</title>
-        <style>
-          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
-          body { font-family: 'Inter', sans-serif; max-width: 700px; margin: 40px auto; padding: 20px; color: #1a1a1a; line-height: 1.8; }
-          .header { border-bottom: 2px solid #2563eb; margin-bottom: 24px; padding-bottom: 12px; }
-          .header h1 { font-size: 18px; color: #2563eb; margin: 0; }
-          .header p { font-size: 12px; color: #666; margin: 4px 0 0 0; }
-          .content { font-size: 14px; white-space: pre-wrap; }
-          .footer { margin-top: 40px; border-top: 1px solid #e5e7eb; padding-top: 12px; font-size: 11px; color: #999; text-align: center; }
-        </style>
-      </head><body>
-        <div class="header">
-          <h1 id="doc-title"></h1>
-          <p id="doc-course"></p>
-          <p id="doc-student"></p>
-          <p id="doc-date"></p>
-        </div>
-        <div id="content" class="content"></div>
-        <div class="footer">Generado con Profe A+</div>
-      </body></html>
-    `);
+    try {
+      const { buildReportPdfBuffer } = await import("@/lib/report-pdf");
+      const { sanitizeFilename } = await import("@/lib/export/document-export");
 
-    printWindow.document.getElementById("doc-title")!.textContent = docLabel;
-    printWindow.document.getElementById("doc-course")!.textContent = `Curso: ${selectedCourse?.name || ""} ${selectedCourse?.level ? `(${selectedCourse.level})` : ""}`;
-    if (selectedStudent) {
-      printWindow.document.getElementById("doc-student")!.textContent = `Alumno: ${selectedStudent.first_name} ${selectedStudent.last_name}`;
+      const pdfBuffer = await buildReportPdfBuffer({
+        title: docLabel,
+        reportType: docType,
+        content: editedReport,
+        createdAt: new Date().toISOString(),
+        courseName: selectedCourse
+          ? `${selectedCourse.name}${selectedCourse.level ? ` (${selectedCourse.level})` : ""}`
+          : null,
+        studentName: selectedStudent
+          ? `${selectedStudent.first_name} ${selectedStudent.last_name}`
+          : null,
+      });
+
+      const blob = new Blob([new Uint8Array(pdfBuffer)], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${sanitizeFilename(docLabel)}_ProfeA_Plus.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("PDF generado y descargado correctamente.");
+    } catch {
+      toast.error("No se pudo generar el archivo PDF.");
     }
-    printWindow.document.getElementById("doc-date")!.textContent = `Fecha: ${new Date().toLocaleDateString("es-CL")}`;
-    printWindow.document.getElementById("content")!.textContent = editedReport;
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => printWindow.print(), 250);
   }
 
   function handleReset() {

@@ -73,7 +73,7 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
 
     setLoading(true);
     try {
-      await saveStyleProfile(analyzedProfile, samples);
+      await saveStyleProfile(analyzedProfile);
       toast.success("Perfil de estilo guardado. ¡Ya puedes generar informes con tu toque!");
       router.refresh();
     } catch (err: unknown) {

@@ -48,17 +48,10 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-vi.mock("@/lib/usage", () => ({
-  assertWithinPlanLimit: vi.fn().mockResolvedValue(true),
-  recordUsageEvent: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock("@/lib/ai-credits-rollout", () => ({
-  isAiCreditsEnforcementEnabled: vi.fn().mockReturnValue(false),
-}));
-
-vi.mock("@/lib/ai-credits-plan-bridge", () => ({
-  ensureMonthlyCreditsForUser: vi.fn().mockResolvedValue(undefined),
+vi.mock("@/lib/profea-usage", () => ({
+  runWithProfeaUsage: vi.fn(async (args) => {
+    return { result: await args.execute() };
+  }),
 }));
 
 describe("Report Action - Gateway & Safety Integration", () => {

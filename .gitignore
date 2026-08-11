@@ -49,3 +49,7 @@ supabase/.temp/
 backup-before-*.sql
 *.dump
 *.backup
+
+# local logs and session locks
+/build.log
+/.claude/*.lock

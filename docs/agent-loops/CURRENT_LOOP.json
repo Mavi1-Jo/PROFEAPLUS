@@ -1,0 +1,88 @@
+{
+  "schema": 5,
+  "loopVersion": "6.0.0",
+  "title": "Stage 11 — COMPLETION-15 / RELEASE CANDIDATE: Clean Replay, Staging/Preview QA, Reproducible RC & Docs Audit",
+  "stageContract": {
+    "stageId": "11",
+    "targetRequirementIds": [
+      "R08",
+      "R09",
+      "R10",
+      "R11",
+      "R12",
+      "R13"
+    ],
+    "riskFloor": "high"
+  },
+  "risk": "high",
+  "remoteAccess": {
+    "stagingRequired": true,
+    "stagingTarget": "profeaplus-staging-clean-20260714 (ref jbwbmd...tjcq)",
+    "stagingReadOperations": [
+      "read migration history and version metadata",
+      "inspect sanitized schema metadata",
+      "compare current staging schema with frozen RC schema",
+      "perform non-PII smoke validation"
+    ],
+    "stagingWriteOperations": [
+      "apply missing current RC migrations IF comparison proves missing and safe"
+    ],
+    "previewRequired": true,
+    "previewTarget": "Vercel Preview Deployment for frozen RC commit",
+    "previewDeploymentPlan": "Deploy Preview via Vercel CLI for frozen RC commit, run Stage10/Stage11 E2E Playwright suite against Preview URL",
+    "mercadoPagoSandboxRequired": true,
+    "mercadoPagoSandboxOperations": [
+      "sandbox checkout initiation (CLP 22.000 / USD 22)",
+      "verify entitlement activation semantics",
+      "test sandbox cancel and failure path"
+    ],
+    "gitPushRequired": false,
+    "gitPushOperation": "NONE",
+    "productionAllowed": false
+  },
+  "evidencePolicy": {
+    "browserAcceptance": {
+      "mode": "REQUIRED",
+      "specs": [
+        "tests/e2e/stage11-completion-15.spec.ts"
+      ],
+      "source": "AUTO_REQUIRED_STAGES"
+    }
+  },
+  "tasks": [
+    {
+      "id": "TASK-11-01-CLEAN-REPLAY-AND-GLOBAL-GATES",
+      "title": "Clean Migration Replay (R09) and Working Tree Global Certification Suite (R08)",
+      "allowedFiles": [
+        "tests/integration/stage11-completion-15.test.ts"
+      ],
+      "verify": [
+        "npx vitest run tests/integration/stage11-completion-15.test.ts",
+        "npm run test:types",
+        "npm run lint"
+      ],
+      "review": "security"
+    },
+    {
+      "id": "TASK-11-02-REPRODUCIBLE-RELEASE-AND-DOCS-AUDIT",
+      "title": "Reproducible Release Candidate (R12), Staging Sync (R10), Preview QA (R11) and Master Docs Audit (R13)",
+      "allowedFiles": [
+        "tests/e2e/stage11-completion-15.spec.ts",
+        "README.md",
+        "docs/RELEASE_CANDIDATE.md"
+      ],
+      "verify": [
+        "npx playwright test tests/e2e/stage11-completion-15.spec.ts",
+        "npm run test:types",
+        "npm run lint"
+      ],
+      "review": "security"
+    }
+  ],
+  "finalVerify": [
+    "npm run test:types",
+    "npm run lint",
+    "npm run test:local",
+    "npm run build"
+  ]
+}

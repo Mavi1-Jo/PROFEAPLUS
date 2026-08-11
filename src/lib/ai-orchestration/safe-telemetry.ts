@@ -184,9 +184,81 @@ export function validateAiSafeTelemetryEvent(
   return errors;
 }
 
-export async function recordAiTelemetryNoop(
+/**
+ * Persist a safe operational telemetry event to public.ai_operational_telemetry.
+ *
+ * S18 + R04: Replaces recordAiTelemetryNoop with real persistence.
+ *
+ * Security guarantees:
+ * - Uses service-role Supabase client (server-only credential isolation).
+ * - Strict field allowlist: only operation-level metadata persisted.
+ * - No prompts, outputs, student data, email, RUT, attachments, stack traces,
+ *   raw error messages, signed URLs, or share tokens are persisted.
+ * - Non-blocking: any insert error returns { recorded: false } without throwing.
+ * - Telemetry table has no anon/authenticated grants; service_role only.
+ */
+export async function recordAiTelemetry(
   event: AiSafeTelemetryEvent
+): Promise<
+  | { readonly recorded: true; readonly id: string }
+  | { readonly recorded: false; readonly reason: string }
+> {
+  const validation = validateAiSafeTelemetryEvent(event);
+  if (validation.length > 0) {
+    return { recorded: false, reason: "Telemetry event validation failed: " + validation.join("; ") };
+  }
+
+  try {
+    // Dynamic import to keep server-only dependency out of client bundles.
+    const { createServiceClient } = await import("@/lib/supabase/service");
+    const supabase = createServiceClient();
+
+    // Derive a safe error code from operational signals — never raw error text.
+    const safeErrorCode: string | null = !event.success
+      ? event.safetyBlocked
+        ? "safety_blocked"
+        : "operation_failed"
+      : null;
+
+    // Strict allowlist: only structurally necessary operational fields.
+    const row = {
+      operation_type: String(event.operationKey),
+      pipeline_mode: String(event.pipelineMode),
+      success: event.success,
+      error_code: safeErrorCode,
+      duration_ms: typeof event.latencyMs === "number" && event.latencyMs >= 0
+        ? event.latencyMs
+        : null,
+      retry_count: 0,
+      environment: process.env.VERCEL_ENV ?? "unknown",
+      correlation_id: null,
+      owner_id_hash: null,
+    };
+
+    const { data, error } = await supabase
+      .from("ai_operational_telemetry")
+      .insert(row)
+      .select("id")
+      .single();
+
+    if (error || !data) {
+      // Non-blocking: never let telemetry failure surface to product users.
+      return { recorded: false, reason: "insert_error" };
+    }
+
+    return { recorded: true, id: data.id };
+  } catch {
+    // Non-blocking: catch all errors.
+    return { recorded: false, reason: "unexpected_error" };
+  }
+}
+
+/**
+ * @deprecated Use recordAiTelemetry() instead.
+ * Kept for backward-compat during Stage09 transition; always returns recorded:false.
+ */
+export async function recordAiTelemetryNoop(
+  _event: AiSafeTelemetryEvent
 ): Promise<{ readonly recorded: false; readonly reason: string }> {
-  // Pure no-op implementation. No database calls, no env reads, no console.log.
-  return { recorded: false, reason: "Telemetry persistence is not implemented in 18.20." };
+  return { recorded: false, reason: "recordAiTelemetryNoop is deprecated; use recordAiTelemetry()" };
 }

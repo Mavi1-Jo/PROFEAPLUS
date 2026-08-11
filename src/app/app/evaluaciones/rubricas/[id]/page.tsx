@@ -1,0 +1,83 @@
+import { getRubric } from "@/app/actions/rubrics";
+import { AlertCircle, ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { RubricEditor } from "@/components/rubrics/rubric-editor";
+import { RubricDeleteControl } from "@/components/rubrics/rubric-delete-control";
+
+export default async function RubricDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const resolvedParams = await params;
+  let result;
+  try {
+    result = await getRubric(resolvedParams.id);
+  } catch {
+    result = { success: false as const, error: "No pudimos cargar la rúbrica." };
+  }
+
+  if (!result.success) {
+    const isNotFound = "notFound" in result && result.notFound;
+    return (
+      <div className="p-6 max-w-4xl mx-auto space-y-6">
+        <div>
+          <Link href="/app/evaluaciones/rubricas" className={buttonVariants({ variant: "outline" })}>
+            <ArrowLeft className="w-4 h-4 mr-2" /> Volver a rúbricas
+          </Link>
+        </div>
+
+        {isNotFound ? (
+          <div className="bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900 p-6 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+            <div>
+              <h2 className="font-semibold text-lg">Rúbrica no encontrada</h2>
+              <p className="mt-1 text-sm">
+                La rúbrica solicitada no existe o no tienes permisos para verla.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-900 p-6 rounded-lg flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 mt-0.5 shrink-0" />
+            <div>
+              <h2 className="font-semibold text-lg">No pudimos cargar la rúbrica</h2>
+              <p className="mt-1 text-sm">
+                Ocurrió un error inesperado al obtener los datos. Por favor, intenta nuevamente más tarde.
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const rubric = result.rubric;
+
+  return (
+    <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <div className="flex items-center justify-between">
+        <Link href="/app/evaluaciones/rubricas" className={buttonVariants({ variant: "outline" })}>
+          <ArrowLeft className="w-4 h-4 mr-2" /> Volver a rúbricas
+        </Link>
+        <RubricDeleteControl rubricId={rubric.id} rubricName={rubric.name} />
+      </div>
+
+      <header className="space-y-2 border-b pb-4">
+        <h1 className="text-2xl font-bold">Editar rúbrica</h1>
+        <p className="text-sm text-muted-foreground">
+          Modifica el nombre y criterios de tu rúbrica.
+        </p>
+      </header>
+
+      <RubricEditor
+        mode="edit"
+        rubricId={rubric.id}
+        initialName={rubric.name}
+        initialCriteria={rubric.criteria_json}
+      />
+    </div>
+  );
+}
+

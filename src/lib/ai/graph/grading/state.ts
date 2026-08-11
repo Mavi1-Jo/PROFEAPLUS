@@ -6,11 +6,6 @@ export interface RubricCriteria {
   maxPoints: number;
 }
 
-export interface FileData {
-  base64: string;
-  type: string;
-}
-
 export interface EvaluationResult {
   suggested_grade: string;
   justification: string;
@@ -31,10 +26,6 @@ export const GradingStateAnnotation = Annotation.Root({
   studentResponse: Annotation<string>({
     reducer: (x, y) => y ?? x,
     default: () => "",
-  }),
-  files: Annotation<FileData[]>({
-    reducer: (x, y) => y ?? x,
-    default: () => [],
   }),
   
   // Borrador iterativo

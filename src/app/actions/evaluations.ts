@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import { assertResourceWithinLimit } from "@/lib/entitlement-service";
 
 export interface CreateEvaluationInput {
   courseId: string;
@@ -33,6 +34,9 @@ export async function createEvaluation(input: CreateEvaluationInput) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("No autenticado");
+
+  await assertResourceWithinLimit(user.id, "evaluations");
+
   if (!input.title.trim()) throw new Error("El título es obligatorio");
   if (!input.courseId) throw new Error("El curso es obligatorio");
 

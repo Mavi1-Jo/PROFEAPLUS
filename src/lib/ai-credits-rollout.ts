@@ -17,20 +17,15 @@
  *   5. Redeploy.
  */
 export function isAiCreditsEnforcementEnabled(): boolean {
-  return process.env.AI_CREDITS_ENFORCEMENT_ENABLED === "true";
+  // C04: Legacy credit enforcement is permanently disabled and non-reactivatable.
+  return false;
 }
 
 /**
  * Controls whether the AI Credits UI bar is shown globally.
- *
- * Independent from enforcement: the bar can be visible for internal testing
- * before enforcement is activated. When false (default), the bar is hidden
- * and no credit balance queries are made.
- *
- * To enable: set AI_CREDITS_UI_ENABLED=true in Vercel environment variables.
- * Safe to enable before enforcement is active (UI will show balance to paid users
- * once enforcement is on; otherwise stays hidden with reason: legacy_mode).
  */
 export function isAiCreditsUiEnabled(): boolean {
-  return process.env.AI_CREDITS_UI_ENABLED === "true";
+  // C04: Legacy credit UI is permanently disabled.
+  return false;
 }
+

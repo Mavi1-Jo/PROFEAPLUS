@@ -2,17 +2,17 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
-import { assertWithinPlanLimit, recordUsageEvent } from "@/lib/usage";
+import { runWithProfeaUsage } from "@/lib/profea-usage";
 import { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";
 import { checkFreeTextDataSafety } from "@/lib/ai-safety/data-safety-check";
+import { mapUserFacingError, safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 const _styleDeps = {
   requireCurrentLegalAcceptance,
   createClient,
-  assertWithinPlanLimit,
   checkFreeTextDataSafety,
+  runWithProfeaUsage,
   runAiGateway,
-  recordUsageEvent
 };
 
 export async function __setStyleDeps(mocks: Partial<typeof _styleDeps>) {
@@ -28,84 +28,103 @@ Debes analizar las muestras y entregar un JSON con esta estructura exacta según
 `;
 
 export async function generateStyleProfile(samples: string) {
-  await _styleDeps.requireCurrentLegalAcceptance();
-  
-  const supabase = await _styleDeps.createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  try {
+    await _styleDeps.requireCurrentLegalAcceptance();
 
-  if (!user) {
-    throw new Error("Unauthorized");
-  }
+    const supabase = await _styleDeps.createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (!samples || typeof samples !== "string" || samples.length < 50) {
-    throw new Error("Se requiere un texto de muestra más largo (mín. 50 caracteres).");
-  }
-
-  const canGenerate = await _styleDeps.assertWithinPlanLimit(user.id, "generate_style", 1);
-  if (!canGenerate) {
-    throw new Error("Has alcanzado el límite de tu plan este mes.");
-  }
-
-  const safetyCheck = _styleDeps.checkFreeTextDataSafety(samples, { mode: "general" });
-  if (safetyCheck.shouldBlock) {
-    throw new Error("Contenido sensible detectado en las muestras (nombres reales, rut, etc.). Por favor anonimiza el texto.");
-  }
-
-  const response = await _styleDeps.runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-    operation: "style_generate",
-    prompt: SYSTEM_PROMPT + "\n\nTexto de muestra (saneado):\n" + safetyCheck.sanitizedText,
-    temperature: 0.2,
-    responseSchema: {
-      type: "OBJECT",
-      properties: {
-        tone: {
-          type: "STRING",
-          description: "Descriptores como 'Cálido', 'Directo', 'Formal', 'Empático', etc."
-        },
-        formality: {
-          type: "STRING",
-          description: "'high', 'medium', o 'low'"
-        },
-        common_phrases: {
-          type: "ARRAY",
-          items: { type: "STRING" },
-          description: "lista de muletillas o frases hechas que usa recurrentemente"
-        },
-        dos: {
-          type: "ARRAY",
-          items: { type: "STRING" },
-          description: "lista de reglas sobre qué hacer al redactar en este estilo"
-        },
-        donts: {
-          type: "ARRAY",
-          items: { type: "STRING" },
-          description: "lista de cosas que NUNCA se deben hacer o decir en este estilo"
-        }
-      },
-      required: ["tone", "formality", "common_phrases", "dos", "donts"]
+    if (!user) {
+      throw new Error("No autorizado. Inicia sesión.");
     }
-  });
 
-  const responseText = response.text;
-  if (!responseText) {
-    throw new Error("Empty response from AI");
+    if (!samples || typeof samples !== "string" || samples.length < 50) {
+      throw new Error(
+        "Se requiere un texto de muestra más largo (mín. 50 caracteres).",
+      );
+    }
+
+    const safetyCheck = _styleDeps.checkFreeTextDataSafety(samples, {
+      mode: "general",
+    });
+    if (safetyCheck.shouldBlock) {
+      throw new Error(
+        "Contenido sensible detectado en las muestras (nombres reales, rut, etc.). Por favor anonimiza el texto.",
+      );
+    }
+
+    const response = await _styleDeps.runWithProfeaUsage({
+      userId: user.id,
+      operationType: "style",
+      legacyEventType: "generate_style",
+      execute: async () => {
+        return await _styleDeps.runAiGateway({
+          userId: user.id,
+          persistMetrics: true,
+          operation: "style_generate",
+          prompt:
+            SYSTEM_PROMPT +
+            "\n\nTexto de muestra (saneado):\n" +
+            safetyCheck.sanitizedText,
+          temperature: 0.2,
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              tone: {
+                type: "STRING",
+                description:
+                  "Descriptores como 'Cálido', 'Directo', 'Formal', 'Empático', etc.",
+              },
+              formality: {
+                type: "STRING",
+                description: "'high', 'medium', o 'low'",
+              },
+              common_phrases: {
+                type: "ARRAY",
+                items: { type: "STRING" },
+                description:
+                  "lista de muletillas o frases hechas que usa recurrentemente",
+              },
+              dos: {
+                type: "ARRAY",
+                items: { type: "STRING" },
+                description:
+                  "lista de reglas sobre qué hacer al redactar en este estilo",
+              },
+              donts: {
+                type: "ARRAY",
+                items: { type: "STRING" },
+                description:
+                  "lista de cosas que NUNCA se deben hacer o decir en este estilo",
+              },
+            },
+            required: ["tone", "formality", "common_phrases", "dos", "donts"],
+          },
+        });
+      },
+    });
+
+    const responseText = response.result.text;
+    if (!responseText) {
+      throw new Error("Empty response from AI");
+    }
+
+    return JSON.parse(responseText);
+  } catch (error) {
+    console.error("[STYLE_GENERATION_ERROR]", safeErrorInfo(error));
+    throw new Error(mapUserFacingError(error));
   }
-
-  const resultObject = JSON.parse(responseText);
-
-  await _styleDeps.recordUsageEvent(user.id, "generate_style", 1, { model: "gemini-2.5-flash" });
-
-  return resultObject;
 }
 
 export async function saveStyleProfile(
-  styleSummary: Record<string, unknown>,
-  _samplesText: string
+  styleSummary: Record<string, unknown>
 ) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) throw new Error("Unauthorized");
 
@@ -134,7 +153,9 @@ export async function saveStyleProfile(
 
 export async function getActiveStyleProfile() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) return null;
 
