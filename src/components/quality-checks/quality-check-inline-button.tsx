@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,8 @@ export function QualityCheckInlineButton({
   const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -41,9 +43,23 @@ export function QualityCheckInlineButton({
   async function handleCheck() {
     if (!requireAuth()) return;
     setLoading(true);
+
+    const currentPayload = JSON.stringify({ sourceType, sourceId });
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
-      const result = await runQualityCheckForSource({ sourceType, sourceId });
+      const result = await runQualityCheckForSource({
+        sourceType,
+        sourceId,
+        idempotencyKey: currentKey,
+      });
       toast.success(`Revisión completada: "${result.check?.title}"`);
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       router.refresh();
     } catch (err) {
       if (isAuthError(err)) {

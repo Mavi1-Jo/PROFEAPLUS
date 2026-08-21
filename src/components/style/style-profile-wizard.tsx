@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,6 +25,8 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [analyzedProfile, setAnalyzedProfile] = useState<any>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -46,11 +48,21 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
     }
 
     setAnalyzing(true);
+
+    const currentPayload = JSON.stringify({ samples });
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
-      const data = await generateStyleProfile(samples);
+      const data = await generateStyleProfile(samples, { idempotencyKey: currentKey });
       
       setAnalyzedProfile(data);
       toast.success("¡Estilo analizado exitosamente!");
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
     } catch (e) {
       if (isAuthError(e)) {
         setAuthDialogOpen(true);
@@ -104,7 +116,7 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
               <CardTitle>¡Este es tu Perfil de Estilo!</CardTitle>
             </div>
             <CardDescription className="text-green-600/80">
-              Gemini ha analizado tus textos. Si estás de acuerdo con este resumen, guárdalo para usarlo en el futuro.
+              La IA ha analizado tus textos. Si estás de acuerdo con este resumen, guárdalo para usarlo en el futuro.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6 pt-6">

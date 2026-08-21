@@ -8,6 +8,7 @@ import {
   RetentionDryRunResult,
   daysAgoIso,
 } from "@/lib/data-retention";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]> {
   await requireAdmin();
@@ -59,10 +60,7 @@ export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]>
 
   if (qcError) {
     // expires_at likely not migrated yet on this environment
-    console.warn("[DATA_RETENTION_EXPIRES_AT_FALLBACK]", {
-      message: qcError.message,
-      code: qcError.code,
-    });
+    console.warn("[DATA_RETENTION_EXPIRES_AT_FALLBACK]", safeErrorInfo(qcError));
     const { count: fallbackCount } = await supabase
       .from("quality_checks")
       .select("*", { count: "exact", head: true })
@@ -168,10 +166,7 @@ export async function runDataRetentionCleanup(input: {
     .or(`created_at.lt.${qcDraftCutoff},expires_at.lt.${nowIso}`);
 
   if (qcCleanupError) {
-    console.warn("[DATA_RETENTION_CLEANUP_EXPIRES_AT_FALLBACK]", {
-      message: qcCleanupError.message,
-      code: qcCleanupError.code,
-    });
+    console.warn("[DATA_RETENTION_CLEANUP_EXPIRES_AT_FALLBACK]", safeErrorInfo(qcCleanupError));
     const { count: fallbackArchived } = await supabase
       .from("quality_checks")
       .update({ status: "archived" }, { count: "exact" })

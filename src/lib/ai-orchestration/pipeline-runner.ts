@@ -22,6 +22,33 @@ import { estimateAiPipelineCost } from "./cost-estimator";
 import { buildAiSafeTelemetryEvent } from "./safe-telemetry";
 import { executeAiProviderAdapter } from "./provider-adapter-registry";
 import { AiSafeTelemetryEvent } from "./types";
+import { runGuardedAiGateway } from "./aulaguard";
+import type { AiOperationName } from "@/lib/ai/provider-gateway";
+
+const OPERATION_KEY_TO_GATEWAY_NAME: Record<string, AiOperationName> = {
+  "monthly_planning.analyze_document": "monthly_planning_analyze",
+  "monthly_planning.generate_weeks": "monthly_planning_generate_materials",
+  "monthly_planning.generate_materials": "monthly_planning_generate_materials",
+  "monthly_planning.adjust_material": "monthly_planning_adjust_material",
+  "reports.generate": "report_generate",
+  "messages.generate": "message_generate",
+  "weekly_summary.generate": "weekly_summary_generate",
+  "reinforcement.generate": "reinforcement_generate",
+  "test_prep.suggest_blueprint": "test_prep_suggest_blueprint",
+  "test_prep.generate_document": "test_prep_generate_document",
+  "test_prep.adjust_document": "test_prep_adjust_document",
+  "test_prep.regenerate_section": "test_prep_regenerate_section",
+  "test_prep.rebuild_answers": "test_prep_rebuild_answers",
+  "institutional_documents.generate": "institutional_document_generate",
+  "evaluations.generate": "grading_feedback",
+  "evaluations.analyze_results": "grading_feedback",
+  "memory.generate": "memory_generate",
+  "quality_checks.run": "quality_check",
+  "question_bank.generate": "question_bank_generate",
+  "resources.generate": "resource_generate",
+  "style.generate": "style_generate",
+  "admin.ai_diagnostic": "admin_diagnostic",
+};
 
 export function mapQualityDecisionToPipelineDecision(
   decision: AiQualityDecision
@@ -275,7 +302,53 @@ export async function runAiPipeline<TOutput = unknown>(
     let stepMockInputTokens = 100;
     let stepMockOutputTokens = 150;
     
-    if (aliasRes.selectedModel.provider === "google_gemini" && request.dryRun) {
+    if (!request.dryRun) {
+      try {
+        const opKey = request.operationKey as AiOperationKey;
+        const gatewayOp = OPERATION_KEY_TO_GATEWAY_NAME[opKey] || "general";
+        const promptText = request.safeContext?.summary || `Operación de IA: ${request.operationKey}`;
+
+        const meta = request.metadata as Record<string, unknown> | undefined;
+        const persistMetrics =
+          meta?.persistMetrics !== undefined
+            ? Boolean(meta.persistMetrics)
+            : opKey === "reports.generate"
+              ? false
+              : true;
+
+        const gatewayRes = await runGuardedAiGateway({
+          userId: (meta?.userId as string) || "11111111-1111-4111-a111-111111111111",
+          operation: gatewayOp,
+          prompt: promptText,
+          model: "gemini-2.5-flash",
+          persistMetrics,
+          safetyMetadata: {
+            safeContextApplied: true,
+            dataSafetyCheckApplied: true,
+            teacherReviewRequired: true,
+          },
+        });
+
+        currentOutputText = gatewayRes.text;
+        stepMockInputTokens = gatewayRes.metrics?.estimatedInputTokens || 100;
+        stepMockOutputTokens = gatewayRes.metrics?.estimatedOutputTokens || 150;
+      } catch (err: unknown) {
+        stepResults.push({
+          stepId: step.stepId,
+          role: step.role,
+          modelAlias: step.modelAlias,
+          selectedModelKey: aliasRes.selectedModel.key,
+          status: "blocked",
+          inputSummary: `Guarded AI Gateway call failed`,
+          outputText: "",
+          warnings: [],
+          errorCode: err instanceof Error ? err.name : "Unknown error",
+        });
+        pipelineFailed = true;
+        pipelineBlockers.push(err instanceof Error ? err.message : "Provider failure");
+        break;
+      }
+    } else if (aliasRes.selectedModel.provider === "google_gemini" && request.dryRun) {
       const adapterRes = await executeAiProviderAdapter({
         provider: "google_gemini",
         modelKey: aliasRes.selectedModel.key,

@@ -4,8 +4,9 @@
 import "server-only";
 
 import { createServiceClient } from "@/lib/supabase/service";
-import { ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
 import { isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
+import { ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -67,7 +68,7 @@ export async function runMonthlyAiCreditGrants(input?: {
     .limit(limit);
 
   if (queryError) {
-    console.error("[monthly-grants] profiles query failed:", queryError.message);
+    console.error("[monthly-grants] profiles query failed:", safeErrorInfo(queryError));
     return {
       ok: true,
       enforcementEnabled: true,

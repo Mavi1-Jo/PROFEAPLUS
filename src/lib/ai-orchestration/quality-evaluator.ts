@@ -88,7 +88,7 @@ export function evaluateAiOutputQuality(
   let structureScore = 100;
   if (!input.outputText.trim()) structureScore = 0;
   else if (input.outputText.length < 50) structureScore = 40;
-  else if (!text.includes("\\n") && !text.includes("<p>") && !text.includes("<li>")) structureScore = 70;
+  else if (!text.includes("\n") && !text.includes("<p>") && !text.includes("<li>")) structureScore = 70;
 
   let formatScore = 100;
   if (text.includes("undefined") || text.includes("null") || text.includes("[object object]")) {

@@ -2,7 +2,7 @@
 import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
 
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -75,6 +75,8 @@ export function WeeklySummaryCard({
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [generatingNarrative, setGeneratingNarrative] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -98,9 +100,19 @@ export function WeeklySummaryCard({
   async function handleGenerateNarrative() {
     if (!requireAuth()) return;
     setGeneratingNarrative(true);
+
+    const currentPayload = JSON.stringify({ summaryId: summary.id });
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
-      await generateWeeklySummaryNarrative(summary.id);
+      await generateWeeklySummaryNarrative(summary.id, undefined, { idempotencyKey: currentKey });
       toast.success("Narrativa generada con IA");
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       router.refresh();
     } catch (err) {
       if (isAuthError(err)) {
@@ -184,56 +196,60 @@ export function WeeklySummaryCard({
           />
           <StatBadge
             icon={<ListTodo className="w-3.5 h-3.5" />}
-            label="Pendientes"
+            label="Tareas"
             open={counts?.tasks_open ?? summary.tasks_open}
             closed={counts?.tasks_done ?? summary.tasks_done}
           />
           <StatBadge
             icon={<ClipboardList className="w-3.5 h-3.5" />}
             label="Evaluaciones"
-            open={counts?.evaluations_total != null
-              ? counts.evaluations_total - counts.evaluations_closed
-              : summary.evaluations_active}
+            open={counts?.evaluations_total ?? summary.evaluations_active}
             closed={counts?.evaluations_closed ?? summary.evaluations_closed}
           />
           <StatBadge
             icon={<MessageCircle className="w-3.5 h-3.5" />}
             label="Comunicaciones"
-            total={summary.messages_sent}
+            total={counts?.messages_drafted ?? summary.messages_sent}
           />
         </div>
 
-        {/* Extended counts (only if counts jsonb exists) */}
-        {counts && (
-          <div className="grid grid-cols-3 gap-2">
-            <MiniStat
-              icon={<Users className="w-3 h-3" />}
-              label="Alumnos ausentes"
-              value={counts.students_absent}
-              alert={counts.students_absent > 0}
-            />
-            <MiniStat
-              icon={<FileText className="w-3 h-3" />}
-              label="Entregas faltantes"
-              value={counts.submissions_missing}
-              alert={counts.submissions_missing > 0}
-            />
-            <MiniStat
-              icon={<ClipboardList className="w-3 h-3" />}
-              label="Notas pendientes"
-              value={counts.grades_pending}
-              alert={counts.grades_pending > 0}
-            />
-          </div>
-        )}
-
+        {/* Expanded detail section */}
         {expanded && (
           <>
-            {/* Highlights */}
+            {/* Pedagogical detail grid (Phase F counters) */}
+            {counts && (
+              <div className="border-t border-border pt-3 space-y-2">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  Indicadores Pedagógicos
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <MiniStat
+                    icon={<Users className="w-3.5 h-3.5" />}
+                    label="Inasistencias"
+                    value={counts.students_absent}
+                    alert={counts.students_absent > 0}
+                  />
+                  <MiniStat
+                    icon={<FileText className="w-3.5 h-3.5" />}
+                    label="Entregas faltantes"
+                    value={counts.submissions_missing}
+                    alert={counts.submissions_missing > 0}
+                  />
+                  <MiniStat
+                    icon={<TrendingUp className="w-3.5 h-3.5" />}
+                    label="Notas pendientes"
+                    value={counts.grades_pending}
+                    alert={counts.grades_pending > 0}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Highlights / Logros */}
             {highlights.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1">
-                  <TrendingUp className="w-3.5 h-3.5 text-green-500" /> Logros de la semana
+                  <TrendingUp className="w-3.5 h-3.5 text-green-600" /> Logros destacados
                 </p>
                 <ul className="space-y-0.5">
                   {highlights.map((h, i) => (

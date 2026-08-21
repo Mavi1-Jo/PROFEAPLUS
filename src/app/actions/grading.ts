@@ -136,6 +136,7 @@ export async function* runGradingAgent(
   threadId: string,
   initialParams: unknown,
   humanFeedback?: string,
+  options?: { idempotencyKey?: string },
 ) {
   try {
     try {
@@ -267,74 +268,14 @@ export async function* runGradingAgent(
             .filter((t) => t && t.trim().length > 0)
             .join("\n\n");
         } catch (err) {
-          const errMsg = err instanceof Error ? err.message : "No pudimos procesar los adjuntos de forma segura.";
-          yield { error: errMsg };
-          return;
-        }
-      } else if (attachmentIds && attachmentIds.length > 0) {
-        // Legacy attachmentId flow (Owner-scoped & Ephemeral Storage Cleanup)
-        if (attachmentIds.length > 5) {
-          yield { error: "Máximo 5 adjuntos por evaluación." };
-          return;
-        }
-
-        const { data: attRows, error: attErr } = await supabase
-          .from("private_grading_attachments")
-          .select("*")
-          .eq("user_id", user.id)
-          .in("id", attachmentIds);
-
-        if (attErr || !attRows || attRows.length !== attachmentIds.length) {
           yield { error: "No pudimos procesar los adjuntos de forma segura." };
           return;
         }
-
-        const attachmentInputs = [];
-        const storagePaths = [];
-
-        for (const row of attRows) {
-          storagePaths.push(row.storage_path);
-          const { data: blobData, error: dlErr } = await supabase.storage
-            .from("grading-private-attachments")
-            .download(row.storage_path);
-
-          if (dlErr || !blobData) {
-            await supabase.storage.from("grading-private-attachments").remove(storagePaths);
-            await supabase.from("private_grading_attachments").update({ status: "failed" }).in("id", attachmentIds);
-            yield { error: "No pudimos procesar los adjuntos de forma segura." };
-            return;
-          }
-
-          const arrayBuf = await blobData.arrayBuffer();
-          attachmentInputs.push({
-            bytes: new Uint8Array(arrayBuf),
-            mimeType: row.declared_mime_type,
-          });
-        }
-
-        try {
-          const pipelineRes = await processPrivateAttachments({
-            attachments: attachmentInputs,
-            rosterAliases,
-          });
-
-          await supabase.storage.from("grading-private-attachments").remove(storagePaths);
-          await supabase
-            .from("private_grading_attachments")
-            .update({ status: "processed", processed_at: new Date().toISOString() })
-            .in("id", attachmentIds);
-
-          studentResponse = [studentResponse, pipelineRes.sanitizedText]
-            .filter((t) => t && t.trim().length > 0)
-            .join("\n\n");
-        } catch (err) {
-          await supabase.storage.from("grading-private-attachments").remove(storagePaths);
-          await supabase.from("private_grading_attachments").update({ status: "failed" }).in("id", attachmentIds);
-
-          const errMsg = err instanceof Error ? err.message : "No pudimos procesar los adjuntos de forma segura.";
-          yield { error: errMsg };
-          return;
-        }
+      } else if (attachmentIds && attachmentIds.length > 0) {
+        // Obsolete persistent attachmentId flow eliminated per S14 (EPHEMERAL contract)
+        // Fail closed safely without querying database or storage
+        yield { error: "No pudimos procesar los adjuntos de forma segura." };
+        return;
       }
 
       // Redact PII in student response text before building AI safe context
@@ -402,6 +343,7 @@ export async function* runGradingAgent(
       userId: user.id,
       operationType: "evaluations",
       legacyEventType: "generate_grading",
+      idempotencyKey: options?.idempotencyKey,
       execute: async () => {
         return await graph.stream(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any

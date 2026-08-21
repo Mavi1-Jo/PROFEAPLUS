@@ -2,12 +2,13 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, DATA_LIMITS, limitTextWithInfo, limitText } from "@/lib/data-limits";
 import { assertResourceWithinLimit } from "@/lib/entitlement-service";
 import { buildMonthlyPlanningAiSafeContext } from "@/lib/ai-safety/monthly-planning-safe-context";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 // ─── TYPES ─────────────────────────────────────────────────────────────────────
 
@@ -261,7 +262,13 @@ export async function getMonthlyPlanById(id: string): Promise<ActionResult<Month
 
   if (error || !data) return { ok: false, error: "Planificación no encontrada" };
 
-  return { ok: true, data: data as unknown as MonthlyPlan };
+  return {
+    ok: true,
+    data: {
+      ...data,
+      credit_mode: (data as unknown as { credit_mode?: MonthlyPlanCreditMode }).credit_mode ?? "standard",
+    } as unknown as MonthlyPlan,
+  };
 }
 
 export async function createMonthlyPlan(
@@ -614,6 +621,7 @@ export async function saveMonthlyPlanDocument(
     if (isLegalAcceptanceRequiredError(error)) {
       return { ok: false, error: error.message, code: error.code, missing: error.missing };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -906,6 +914,7 @@ export async function analyzeMonthlyPlanDocument(
   options?: {
     documentId?: string;
     creditMode?: MonthlyPlanCreditMode;
+    idempotencyKey?: string;
   }
 ): Promise<ActionResult<{ weeksCreated: number }>> {
   try {
@@ -914,6 +923,7 @@ export async function analyzeMonthlyPlanDocument(
     if (isLegalAcceptanceRequiredError(error)) {
       return { ok: false, error: error.message, code: error.code, missing: error.missing };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -1004,18 +1014,6 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
       ? "\n\nMODO COMPLETO: Desarrolla cada semana con detalle. Incluye variaciones pedagógicas y fundamentos curriculares."
       : "";
 
-  const hoursInfo = plan.hours_per_week ? `\n- Horas/clases por semana: ${plan.hours_per_week}` : "";
-  const styleInfo = plan.teaching_style ? `\n- Estilo de trabajo: ${plan.teaching_style}` : "";
-
-  let docBlock: string;
-  if (docText && !docIsShort) {
-    docBlock = `\nDocumento curricular del docente (fragmento):\n"""\n${docText}\n"""\n\nInstrucciones:\n- Propón exactamente ${plan.weeks_count} semana(s) de clases basadas en el documento.\n- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.\n- Basa la propuesta en el documento entregado; no inventes contenidos ajenos.`;
-  } else if (docText && docIsShort) {
-    docBlock = `\nReferencia curricular del docente: "${docText}"\n\nInstrucciones:\n- Propón exactamente ${plan.weeks_count} semana(s) de clases usando la referencia como pista temática junto con los datos del plan.\n- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.\n- Construye una propuesta coherente con la asignatura, nivel y objetivo general.`;
-  } else {
-    docBlock = `\nNo se proporcionó documento base. Construye la propuesta de mapa mensual usando los datos del plan indicados arriba (asignatura, nivel, objetivo general, semanas${hoursInfo ? ", horas por semana" : ""}${styleInfo ? ", estilo de trabajo" : ""}).\n\nInstrucciones:\n- Propón exactamente ${plan.weeks_count} semana(s) de clases coherentes con la asignatura y nivel.\n- Cada semana debe tener: número de semana (1 a ${plan.weeks_count}), etiqueta descriptiva corta, objetivos propuestos, contenidos propuestos y actividades propuestos.\n- Construye una progresión didáctica lógica para el mes, sin inventar datos ajenos al contexto del plan.`;
-  }
-
   const { safePromptContext, blocked, teacherMessage } = buildMonthlyPlanningAiSafeContext({
     action: "analyze_document",
     plan: {
@@ -1062,6 +1060,7 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
       operationType: "monthly_planning_analyze_document",
       legacyEventType: "monthly_planning_analyze_document",
       mode: creditMode,
+      idempotencyKey: options?.idempotencyKey,
       metadata: {
         module: "Planificación mensual",
         section: "Mapa mensual",
@@ -1072,10 +1071,9 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
         // Llamada IA con manejo de error controlado
         let aiText: string;
         try {
-          const aiResult = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-            operation: "monthly_planning_analyze",
+          const aiResult = await runAiOperation({
+            operationKey: "monthly_planning.analyze_document",
+            userTier: "paid",
             prompt: safePromptContext,
             responseSchema: {
               type: "OBJECT",
@@ -1103,28 +1101,30 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
               },
               required: ["weeks"],
             },
-            safetyMetadata: {
-              safeContextApplied: true,
-              dataSafetyCheckApplied: true,
-              teacherReviewRequired: true
-            }
+            safeContext: {
+              kind: "ai_safe_context",
+              safetyVersion: "1.0",
+              sourceModule: "monthly_planning",
+              teacherReviewRequired: true,
+              summary: safePromptContext,
+            },
+            metadata: {
+              userId: user.id,
+              persistMetrics: true,
+            },
           });
           aiText = aiResult.text ?? "{}";
         } catch (err) {
           const isQuotaError =
             err instanceof Error &&
             /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(err.message);
-          console.error("[monthly-planning] Gemini call failed", {
-            code: "MONTHLY_ANALYZE_GEMINI_CALL_FAILED",
-            planId,
+          console.error("[monthly-planning] AI call failed", {
+            code: "MONTHLY_ANALYZE_AI_CALL_FAILED",
             errorName: err instanceof Error ? err.name : "Unknown",
-            errorStatus: (err as { status?: unknown }).status,
-            errorCode: (err as { code?: unknown }).code,
-            errorMessageSafe: err instanceof Error ? err.message.slice(0, 300) : "Unknown error",
             isQuotaError,
           });
           if (isQuotaError) {
-            throw new Error("Gemini alcanzó un límite temporal de uso. Intenta nuevamente más tarde o revisa la cuota de la API.");
+            throw new Error("La IA alcanzó un límite temporal. Intenta nuevamente más tarde.");
           }
           throw new Error("La IA no pudo procesar el documento en este momento. Intenta nuevamente.");
         }
@@ -1171,50 +1171,9 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
           p_weeks: weekRows,
         });
 
-        if (!rpcErr && rpcRes && (rpcRes as { ok?: boolean }).ok) {
-          return weekRows.length;
-        }
-
-        // Fallback seguro para entorno local/mock sin RPC remoto:
-        // Leer semanas previas para restaurar en caso de fallo y evitar vaciar el plan
-        const { data: previousWeeks } = await supabase
-          .from("monthly_plan_weeks")
-          .select("*")
-          .eq("plan_id", planId)
-          .eq("user_id", user.id);
-
-        const { error: deleteErr } = await supabase
-          .from("monthly_plan_weeks")
-          .delete()
-          .eq("plan_id", planId)
-          .eq("user_id", user.id);
-
-        if (deleteErr) {
-          throw new Error("No pudimos actualizar el mapa mensual. Intenta nuevamente.");
-        }
-
-        const { error: insertError } = await supabase
-          .from("monthly_plan_weeks")
-          .insert(weekRows);
-
-        if (insertError) {
-          if (previousWeeks && previousWeeks.length > 0) {
-            // Restaurar semanas previas de forma atómica para evitar corrupción de plan vacío
-            const restoreRows = previousWeeks.map(w => {
-              const { id: _id, created_at: _created_at, updated_at: _updated_at, ...rest } = w;
-              return rest;
-            });
-            await supabase.from("monthly_plan_weeks").insert(restoreRows);
-          }
+        if (rpcErr || !rpcRes || !(rpcRes as { ok?: boolean }).ok) {
           throw new Error("No pudimos guardar el mapa mensual. Intenta nuevamente.");
         }
-
-        // Actualizar estado del plan
-        await supabase
-          .from("monthly_plans")
-          .update({ status: "map_proposed" })
-          .eq("id", planId)
-          .eq("user_id", user.id);
 
         return weekRows.length;
       },
@@ -1227,7 +1186,7 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
   } catch (err) {
     // Todos los throws internos usan mensajes controlados; los errores de créditos
     // de runWithAiCredits también son user-friendly por diseño.
-    console.error("[monthly-planning] analyze failed", err);
+    console.error("[monthly-planning] analyze failed", safeErrorInfo(err));
     return {
       ok: false,
       error: err instanceof Error ? err.message : "No se pudo analizar el documento. Intenta nuevamente.",
@@ -1252,7 +1211,7 @@ const MAX_MATERIALS_BY_MODE: Record<MonthlyPlanCreditMode, number> = {
 
 export async function generateMonthlyPlanWeekMaterials(
   weekId: string,
-  input: { materialTypes: MonthlyPlanMaterialType[]; creditMode?: MonthlyPlanCreditMode }
+  input: { materialTypes: MonthlyPlanMaterialType[]; creditMode?: MonthlyPlanCreditMode; idempotencyKey?: string }
 ): Promise<ActionResult<{ materialIds: string[] }>> {
   try {
     await requireCurrentLegalAcceptance();
@@ -1260,6 +1219,7 @@ export async function generateMonthlyPlanWeekMaterials(
     if (isLegalAcceptanceRequiredError(error)) {
       return { ok: false, error: error.message, code: error.code, missing: error.missing };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -1282,7 +1242,7 @@ export async function generateMonthlyPlanWeekMaterials(
   const maxAllowed = MAX_MATERIALS_BY_MODE[creditMode];
   if (materialTypes.length > maxAllowed) {
     const modeName =
-      creditMode === "ahorro" ? "Ahorro" : creditMode === "completo" ? "Completo" : "Estándar";
+      creditMode === "ahorro" ? "Rápido" : creditMode === "completo" ? "Avanzado" : "Recomendado";
     return {
       ok: false,
       error: `El modo ${modeName} permite hasta ${maxAllowed} materiales por paquete.`,
@@ -1309,6 +1269,14 @@ export async function generateMonthlyPlanWeekMaterials(
   }
   if (weekStatus !== "approved" && weekStatus !== "generated") {
     return { ok: false, error: "Esta semana no está disponible para generar materiales." };
+  }
+
+  if (weekStatus !== "generated") {
+    try {
+      await assertResourceWithinLimit(user.id, "weekly_plannings");
+    } catch (err: unknown) {
+      return { ok: false, error: err instanceof Error ? err.message : "Límite del plan Gratis alcanzado." };
+    }
   }
 
   // Obtener plan con ownership check
@@ -1399,6 +1367,7 @@ export async function generateMonthlyPlanWeekMaterials(
       operationType: "monthly_planning_generate_week_materials",
       legacyEventType: "monthly_planning_generate_week_materials",
       mode: creditMode,
+      idempotencyKey: input.idempotencyKey,
       metadata: {
         module: "Planificación mensual",
         section: "Materiales de semana",
@@ -1422,10 +1391,10 @@ export async function generateMonthlyPlanWeekMaterials(
           // Llamada IA con error controlado
           let aiText: string;
           try {
-            const aiResult = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-              operation: "monthly_planning_generate_materials",
+            const aiResult = await runAiOperation({
+              operationKey: "monthly_planning.generate_materials",
+              userTier: "paid",
+              requestedMode: "reviewed",
               prompt: safePromptContext,
               responseSchema: {
                 type: "OBJECT",
@@ -1445,11 +1414,17 @@ export async function generateMonthlyPlanWeekMaterials(
                 },
                 required: ["materials"],
               },
-              safetyMetadata: {
-                safeContextApplied: true,
-                dataSafetyCheckApplied: true,
-                teacherReviewRequired: true
-              }
+              safeContext: {
+                kind: "ai_safe_context",
+                safetyVersion: "1.0",
+                sourceModule: "monthly_planning",
+                teacherReviewRequired: true,
+                summary: safePromptContext,
+              },
+              metadata: {
+                userId: user.id,
+                persistMetrics: true,
+              },
             });
             aiText = aiResult.text ?? "{}";
           } catch {
@@ -1546,7 +1521,7 @@ export async function generateMonthlyPlanWeekMaterials(
 
     return { ok: true, data: { materialIds } };
   } catch (err) {
-    console.error("[monthly-planning] generate materials bundle failed", err);
+    console.error("[monthly-planning] generate materials bundle failed", safeErrorInfo(err));
     return {
       ok: false,
       error:
@@ -1581,6 +1556,7 @@ export async function generateMonthlyPlanSelectedWeeksMaterials(
     if (isLegalAcceptanceRequiredError(error)) {
       return { ok: false, error: error.message, code: error.code, missing: error.missing };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -1604,7 +1580,7 @@ export async function generateMonthlyPlanSelectedWeeksMaterials(
   const maxAllowed = MAX_MATERIALS_BY_MODE[creditMode];
   if (materialTypes.length > maxAllowed) {
     const modeName =
-      creditMode === "ahorro" ? "Ahorro" : creditMode === "completo" ? "Completo" : "Estándar";
+      creditMode === "ahorro" ? "Rápido" : creditMode === "completo" ? "Avanzado" : "Recomendado";
     return { ok: false, error: `El modo ${modeName} permite hasta ${maxAllowed} materiales por semana.` };
   }
 
@@ -1770,7 +1746,7 @@ const ADJUST_INSTRUCTION_MAX = 1500;
 
 export async function adjustMonthlyPlanMaterial(
   materialId: string,
-  input: { instruction: string; creditMode?: MonthlyPlanCreditMode }
+  input: { instruction: string; creditMode?: MonthlyPlanCreditMode; idempotencyKey?: string }
 ): Promise<ActionResult<{ materialId: string }>> {
   try {
     await requireCurrentLegalAcceptance();
@@ -1778,6 +1754,7 @@ export async function adjustMonthlyPlanMaterial(
     if (isLegalAcceptanceRequiredError(error)) {
       return { ok: false, error: error.message, code: error.code, missing: error.missing };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -1874,6 +1851,7 @@ export async function adjustMonthlyPlanMaterial(
       operationType: "monthly_planning_adjust_material",
       legacyEventType: "monthly_planning_adjust_material",
       mode: creditMode,
+      idempotencyKey: input.idempotencyKey,
       metadata: {
         module: "Planificación mensual",
         section: "Materiales",
@@ -1885,10 +1863,9 @@ export async function adjustMonthlyPlanMaterial(
       execute: async () => {
         let aiText: string;
         try {
-          const aiResult = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-            operation: "monthly_planning_adjust_material",
+          const aiResult = await runAiOperation({
+            operationKey: "monthly_planning.adjust_material",
+            userTier: "paid",
             prompt: safePromptContext,
             responseSchema: {
               type: "OBJECT",
@@ -1898,11 +1875,17 @@ export async function adjustMonthlyPlanMaterial(
               },
               required: ["title", "content_text"],
             },
-            safetyMetadata: {
-              safeContextApplied: true,
-              dataSafetyCheckApplied: true,
-              teacherReviewRequired: true
-            }
+            safeContext: {
+              kind: "ai_safe_context",
+              safetyVersion: "1.0",
+              sourceModule: "monthly_planning",
+              teacherReviewRequired: true,
+              summary: safePromptContext,
+            },
+            metadata: {
+              userId: user.id,
+              persistMetrics: true,
+            },
           });
           aiText = aiResult.text ?? "{}";
         } catch {
@@ -1952,7 +1935,7 @@ export async function adjustMonthlyPlanMaterial(
 
     return { ok: true, data: { materialId: newMaterialId } };
   } catch (err) {
-    console.error("[monthly-planning] adjust material failed", err);
+    console.error("[monthly-planning] adjust material failed", safeErrorInfo(err));
     return {
       ok: false,
       error:

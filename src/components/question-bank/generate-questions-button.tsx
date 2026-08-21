@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,8 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -73,6 +75,26 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
 
   async function doGenerate() {
     setLoading(true);
+
+    const currentPayload = JSON.stringify({
+      courseId: courseId || null,
+      subject: subject || null,
+      level: level || null,
+      learningObjective: learningObjective || null,
+      skill: skill || null,
+      difficulty,
+      questionType,
+      count,
+      context: context || null,
+      creditMode: selectedMode,
+    });
+
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       const result = await generateQuestionBankItems({
         courseId: courseId || null,
@@ -85,8 +107,11 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
         count,
         context: context || null,
         creditMode: selectedMode,
+        idempotencyKey: currentKey,
       });
       toast.success(`${result.count} pregunta(s) generada(s) con IA`);
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       setOpen(false);
       router.refresh();
     } catch (err) {

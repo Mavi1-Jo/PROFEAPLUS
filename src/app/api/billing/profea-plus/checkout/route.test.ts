@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { POST } from "./route";
 
 // Mock Supabase
@@ -24,17 +24,22 @@ vi.mock("mercadopago", () => ({
   }
 }));
 
-vi.mock("@/lib/plans", () => ({
-  PLANS: { profeaplus: { price: 22 } }
-}));
+vi.mock("@/lib/plans", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/plans")>();
+  return {
+    ...actual,
+    PLANS: { ...actual.PLANS, profeaplus: { price: 22 } },
+  };
+});
 
 vi.mock("@/lib/mercadopago", () => ({
-  mpClient: {},
+  getMercadoPagoClient: vi.fn(() => ({})),
 }));
 
 vi.mock("@/lib/mercadopago/config", () => ({
   isMercadoPagoConfiguredForStaging: vi.fn(() => true),
   assertMercadoPagoNotProduction: vi.fn(),
+  assertMercadoPagoRuntimeSafe: vi.fn(),
 }));
 
 describe("POST /api/billing/profea-plus/checkout", () => {

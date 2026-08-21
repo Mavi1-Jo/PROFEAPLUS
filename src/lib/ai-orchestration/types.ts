@@ -337,6 +337,7 @@ export interface AiOperationResult<TOutput = unknown> {
   readonly operationKey: string;
   readonly pipelineMode: AiPipelineMode;
   readonly output: TOutput | null;
+  readonly text?: string;
   readonly trace: AiOperationTrace;
 }
 

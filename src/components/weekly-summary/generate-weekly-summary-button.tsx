@@ -3,7 +3,7 @@ import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
 import { SafeModeNotice } from '@/components/ai-safety/safe-mode-notice';
 
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,8 @@ export function GenerateWeeklySummaryButton({
   const { isAuthenticated, isLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   // Credits mode state
   const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
@@ -62,13 +64,23 @@ export function GenerateWeeklySummaryButton({
 
   async function doGenerate() {
     setLoading(true);
+
+    const currentPayload = JSON.stringify({ weekStart, weekEnd, creditMode: selectedMode });
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       const { summaryId } = await generateWeeklySummary(
         weekStart && weekEnd ? { weekStart, weekEnd } : undefined
       );
       // Also generate the AI narrative with the selected mode in one step.
-      await generateWeeklySummaryNarrative(summaryId, selectedMode);
+      await generateWeeklySummaryNarrative(summaryId, selectedMode, { idempotencyKey: currentKey });
       toast.success("Resumen semanal generado");
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       router.refresh();
     } catch (err) {
       if (isAuthError(err)) {

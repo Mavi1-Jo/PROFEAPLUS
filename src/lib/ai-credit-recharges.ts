@@ -117,10 +117,10 @@ export async function applyApprovedCreditRechargePayment(input: {
   });
 
   if (result.idempotent) {
-    console.info(`[ai-credits-recharge] payment already applied: paymentId=${paymentId}`);
+    console.info("[ai-credits-recharge] payment already applied");
   } else {
     console.info(
-      `[ai-credits-recharge] recharge applied: paymentId=${paymentId} → ${result.creditsGranted} Créditos IA`
+      `[ai-credits-recharge] recharge applied: ${result.creditsGranted} Créditos IA`
     );
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -59,6 +59,8 @@ export function MessageWizard({ courses }: MessageWizardProps) {
   const [saving, setSaving] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const { isAuthenticated, isLoading } = useAuth();
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!courseId) {
@@ -100,6 +102,21 @@ export function MessageWizard({ courses }: MessageWizardProps) {
       return;
     }
     setLoading(true);
+
+    const currentPayload = JSON.stringify({
+      courseId: courseId || null,
+      studentId: studentId || null,
+      messageType,
+      tone,
+      context: context || null,
+    });
+
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       const data = await generateMessage({
         courseId: courseId || null,
@@ -107,6 +124,7 @@ export function MessageWizard({ courses }: MessageWizardProps) {
         messageType,
         tone,
         context: context || null,
+        idempotencyKey: currentKey,
       });
 
       const formattedMessage = `Asunto: ${data.subject}\n\n${data.body}\n\n${data.call_to_action}`;
@@ -115,6 +133,8 @@ export function MessageWizard({ courses }: MessageWizardProps) {
       setEditedMessage(formattedMessage);
       setStep(3);
       toast.success("¡Mensaje generado exitosamente!");
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
     } catch (e) {
       if (isAuthError(e)) {
         setAuthDialogOpen(true);

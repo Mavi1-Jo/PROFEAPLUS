@@ -3,7 +3,7 @@ import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
 import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,8 @@ export function MonthlyPlanAdjustMaterialForm({
   const { confirmBeforeGenerate, setConfirmBeforeGenerate } = useAiCreditConfirmationPreference();
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   const charCount = instruction.length;
   const isValid = charCount >= INSTRUCTION_MIN && charCount <= INSTRUCTION_MAX;
@@ -59,16 +61,32 @@ export function MonthlyPlanAdjustMaterialForm({
 
   async function doAdjust() {
     setLoading(true);
+
+    const currentPayload = JSON.stringify({
+      materialId,
+      instruction,
+      creditMode: selectedMode as MonthlyPlanCreditMode,
+    });
+
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       const result = await adjustMonthlyPlanMaterial(materialId, {
         instruction,
         creditMode: selectedMode as MonthlyPlanCreditMode,
+        idempotencyKey: currentKey,
       });
       if (!result.ok) {
         toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success("Versión ajustada creada");
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       router.refresh();
       onClose();
     } catch {

@@ -2,7 +2,7 @@
 import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
 
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Sparkles, Loader2, AlertTriangle } from "lucide-react";
@@ -43,19 +43,37 @@ export function TestPrepGenerateQuestionsButton({
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [replaceConfirmOpen, setReplaceConfirmOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   async function doGenerate(replace: boolean) {
     setLoading(true);
+
+    const currentPayload = JSON.stringify({
+      documentId,
+      creditMode: selectedMode,
+      replaceExisting: replace,
+    });
+
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       const result = await generateTestPrepQuestions(documentId, {
         creditMode: selectedMode,
         replaceExisting: replace,
+        idempotencyKey: currentKey,
       });
       if (!result.ok) {
         toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success(`${result.data.questionsCount} preguntas generadas correctamente.`);
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       router.refresh();
     } catch {
       toast.error("No pudimos generar las preguntas. Intenta nuevamente.");

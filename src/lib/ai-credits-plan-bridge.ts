@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServiceClient } from "@/lib/supabase/service";
 import { grantMonthlyCredits, CreditError, type CreditPlanType } from "@/lib/credits";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import { isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
 import { FREE_TRIAL_CREDITS } from "@/lib/plans";
 
@@ -166,7 +167,7 @@ async function ensureFreeTrialCredits(userId: string): Promise<FreeTrialResult> 
     p_user_id: userId,
   });
   if (walletErr) {
-    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits wallet error:", walletErr);
+    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits wallet error:", safeErrorInfo(walletErr));
     return { ok: false, granted: false };
   }
 
@@ -180,7 +181,7 @@ async function ensureFreeTrialCredits(userId: string): Promise<FreeTrialResult> 
     .maybeSingle();
 
   if (checkErr) {
-    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits check error:", checkErr);
+    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits check error:", safeErrorInfo(checkErr));
     return { ok: false, granted: false };
   }
 
@@ -202,7 +203,7 @@ async function ensureFreeTrialCredits(userId: string): Promise<FreeTrialResult> 
   });
 
   if (insertErr) {
-    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits insert error:", insertErr);
+    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits insert error:", safeErrorInfo(insertErr));
     return { ok: false, granted: false };
   }
 
@@ -221,7 +222,7 @@ async function ensureFreeTrialCredits(userId: string): Promise<FreeTrialResult> 
 
   if (balanceErr) {
     // Non-fatal: lot exists, balance will be reconciled on next sync.
-    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits balance update error:", balanceErr);
+    console.error("[ai-credits-plan-bridge] ensureFreeTrialCredits balance update error:", safeErrorInfo(balanceErr));
   }
 
   return { ok: true, granted: true, creditsGranted: FREE_TRIAL_CREDITS };
@@ -242,7 +243,7 @@ export async function ensureMonthlyCreditsForUser(
   try {
     resolved = await resolveUserCreditPlan(userId);
   } catch (err) {
-    console.error("[ai-credits-plan-bridge] resolveUserCreditPlan failed:", err);
+    console.error("[ai-credits-plan-bridge] resolveUserCreditPlan failed:", safeErrorInfo(err));
     return { ok: false, enabled: true, reason: "plan_resolution_failed" };
   }
 
@@ -283,7 +284,7 @@ export async function ensureMonthlyCreditsForUser(
     if (err instanceof CreditError && err.code === "CREDIT_ENGINE_UNAVAILABLE") {
       return { ok: false, enabled: true, planType: resolved.planType, reason: "CREDIT_ENGINE_UNAVAILABLE" };
     }
-    console.error("[ai-credits-plan-bridge] grantMonthlyCredits failed:", err);
+    console.error("[ai-credits-plan-bridge] grantMonthlyCredits failed:", safeErrorInfo(err));
     return { ok: false, enabled: true, planType: resolved.planType, reason: "grant_failed" };
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Sparkles, Loader2, RefreshCw, CheckCircle } from "lucide-react";
 import { generateStudentMemory, approveMemory } from "@/app/actions/memory";
@@ -37,6 +37,8 @@ export function GenerateMemoryButton({
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingDraftId, setPendingDraftId] = useState<string | null>(draftMemoryId ?? null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -54,9 +56,19 @@ export function GenerateMemoryButton({
     if (!requireAuth()) return;
     setLoading(true);
     setPendingDraftId(null);
+
+    const currentPayload = JSON.stringify({ studentId, courseId });
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
-      await generateStudentMemory({ studentId, courseId });
+      await generateStudentMemory({ studentId, courseId, idempotencyKey: currentKey });
       toast.success("La propuesta de memoria pedagógica quedó guardada como borrador para tu revisión.");
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
     } catch (err) {
       if (isAuthError(err)) {
         setAuthDialogOpen(true);

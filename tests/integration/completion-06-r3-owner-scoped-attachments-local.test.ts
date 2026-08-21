@@ -213,54 +213,31 @@ describe("COMPLETION-06-R3 Owner-Scoped Attachments Local Integration Suite", ()
     storageObjects.clear();
   });
 
-  it("1. Usuario A crea sesión de carga exitosamente para su propio curso", async () => {
-    const session = await createAttachmentUploadSession({
-      courseId: courseAId,
-      studentId: studentAId,
-      evaluationId: evalAId,
-      declaredMimeType: "image/png",
-      sizeBytes: 1024,
-    });
-
-    expect(session.attachmentId).toBeDefined();
-    expect(session.signedUrl).toContain(userA.id);
-    expect(dbAttachments.length).toBe(1);
-    expect(dbAttachments[0].user_id).toBe(userA.id);
-    expect(dbAttachments[0].status).toBe("pending_upload");
+  it("1. Usuario A intenta crear sesión de carga y es rechazado bajo el contrato EPHEMERAL", async () => {
+    await expect(
+      createAttachmentUploadSession({
+        courseId: courseAId,
+        studentId: studentAId,
+        evaluationId: evalAId,
+        declaredMimeType: "image/png",
+        sizeBytes: 1024,
+      }),
+    ).rejects.toThrow("El flujo multimodal moderno utiliza adjuntos efímeros (EPHEMERAL) sin persistencia.");
   });
 
-  it("2. Usuario B no puede leer, actualizar ni borrar la fila de adjunto de A", async () => {
-    const session = await createAttachmentUploadSession({
-      courseId: courseAId,
-      declaredMimeType: "image/png",
-      sizeBytes: 1024,
-    });
-
-    // Switch to User B
-    currentUser = userB;
-
-    await expect(finalizeAttachmentUpload({ attachmentId: session.attachmentId })).rejects.toThrow(
-      SAFE_ATTACHMENT_ERROR,
-    );
-
-    await deletePrivateAttachment({ attachmentId: session.attachmentId });
-    // Row must still exist for User A
-    expect(dbAttachments.find((a) => a.id === session.attachmentId)).toBeDefined();
+  it("2. finalizeAttachmentUpload es rechazado bajo el contrato EPHEMERAL", async () => {
+    await expect(
+      finalizeAttachmentUpload({ attachmentId: "00000000-0000-4000-a000-000000000001" }),
+    ).rejects.toThrow("El flujo multimodal moderno utiliza adjuntos efímeros (EPHEMERAL) sin persistencia.");
   });
 
-  it("3. Usuario B no puede procesar el attachmentId de Usuario A en runGradingAgent", async () => {
-    const session = await createAttachmentUploadSession({
-      courseId: courseAId,
-      declaredMimeType: "image/png",
-      sizeBytes: 1024,
-    });
-
+  it("3. Usuario B no puede procesar un attachmentId arbitrario en runGradingAgent", async () => {
     // Switch to User B
     currentUser = userB;
 
     const stream = runGradingAgent("thread-b-cross", {
       title: "Intento cross tenant",
-      attachmentIds: [session.attachmentId],
+      attachmentIds: ["00000000-0000-4000-a000-000000000001"],
     });
 
     const results: any[] = [];
@@ -271,56 +248,55 @@ describe("COMPLETION-06-R3 Owner-Scoped Attachments Local Integration Suite", ()
     expect(results[0].error).toBe("No pudimos procesar los adjuntos de forma segura.");
   });
 
-  it("4. Usuario A no puede asociar estudiante de otro curso u otra propiedad", async () => {
-    // Attempting to attach Course B to User A's session fails
+  it("4. createAttachmentUploadSession valida o rechaza cualquier curso", async () => {
     await expect(
       createAttachmentUploadSession({
         courseId: courseBId,
         declaredMimeType: "image/png",
         sizeBytes: 1024,
       }),
-    ).rejects.toThrow(SAFE_ATTACHMENT_ERROR);
+    ).rejects.toThrow("El flujo multimodal moderno utiliza adjuntos efímeros (EPHEMERAL) sin persistencia.");
   });
 
-  it("5. attachmentId inexistente o expirado falla antes de descarga", async () => {
-    await expect(
-      finalizeAttachmentUpload({ attachmentId: "00000000-0000-4000-a000-000000000000" }),
-    ).rejects.toThrow(SAFE_ATTACHMENT_ERROR);
+  it("5. deletePrivateAttachment retorna success sin realizar mutaciones", async () => {
+    const res = await deletePrivateAttachment({ attachmentId: "00000000-0000-4000-a000-000000000000" });
+    expect(res.success).toBe(true);
   });
 
-  it("6. validación de magic bytes rechaza archivo con formato engañoso", async () => {
-    const session = await createAttachmentUploadSession({
-      courseId: courseAId,
-      declaredMimeType: "image/png",
-      sizeBytes: 100,
-    });
+  it("6. adjunto efímero con formato permitido es procesado en memoria sin persistir en Storage", async () => {
+    mockPipelineResult = {
+      sanitizedText: "Texto extraído y redactado [RUT_REDACTADO]",
+      attachmentCount: 1,
+      redactedCount: 1,
+      detectedCategories: ["RUT"],
+      totalInputByteLength: 100,
+    };
 
-    // Put fake text bytes instead of PNG header
-    const fakeBytes = new TextEncoder().encode("ESTO NO ES UN PNG VALIDO");
-    storageObjects.set(dbAttachments[0].storage_path, fakeBytes);
-
-    await expect(finalizeAttachmentUpload({ attachmentId: session.attachmentId })).rejects.toThrow(
-      "Los bytes del archivo no coinciden con un formato permitido.",
-    );
-
-    expect(dbAttachments[0].status).toBe("failed");
-  });
-
-  it("7. procesamiento exitoso elimina el objeto de Storage inmediatamente", async () => {
-    const session = await createAttachmentUploadSession({
+    const stream = runGradingAgent("thread-ephemeral-png", {
+      title: "Evaluación Efímera",
       courseId: courseAId,
       studentId: studentAId,
-      declaredMimeType: "image/png",
-      sizeBytes: 100,
+      attachments: [
+        {
+          bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]),
+          mimeType: "image/png",
+          filename: "tarea.png",
+        },
+      ],
     });
 
-    // Valid PNG magic bytes header
-    const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
-    storageObjects.set(dbAttachments[0].storage_path, pngHeader);
+    const chunks = [];
+    for await (const chunk of stream) {
+      chunks.push(chunk);
+    }
 
-    await finalizeAttachmentUpload({ attachmentId: session.attachmentId });
-    expect(dbAttachments[0].status).toBe("uploaded");
+    // Zero objects inserted in storageObjects
+    expect(storageObjects.size).toBe(0);
+    // Zero rows in dbAttachments
+    expect(dbAttachments.length).toBe(0);
+  });
 
+  it("7. procesamiento efímero no requiere attachmentIds ni Storage", async () => {
     mockPipelineResult = {
       sanitizedText: "Texto extraído y redactado [RUT_REDACTADO]",
       attachmentCount: 1,
@@ -333,14 +309,19 @@ describe("COMPLETION-06-R3 Owner-Scoped Attachments Local Integration Suite", ()
       title: "Evaluación Limpia",
       courseId: courseAId,
       studentId: studentAId,
-      attachmentIds: [session.attachmentId],
+      attachments: [
+        {
+          bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]),
+          mimeType: "image/png",
+          filename: "clean.png",
+        },
+      ],
     });
 
     for await (const chunk of stream) {}
 
-    expect(dbAttachments[0].status).toBe("processed");
-    // Object MUST be removed from storage
-    expect(storageObjects.has(dbAttachments[0].storage_path)).toBe(false);
+    expect(dbAttachments.length).toBe(0);
+    expect(storageObjects.size).toBe(0);
   });
 
   it("8. smoke administrativo opcional: verifica existencia y privacidad del bucket y tabla locales", async () => {

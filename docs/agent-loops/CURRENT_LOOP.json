@@ -1,82 +1,89 @@
 {
+  "$schema": "https://raw.githubusercontent.com/profea/agent-governance/main/schemas/goal-contract.schema.json",
   "schema": 5,
-  "loopVersion": "6.0.0",
-  "title": "Stage 11 — COMPLETION-15 / RELEASE CANDIDATE: Clean Replay, Staging/Preview QA, Reproducible RC & Docs Audit",
+  "schemaVersion": 5,
+  "goalContractId": "goal-stage06-t13-test-prep-evaluation-interconnection-v2",
+  "title": "Stage 06 — T13 Test Prep → Evaluación Real Interconnection Certification Loop",
+  "stage": "06",
+  "targetRequirementIds": [
+    "T13"
+  ],
+  "formalGoal": "Certify T13 (Interconexión Test Prep → Evaluación) without Product changes: add focused automated regression evidence proving Test Prep Evaluation deep links, authenticated owner-bound context resolution, Evaluation form prefill, foreign-tenant fail-closed behavior, and one real authenticated browser interconnection flow while preserving all previously certified Stage 06 Product behavior.",
   "stageContract": {
-    "stageId": "11",
+    "stageId": 6,
+    "stageName": "TEST PREP",
     "targetRequirementIds": [
-      "R08",
-      "R09",
-      "R10",
-      "R11",
-      "R12",
-      "R13"
+      "T13"
     ],
-    "riskFloor": "high"
+    "riskFloor": "medium",
+    "regressionMode": "CURATED",
+    "mandatoryRegressionIds": [
+      "T06",
+      "T07",
+      "T08",
+      "T09",
+      "T10",
+      "T11",
+      "T12",
+      "S06",
+      "C06",
+      "C07",
+      "G06"
+    ]
   },
-  "risk": "high",
-  "remoteAccess": {
-    "stagingRequired": true,
-    "stagingTarget": "profeaplus-staging-clean-20260714 (ref jbwbmd...tjcq)",
-    "stagingReadOperations": [
-      "read migration history and version metadata",
-      "inspect sanitized schema metadata",
-      "compare current staging schema with frozen RC schema",
-      "perform non-PII smoke validation"
-    ],
-    "stagingWriteOperations": [
-      "apply missing current RC migrations IF comparison proves missing and safe"
-    ],
-    "previewRequired": true,
-    "previewTarget": "Vercel Preview Deployment for frozen RC commit",
-    "previewDeploymentPlan": "Deploy Preview via Vercel CLI for frozen RC commit, run Stage10/Stage11 E2E Playwright suite against Preview URL",
-    "mercadoPagoSandboxRequired": true,
-    "mercadoPagoSandboxOperations": [
-      "sandbox checkout initiation (CLP 22.000 / USD 22)",
-      "verify entitlement activation semantics",
-      "test sandbox cancel and failure path"
-    ],
-    "gitPushRequired": false,
-    "gitPushOperation": "NONE",
-    "productionAllowed": false
+  "risk": "medium",
+  "testMutationPolicy": {
+    "mode": "ALLOW_SPECIFIC_EXISTING",
+    "editableExistingTests": [
+      "tests/integration/stage06-test-prep.test.ts",
+      "tests/e2e/stage06-test-prep.spec.ts"
+    ]
   },
+  "productHashAtInit": "1743be56eb74becebf14e3e60a650164cdc4678ed1d95091ec7c03b194f7b74b",
+  "controlHashAtInit": "c933ba5e76c05048dd1d769e83cf7343d857f1f7ec1f53b336e46903a93b9102",
+  "closureHashAtInit": "e9a9f20fee4716fdb4c8f0962f1404b4b09965e425089b60a44c28b4c175fa97",
+  "authorityHashAtInit": "EF0CE04CD2B1651ACE7106ECE4511C594F016E5491E6F42D8CC53160614BE4AD",
   "evidencePolicy": {
     "browserAcceptance": {
       "mode": "REQUIRED",
       "specs": [
-        "tests/e2e/stage11-completion-15.spec.ts"
+        "tests/e2e/stage06-test-prep.spec.ts"
       ],
-      "source": "AUTO_REQUIRED_STAGES"
+      "reason": "T13 certifies a user-executed Test Prep to Evaluation UI interconnection. Automated integration tests certify dataflow and ownership boundaries, while the separate real-browser gate must prove that an authenticated teacher can use the Test Prep Evaluation entrypoint and observe the expected Test Prep-derived Evaluation form prefill."
     }
   },
-  "tasks": [
+  "scopeEnvelope": {
+    "writeRoots": [
+      "tests/integration/stage06-test-prep.test.ts",
+      "tests/e2e/stage06-test-prep.spec.ts"
+    ],
+    "maxFilesPerTask": 2,
+    "maxAutoReplans": 0,
+    "allowNewMigration": false
+  },
+  "maxIterations": 4,
+  "maxRepairsPerTask": 3,
+  "maxMinutes": 60,
+  "criteria": [
     {
-      "id": "TASK-11-01-CLEAN-REPLAY-AND-GLOBAL-GATES",
-      "title": "Clean Migration Replay (R09) and Working Tree Global Certification Suite (R08)",
-      "allowedFiles": [
-        "tests/integration/stage11-completion-15.test.ts"
-      ],
-      "verify": [
-        "npx vitest run tests/integration/stage11-completion-15.test.ts",
-        "npm run test:types",
-        "npm run lint"
-      ],
-      "review": "security"
+      "criterion": "T13-C1",
+      "definition": "Test Prep exposes its current Evaluation entrypoints using the testPrepId of the source Test Prep document, and /app/evaluaciones resolves that source document only for its authenticated owner, producing the expected title, subject and course context without permitting foreign-tenant Test Prep document resolution.",
+      "evidenceRequirement": "Focused T13 integration assertions plus the existing cross-tenant Stage06/RX suite demonstrate the deep-link/context contract and fail-closed ownership boundary."
     },
     {
-      "id": "TASK-11-02-REPRODUCIBLE-RELEASE-AND-DOCS-AUDIT",
-      "title": "Reproducible Release Candidate (R12), Staging Sync (R10), Preview QA (R11) and Master Docs Audit (R13)",
-      "allowedFiles": [
-        "tests/e2e/stage11-completion-15.spec.ts",
-        "README.md",
-        "docs/RELEASE_CANDIDATE.md"
-      ],
-      "verify": [
-        "npx playwright test tests/e2e/stage11-completion-15.spec.ts",
-        "npm run test:types",
-        "npm run lint"
-      ],
-      "review": "security"
+      "criterion": "T13-C2",
+      "definition": "The Evaluation flow consumes the resolved Test Prep initialContext and presents the source Test Prep title, subject and course as initial Evaluation form context without requiring the teacher to re-enter that information.",
+      "evidenceRequirement": "Focused T13 integration assertions inspect the current server-page/form contract, and the required browser scenario physically observes the Test Prep-derived prefill."
+    },
+    {
+      "criterion": "T13-C3",
+      "definition": "A real authenticated Playwright scenario starts from the Test Prep UI, uses a real Crear evaluación entrypoint for an owned Test Prep document, reaches /app/evaluaciones with the correct testPrepId and physically observes the expected Test Prep-derived initial form context.",
+      "evidenceRequirement": "The separate Controller-required browser acceptance executes tests/e2e/stage06-test-prep.spec.ts against the supported local app runtime with the dedicated T13 scenario passing."
+    },
+    {
+      "criterion": "T13-C4",
+      "definition": "The canonical T13 focal automated suites pass, foreign-tenant Test Prep context access remains fail-closed, and T13 introduces no Product source change; only the specifically authorized T13 integration/E2E regression tests may change.",
+      "evidenceRequirement": "Physical task diff/hash audit plus focal Vitest execution proves test-only scope, no Product-source mutation and preserved tenant isolation."
     }
   ],
   "finalVerify": [
@@ -84,5 +91,29 @@
     "npm run lint",
     "npm run test:local",
     "npm run build"
+  ],
+  "tasks": [
+    {
+      "id": "TASK-01",
+      "title": "T13 Test Prep → Evaluación Integration & Browser Regression Gate",
+      "targetRequirements": [
+        "T13"
+      ],
+      "allowedFiles": [
+        "tests/integration/stage06-test-prep.test.ts",
+        "tests/e2e/stage06-test-prep.spec.ts"
+      ],
+      "acceptanceCriteria": [
+        "T13-C1",
+        "T13-C2",
+        "T13-C3",
+        "T13-C4"
+      ],
+      "verify": [
+        "npx vitest run tests/integration/stage06-test-prep.test.ts tests/integration/s06-rx-server-actions-cross-tenant.test.ts"
+      ],
+      "review": "standard",
+      "allowNoop": false
+    }
   ]
 }

@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 export function ProfeaPlusPlanCard() {
   const [isLoading, setIsLoading] = useState(false);
@@ -30,7 +31,7 @@ export function ProfeaPlusPlanCard() {
         throw new Error("No se recibió la URL de pago");
       }
     } catch (error: unknown) {
-      console.error("[ProfeaPlusPlanCard] Error:", error);
+      console.error("[ProfeaPlusPlanCard] Error:", safeErrorInfo(error));
       toast.error(error instanceof Error ? error.message : "Error al conectar con MercadoPago STAGING");
     } finally {
       setIsLoading(false);

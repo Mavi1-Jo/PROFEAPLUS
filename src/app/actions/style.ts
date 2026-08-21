@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation, type AiOrchestrationRequest, type AiOperationResult } from "@/lib/ai-orchestration";
 import { runWithProfeaUsage } from "@/lib/profea-usage";
 import { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";
 import { checkFreeTextDataSafety } from "@/lib/ai-safety/data-safety-check";
@@ -12,10 +12,28 @@ const _styleDeps = {
   createClient,
   checkFreeTextDataSafety,
   runWithProfeaUsage,
-  runAiGateway,
+  runAiOperation,
 };
 
-export async function __setStyleDeps(mocks: Partial<typeof _styleDeps>) {
+export async function __setStyleDeps(
+  mocks: Partial<typeof _styleDeps> & {
+    runAiGateway?: (req: never) => Promise<{ result?: { text?: string }; text?: string } | unknown>;
+  }
+) {
+  if (mocks.runAiGateway && !mocks.runAiOperation) {
+    const gwMock = mocks.runAiGateway as (req: unknown) => Promise<{ result?: { text?: string }; text?: string }>;
+    mocks.runAiOperation = (async <TOutput = unknown>(input: AiOrchestrationRequest<TOutput>): Promise<AiOperationResult<TOutput>> => {
+      const gwRes = await gwMock(input);
+      const text = gwRes?.result?.text ?? gwRes?.text;
+      return {
+        ok: true,
+        dryRun: false,
+        text,
+        output: text as unknown as TOutput,
+        trace: { executedSteps: [{ name: "provider", status: "completed" }] },
+      } as unknown as AiOperationResult<TOutput>;
+    }) as typeof _styleDeps.runAiOperation;
+  }
   Object.assign(_styleDeps, mocks);
 }
 
@@ -27,7 +45,7 @@ y extraer su "perfil de estilo" para que una futura IA pueda redactar en su nomb
 Debes analizar las muestras y entregar un JSON con esta estructura exacta según el esquema proporcionado.
 `;
 
-export async function generateStyleProfile(samples: string) {
+export async function generateStyleProfile(samples: string, options?: { idempotencyKey?: string }) {
   try {
     await _styleDeps.requireCurrentLegalAcceptance();
 
@@ -59,11 +77,11 @@ export async function generateStyleProfile(samples: string) {
       userId: user.id,
       operationType: "style",
       legacyEventType: "generate_style",
+      idempotencyKey: options?.idempotencyKey,
       execute: async () => {
-        return await _styleDeps.runAiGateway({
-          userId: user.id,
-          persistMetrics: true,
-          operation: "style_generate",
+        return await _styleDeps.runAiOperation({
+          operationKey: "style.generate",
+          userTier: "paid",
           prompt:
             SYSTEM_PROMPT +
             "\n\nTexto de muestra (saneado):\n" +
@@ -102,11 +120,28 @@ export async function generateStyleProfile(samples: string) {
             },
             required: ["tone", "formality", "common_phrases", "dos", "donts"],
           },
+          safeContext: {
+            kind: "ai_safe_context",
+            safetyVersion: "1.0",
+            sourceModule: "style",
+            teacherReviewRequired: true,
+            summary: "Texto de muestra para perfil de estilo",
+          },
+          metadata: {
+            userId: user.id,
+            persistMetrics: true,
+          },
         });
       },
     });
 
-    const responseText = response.result.text;
+    const resObj = response as { result?: { text?: string } | string; text?: string } | string;
+    const responseText =
+      typeof resObj === "string"
+        ? resObj
+        : typeof resObj?.result === "string"
+          ? resObj.result
+          : resObj?.result?.text ?? resObj?.text;
     if (!responseText) {
       throw new Error("Empty response from AI");
     }

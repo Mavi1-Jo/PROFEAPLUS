@@ -2,6 +2,7 @@
 
 import { requireAdmin } from "@/lib/admin-access";
 import { createServiceClient } from "@/lib/supabase/service";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import {
   MonthlyUsageAggregationPreviewRow,
   MonthlyUsageAggregationResult,
@@ -31,7 +32,7 @@ export async function previewMonthlyUsageAggregation(input?: {
   });
 
   if (error) {
-    console.error("[MONTHLY_USAGE_PREVIEW_ERROR]", { message: error.message, code: error.code });
+    console.error("[MONTHLY_USAGE_PREVIEW_ERROR]", safeErrorInfo(error));
     if (error.message.includes("does not exist") || error.message.includes("function")) {
       throw new Error(
         "La función de preview no está disponible. Verifica que la migración 20260509110000 esté aplicada."
@@ -70,7 +71,7 @@ export async function runMonthlyUsageAggregation(input: {
   });
 
   if (error) {
-    console.error("[MONTHLY_USAGE_AGGREGATE_ERROR]", { message: error.message, code: error.code });
+    console.error("[MONTHLY_USAGE_AGGREGATE_ERROR]", safeErrorInfo(error));
     if (error.message.includes("does not exist") || error.message.includes("function")) {
       throw new Error(
         "La función de agregación no está disponible. Verifica que la migración 20260509110000 esté aplicada."

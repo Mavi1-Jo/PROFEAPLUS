@@ -14,6 +14,7 @@ export async function runWithAiCredits<T>(input: {
   userId: string;
   operationType: string;
   legacyEventType: string;
+  idempotencyKey?: string;
   mode?: CreditMode;
   metadata?: Record<string, unknown>;
   execute: () => Promise<T>;

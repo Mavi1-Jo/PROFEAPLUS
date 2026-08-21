@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMonthWindow, getPlanLimits, PlanType } from "./plans";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 export async function getMonthlyUsage(userId: string): Promise<number> {
   const supabase = await createClient();
@@ -13,7 +14,7 @@ export async function getMonthlyUsage(userId: string): Promise<number> {
     .lte("created_at", end.toISOString());
 
   if (error) {
-    console.error("Error fetching usage:", error.message);
+    console.error("Error fetching usage:", safeErrorInfo(error));
     return 0;
   }
 
@@ -69,6 +70,6 @@ export async function recordUsageEvent(
     .from("usage_events")
     .insert({ user_id: userId, event_type: eventType, units, ...(meta ? { meta } : {}) });
   if (error) {
-    console.error("[usage] Error registrando evento:", error.message);
+    console.error("[usage] Error registrando evento:", safeErrorInfo(error));
   }
 }

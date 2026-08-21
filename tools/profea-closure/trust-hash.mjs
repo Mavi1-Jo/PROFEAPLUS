@@ -24,7 +24,16 @@ export function getProductPlaneHash(baseDir = REPO_ROOT) {
     }
   };
   dirs.forEach(getFiles);
-  for (const f of ['package.json', 'package-lock.json']) {
+  for (const f of [
+    'package.json',
+    'package-lock.json',
+    'tsconfig.json',
+    'eslint.config.mjs',
+    'vitest.config.ts',
+    'playwright.config.ts',
+    'next.config.ts',
+    'postcss.config.mjs'
+  ]) {
     const fp = path.join(baseDir, f);
     if (fs.existsSync(fp)) files.push(fp);
   }

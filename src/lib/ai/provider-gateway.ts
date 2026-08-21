@@ -1,6 +1,7 @@
 import { GoogleGenAI, Type, type GenerateContentConfig, type SchemaUnion } from "@google/genai";
 import { estimateAiRequestCostUsd, estimateTokensFromText } from "./token-cost-estimator";
 import { persistAiGatewayMetricsSafe } from "./ai-metrics-persistence";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 export type AiProviderId = "gemini";
 
@@ -365,7 +366,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         success: false
       });
     }
-    console.error("[AI_GATEWAY_ERROR]", error);
+    console.error("[AI_GATEWAY_ERROR]", safeErrorInfo(error));
     throw error;
   }
 }

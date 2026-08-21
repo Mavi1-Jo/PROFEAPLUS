@@ -42,7 +42,7 @@ export function buildEvaluationAiSafeContext(input: EvaluationAiSafeContextInput
 
   const sanitizeField = (text?: string | null) => {
     if (!text) return { sanitizedText: text, result: null };
-    const result = checkFreeTextDataSafety(text, { mode: "general" });
+    const result = checkFreeTextDataSafety(text, { mode: "general", maxLength: Math.max(2000, text.length) });
     if (result.shouldBlock) {
       hasRedFlag = true;
       if (!firstRedMessage) firstRedMessage = result.teacherMessage;

@@ -82,19 +82,23 @@ vi.mock("@/lib/mercadopago-webhook", () => ({
   verifyMercadoPagoWebhookSignature: vi.fn(() => ({ ok: true }))
 }));
 
-vi.mock("@/lib/mercadopago", () => ({
-  mpClient: {}
-}));
+const mockMercadoPagoConfigConstructor = vi.fn();
+const mockPreApprovalGet = vi.fn().mockResolvedValue({
+  id: "preapproval_123",
+  external_reference: "user123__profeaplus",
+  status: "authorized"
+});
 
 vi.mock("mercadopago", () => {
   return {
+    MercadoPagoConfig: class {
+      constructor(...args: unknown[]) {
+        mockMercadoPagoConfigConstructor(...args);
+      }
+    },
     PreApproval: class {
-      get() {
-        return Promise.resolve({
-          id: "preapproval_123",
-          external_reference: "user123__profeaplus",
-          status: "authorized"
-        });
+      get(...args: unknown[]) {
+        return mockPreApprovalGet(...args);
       }
     }
   };
@@ -225,23 +229,37 @@ describe("COMPLETION-08: Admin, Service Role y RPC Boundary", () => {
 
   describe("Webhook y Límites de Pagos", () => {
     it("Valida propiedad (ownership) consultando la base local ANTES de ejecutar RPC", async () => {
-      // Mock de body y req
-      const req = new NextRequest("https://localhost/api/webhook?type=subscription_preapproval&data.id=preapproval_123", {
-        method: "POST",
-        headers: { "x-signature": "123", "x-request-id": "req-1" }
-      });
-      
-      const mockSingle = vi.fn().mockResolvedValue({ data: { user_id: "different_user", mp_external_reference: "user123__profeaplus", mp_plan: "profeaplus" } });
-      const mockEq2 = vi.fn().mockReturnValue({ single: mockSingle });
-      const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
-      const mockSelect = vi.fn().mockReturnValue({ eq: mockEq1 });
-      mockServiceFrom.mockReturnValue({ select: mockSelect });
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_ACCESS_TOKEN", "TEST-SYNTHETIC-COMPLETION08");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+      vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
+      vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+      vi.stubEnv("NEXTAUTH_SECRET", "auth-secret");
 
-      const response = await webhookRoute(req);
-      expect(response.status).toBe(400);
-      const json = await response.json();
-      expect(json.error).toBe("Propiedad inválida"); // Bloqueado porque user_id no coincide
-      expect(mockServiceRpc).not.toHaveBeenCalled();
+      try {
+        // Mock de body y req
+        const req = new NextRequest("https://localhost/api/webhook?type=subscription_preapproval&data.id=preapproval_123", {
+          method: "POST",
+          headers: { "x-signature": "123", "x-request-id": "req-1" }
+        });
+        
+        const mockSingle = vi.fn().mockResolvedValue({ data: { user_id: "different_user", mp_external_reference: "user123__profeaplus", mp_plan: "profeaplus" } });
+        const mockEq2 = vi.fn().mockReturnValue({ single: mockSingle });
+        const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
+        const mockSelect = vi.fn().mockReturnValue({ eq: mockEq1 });
+        mockServiceFrom.mockReturnValue({ select: mockSelect });
+
+        const response = await webhookRoute(req);
+        expect(response.status).toBe(400);
+        const json = await response.json();
+        expect(json.error).toBe("Propiedad inválida"); // Bloqueado porque user_id no coincide
+        expect(mockServiceRpc).not.toHaveBeenCalled();
+        expect(mockMercadoPagoConfigConstructor).toHaveBeenCalled();
+        expect(mockPreApprovalGet).toHaveBeenCalled();
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
   });
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 
 function getCleanGeminiApiKey(): string | undefined {
   const raw = process.env.GEMINI_API_KEY;
@@ -58,18 +58,16 @@ export async function runAdminAiDiagnostics(): Promise<AiDiagnosticsResult> {
 
   try {
     // Prueba mínima de conectividad
-    const aiResult = await runAiGateway({
-        userId: null,
-        persistMetrics: false,
-      operation: "admin_diagnostic",
+    const aiResult = await runAiOperation({
+      operationKey: "admin.ai_diagnostic",
+      userTier: "admin",
       prompt: "Responde solo: OK",
       model: model,
-      maxOutputTokens: 10,
-      safetyMetadata: {
-        safeContextApplied: true,
-        dataSafetyCheckApplied: false,
-        teacherReviewRequired: true
-      }
+      metadata: {
+        userId: null,
+        persistMetrics: false,
+        maxOutputTokens: 10,
+      },
     });
 
     if (aiResult.text?.includes("OK")) {

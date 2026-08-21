@@ -49,6 +49,7 @@ vi.mock("@/lib/supabase/service", () => ({
       select: () => createQueryChain(),
       insert: () => Promise.resolve({ error: null }),
       upsert: () => Promise.resolve({ error: null }),
+      update: () => createQueryChain(),
     }),
   }),
 }));
@@ -107,6 +108,7 @@ describe("Stage 10 — COMPLETION-14 Transversal Business Integration Suite", ()
         userId: "teacher-free-1",
         operationType: "rewrite / improve",
         legacyEventType: "ai_generation",
+        idempotencyKey: "test-p11-idempotency-key",
         execute: async () => {
           executed = true;
           return { data: "valid_result" };

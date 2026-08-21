@@ -21,7 +21,8 @@ describe("Stage 04 Truthful UX Integration Suite (12 Targets)", () => {
   it("G06, S19 & U07: User-facing error handler sanitizes provider/infrastructure names and stack traces", () => {
     const errGemini = getFriendlyAiErrorMessage(new Error("Gemini API quota exceeded 429 RATE_LIMIT"));
     expect(errGemini).not.toContain("Gemini");
-    expect(errGemini).toContain("proveedor");
+    expect(errGemini).not.toContain("proveedor");
+    expect(errGemini).toContain("límite temporal");
 
     const errSupabase = getFriendlyAiErrorMessage(new Error("Supabase Postgres connection error"));
     expect(errSupabase).not.toContain("Supabase");

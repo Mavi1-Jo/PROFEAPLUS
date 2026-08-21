@@ -1,9 +1,5 @@
 export * from "./types";
-// NOTE: run-ai-operation is intentionally NOT re-exported here.
-// R03 Stage09: runAiOperation and AiOperationNotImplementedError are PROVABLY_INACCESSIBLE
-// from active Product runtime. The legacy source file is retained but must remain unreachable
-// from all active server actions, API routes, UI actions, and operation registries.
-// DO NOT re-add this export without a formal Stage closure amendment.
+export * from "./run-ai-operation";
 export * from "./operation-keys";
 export * from "./operation-contract";
 export * from "./cost-estimator";

@@ -63,9 +63,10 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
   const initialWeek = initialWeekId ? context.monthlyPlanWeeks.find(w => w.id === initialWeekId) : null;
 
   // Step 1 — Source
-  const [sourceType, setSourceType] = useState<"manual" | "monthly_plan">(initialPlan ? "monthly_plan" : "manual");
+  const [sourceType, setSourceType] = useState<"manual" | "monthly_plan" | "evaluation">(initialPlan ? "monthly_plan" : "manual");
   const [sourcePlanId, setSourcePlanId] = useState(initialPlan?.id || "");
   const [sourceWeekIds, setSourceWeekIds] = useState<string[]>(initialWeek?.id ? [initialWeek.id] : []);
+  const [sourceEvaluationId, setSourceEvaluationId] = useState("");
 
   // Step 2 — Course & subject
   const [courseId, setCourseId] = useState(initialPlan?.course_id || "");
@@ -119,6 +120,17 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
     }
   }
 
+  function handleEvaluationChange(id: string) {
+    setSourceEvaluationId(id);
+    if (!id) return;
+    const ev = (context.evaluations ?? []).find((e) => e.id === id);
+    if (ev) {
+      if (!title) setTitle(`Preparación: ${ev.title}`);
+      if (!subject && ev.subject) setSubject(ev.subject);
+      if (!courseId && ev.course_id) setCourseId(ev.course_id);
+    }
+  }
+
   function toggleWeek(weekId: string) {
     setSourceWeekIds((prev) => {
       if (prev.includes(weekId)) return prev.filter((id) => id !== weekId);
@@ -144,6 +156,8 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
     if (sourceType === "monthly_plan") {
       if (!sourcePlanId) return "Selecciona una planificación mensual.";
       if (sourceWeekIds.length === 0) return "Selecciona al menos una semana.";
+    } else if (sourceType === "evaluation") {
+      if (!sourceEvaluationId) return "Selecciona una evaluación existente.";
     }
     return null;
   }
@@ -220,6 +234,7 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
         source_type: sourceType,
         source_plan_id: sourceType === "monthly_plan" ? sourcePlanId : null,
         source_week_ids: sourceType === "monthly_plan" ? sourceWeekIds : [],
+        source_evaluation_id: sourceType === "evaluation" ? sourceEvaluationId : null,
         contents_text: contentsText.trim() || null,
         objective_text: objectiveText.trim() || null,
         question_types: questionTypes,
@@ -308,10 +323,12 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                 <Label className="text-xs font-medium">
                   Fuente del material <span className="text-destructive">*</span>
                 </Label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["manual", "monthly_plan"] as const).map((type) => (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(["manual", "monthly_plan", "evaluation"] as const).map((type) => (
                     <button
                       key={type}
+                      id={`source-type-${type}`}
+                      data-testid={`source-${type}-btn`}
                       type="button"
                       onClick={() => setSourceType(type)}
                       className={`flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors ${
@@ -325,12 +342,18 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                       </div>
                       <div>
                         <p className="text-xs font-semibold">
-                          {type === "manual" ? "Manual" : "Desde planificación"}
+                          {type === "manual"
+                            ? "Manual"
+                            : type === "monthly_plan"
+                            ? "Desde planificación"
+                            : "Desde evaluación"}
                         </p>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
                           {type === "manual"
                             ? "Ingresa los contenidos directamente"
-                            : "Usa semanas de una planificación mensual"}
+                            : type === "monthly_plan"
+                            ? "Usa semanas de una planificación mensual"
+                            : "Usa contenidos de una evaluación existente"}
                         </p>
                       </div>
                     </button>
@@ -414,6 +437,38 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                     </p>
                   )}
                 </>
+              )}
+
+              {sourceType === "evaluation" && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium" htmlFor="source-evaluation-select">
+                    Evaluación existente <span className="text-destructive">*</span>
+                  </Label>
+                  {(context.evaluations ?? []).length === 0 ? (
+                    <p className="text-xs text-muted-foreground border rounded-lg p-3 bg-muted/20">
+                      No tienes evaluaciones disponibles para usar como base.{" "}
+                      <Link href="/app/evaluaciones" className="text-primary hover:underline">
+                        Crear evaluación
+                      </Link>
+                    </p>
+                  ) : (
+                    <select
+                      id="source-evaluation-select"
+                      data-testid="source-evaluation-select"
+                      value={sourceEvaluationId}
+                      onChange={(e) => handleEvaluationChange(e.target.value)}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                      disabled={isPending}
+                    >
+                      <option value="">Selecciona una evaluación…</option>
+                      {(context.evaluations ?? []).map((ev) => (
+                        <option key={ev.id} value={ev.id}>
+                          {ev.title}{ev.subject ? ` (${ev.subject})` : ""}{ev.assessment_type ? ` · ${ev.assessment_type}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -688,7 +743,13 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                   )}
                   <div className="flex gap-2">
                     <span className="text-muted-foreground w-28 shrink-0">Fuente</span>
-                    <span>{sourceType === "manual" ? "Manual" : `Planificación (${sourceWeekIds.length} semana${sourceWeekIds.length !== 1 ? "s" : ""})`}</span>
+                    <span>
+                      {sourceType === "manual"
+                        ? "Manual"
+                        : sourceType === "monthly_plan"
+                        ? `Planificación (${sourceWeekIds.length} semana${sourceWeekIds.length !== 1 ? "s" : ""})`
+                        : `Evaluación (${(context.evaluations ?? []).find((e) => e.id === sourceEvaluationId)?.title || "Seleccionada"})`}
+                    </span>
                   </div>
                   <div className="flex gap-2">
                     <span className="text-muted-foreground w-28 shrink-0">Dificultad</span>

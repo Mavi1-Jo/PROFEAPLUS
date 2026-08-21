@@ -3,7 +3,7 @@ import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
 import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -74,6 +74,8 @@ export function MonthlyPlanGenerateMaterialButton({
 
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   const limit = MAX_BY_MODE[selectedMode as MonthlyPlanCreditMode] ?? 4;
   const isAtLimit = selectedTypes.length >= limit;
@@ -115,16 +117,32 @@ export function MonthlyPlanGenerateMaterialButton({
 
   async function doGenerate() {
     setLoading(true);
+
+    const currentPayload = JSON.stringify({
+      weekId,
+      materialTypes: selectedTypes,
+      creditMode: selectedMode as MonthlyPlanCreditMode,
+    });
+
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       const result = await generateMonthlyPlanWeekMaterials(weekId, {
         materialTypes: selectedTypes,
         creditMode: selectedMode as MonthlyPlanCreditMode,
+        idempotencyKey: currentKey,
       });
       if (!result.ok) {
         toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success(`Paquete generado: ${result.data.materialIds.length} material(es) listo(s)`);
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       router.refresh();
     } catch {
       toast.error("No pudimos generar el paquete de materiales. Intenta nuevamente.");
@@ -175,7 +193,7 @@ export function MonthlyPlanGenerateMaterialButton({
         open={confirmationOpen}
         onOpenChange={setConfirmationOpen}
         title="Generar paquete semanal"
-        description={`Profe A+ generará: ${selectedLabels}. Se cobrará una sola vez por el paquete completo.`}
+        description={`Profe A+ generará: ${selectedLabels}.`}
         estimate={pendingEstimate}
         selectedMode={selectedMode}
         onConfirm={handleConfirm}
@@ -243,7 +261,7 @@ export function MonthlyPlanGenerateMaterialButton({
             })}
           </div>
           <p className="text-[10px] text-muted-foreground">
-            Se cobrará una sola vez por el paquete semanal seleccionado.
+            Se generará el paquete semanal seleccionado.
           </p>
         </div>
 

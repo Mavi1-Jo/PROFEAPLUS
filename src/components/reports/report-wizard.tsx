@@ -2,7 +2,7 @@
 import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
 
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -62,6 +62,10 @@ export function ReportWizard({ courses }: ReportWizardProps) {
   const [saving, setSaving] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const { isAuthenticated, isLoading } = useAuth();
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
+  const feedbackIdempotencyKeyRef = useRef<string | null>(null);
+  const lastFeedbackPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -123,13 +127,20 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     setAwaitingApproval(false);
     setStep(3);
 
+    const currentPayload = JSON.stringify({ courseId, studentId, docType, context, selectedMode });
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       const stream = await runReportAgent(newThreadId, {
         courseId,
         studentId: studentId || null,
         docType,
         context,
-      }, undefined, selectedMode);
+      }, undefined, selectedMode, { idempotencyKey: currentKey });
 
       for await (const event of stream) {
         if (event.error) {
@@ -151,6 +162,8 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           setEditedReport(event.draft?.body || "");
           setStep(5);
           toast.success("¡Informe generado exitosamente!");
+          idempotencyKeyRef.current = null;
+          lastPayloadRef.current = null;
         }
       }
     } catch (e) {
@@ -201,8 +214,15 @@ export function ReportWizard({ courses }: ReportWizardProps) {
     setAwaitingApproval(false);
     setAgentLogs((prev) => [...prev, approve ? "✅ Profesor aprobó el borrador." : "⚙️ Enviando correcciones..."]);
 
+    const currentFeedbackPayload = JSON.stringify({ threadId, approve, humanFeedback });
+    if (!feedbackIdempotencyKeyRef.current || lastFeedbackPayloadRef.current !== currentFeedbackPayload) {
+      feedbackIdempotencyKeyRef.current = crypto.randomUUID();
+      lastFeedbackPayloadRef.current = currentFeedbackPayload;
+    }
+    const feedbackKey = feedbackIdempotencyKeyRef.current;
+
     try {
-      const stream = await runReportAgent(threadId, {}, approve ? "" : humanFeedback);
+      const stream = await runReportAgent(threadId, {}, approve ? "" : humanFeedback, undefined, { idempotencyKey: feedbackKey });
 
       for await (const event of stream) {
         if (event.error) {
@@ -220,6 +240,10 @@ export function ReportWizard({ courses }: ReportWizardProps) {
           setEditedReport(event.draft?.body || "");
           setStep(5);
           toast.success("¡Informe finalizado!");
+          idempotencyKeyRef.current = null;
+          lastPayloadRef.current = null;
+          feedbackIdempotencyKeyRef.current = null;
+          lastFeedbackPayloadRef.current = null;
         }
       }
     } catch (e) {

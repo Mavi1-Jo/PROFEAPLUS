@@ -4,6 +4,7 @@ import { previewMonthlyUsageAggregation } from "@/app/actions/monthly-usage-aggr
 import { formatRetentionCutoff } from "@/lib/data-retention";
 import { summarizePreviewRows, formatAggregationMonth, getDefaultAggregationBeforeMonth } from "@/lib/monthly-usage-aggregation";
 import { Settings2, Shield, AlertTriangle, DatabaseZap, Info, BarChart3 } from "lucide-react";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 export default async function ConfiguracionAdminPage() {
   await requireAdmin();
@@ -13,7 +14,7 @@ export default async function ConfiguracionAdminPage() {
   try {
     retentionResults = await getDataRetentionDryRun();
   } catch (err) {
-    console.error("[ADMIN_RETENTION_UI_ERROR]", err);
+    console.error("[ADMIN_RETENTION_UI_ERROR]", safeErrorInfo(err));
     retentionError =
       "No fue posible calcular la retención en este momento. Revisa migraciones pendientes o variables de conexión.";
   }
@@ -24,7 +25,7 @@ export default async function ConfiguracionAdminPage() {
   try {
     aggregationPreview = await previewMonthlyUsageAggregation({ beforeMonth });
   } catch (err) {
-    console.error("[ADMIN_AGGREGATION_PREVIEW_ERROR]", err);
+    console.error("[ADMIN_AGGREGATION_PREVIEW_ERROR]", safeErrorInfo(err));
     aggregationError =
       "No fue posible calcular la preview de agregación. Verifica que la migración 20260509110000 esté aplicada.";
   }

@@ -1,14 +1,13 @@
 import { CreditError } from "@/lib/credits";
 
-export function safeErrorInfo(error: unknown): { name: string; message: string } {
+export function safeErrorInfo(error: unknown): { name: string } {
   return {
     name: error instanceof Error ? error.name : "UnknownError",
-    message: error instanceof Error ? error.message : String(error),
   };
 }
 
 export function isRecoverableInfraError(error: unknown): boolean {
-  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  const msg = (error instanceof Error && typeof error.message === "string" ? error.message : String(error ?? "")).toLowerCase();
   return [
     "enotfound",
     "econnrefused",
@@ -27,7 +26,7 @@ export function isRecoverableInfraError(error: unknown): boolean {
 }
 
 export function mapUserFacingError(error: unknown): string {
-  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  const msg = (error instanceof Error && typeof error.message === "string" ? error.message : String(error ?? "")).toLowerCase();
 
   // Gateway errors (429, etc)
   if (msg.includes("429") || msg.includes("quota") || msg.includes("too many requests")) {

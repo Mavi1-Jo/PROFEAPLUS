@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { buildStudentAliasMap } from "@/lib/student-privacy/student-alias";
@@ -255,6 +255,7 @@ export async function createManualReinforcementSuggestion(formData: FormData) {
     if (isLegalAcceptanceRequiredError(error)) {
       return { error: (error as Error).message };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -305,6 +306,7 @@ export async function generateReinforcementSuggestion(input: {
   level?: string | null;
   learningObjective?: string | null;
   evidenceContext?: string | null;
+  idempotencyKey?: string;
 }) {
   const evidenceSafety = prepareReinforcementEvidenceForAi(input.evidenceContext);
   if (evidenceSafety.safetyResult.shouldBlock) {
@@ -318,6 +320,7 @@ export async function generateReinforcementSuggestion(input: {
     if (isLegalAcceptanceRequiredError(error)) {
       throw new Error((error as Error).message);
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -458,16 +461,16 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
     operationType: "generate_reinforcement_suggestion",
     legacyEventType: "generate_reinforcement_suggestion",
     mode: "standard",
+    idempotencyKey: input.idempotencyKey,
     metadata: {
       module: "Seguimiento",
       section: "Apoyo a estudiantes",
       action: "reinforcement_suggestion",
     },
     execute: async () => {
-      const aiResult = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-        operation: "reinforcement_generate",
+      const aiResult = await runAiOperation({
+        operationKey: "reinforcement.generate",
+        userTier: "paid",
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",
@@ -489,11 +492,17 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
           },
           required: ["title", "summary", "ai_narrative", "suggested_actions"],
         },
-        safetyMetadata: {
-          safeContextApplied: true,
-          dataSafetyCheckApplied: true,
-          teacherReviewRequired: true
-        }
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "reinforcement",
+          teacherReviewRequired: true,
+          summary: prompt,
+        },
+        metadata: {
+          userId: user.id,
+          persistMetrics: true,
+        },
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}") as {

@@ -73,10 +73,9 @@ describe('COMPLETION-02 Report Truthful UI', () => {
       expect(screen.queryByText(/Guardado correctamente/i)).toBeNull();
       
       resolveAction({ ok: true, data: {} });
-      await new Promise(r => setTimeout(r, 0));
-      await new Promise(r => setTimeout(r, 0));
-      
-      expect(screen.getByText(/Guardado correctamente/i)).toBeDefined();
+      expect(
+        await screen.findByText(/Guardado correctamente/i)
+      ).toBeDefined();
     });
 
     it('3. Error seguro y reintento', async () => {

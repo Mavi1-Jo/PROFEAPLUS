@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { InstitutionalDocument, InstitutionalDocumentStatus, updateInstitutionalDocumentStatus, updateInstitutionalDocumentContent, deleteInstitutionalDocument, runQualityCheckForInstitutionalDocument } from "@/app/actions/institutional-documents";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -54,6 +54,8 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
   const [editContent, setEditContent] = useState("");
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   async function handleStatus(id: string, status: InstitutionalDocumentStatus) {
     setLoadingAction(`status-${id}`);
@@ -82,9 +84,19 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
 
   async function handleQualityCheck(id: string) {
     setLoadingAction(`qc-${id}`);
+
+    const currentPayload = JSON.stringify({ institutionalDocumentId: id });
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
-      const result = await runQualityCheckForInstitutionalDocument(id);
+      const result = await runQualityCheckForInstitutionalDocument(id, { idempotencyKey: currentKey });
       toast.success(`Revisión completada con puntaje: ${result.check.overall_score}`);
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error en la revisión pedagógica");
     } finally {

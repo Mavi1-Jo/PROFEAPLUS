@@ -41,6 +41,10 @@ export async function checkResourceLimit(
   maxAllowed: number | null;
   message?: string;
 }> {
+  if (!userId) {
+    throw new Error("Usuario no autenticado para verificar límites.");
+  }
+
   const plan = await getUserPlan(userId);
   if (plan === "profea_plus" || plan === "admin") {
     return { allowed: true, currentCount: 0, maxAllowed: null };
@@ -53,6 +57,7 @@ export async function checkResourceLimit(
   const now = new Date();
   const monthStart = startOfMonth(now).toISOString();
   const monthEnd = endOfMonth(now).toISOString();
+  const nowIso = now.toISOString();
 
   switch (resource) {
     case "courses": {
@@ -75,7 +80,7 @@ export async function checkResourceLimit(
     }
     case "monthly_plannings": {
       const { count, error } = await supabase
-        .from("monthly_plannings")
+        .from("monthly_plans")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
         .gte("created_at", monthStart)
@@ -85,13 +90,11 @@ export async function checkResourceLimit(
       break;
     }
     case "weekly_plannings": {
-      // Weekly planning units tracked by creation in current month
       const { count, error } = await supabase
-        .from("ai_usage_events")
+        .from("monthly_plan_weeks")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
-        .eq("task_class", "heavy_planning_weekly")
-        .eq("was_blocked", false)
+        .in("status", ["generated", "in_use", "completed", "generating"])
         .gte("created_at", monthStart)
         .lte("created_at", monthEnd);
       if (error) throw new Error("No fue posible verificar el límite de planificaciones semanales.");
@@ -136,8 +139,9 @@ export async function checkResourceLimit(
       const { count, error } = await supabase
         .from("test_prep_share_links")
         .select("id", { count: "exact", head: true })
-        .eq("created_by", userId)
-        .is("revoked_at", null);
+        .eq("user_id", userId)
+        .is("revoked_at", null)
+        .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
       if (error) throw new Error("No fue posible verificar el límite de enlaces compartidos.");
       currentCount = count ?? 0;
       break;

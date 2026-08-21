@@ -43,7 +43,7 @@ export function getFriendlyAiErrorMessage(error: unknown): string {
     msg.includes("quota exceeded") || 
     msg.includes("RATE_LIMIT_EXCEEDED")
   ) {
-    return "La IA alcanzó un límite temporal del proveedor.\nIntenta nuevamente más tarde. Tus materiales guardados no se verán afectados.";
+    return "La IA alcanzó un límite temporal.\nIntenta nuevamente más tarde. Tus materiales guardados no se verán afectados.";
   }
 
   // Error genérico del proveedor si no podemos clasificarlo

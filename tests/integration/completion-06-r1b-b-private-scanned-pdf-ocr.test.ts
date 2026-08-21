@@ -257,7 +257,7 @@ describe("COMPLETION-06-R1B-B Private Scanned PDF OCR Extractor Suite", () => {
     globalFetchSpy.mockRestore();
   });
 
-  it("18. resultado contiene exactamente los cinco campos allowlisted", async () => {
+  it("18. resultado contiene exactamente los campos allowlisted", async () => {
     const pdfBytes = await createSyntheticScannedPdfOnePage();
     const result = await extractTextFromPrivateScannedPdf({
       bytes: pdfBytes,
@@ -265,7 +265,7 @@ describe("COMPLETION-06-R1B-B Private Scanned PDF OCR Extractor Suite", () => {
     });
 
     const keys = Object.keys(result).sort();
-    expect(keys).toEqual(["byteLength", "detectedMime", "ocrPageCount", "pageCount", "text"]);
+    expect(keys).toEqual(["byteLength", "confidence", "detectedMime", "ocrPageCount", "pageCount", "text"]);
   });
 
   it("19. resultado excluye bytes, Base64, filename, paths, URLs y metadata", async () => {

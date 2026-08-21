@@ -7,7 +7,7 @@ import {
 } from "@/lib/legal/server-legal-guard";
 import { createClient } from "@/lib/supabase/server";
 import { runWithProfeaUsage } from "@/lib/profea-usage";
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 import { z } from "zod";
 import { buildReportAiSafeContext } from "@/lib/ai-safety/report-safe-context";
 import { prepareReportFreeTextForAi } from "@/lib/ai-safety/data-safety-check";
@@ -96,17 +96,22 @@ Reglas:
 Datos:
 ${contextLines}`;
 
-  const response = await runAiGateway({
-    userId: userId,
-    persistMetrics: false,
-    operation: "report_generate",
+  const response = await runAiOperation({
+    operationKey: "reports.generate",
+    userTier: "paid",
     prompt: prompt,
     model: SIMPLE_REPORT_MODEL,
     temperature: 0.7,
-    safetyMetadata: {
-      safeContextApplied: true,
-      dataSafetyCheckApplied: true,
+    safeContext: {
+      kind: "ai_safe_context",
+      safetyVersion: "1.0",
+      sourceModule: "reports",
       teacherReviewRequired: true,
+      summary: prompt,
+    },
+    metadata: {
+      userId: userId,
+      persistMetrics: false,
     },
   });
 
@@ -120,6 +125,7 @@ export async function* runReportAgent(
   initialParams: unknown,
   humanFeedback?: string,
   creditMode?: "ahorro" | "standard" | "completo",
+  options?: { idempotencyKey?: string },
 ) {
   try {
     await requireCurrentLegalAcceptance();
@@ -128,6 +134,7 @@ export async function* runReportAgent(
       yield { type: "error", data: (error as Error).message };
       return;
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -324,6 +331,7 @@ export async function* runReportAgent(
       operationType: "reports",
       legacyEventType: "generate_report",
       mode: resolvedMode,
+      idempotencyKey: options?.idempotencyKey,
       execute: async () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         return await graph.stream(isResuming ? null : (initialParams as any), {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -63,6 +63,8 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -92,6 +94,23 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
 
   async function doGenerate() {
     setLoading(true);
+
+    const currentPayload = JSON.stringify({
+      courseId: courseId || null,
+      subject: subject || null,
+      level: level || null,
+      learningObjective: learningObjective || null,
+      resourceType,
+      context: context || null,
+      creditMode: selectedMode,
+    });
+
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       const result = await generateTeachingResource({
         courseId: courseId || null,
@@ -101,8 +120,11 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
         resourceType,
         context: context || null,
         creditMode: selectedMode,
+        idempotencyKey: currentKey,
       });
       toast.success(`Recurso "${result.resource?.title}" generado con IA`);
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       setOpen(false);
       router.refresh();
     } catch (err) {

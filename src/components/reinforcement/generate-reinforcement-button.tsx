@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,8 @@ export function GenerateReinforcementButton({ courses = [] }: GenerateReinforcem
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   const [courseId, setCourseId] = useState("");
   const [subject, setSubject] = useState("");
@@ -54,6 +56,21 @@ export function GenerateReinforcementButton({ courses = [] }: GenerateReinforcem
       return;
     }
     setLoading(true);
+
+    const currentPayload = JSON.stringify({
+      courseId: courseId || null,
+      subject: subject || null,
+      level: level || null,
+      learningObjective: learningObjective || null,
+      evidenceContext: evidenceContext || null,
+    });
+
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       const result = await generateReinforcementSuggestion({
         courseId: courseId || null,
@@ -61,8 +78,11 @@ export function GenerateReinforcementButton({ courses = [] }: GenerateReinforcem
         level: level || null,
         learningObjective: learningObjective || null,
         evidenceContext: evidenceContext || null,
+        idempotencyKey: currentKey,
       });
       toast.success(`Sugerencia "${result.suggestion?.title}" generada con IA`);
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       setOpen(false);
       router.refresh();
     } catch (err) {

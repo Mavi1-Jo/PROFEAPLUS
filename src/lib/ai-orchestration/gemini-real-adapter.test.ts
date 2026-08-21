@@ -1,14 +1,19 @@
+import { describe, it, expect } from "vitest";
 import { 
   evaluateGeminiRealExecutionGuard, 
   assertNoProviderSecretLeak 
 } from "./gemini-runtime-guard";
-import { executeAiProviderAdapter } from "./provider-adapter-registry";
-import { GeminiRealTransport, classifyProviderError, GeminiTransportError } from "./gemini-real-transport";
+import { executeAiProviderAdapter, getAiProviderAdapter } from "./provider-adapter-registry";
+import { 
+  GeminiRealTransport, 
+  classifyProviderError, 
+  GeminiTransportError,
+  createGeminiSdkTransport 
+} from "./gemini-real-transport";
+import * as fs from "fs";
+import * as path from "path";
 
-async function runTests() {
-  const errors: string[] = [];
-  
-  // Fake transport for testing
+describe("GATE 2 / S01: Provider Adapter & SDK Uniqueness Suite", () => {
   const fakeTransport: GeminiRealTransport = {
     async generate(input) {
       if (!input.apiKey) {
@@ -22,32 +27,34 @@ async function runTests() {
     }
   };
 
-  try {
-    // 1. guard permite dry_run sin runtime.
+  it("1. guard permite dry_run sin runtime", () => {
     const dryRunGuard = evaluateGeminiRealExecutionGuard({
       executionMode: "dry_run",
       dryRun: true,
       provider: "google_gemini"
     });
-    if (!dryRunGuard.allowed) errors.push("Guard failed to allow dry_run");
+    expect(dryRunGuard.allowed).toBe(true);
+  });
 
-    // 2. guard permite mock sin runtime.
+  it("2. guard permite mock sin runtime", () => {
     const mockGuard = evaluateGeminiRealExecutionGuard({
       executionMode: "mock",
       dryRun: true,
       provider: "google_gemini"
     });
-    if (!mockGuard.allowed) errors.push("Guard failed to allow mock");
+    expect(mockGuard.allowed).toBe(true);
+  });
 
-    // 3. guard bloquea real sin runtime.
+  it("3. guard bloquea real sin runtime", () => {
     const realNoRuntime = evaluateGeminiRealExecutionGuard({
       executionMode: "real",
       dryRun: false,
       provider: "google_gemini"
     });
-    if (realNoRuntime.allowed) errors.push("Guard failed to block real without runtime");
+    expect(realNoRuntime.allowed).toBe(false);
+  });
 
-    // 4. guard bloquea real con allowRealProviderExecution false.
+  it("4. guard bloquea real con allowRealProviderExecution false", () => {
     const realFalseFlag = evaluateGeminiRealExecutionGuard({
       executionMode: "real",
       dryRun: false,
@@ -61,9 +68,10 @@ async function runTests() {
         requestedAt: new Date().toISOString()
       }
     });
-    if (realFalseFlag.allowed) errors.push("Guard failed to block allowRealProviderExecution false");
+    expect(realFalseFlag.allowed).toBe(false);
+  });
 
-    // 5. guard bloquea real con provider incorrecto.
+  it("5. guard bloquea real con provider incorrecto", () => {
     const realWrongProvider = evaluateGeminiRealExecutionGuard({
       executionMode: "real",
       dryRun: false,
@@ -77,9 +85,10 @@ async function runTests() {
         requestedAt: new Date().toISOString()
       }
     });
-    if (realWrongProvider.allowed) errors.push("Guard failed to block wrong provider");
+    expect(realWrongProvider.allowed).toBe(false);
+  });
 
-    // 6. guard bloquea real sin apiKey.
+  it("6. guard bloquea real sin apiKey", () => {
     const realNoApiKey = evaluateGeminiRealExecutionGuard({
       executionMode: "real",
       dryRun: false,
@@ -93,9 +102,10 @@ async function runTests() {
         requestedAt: new Date().toISOString()
       }
     });
-    if (realNoApiKey.allowed) errors.push("Guard failed to block empty API key");
+    expect(realNoApiKey.allowed).toBe(false);
+  });
 
-    // 7. guard bloquea real con requestedAt inválido.
+  it("7. guard bloquea real con requestedAt inválido", () => {
     const realInvalidDate = evaluateGeminiRealExecutionGuard({
       executionMode: "real",
       dryRun: false,
@@ -109,9 +119,10 @@ async function runTests() {
         requestedAt: "invalid date"
       }
     });
-    if (realInvalidDate.allowed) errors.push("Guard failed to block invalid requestedAt");
+    expect(realInvalidDate.allowed).toBe(false);
+  });
 
-    // 8. guard permite real con runtime explícito válido.
+  it("8. guard permite real con runtime explícito válido", () => {
     const realValid = evaluateGeminiRealExecutionGuard({
       executionMode: "real",
       dryRun: false,
@@ -125,9 +136,10 @@ async function runTests() {
         requestedAt: new Date().toISOString()
       }
     });
-    if (!realValid.allowed) errors.push("Guard failed to allow valid real runtime");
+    expect(realValid.allowed).toBe(true);
+  });
 
-    // 9. adapter dry_run sigue devolviendo mock output.
+  it("9. adapter dry_run sigue devolviendo mock output", async () => {
     const dryRunResult = await executeAiProviderAdapter({
       provider: "google_gemini",
       modelKey: "google_gemini.budget_text",
@@ -139,11 +151,11 @@ async function runTests() {
       dryRun: true,
       promptSummary: "test"
     });
-    if (!dryRunResult.ok || !dryRunResult.output?.outputText.includes("mock")) {
-      errors.push("Adapter failed to return mock output for dry_run");
-    }
+    expect(dryRunResult.ok).toBe(true);
+    expect(dryRunResult.output?.outputText).toContain("mock");
+  });
 
-    // 10. adapter mock sigue devolviendo mock output.
+  it("10. adapter mock sigue devolviendo mock output", async () => {
     const mockResult = await executeAiProviderAdapter({
       provider: "google_gemini",
       modelKey: "google_gemini.budget_text",
@@ -155,11 +167,11 @@ async function runTests() {
       dryRun: true,
       promptSummary: "test"
     });
-    if (!mockResult.ok || !mockResult.output?.outputText.includes("mock")) {
-      errors.push("Adapter failed to return mock output for mock");
-    }
+    expect(mockResult.ok).toBe(true);
+    expect(mockResult.output?.outputText).toContain("mock");
+  });
 
-    // 11. adapter real sin runtime devuelve real_execution_blocked.
+  it("11. adapter real sin runtime devuelve real_execution_blocked", async () => {
     const realBlocked = await executeAiProviderAdapter({
       provider: "google_gemini",
       modelKey: "google_gemini.budget_text",
@@ -171,11 +183,22 @@ async function runTests() {
       dryRun: false,
       promptSummary: "test"
     });
-    if (realBlocked.ok || realBlocked.errorCode !== "real_execution_blocked") {
-      errors.push("Adapter failed to block real execution without runtime");
-    }
+    expect(realBlocked.ok).toBe(false);
+    expect(realBlocked.errorCode).toBe("real_execution_blocked");
+  });
 
-    // 13. adapter real con fake transport válido devuelve output.
+  it("12. default createGeminiSdkTransport fails closed with real_execution_blocked", async () => {
+    const transport = createGeminiSdkTransport();
+    await expect(
+      transport.generate({
+        apiKey: "FAKE_API_KEY",
+        modelKey: "google_gemini.budget_text",
+        promptText: "test"
+      })
+    ).rejects.toThrowError(/Direct SDK transport is retired/);
+  });
+
+  it("13. adapter real con fake transport válido devuelve output", async () => {
     const realSuccess = await executeAiProviderAdapter({
       provider: "google_gemini",
       modelKey: "google_gemini.budget_text",
@@ -195,23 +218,59 @@ async function runTests() {
         requestedAt: new Date().toISOString()
       }
     }, { geminiRealTransport: fakeTransport });
-    if (!realSuccess.ok || realSuccess.output?.outputText !== "Fake real output") {
-      errors.push("Adapter failed to execute real fake transport");
-    }
+    expect(realSuccess.ok).toBe(true);
+    expect(realSuccess.output?.outputText).toBe("Fake real output");
+  });
 
-    // 16. adapter result no contiene apiKey.
+  it("14. adapter result no contiene apiKey", async () => {
+    const realSuccess = await executeAiProviderAdapter({
+      provider: "google_gemini",
+      modelKey: "google_gemini.budget_text",
+      modelAlias: "budget_text_current",
+      operationKey: "monthly_planning.generate_weeks",
+      role: "generator",
+      pipelineMode: "single",
+      executionMode: "real",
+      dryRun: false,
+      promptSummary: "test",
+      runtime: {
+        allowRealProviderExecution: true,
+        provider: "google_gemini",
+        apiKey: "FAKE_API_KEY_FOR_TEST_ONLY",
+        authorizedBy: "developer_local_test",
+        authorizationReason: "test",
+        requestedAt: new Date().toISOString()
+      }
+    }, { geminiRealTransport: fakeTransport });
     const strResult = JSON.stringify(realSuccess);
-    if (strResult.includes("FAKE_API_KEY_FOR_TEST_ONLY")) {
-      errors.push("API key leaked in adapter result serialization");
-    }
+    expect(strResult.includes("FAKE_API_KEY_FOR_TEST_ONLY")).toBe(false);
+  });
 
-    // 17. adapter warnings no contienen apiKey.
+  it("15. adapter warnings no contienen apiKey", async () => {
+    const realSuccess = await executeAiProviderAdapter({
+      provider: "google_gemini",
+      modelKey: "google_gemini.budget_text",
+      modelAlias: "budget_text_current",
+      operationKey: "monthly_planning.generate_weeks",
+      role: "generator",
+      pipelineMode: "single",
+      executionMode: "real",
+      dryRun: false,
+      promptSummary: "test",
+      runtime: {
+        allowRealProviderExecution: true,
+        provider: "google_gemini",
+        apiKey: "FAKE_API_KEY_FOR_TEST_ONLY",
+        authorizedBy: "developer_local_test",
+        authorizationReason: "test",
+        requestedAt: new Date().toISOString()
+      }
+    }, { geminiRealTransport: fakeTransport });
     const leakCheck = assertNoProviderSecretLeak(realSuccess);
-    if (leakCheck.length > 0) {
-      errors.push("Secret leak check failed on result object");
-    }
+    expect(leakCheck.length).toBe(0);
+  });
 
-    // 32. real execution requiere authorizationReason.
+  it("16. real execution requiere authorizationReason", () => {
     const realNoReason = evaluateGeminiRealExecutionGuard({
       executionMode: "real",
       dryRun: false,
@@ -225,31 +284,33 @@ async function runTests() {
         requestedAt: new Date().toISOString()
       }
     });
-    if (realNoReason.allowed) errors.push("Guard failed to block empty authorizationReason");
+    expect(realNoReason.allowed).toBe(false);
+  });
 
-    // 33. Error classification taxonomy tests
+  it("17. Error classification taxonomy tests", () => {
     const errAuth = { status: 401, message: "API key not valid (leaked_key_here)" };
-    if (classifyProviderError(errAuth) !== "invalid_api_key") errors.push("Failed to classify invalid_api_key");
+    expect(classifyProviderError(errAuth)).toBe("invalid_api_key");
     
     const errPerm = { status: 403, message: "permission denied" };
-    if (classifyProviderError(errPerm) !== "permission_denied") errors.push("Failed to classify permission_denied");
+    expect(classifyProviderError(errPerm)).toBe("permission_denied");
     
     const errQuota = { status: 429, message: "quota exceeded" };
-    if (classifyProviderError(errQuota) !== "quota_exceeded") errors.push("Failed to classify quota_exceeded");
+    expect(classifyProviderError(errQuota)).toBe("quota_exceeded");
     
     const errModel = { status: 404, message: "model not found" };
-    if (classifyProviderError(errModel) !== "model_not_available") errors.push("Failed to classify model_not_available");
+    expect(classifyProviderError(errModel)).toBe("model_not_available");
     
     const errSafety = { status: 400, message: "blocked by safety settings" };
-    if (classifyProviderError(errSafety) !== "safety_block") errors.push("Failed to classify safety_block");
+    expect(classifyProviderError(errSafety)).toBe("safety_block");
 
     const errGeneric = new Error("something failed");
-    if (classifyProviderError(errGeneric) !== "sdk_error") errors.push("Failed to classify sdk_error");
+    expect(classifyProviderError(errGeneric)).toBe("sdk_error");
+  });
 
-    // 34. Adapter preserves secure errorCode
+  it("18. Adapter preserves secure errorCode and does not leak secrets on failure", async () => {
     const failingTransport: GeminiRealTransport = {
       async generate() {
-         throw new GeminiTransportError("quota_exceeded", "Quota test sanitized message");
+        throw new GeminiTransportError("quota_exceeded", "Quota test sanitized message");
       }
     };
     
@@ -273,25 +334,22 @@ async function runTests() {
       }
     }, { geminiRealTransport: failingTransport });
     
-    if (realQuotaFail.ok || realQuotaFail.errorCode !== "quota_exceeded") {
-      errors.push("Adapter failed to preserve errorCode from transport");
-    }
+    expect(realQuotaFail.ok).toBe(false);
+    expect(realQuotaFail.errorCode).toBe("quota_exceeded");
+    expect(JSON.stringify(realQuotaFail).includes("FAKE_API_KEY")).toBe(false);
+  });
 
-    if (JSON.stringify(realQuotaFail).includes("FAKE_API_KEY")) {
-      errors.push("API Key leaked in failed adapter response");
-    }
+  it("19. S01: gemini-real-transport.ts does NOT import or instantiate provider SDK", () => {
+    const transportPath = path.resolve(process.cwd(), "src/lib/ai-orchestration/gemini-real-transport.ts");
+    const content = fs.readFileSync(transportPath, "utf-8");
+    expect(content).not.toMatch(/@google\/genai/);
+    expect(content).not.toMatch(/@google\/generative-ai/);
+    expect(content).not.toMatch(/GoogleGenAI/);
+    expect(content).not.toMatch(/generateContent/);
+  });
 
-  } catch (e: unknown) {
-    errors.push(`Unhandled exception: ${e instanceof Error ? e.message : String(e)}`);
-  }
-
-  if (errors.length > 0) {
-    console.error("❌ Gemini real adapter tests failed:");
-    errors.forEach(e => console.error(`  - ${e}`));
-    process.exit(1);
-  } else {
-    console.log("All gemini-real-adapter tests passed! ✅");
-  }
-}
-
-runTests();
+  it("20. S01: provider adapter registered definition supportsRealExecution is false", () => {
+    const adapter = getAiProviderAdapter("google_gemini");
+    expect(adapter.definition.supportsRealExecution).toBe(false);
+  });
+});

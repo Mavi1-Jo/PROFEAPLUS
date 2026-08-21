@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { buildMessageAiSafeContext } from "@/lib/ai-safety/message-safe-context";
@@ -14,6 +14,7 @@ export async function generateMessage(params: {
   messageType: string;
   tone: string;
   context: string | null;
+  idempotencyKey?: string;
 }) {
     try {
     await requireCurrentLegalAcceptance();
@@ -21,6 +22,7 @@ export async function generateMessage(params: {
     if (isLegalAcceptanceRequiredError(error)) {
       throw new Error((error as Error).message);
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -30,7 +32,7 @@ export async function generateMessage(params: {
     throw new Error("Unauthorized");
   }
 
-  const { courseId, studentId, messageType, tone, context } = params;
+  const { courseId, studentId, messageType, tone, context, idempotencyKey } = params;
 
   if (!messageType || !tone) {
     throw new Error("Se requiere un motivo y tono para el mensaje.");
@@ -68,14 +70,17 @@ export async function generateMessage(params: {
       .single();
 
     if (student) {
-      studentRaw = { id: student.id, name: `${student.first_name} ${student.last_name || ""}`.trim() };
+      studentRaw = {
+        id: student.id,
+        name: `${student.first_name}${student.last_name ? ` ${student.last_name}` : ""}`,
+      };
     }
   }
 
   // Message type descriptions
   const MESSAGE_TYPES: Record<string, string> = {
-    "felicitacion": "Mensaje de felicitación por logros, buen rendimiento o buena conducta",
-    "aviso": "Aviso general informativo (pruebas, tareas, actividades, materiales)",
+    "felicitacion": "Felicitación por buen rendimiento, actitud positiva o logro académico",
+    "aviso": "Información general o aviso sobre evaluaciones, materiales o actividades",
     "atraso": "Comunicación sobre inasistencias o atrasos frecuentes",
     "refuerzo": "Sugerencia de refuerzo o apoyo pedagógico para el/la estudiante",
     "reunion": "Citación o invitación a reunión de apoderados",
@@ -114,12 +119,12 @@ Debes responder usando el esquema JSON proporcionado.`;
     operationType: "generate_message_short",
     legacyEventType: "generate_message",
     mode: "standard",
+    idempotencyKey,
     metadata: { model: "gemini-2.5-flash", message_type: messageType, tone },
     execute: async () => {
-      const response = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-        operation: "message_generate",
+      const response = await runAiOperation({
+        operationKey: "messages.generate",
+        userTier: "paid",
         prompt: prompt,
         temperature: 0.7,
         responseSchema: {
@@ -140,11 +145,17 @@ Debes responder usando el esquema JSON proporcionado.`;
           },
           required: ["subject", "body", "call_to_action"],
         },
-        safetyMetadata: {
-          safeContextApplied: true,
-          dataSafetyCheckApplied: true,
-          teacherReviewRequired: true
-        }
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "messages",
+          teacherReviewRequired: true,
+          summary: prompt,
+        },
+        metadata: {
+          userId: user.id,
+          persistMetrics: true,
+        },
       });
       const responseText = response.text;
       if (!responseText) throw new Error("Empty response from AI");
@@ -278,7 +289,8 @@ const VALID_DRAFT_STATUSES = ["draft", "edited", "approved", "copied", "discarde
 // ─── generateMessageFromTask ─────────────────────────────────────────────────
 
 export async function generateMessageFromTask(
-  taskId: string
+  taskId: string,
+  options?: { idempotencyKey?: string }
 ): Promise<{ messageId: string; isExisting: boolean }> {
     try {
     await requireCurrentLegalAcceptance();
@@ -286,6 +298,7 @@ export async function generateMessageFromTask(
     if (isLegalAcceptanceRequiredError(error)) {
       throw new Error((error as Error).message);
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -361,12 +374,12 @@ Responde en el esquema JSON indicado.`;
     operationType: "generate_message_task",
     legacyEventType: "generate_message",
     mode: "standard",
+    idempotencyKey: options?.idempotencyKey,
     metadata: { model: "gemini-2.5-flash", source: "task", task_type: task.task_type },
     execute: async () => {
-      const response = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-        operation: "message_generate",
+      const response = await runAiOperation({
+        operationKey: "messages.generate",
+        userTier: "paid",
         prompt: prompt,
         temperature: 0.6,
         responseSchema: {
@@ -378,11 +391,17 @@ Responde en el esquema JSON indicado.`;
           },
           required: ["subject", "body", "call_to_action"],
         },
-        safetyMetadata: {
-          safeContextApplied: true,
-          dataSafetyCheckApplied: true,
-          teacherReviewRequired: true
-        }
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "messages",
+          teacherReviewRequired: true,
+          summary: prompt,
+        },
+        metadata: {
+          userId: user.id,
+          persistMetrics: true,
+        },
       });
       const responseText = response.text;
       if (!responseText) throw new Error("Respuesta vacía del modelo");
@@ -425,7 +444,8 @@ Responde en el esquema JSON indicado.`;
 // ─── generateMessageFromAlert ────────────────────────────────────────────────
 
 export async function generateMessageFromAlert(
-  alertId: string
+  alertId: string,
+  options?: { idempotencyKey?: string }
 ): Promise<{ messageId: string; isExisting: boolean }> {
     try {
     await requireCurrentLegalAcceptance();
@@ -433,6 +453,7 @@ export async function generateMessageFromAlert(
     if (isLegalAcceptanceRequiredError(error)) {
       throw new Error((error as Error).message);
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -508,12 +529,12 @@ Responde en el esquema JSON indicado.`;
     operationType: "generate_message_alert",
     legacyEventType: "generate_message",
     mode: "standard",
+    idempotencyKey: options?.idempotencyKey,
     metadata: { model: "gemini-2.5-flash", source: "alert", alert_type: alert.alert_type },
     execute: async () => {
-      const response = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-        operation: "message_generate",
+      const response = await runAiOperation({
+        operationKey: "messages.generate",
+        userTier: "paid",
         prompt: prompt,
         temperature: 0.6,
         responseSchema: {
@@ -525,11 +546,17 @@ Responde en el esquema JSON indicado.`;
           },
           required: ["subject", "body", "call_to_action"],
         },
-        safetyMetadata: {
-          safeContextApplied: true,
-          dataSafetyCheckApplied: true,
-          teacherReviewRequired: true
-        }
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "messages",
+          teacherReviewRequired: true,
+          summary: prompt,
+        },
+        metadata: {
+          userId: user.id,
+          persistMetrics: true,
+        },
       });
       const responseText = response.text;
       if (!responseText) throw new Error("Respuesta vacía del modelo");

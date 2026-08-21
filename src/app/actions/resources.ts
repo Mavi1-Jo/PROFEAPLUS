@@ -3,9 +3,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
+import { prepareFreeTextPayloadForAi } from "@/lib/ai-safety/data-safety-check";
 
 export type TeachingResource = {
   id: string;
@@ -73,6 +74,7 @@ export async function createTeachingResource(formData: FormData) {
     if (isLegalAcceptanceRequiredError(error)) {
       return { error: (error as Error).message };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -192,6 +194,7 @@ export async function generateTeachingResource(input: {
   resourceType?: string;
   context?: string | null;
   creditMode?: "ahorro" | "standard" | "completo";
+  idempotencyKey?: string;
 }) {
     try {
     await requireCurrentLegalAcceptance();
@@ -199,6 +202,7 @@ export async function generateTeachingResource(input: {
     if (isLegalAcceptanceRequiredError(error)) {
       throw new Error((error as Error).message);
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -206,6 +210,20 @@ export async function generateTeachingResource(input: {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
+
+  // Multi-tenant relational isolation check
+  if (input.courseId) {
+    const { data: course } = await supabase
+      .from("courses")
+      .select("id")
+      .eq("id", input.courseId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (!course) {
+      throw new Error("El curso especificado no existe o no pertenece al usuario.");
+    }
+  }
 
   const resourceType = input.resourceType ?? "activity";
   const isGuideLikeResource = resourceType === "guide" || resourceType === "worksheet";
@@ -232,14 +250,27 @@ export async function generateTeachingResource(input: {
       ? "\n\nMODO COMPLETO: Desarrolla el recurso con detalle. Incluye objetivos, instrucciones paso a paso, ejemplos de uso, variaciones y notas pedagógicas adicionales."
       : "";
 
+  const safetyPrep = prepareFreeTextPayloadForAi({
+    subject: input.subject,
+    level: input.level,
+    learningObjective: input.learningObjective,
+    context: input.context,
+  });
+
+  if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
+    throw new Error(safetyPrep.teacherMessage ?? "Contenido no permitido por políticas de seguridad de datos.");
+  }
+
+  const sanitized = safetyPrep.sanitizedFields;
+
   const prompt = `Eres un asistente pedagógico de Profe A+. Tu tarea es crear un recurso pedagógico del tipo "${typeLabels[resourceType] ?? resourceType}" para un docente.
 
 Contexto:
-- Asignatura: ${input.subject ?? "no especificada"}
-- Nivel/curso: ${input.level ?? "no especificado"}
-- Objetivo de aprendizaje (OA): ${input.learningObjective ?? "no especificado"}
+- Asignatura: ${sanitized.subject ?? "no especificada"}
+- Nivel/curso: ${sanitized.level ?? "no especificado"}
+- Objetivo de aprendizaje (OA): ${sanitized.learningObjective ?? "no especificado"}
 - Tipo de recurso: ${typeLabels[resourceType] ?? resourceType}
-${input.context ? `- Contexto adicional: ${input.context}` : ""}
+${sanitized.context ? `- Contexto adicional: ${sanitized.context}` : ""}
 
 Instrucciones:
 - Crea un recurso práctico, útil y alineado al OA.
@@ -257,16 +288,16 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
     operationType,
     legacyEventType: "generate_teaching_resource",
     mode: creditMode,
+    idempotencyKey: input.idempotencyKey,
     metadata: {
       module: "Materiales",
       section: "Recursos pedagógicos",
       action: "teaching_resource",
     },
     execute: async () => {
-      const aiResult = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-        operation: "resource_generate",
+      const aiResult = await runAiOperation({
+        operationKey: "resources.generate",
+        userTier: "paid",
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",
@@ -278,11 +309,17 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
           },
           required: ["title", "description", "content_text", "tags"],
         },
-        safetyMetadata: {
-          safeContextApplied: true,
-          dataSafetyCheckApplied: true,
-          teacherReviewRequired: true
-        }
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "resources",
+          teacherReviewRequired: true,
+          summary: prompt,
+        },
+        metadata: {
+          userId: user.id,
+          persistMetrics: true,
+        },
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}") as {

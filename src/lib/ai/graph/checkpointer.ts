@@ -1,5 +1,6 @@
-import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 import { MemorySaver } from "@langchain/langgraph";
+import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import pg from "pg";
 
 // ─── Validación segura de DATABASE_URL ────────────────────────────────────
@@ -90,10 +91,7 @@ export async function ensureSetup(): Promise<void> {
     } catch (e) {
       // Fallback controlado: PostgresSaver no pudo conectar, se usa MemorySaver.
       // Se registra como warn (no error) para evitar overlay crítico en Next.js.
-      const msg = e instanceof Error ? e.message : String(e);
-      console.warn("[AI_CHECKPOINTER_FALLBACK] PostgresSaver.setup() falló. Usando MemorySaver.", {
-        message: msg,
-      });
+      console.warn("[AI_CHECKPOINTER_FALLBACK] PostgresSaver.setup() falló. Usando MemorySaver.", safeErrorInfo(e));
       console.warn(
         "[AI_CHECKPOINTER_FALLBACK] Los informes se generarán sin persistencia entre invocaciones serverless. " +
           "Para persistencia HITL configura DATABASE_URL con el Transaction Pooler de Supabase " +

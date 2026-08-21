@@ -8,33 +8,31 @@ import * as persistenceActions from "@/app/actions/grading-persistence";
 import * as gradebookActions from "@/app/actions/gradebook";
 import { AssessmentWizard } from "@/components/grading/assessment-wizard";
 
-vi.mock("@/app/actions/grading", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/app/actions/grading")>();
-  return {
-    ...actual,
-    approveAndSyncGradingAction: vi.fn(),
-    approveAiGradingToGradebook: vi.fn(),
-    runGradingAgent: vi.fn(),
-  };
-});
+const mocks = vi.hoisted(() => ({
+  approveAndSyncGradingAction: vi.fn(),
+  approveAiGradingToGradebook: vi.fn(),
+  runGradingAgent: vi.fn(),
+  createGradingRecord: vi.fn(),
+  getGradingRecord: vi.fn(),
+  approveAndSyncGrading: vi.fn(),
+  getEvaluationGradebook: vi.fn(),
+}));
 
-vi.mock("@/app/actions/grading-persistence", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/app/actions/grading-persistence")>();
-  return {
-    ...actual,
-    createGradingRecord: vi.fn(),
-    getGradingRecord: vi.fn(),
-    approveAndSyncGrading: vi.fn(),
-  };
-});
+vi.mock("@/app/actions/grading", () => ({
+  approveAndSyncGradingAction: mocks.approveAndSyncGradingAction,
+  approveAiGradingToGradebook: mocks.approveAiGradingToGradebook,
+  runGradingAgent: mocks.runGradingAgent,
+}));
 
-vi.mock("@/app/actions/gradebook", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/app/actions/gradebook")>();
-  return {
-    ...actual,
-    getEvaluationGradebook: vi.fn(),
-  };
-});
+vi.mock("@/app/actions/grading-persistence", () => ({
+  createGradingRecord: mocks.createGradingRecord,
+  getGradingRecord: mocks.getGradingRecord,
+  approveAndSyncGrading: mocks.approveAndSyncGrading,
+}));
+
+vi.mock("@/app/actions/gradebook", () => ({
+  getEvaluationGradebook: mocks.getEvaluationGradebook,
+}));
 
 vi.mock("@/hooks/use-auth", () => ({
   useAuth: () => ({

@@ -175,7 +175,7 @@ describe("COMPLETION-08: Student-Course Relation Boundary", () => {
          return (await input.execute()) as any;
       });
       vi.mocked(runGuardedAiGateway).mockResolvedValue({
-         result: { text: JSON.stringify({ strengths: [], improvements: [], evolution: "ok", action_plan: "ok" }) },
+         text: JSON.stringify({ strengths: [], improvements: [], evolution: "ok", action_plan: "ok" }),
          metrics: {} as any
       } as any);
 

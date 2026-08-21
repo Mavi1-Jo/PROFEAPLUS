@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { runGuardedAiGateway as runAiGateway } from "../../lib/ai-orchestration/aulaguard";
+import { runAiOperation, type AiOrchestrationRequest, type AiOperationResult } from "../../lib/ai-orchestration";
 import { runWithProfeaUsage } from "../../lib/profea-usage";
 import { buildMemoryAiSafeContext } from "../../lib/ai-safety/memory-safe-context";
 import { requireCurrentLegalAcceptance } from "../../lib/legal/server-legal-guard";
@@ -16,7 +16,7 @@ const _memoryDeps = {
   requireCurrentLegalAcceptance,
   createClient: () => createClient(),
   runWithProfeaUsage,
-  runAiGateway,
+  runAiOperation,
   buildMemoryAiSafeContext,
   getStudentHistory: (studentId: string, client?: unknown, user?: unknown) => getStudentHistory(studentId, client, user),
   listStudentMemories: async (filters?: { studentId?: string; status?: string }) => {
@@ -64,7 +64,25 @@ const _memoryDeps = {
   },
 };
 
-export async function __setMemoryDeps(mocks: Partial<typeof _memoryDeps>) {
+export async function __setMemoryDeps(
+  mocks: Partial<typeof _memoryDeps> & {
+    runAiGateway?: (req: never) => Promise<{ result?: { text?: string }; text?: string } | unknown>;
+  }
+) {
+  if (mocks.runAiGateway && !mocks.runAiOperation) {
+    const gwMock = mocks.runAiGateway as (req: unknown) => Promise<{ result?: { text?: string }; text?: string }>;
+    mocks.runAiOperation = (async <TOutput = unknown>(input: AiOrchestrationRequest<TOutput>): Promise<AiOperationResult<TOutput>> => {
+      const gwRes = await gwMock(input);
+      const text = gwRes?.result?.text ?? gwRes?.text;
+      return {
+        ok: true,
+        dryRun: false,
+        text,
+        output: text as unknown as TOutput,
+        trace: { executedSteps: [{ name: "provider", status: "completed" }] },
+      } as unknown as AiOperationResult<TOutput>;
+    }) as typeof _memoryDeps.runAiOperation;
+  }
   Object.assign(_memoryDeps, mocks);
 }
 
@@ -154,21 +172,25 @@ export async function filterMemoryEligibleEvidence(
 }
 
 export async function generateStudentMemory(
-  studentIdOrInput: string | { studentId: string; courseId: string; mode?: "rapido" | "recomendado" | "avanzado" },
+  studentIdOrInput: string | { studentId: string; courseId: string; mode?: "rapido" | "recomendado" | "avanzado"; idempotencyKey?: string },
   legacyCourseId?: string,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _legacyHistory?: Record<string, unknown>,
+  options?: { idempotencyKey?: string },
 ) {
   try {
     let studentId = "";
     let courseId = "";
+    let idempotencyKey: string | undefined;
 
     if (typeof studentIdOrInput === "object" && studentIdOrInput !== null) {
       studentId = studentIdOrInput.studentId || "";
       courseId = studentIdOrInput.courseId || "";
+      idempotencyKey = studentIdOrInput.idempotencyKey;
     } else {
       studentId = studentIdOrInput || "";
       courseId = legacyCourseId || "";
+      idempotencyKey = options?.idempotencyKey;
     }
 
     await _memoryDeps.requireCurrentLegalAcceptance();
@@ -265,12 +287,12 @@ export async function generateStudentMemory(
       userId: user.id,
       operationType: "memory",
       legacyEventType: "generate_memory",
+      idempotencyKey,
       metadata: { student_id: studentId },
       execute: async () => {
-        return await _memoryDeps.runAiGateway({
-          userId: user.id,
-          persistMetrics: true,
-          operation: "memory_generate",
+        return await _memoryDeps.runAiOperation({
+          operationKey: "memory.generate",
+          userTier: "paid",
           prompt: safePromptContext,
           temperature: 0.7,
           responseSchema: {
@@ -300,16 +322,28 @@ export async function generateStudentMemory(
             },
             required: ["strengths", "improvements", "evolution", "action_plan"],
           },
-          safetyMetadata: {
-            safeContextApplied: true,
-            dataSafetyCheckApplied: true,
+          safeContext: {
+            kind: "ai_safe_context",
+            safetyVersion: "1.0",
+            sourceModule: "students",
             teacherReviewRequired: true,
+            summary: safePromptContext,
+          },
+          metadata: {
+            userId: user.id,
+            persistMetrics: true,
           },
         });
       },
     });
 
-    const memoryText = response.result.text;
+    const resObj = response as { result?: { text?: string } | string; text?: string } | string;
+    const memoryText =
+      typeof resObj === "string"
+        ? resObj
+        : typeof resObj?.result === "string"
+          ? resObj.result
+          : resObj?.result?.text ?? resObj?.text;
     if (!memoryText) {
       throw new Error("No se pudo generar la memoria pedagógica. Inténtalo nuevamente.");
     }

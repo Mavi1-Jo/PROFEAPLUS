@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import type { AiProviderId, AiOperationName, AiGatewayMetrics } from "./provider-gateway";
 
 export interface PersistAiGatewayMetricsInput {
@@ -53,13 +54,13 @@ export async function persistAiGatewayMetricsSafe(
     });
 
     if (error) {
-      console.warn("[ai-metrics-persistence] Supabase insert failed", error.code, error.message);
+      console.warn("[ai-metrics-persistence] Supabase insert failed", safeErrorInfo(error));
       return { ok: false, reason: "DB_ERROR" };
     }
 
     return { ok: true };
   } catch (error: unknown) {
-    console.warn("[ai-metrics-persistence] Unexpected error during persistence", error instanceof Error ? error.message : String(error));
+    console.warn("[ai-metrics-persistence] Unexpected error during persistence", safeErrorInfo(error));
     return { ok: false, reason: "UNKNOWN_ERROR" };
   }
 }

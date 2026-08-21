@@ -1,3 +1,4 @@
+import { describe, it } from "vitest";
 import { Client } from "pg";
 import { randomUUID } from "crypto";
 import { execSync } from "child_process";
@@ -239,7 +240,7 @@ async function runTest() {
     await adminClient.query("COMMIT");
     adminTransactionOpen = false;
 
-    // PRECONDICIÃ“N
+    // PRECONDICION
     const preconditionCheck = await adminClient.query(
       `SELECT
         count(*)::int AS total,
@@ -628,7 +629,8 @@ async function runTest() {
   }
 }
 
-runTest().catch((error: unknown) => {
-  console.error("Concurrency test failed:", error);
-  process.exitCode = 1;
+describe("COMPLETION-01A: Lesson Plan and Student Memory Concurrency & Isolation", () => {
+  it("executes full concurrency and isolation test harness against local PostgreSQL", async () => {
+    await runTest();
+  });
 });

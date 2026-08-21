@@ -3,10 +3,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
-import { compactSafeContext } from "@/lib/ai-safety/compact-safe-context";
+import { prepareFreeTextPayloadForAi } from "@/lib/ai-safety/data-safety-check";
 
 export type QuestionBankItem = {
   id: string;
@@ -189,6 +189,7 @@ export async function generateQuestionBankItems(input: {
   count?: number;
   context?: string | null;
   creditMode?: "ahorro" | "standard" | "completo";
+  idempotencyKey?: string;
 }) {
     try {
     await requireCurrentLegalAcceptance();
@@ -196,6 +197,7 @@ export async function generateQuestionBankItems(input: {
     if (isLegalAcceptanceRequiredError(error)) {
       throw new Error((error as Error).message);
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -203,6 +205,20 @@ export async function generateQuestionBankItems(input: {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
+
+  // Multi-tenant relational isolation check
+  if (input.courseId) {
+    const { data: course } = await supabase
+      .from("courses")
+      .select("id")
+      .eq("id", input.courseId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (!course) {
+      throw new Error("El curso especificado no existe o no pertenece al usuario.");
+    }
+  }
 
   const count = Math.min(input.count ?? 3, 10);
   const difficulty = input.difficulty ?? "medium";
@@ -216,16 +232,30 @@ export async function generateQuestionBankItems(input: {
       ? "\n\nMODO COMPLETO: Desarrolla cada pregunta con detalle. Incluye variaciones o niveles de dificultad adicionales y explica el fundamento pedagógico de cada ítem."
       : "";
 
+  const safetyPrep = prepareFreeTextPayloadForAi({
+    subject: input.subject,
+    level: input.level,
+    learningObjective: input.learningObjective,
+    skill: input.skill,
+    context: input.context,
+  });
+
+  if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
+    throw new Error(safetyPrep.teacherMessage ?? "Contenido no permitido por políticas de seguridad de datos.");
+  }
+
+  const sanitized = safetyPrep.sanitizedFields;
+
   const prompt = `Eres un asistente pedagógico de Profe A+. Tu tarea es generar ${count} pregunta(s) de evaluación para un docente.
 
 Contexto:
-- Asignatura: ${input.subject ?? "no especificada"}
-- Nivel/curso: ${input.level ?? "no especificado"}
-- Objetivo de aprendizaje (OA): ${input.learningObjective ?? "no especificado"}
-- Habilidad: ${input.skill ?? "no especificada"}
+- Asignatura: ${sanitized.subject ?? "no especificada"}
+- Nivel/curso: ${sanitized.level ?? "no especificado"}
+- Objetivo de aprendizaje (OA): ${sanitized.learningObjective ?? "no especificado"}
+- Habilidad: ${sanitized.skill ?? "no especificada"}
 - Dificultad: ${difficulty}
 - Tipo de pregunta: ${questionType}
-${input.context ? `- Contexto adicional: ${input.context}` : ""}
+${sanitized.context ? `- Contexto adicional: ${sanitized.context}` : ""}
 
 Instrucciones:
 - Crea preguntas claras, evaluables y alineadas al OA indicado.
@@ -243,16 +273,16 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
     operationType: "generate_question_bank",
     legacyEventType: "generate_question_bank",
     mode: creditMode,
+    idempotencyKey: input.idempotencyKey,
     metadata: {
       module: "Evaluaciones",
       section: "Banco de preguntas",
       action: "question_bank",
     },
     execute: async () => {
-      const aiResult = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-        operation: "question_bank_generate",
+      const aiResult = await runAiOperation({
+        operationKey: "question_bank.generate",
+        userTier: "paid",
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",
@@ -272,11 +302,17 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
           },
           required: ["questions"],
         },
-        safetyMetadata: {
-          safeContextApplied: true,
-          dataSafetyCheckApplied: true,
-          teacherReviewRequired: true
-        }
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "question_bank",
+          teacherReviewRequired: true,
+          summary: prompt,
+        },
+        metadata: {
+          userId: user.id,
+          persistMetrics: true,
+        },
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}") as {

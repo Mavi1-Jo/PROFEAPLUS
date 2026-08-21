@@ -131,14 +131,14 @@ describe("Stage 09 — COMPLETION-13 Focal Integration Suite", () => {
     });
   });
 
-  // ── R03: AI ORCHESTRATOR INACCESSIBILITY ──────────────────────────────────
-  describe("R03: AI Orchestrator Architectural Inaccessibility", () => {
-    it("proves runAiOperation is NOT re-exported in the ai-orchestration barrel", () => {
+  // ── R03: CENTRALIZED AI ORCHESTRATOR ENTRYPOINT & BYPASS ELIMINATION ─────
+  describe("R03: Centralized AI Orchestrator Entrypoint & Bypass Elimination", () => {
+    it("proves runAiOperation is the centralized exported entrypoint in the ai-orchestration barrel", () => {
       const barrelKeys = Object.keys(AiOrchestrationBarrel);
-      expect(barrelKeys).not.toContain("runAiOperation");
+      expect(barrelKeys).toContain("runAiOperation");
     });
 
-    it("proves no active Server Action, API route, or UI page imports runAiOperation", () => {
+    it("proves no Server Action, API route, or UI page directly imports raw Gemini SDKs (bypass elimination)", () => {
       const repoRoot = process.cwd();
       const targetDirs = [
         path.join(repoRoot, "src", "app", "actions"),
@@ -169,8 +169,8 @@ describe("Stage 09 — COMPLETION-13 Focal Integration Suite", () => {
         const files = scanFiles(targetDir);
         for (const filePath of files) {
           const content = fs.readFileSync(filePath, "utf8");
-          // Check for import or invocation of runAiOperation
-          if (content.includes("runAiOperation")) {
+          // Check for direct import of raw Gemini provider SDKs
+          if (content.includes("@google/genai") || content.includes("@google/generative-ai")) {
             const relPath = path.relative(repoRoot, filePath);
             invalidCallers.push(relPath);
           }

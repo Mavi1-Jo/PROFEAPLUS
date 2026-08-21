@@ -46,40 +46,11 @@ export interface GeminiRealTransport {
 
 export function createGeminiSdkTransport(): GeminiRealTransport {
   return {
-    async generate(input: GeminiRealTransportInput): Promise<GeminiRealTransportOutput> {
-      try {
-        const { GoogleGenAI } = await import("@google/genai");
-        const ai = new GoogleGenAI({ apiKey: input.apiKey });
-        
-        // Strip the google_gemini. prefix if present to pass only the model name to SDK
-        const actualModelKey = input.modelKey.startsWith("google_gemini.") 
-          ? input.modelKey.replace("google_gemini.", "")
-          : input.modelKey;
-
-        const response = await ai.models.generateContent({
-          model: actualModelKey,
-          contents: input.promptText,
-          config: {
-            maxOutputTokens: input.maxOutputTokens
-          }
-        });
-
-        if (!response.text || response.text.trim() === "") {
-          throw new GeminiTransportError("empty_response", "Generated response was empty.");
-        }
-
-        return {
-          outputText: response.text,
-          inputTokens: response.usageMetadata?.promptTokenCount,
-          outputTokens: response.usageMetadata?.candidatesTokenCount
-        };
-      } catch (_error: unknown) {
-        if (_error instanceof GeminiTransportError) {
-          throw _error;
-        }
-        const safeCode = classifyProviderError(_error);
-        throw new GeminiTransportError(safeCode, "Adapter execution failed during real transport call. Check configuration.");
-      }
+    async generate(): Promise<GeminiRealTransportOutput> {
+      throw new GeminiTransportError(
+        "real_execution_blocked",
+        "Direct SDK transport is retired. All real AI operations must execute through Provider Gateway (runAiGateway)."
+      );
     }
   };
 }

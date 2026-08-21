@@ -25,7 +25,11 @@ vi.mock("@/lib/mercadopago-webhook", () => ({
 }));
 
 vi.mock("@/lib/mercadopago", () => ({
-  mpClient: {},
+  getMercadoPagoClient: vi.fn(() => ({})),
+}));
+
+vi.mock("@/lib/mercadopago/config", () => ({
+  assertMercadoPagoRuntimeSafe: vi.fn(),
 }));
 
 vi.mock("@/lib/credits", () => ({

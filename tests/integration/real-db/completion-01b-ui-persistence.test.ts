@@ -1,28 +1,21 @@
+import { describe, it, vi } from "vitest";
 import { execSync } from "child_process";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-// Variables para el mock
 let testSupabaseClient: SupabaseClient | null = null;
 
-// Mock para Next.js y supabase/server en entorno Node/tsx
-import Module from "module";
-const originalRequire = (Module as unknown as { prototype: { require: (id: string) => unknown } }).prototype.require;
-(Module as unknown as { prototype: { require: (id: string) => unknown } }).prototype.require = function (id: string) {
-  if (id.includes("supabase/server")) {
-    console.log("Required supabase/server:", id, !!testSupabaseClient);
-  }
-  if (id === "next/headers") {
-    return { cookies: () => ({ getAll: () => [], setAll: () => {}, get: () => null }) };
-  }
-  if (id === "next/cache") {
-    return { revalidatePath: () => {} };
-  }
-  if (id.includes("lib/supabase/server") && testSupabaseClient) {
-    return { createClient: () => testSupabaseClient };
-  }
-  return originalRequire.call(this, id);
-};
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => testSupabaseClient,
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: () => ({ getAll: () => [], setAll: () => {}, get: () => null }),
+}));
+
+vi.mock("next/cache", () => ({
+  revalidatePath: () => {},
+}));
 
 // Utility assertions
 function expectTrue(condition: boolean, msg: string) {
@@ -90,27 +83,30 @@ async function runTests() {
   );
   await pgClient.end();
 
-  const supabase: SupabaseClient = createClient(supabaseUrl, anonKey);
-  testSupabaseClient = supabase;
+  const supabase: SupabaseClient = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
   
-  const { error: signInErr } = await supabase.auth.signInWithPassword({
+  const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
     email: testEmail,
     password: "password123"
   });
   if (signInErr) throw new Error("SignIn error: " + signInErr.message);
 
-  const { createRubric, updateRubric } = await import("../../src/app/actions/rubrics");
-  const { saveAssessment } = await import("../../src/app/actions/assessments");
-  const { saveDocument } = await import("../../src/app/actions/documents");
-  const { saveStudentMemory, approveMemory } = await import("../../src/app/actions/memory");
-  const { getTeacherRubric } = await import("../../src/app/actions/rubrics-persistence");
-  const { getGradingRecord, approveGradingRecord, updateGradingReview } = await import("../../src/app/actions/grading-persistence");
-  const { getPedagogicalReport, archivePedagogicalReport } = await import("../../src/app/actions/reports-persistence");
-  const { getStudentMemory, archiveStudentMemory, updateStudentMemoryDraft } = await import("../../src/app/actions/memory-persistence");
+  const clientTeacherA = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${signInData.session?.access_token}` } }
+  });
+  testSupabaseClient = clientTeacherA;
 
-
-  const { data: { session } } = await supabase.auth.getSession();
-  console.log("Session active:", !!session);
+  const { createRubric, updateRubric } = await import("../../../src/app/actions/rubrics");
+  const { saveAssessment } = await import("../../../src/app/actions/assessments");
+  const { saveDocument } = await import("../../../src/app/actions/documents");
+  const { saveStudentMemory, approveMemory } = await import("../../../src/app/actions/memory");
+  const { getTeacherRubric } = await import("../../../src/app/actions/rubrics-persistence");
+  const { getGradingRecord, approveGradingRecord, updateGradingReview } = await import("../../../src/app/actions/grading-persistence");
+  const { getPedagogicalReport, archivePedagogicalReport } = await import("../../../src/app/actions/reports-persistence");
+  const { getStudentMemory, archiveStudentMemory, updateStudentMemoryDraft } = await import("../../../src/app/actions/memory-persistence");
 
   console.log("Testing Rubric lifecycle...");
   const res = await createRubric("Test Integration Rubric", [
@@ -231,17 +227,21 @@ async function runTests() {
   const rubricIdIso = res1.id!;
   
   const testEmail2 = `test2_${Date.now()}@example.com`;
-  await adminClient.auth.signUp({
+  const { data: signUpData2 } = await adminClient.auth.signUp({
     email: testEmail2,
     password: "password123"
   });
 
-  await supabase.auth.signOut();
-  await supabase.auth.signInWithPassword({
+  const { data: signInData2 } = await supabase.auth.signInWithPassword({
     email: testEmail2,
     password: "password123"
   });
-  testSupabaseClient = supabase;
+
+  const clientTeacherB = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${signInData2.session?.access_token}` } }
+  });
+  testSupabaseClient = clientTeacherB;
 
   const getRes = await getTeacherRubric(rubricIdIso);
   expectTrue(getRes.ok === false, "User 2 cannot get User 1 rubric");
@@ -253,14 +253,12 @@ async function runTests() {
     updateFailed = true;
   }
   expectTrue(updateFailed, "User 2 cannot update User 1 rubric");
-
-  await supabase.auth.signOut();
   
   console.log("All integration tests passed.");
 }
 
-runTests().catch((e: unknown) => {
-  const errorMsg = e instanceof Error ? e.message : String(e);
-  console.error("Test failed:", errorMsg);
-  process.exit(1);
+describe("COMPLETION-01B: Real UI State and Rubric Persistence", () => {
+  it("executes full UI and rubric persistence lifecycle against local Supabase", async () => {
+    await runTests();
+  });
 });

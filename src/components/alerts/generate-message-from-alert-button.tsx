@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,8 @@ export function GenerateMessageFromAlertButton({ alertId }: GenerateMessageFromA
   const { isAuthenticated, isLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -35,13 +37,23 @@ export function GenerateMessageFromAlertButton({ alertId }: GenerateMessageFromA
   async function handleGenerate() {
     if (!requireAuth()) return;
     setLoading(true);
+
+    const currentPayload = JSON.stringify({ alertId });
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
-      const result = await generateMessageFromAlert(alertId);
+      const result = await generateMessageFromAlert(alertId, { idempotencyKey: currentKey });
       if (result.isExisting) {
         toast.info("Ya existe un borrador para esta alerta. Revísalo en Comunicaciones.");
       } else {
         toast.success("Comunicación generada como borrador. Revísala en Comunicaciones.");
       }
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       router.refresh();
     } catch (err) {
       if (isAuthError(err)) {

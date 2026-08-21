@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { GradingStateAnnotation, RubricCriteria } from "./state";
 import { GEMINI_GRADING_MODEL } from "../../models";
-import { runAiGateway, AiGatewayRequest, AiGatewayContentPart, AiGatewayJsonSchema } from "../../provider-gateway";
+import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import type { AiGatewayRequest, AiGatewayJsonSchema } from "../../provider-gateway";
 
 // Zod schema para forzar estructura estructurada garantizando el JSON de salida
 export const evaluationSchema = z.object({

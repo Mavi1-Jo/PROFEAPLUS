@@ -10,10 +10,10 @@ import { buildTestPrepPdfBuffer } from "@/lib/test-prep-pdf";
 import { sanitizeFilename } from "@/lib/export/document-export";
 import crypto from "crypto";
 import { buildEvaluationAiSafeContext } from "@/lib/ai-safety/evaluation-safe-context";
+import { prepareFreeTextPayloadForAi } from "@/lib/ai-safety/data-safety-check";
 
 import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
-
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -76,13 +76,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   DOCUMENT_HAS_READY_EXPORTS:
     "El documento tiene archivos listos. Archívalo antes de eliminarlo para evitar archivos huérfanos.",
   GEMINI_QUOTA_EXCEEDED:
-    "Gemini alcanzó un límite temporal de uso. Intenta nuevamente más tarde.",
+    "El servicio de IA alcanzó un límite temporal de uso. Intenta nuevamente más tarde.",
   GEMINI_UNAVAILABLE:
-    "Gemini no está disponible temporalmente. Intenta nuevamente en unos minutos.",
+    "El servicio de IA no está disponible temporalmente. Intenta nuevamente en unos minutos.",
   GEMINI_MODEL_NOT_FOUND:
     "El modelo de IA configurado no está disponible. Contacta soporte.",
   GEMINI_QUOTA_OR_RATE_LIMIT:
-    "Gemini alcanzó un límite temporal de uso. Intenta nuevamente más tarde.",
+    "El servicio de IA alcanzó un límite temporal de uso. Intenta nuevamente más tarde.",
   TEST_PREP_BLUEPRINT_GENERATION_FAILED:
     "No pudimos generar una estructura válida. Intenta nuevamente.",
   TEST_PREP_BLUEPRINT_SAVE_FAILED:
@@ -245,6 +245,13 @@ export type TestPrepCreationContext = {
     proposed_content: string | null;
     proposed_activities: string | null;
   }>;
+  evaluations: Array<{
+    id: string;
+    title: string;
+    subject: string | null;
+    course_id: string | null;
+    assessment_type: string | null;
+  }>;
 };
 
 export type CreateTestPrepDocumentInput = {
@@ -351,6 +358,8 @@ export type UpdateTestPrepDocumentInput = {
   source_type?: TestPrepSourceType;
   source_plan_id?: string | null;
   source_week_ids?: string[];
+  source_reinforcement_id?: string | null;
+  source_evaluation_id?: string | null;
   contents_text?: string | null;
   objective_text?: string | null;
   skills_text?: string | null;
@@ -460,6 +469,63 @@ async function assertMonthlyWeeksOwnership(
     .eq("user_id", userId);
   const found = (data ?? []).length;
   if (found !== weekIds.length) throw new Error("MONTHLY_PLAN_WEEK_NOT_FOUND");
+}
+
+export async function assertEvaluationOwnership(
+  supabase: Db,
+  userId: string,
+  evaluationId: string
+): Promise<{
+  id: string;
+  course_id: string | null;
+  title: string;
+  subject: string | null;
+  assessment_type: string | null;
+  oa_codes: unknown;
+  metadata: unknown;
+}> {
+  const { data } = await supabase
+    .from("evaluations")
+    .select("id, course_id, title, subject, assessment_type, oa_codes, metadata")
+    .eq("id", evaluationId)
+    .eq("user_id", userId)
+    .single();
+  if (!data) throw new Error("EVALUATION_NOT_FOUND");
+  return data;
+}
+
+async function getEvaluationContextForBlueprint(
+  supabase: Db,
+  userId: string,
+  evaluationId: string
+): Promise<{
+  evalTitle: string;
+  evalSubject: string | null;
+  assessmentType: string | null;
+  oaCodes: string[];
+}> {
+  const evaluation = await assertEvaluationOwnership(supabase, userId, evaluationId);
+  const oaCodes: string[] = [];
+  if (Array.isArray(evaluation.oa_codes)) {
+    for (const code of evaluation.oa_codes) {
+      if (typeof code === "string") {
+        oaCodes.push(code.slice(0, 100));
+      } else if (
+        typeof code === "object" &&
+        code !== null &&
+        "code" in code &&
+        typeof (code as Record<string, unknown>).code === "string"
+      ) {
+        oaCodes.push(String((code as Record<string, unknown>).code).slice(0, 100));
+      }
+    }
+  }
+  return {
+    evalTitle: evaluation.title,
+    evalSubject: evaluation.subject,
+    assessmentType: evaluation.assessment_type,
+    oaCodes: oaCodes.slice(0, 20),
+  };
 }
 
 function resolveErrorCode(err: unknown): string {
@@ -760,9 +826,10 @@ function buildTestPrepBlueprintPrompt(args: {
   };
   courseName: string | null;
   monthlyContext: { planSubject: string; planLevel: string | null; weeks: MonthlyWeekContext[]; qualityNotes: string[] } | null;
+  evalContext?: { evalTitle: string; evalSubject: string | null; assessmentType: string | null; oaCodes: string[] } | null;
   creditMode: TestPrepCreditMode;
 }): string {
-  const { doc, courseName, monthlyContext, creditMode } = args;
+  const { doc, courseName, monthlyContext, evalContext, creditMode } = args;
   const range = getBlueprintQuestionRangeByMode(creditMode);
   const explLevel = getExplanationLevelByMode(creditMode);
 
@@ -797,6 +864,18 @@ function buildTestPrepBlueprintPrompt(args: {
       )
       .join("\n");
     weeksBlock = `\nCONTEXTO DE SEMANAS DE PLANIFICACIÓN MENSUAL:\n${parts}`;
+  }
+
+  let evalBlock = "";
+  if (evalContext) {
+    evalBlock =
+      `\nCONTEXTO DE EVALUACIÓN BASE:\n` +
+      `- Título de evaluación: ${evalContext.evalTitle}\n` +
+      (evalContext.evalSubject ? `- Asignatura evaluación: ${evalContext.evalSubject}\n` : "") +
+      (evalContext.assessmentType ? `- Tipo: ${evalContext.assessmentType}\n` : "") +
+      (evalContext.oaCodes.length > 0
+        ? `- Objetivos de aprendizaje (OA): ${evalContext.oaCodes.join(", ")}\n`
+        : "");
   }
 
   const qualityWarning =
@@ -867,7 +946,7 @@ Responde SOLO JSON válido. Sin markdown. Sin bloque \`\`\`json. Sin texto antes
 DATOS DEL MATERIAL:
 - Título: ${doc.title}
 - Asignatura: ${doc.subject}${doc.level ? ` — Nivel: ${doc.level}` : ""}${courseName ? ` — Curso: ${courseName}` : ""}
-- Fuente: ${doc.source_type === "monthly_plan" ? "Planificación mensual" : "Contenidos manuales"}
+- Fuente: ${doc.source_type === "monthly_plan" ? "Planificación mensual" : doc.source_type === "evaluation" ? "Evaluación existente" : "Contenidos manuales"}
 - Tipos de preguntas seleccionados: ${qtList}
 - Dificultad: ${doc.difficulty}
 - Incluir respuestas al final: ${doc.include_answers ? "Sí" : "No"}
@@ -879,6 +958,7 @@ ${doc.objective_text ? `\nOBJETIVO DE APRENDIZAJE:\n${compactText(doc.objective_
 ${doc.skills_text ? `\nHABILIDADES:\n${compactText(doc.skills_text, 800)}` : ""}
 ${doc.instructions_text ? `\nINSTRUCCIONES BASE:\n${compactText(doc.instructions_text, 800)}` : ""}
 ${weeksBlock}
+${evalBlock}
 ${qualityWarning}
 
 MODO DE GENERACIÓN: ${creditMode.toUpperCase()} — ${modeDesc}
@@ -895,6 +975,7 @@ REGLAS PEDAGÓGICAS OBLIGATORIAS:
 ESTRUCTURA JSON ESPERADA:
 ${jsonSchema}`;
 }
+
 
 // ─── QUESTIONS HELPERS ────────────────────────────────────────────────────────
 
@@ -1280,26 +1361,36 @@ const questionsSchema: any = {
   ],
 };
 
-async function generateGeminiTextForTestPrepBlueprint(args: {
+async function runTestPrepBlueprintAiWithVerifiedSafety(args: {
   model: string;
   prompt: string;
   documentId: string;
   creditMode: TestPrepCreditMode;
+  safetyMetadata: {
+    safeContextApplied: boolean;
+    dataSafetyCheckApplied: boolean;
+    teacherReviewRequired: boolean;
+  };
 }): Promise<string> {
   try {
-    const aiResult = await runAiGateway({
-        userId: null,
-        persistMetrics: false,
-      operation: "test_prep_suggest_blueprint",
+    const aiResult = await runAiOperation({
+      operationKey: "test_prep.suggest_blueprint",
+      userTier: "paid",
       prompt: args.prompt,
       model: args.model,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       responseSchema: blueprintSchema as any,
-      safetyMetadata: {
-        safeContextApplied: true,
-        dataSafetyCheckApplied: true,
-        teacherReviewRequired: true
-      }
+      safeContext: {
+        kind: "ai_safe_context",
+        safetyVersion: "1.0",
+        sourceModule: "test_prep",
+        teacherReviewRequired: true,
+        summary: "Estructura de preparación de prueba",
+      },
+      metadata: {
+        userId: null,
+        persistMetrics: false,
+      },
     });
 
     const text = aiResult.text?.trim();
@@ -1308,17 +1399,14 @@ async function generateGeminiTextForTestPrepBlueprint(args: {
     throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
   } catch (sdkErr) {
     const sdkErrMsg = sdkErr instanceof Error ? sdkErr.message : String(sdkErr);
-    const safeErrorMessage = sdkErrMsg.slice(0, 240);
     const isQuotaError = /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(sdkErrMsg);
     const isUnavailable = /503|unavailable/i.test(sdkErrMsg);
     const isModelNotFound = /404|NOT_FOUND|model.*not.*found|invalid.*model/i.test(sdkErrMsg);
 
     console.error("[test-prep] TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED", {
       code: "TEST_PREP_BLUEPRINT_GEMINI_CALL_FAILED",
-      documentId: args.documentId,
       modelFamily: args.model,
       errorName: sdkErr instanceof Error ? sdkErr.name : typeof sdkErr,
-      errorMessage: safeErrorMessage,
       isQuotaError,
       isUnavailable,
       isModelNotFound,
@@ -1331,26 +1419,56 @@ async function generateGeminiTextForTestPrepBlueprint(args: {
   }
 }
 
-async function generateGeminiTextForTestPrepQuestions(args: {
+export async function generateGeminiTextForTestPrepBlueprint(args: {
   model: string;
   prompt: string;
   documentId: string;
   creditMode: TestPrepCreditMode;
 }): Promise<string> {
+  const safetyPrep = prepareFreeTextPayloadForAi({ prompt: args.prompt });
+  if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
+    throw new Error(safetyPrep.teacherMessage ?? "Contenido no permitido por políticas de seguridad de datos.");
+  }
+
+  return runTestPrepBlueprintAiWithVerifiedSafety({
+    model: args.model,
+    prompt: safetyPrep.sanitizedFields.prompt,
+    documentId: args.documentId,
+    creditMode: args.creditMode,
+    safetyMetadata: safetyPrep.safetyMetadata,
+  });
+}
+
+export async function generateGeminiTextForTestPrepQuestions(args: {
+  model: string;
+  prompt: string;
+  documentId: string;
+  creditMode: TestPrepCreditMode;
+}): Promise<string> {
+  const safetyPrep = prepareFreeTextPayloadForAi({ prompt: args.prompt });
+  if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
+    throw new Error(safetyPrep.teacherMessage ?? "Contenido no permitido por políticas de seguridad de datos.");
+  }
+
   try {
-    const aiResult = await runAiGateway({
-        userId: null,
-        persistMetrics: false,
-      operation: "test_prep_generate_document",
-      prompt: args.prompt,
+    const aiResult = await runAiOperation({
+      operationKey: "test_prep.generate_document",
+      userTier: "paid",
+      prompt: safetyPrep.sanitizedFields.prompt,
       model: args.model,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       responseSchema: questionsSchema as any,
-      safetyMetadata: {
-        safeContextApplied: true,
-        dataSafetyCheckApplied: true,
-        teacherReviewRequired: true
-      }
+      safeContext: {
+        kind: "ai_safe_context",
+        safetyVersion: "1.0",
+        sourceModule: "test_prep",
+        teacherReviewRequired: true,
+        summary: safetyPrep.sanitizedFields.prompt,
+      },
+      metadata: {
+        userId: null,
+        persistMetrics: false,
+      },
     });
 
     const text = aiResult.text?.trim();
@@ -1366,10 +1484,8 @@ async function generateGeminiTextForTestPrepQuestions(args: {
 
     console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_GEMINI_CALL_FAILED", {
       code: "TEST_PREP_GENERATE_QUESTIONS_GEMINI_CALL_FAILED",
-      documentId: args.documentId,
       modelFamily: args.model,
       errorName: sdkErr instanceof Error ? sdkErr.name : typeof sdkErr,
-      errorMessage: safeErrorMessage,
       isQuotaError,
       isUnavailable,
       isModelNotFound,
@@ -1393,7 +1509,7 @@ export async function getTestPrepCreationContext(): Promise<
   } = await supabase.auth.getUser();
   if (!user) return safeError(new Error("AUTH_REQUIRED"));
 
-  const [coursesRes, plansRes, weeksRes] = await Promise.all([
+  const [coursesRes, plansRes, weeksRes, evalsRes] = await Promise.all([
     supabase
       .from("courses")
       .select("id, name, level")
@@ -1414,6 +1530,13 @@ export async function getTestPrepCreationContext(): Promise<
       .eq("user_id", user.id)
       .in("status", ["approved", "generated", "in_use", "completed"])
       .order("week_number", { ascending: true }),
+    supabase
+      .from("evaluations")
+      .select("id, title, subject, course_id, assessment_type")
+      .eq("user_id", user.id)
+      .not("status", "eq", "archived")
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
 
   return {
@@ -1422,6 +1545,7 @@ export async function getTestPrepCreationContext(): Promise<
       courses: (coursesRes.data ?? []) as TestPrepCreationContext["courses"],
       monthlyPlans: (plansRes.data ?? []) as TestPrepCreationContext["monthlyPlans"],
       monthlyPlanWeeks: (weeksRes.data ?? []) as TestPrepCreationContext["monthlyPlanWeeks"],
+      evaluations: (evalsRes.data ?? []) as TestPrepCreationContext["evaluations"],
     },
   };
 }
@@ -1644,13 +1768,7 @@ export async function createTestPrepDocument(
     } else if (sourceType === "evaluation") {
       const rawEvalId = input.source_evaluation_id ?? null;
       if (!rawEvalId) throw new Error("EVALUATION_NOT_FOUND");
-      const { data: evalRow, error: eErr } = await supabase
-        .from("evaluations")
-        .select("id, user_id")
-        .eq("id", rawEvalId)
-        .eq("user_id", user.id)
-        .single();
-      if (eErr || !evalRow) throw new Error("EVALUATION_NOT_FOUND");
+      await assertEvaluationOwnership(supabase, user.id, rawEvalId);
       sourceEvaluationId = rawEvalId;
     }
 
@@ -1706,7 +1824,7 @@ export async function updateTestPrepDocument(
 
     const { data: existing, error: fetchError } = await supabase
       .from("test_prep_documents")
-      .select("id, status, source_type, source_plan_id")
+      .select("id, status, source_type, source_plan_id, source_evaluation_id")
       .eq("id", documentId)
       .eq("user_id", user.id)
       .single();
@@ -1801,16 +1919,14 @@ export async function updateTestPrepDocument(
     const isChangingSource =
       input.source_type !== undefined ||
       input.source_plan_id !== undefined ||
-      input.source_week_ids !== undefined;
+      input.source_week_ids !== undefined ||
+      input.source_evaluation_id !== undefined;
 
     if (isChangingSource) {
       if (input.source_type !== undefined) {
         if (!(TEST_PREP_SOURCE_TYPES as readonly string[]).includes(input.source_type))
           throw new Error("INVALID_SOURCE_TYPE");
-        if (
-          input.source_type === "reinforcement" ||
-          input.source_type === "evaluation"
-        )
+        if (input.source_type === "reinforcement")
           throw new Error("SOURCE_TYPE_NOT_IMPLEMENTED");
         updates.source_type = input.source_type;
       }
@@ -1818,6 +1934,7 @@ export async function updateTestPrepDocument(
       if (effectiveSourceType === "manual") {
         updates.source_plan_id = null;
         updates.source_week_ids = [];
+        updates.source_evaluation_id = null;
       } else if (effectiveSourceType === "monthly_plan") {
         const planId =
           input.source_plan_id !== undefined
@@ -1826,6 +1943,7 @@ export async function updateTestPrepDocument(
         if (!planId) throw new Error("MONTHLY_PLAN_NOT_FOUND");
         await assertMonthlyPlanOwnership(supabase, user.id, planId);
         updates.source_plan_id = planId;
+        updates.source_evaluation_id = null;
 
         if (input.source_week_ids !== undefined) {
           const weekIds = normalizeUuidArray(input.source_week_ids);
@@ -1835,6 +1953,16 @@ export async function updateTestPrepDocument(
             await assertMonthlyWeeksOwnership(supabase, user.id, planId, weekIds);
           updates.source_week_ids = weekIds;
         }
+      } else if (effectiveSourceType === "evaluation") {
+        const evalId =
+          input.source_evaluation_id !== undefined
+            ? input.source_evaluation_id
+            : (existing.source_evaluation_id as string | null);
+        if (!evalId) throw new Error("EVALUATION_NOT_FOUND");
+        await assertEvaluationOwnership(supabase, user.id, evalId);
+        updates.source_evaluation_id = evalId;
+        updates.source_plan_id = null;
+        updates.source_week_ids = [];
       }
     }
 
@@ -2001,17 +2129,18 @@ export async function duplicateTestPrepDocument(
 
 export async function suggestTestPrepBlueprint(
   documentId: string,
-  input?: { creditMode?: TestPrepCreditMode }
+  input?: { creditMode?: TestPrepCreditMode; idempotencyKey?: string }
 ): Promise<ActionResult<{ documentId: string; blueprint: TestPrepBlueprint }>> {
   try {
-    await requireCurrentLegalAcceptance();
-  } catch (error) {
-    if (isLegalAcceptanceRequiredError(error)) {
-      return { ok: false, error: error.message, code: error.code };
+    try {
+      await requireCurrentLegalAcceptance();
+    } catch (error) {
+      if (isLegalAcceptanceRequiredError(error)) {
+        return { ok: false, error: error.message, code: error.code };
+      }
+      throw error;
     }
-  }
 
-  try {
     const supabase = await createClient();
     const {
       data: { user },
@@ -2021,7 +2150,7 @@ export async function suggestTestPrepBlueprint(
     const { data: doc, error: docError } = await supabase
       .from("test_prep_documents")
       .select(
-        "id, title, subject, level, course_id, source_type, source_plan_id, source_week_ids, contents_text, objective_text, skills_text, instructions_text, study_tips_text, question_types, difficulty, include_answers, total_questions, total_points, credit_mode, status"
+        "id, title, subject, level, course_id, source_type, source_plan_id, source_week_ids, source_evaluation_id, contents_text, objective_text, skills_text, instructions_text, study_tips_text, question_types, difficulty, include_answers, total_questions, total_points, credit_mode, status"
       )
       .eq("id", documentId)
       .eq("user_id", user.id)
@@ -2060,62 +2189,164 @@ export async function suggestTestPrepBlueprint(
       );
     }
 
+    // Collect evaluation context if applicable
+    let evalContext: Awaited<ReturnType<typeof getEvaluationContextForBlueprint>> | null = null;
+    if (doc.source_type === "evaluation" && doc.source_evaluation_id) {
+      evalContext = await getEvaluationContextForBlueprint(
+        supabase,
+        user.id,
+        doc.source_evaluation_id as string
+      );
+    }
+
     console.info("[test-prep] TEST_PREP_BLUEPRINT_START", {
       code: "TEST_PREP_BLUEPRINT_START",
-      documentId,
       sourceType: doc.source_type,
       creditMode,
       hasMonthlyPlan: !!monthlyContext,
+      hasEvaluation: !!evalContext,
     });
 
     const blueprintModel = GEMINI_FLASH_MODEL;
 
     console.info("[test-prep] TEST_PREP_BLUEPRINT_MODEL_SELECTED", {
       code: "TEST_PREP_BLUEPRINT_MODEL_SELECTED",
-      documentId,
       modelFamily: blueprintModel,
     });
 
-    const safeContext = buildEvaluationAiSafeContext({
-      purpose: "suggest_blueprint",
-      subject: doc.subject as string,
-      level: doc.level as string | null,
-      courseName: courseName,
-      contentsText: doc.contents_text as string | null,
-      objectiveText: doc.objective_text as string | null,
-      skillsText: doc.skills_text as string | null,
-      instructionsText: doc.instructions_text as string | null,
-    });
+    let prompt: string;
+    let evalSafetyMetadata: {
+      safeContextApplied: boolean;
+      dataSafetyCheckApplied: boolean;
+      teacherReviewRequired: boolean;
+    } | null = null;
 
-    if (safeContext.blocked) {
-      return { ok: false, error: safeContext.teacherMessage || "Datos sensibles detectados." };
-    }
+    if (doc.source_type === "evaluation") {
+      const rawUntrusted: Record<string, string> = {
+        title: (doc.title as string) ?? "",
+        subject: (doc.subject as string) ?? "",
+        level: (doc.level as string | null) ?? "",
+        courseName: courseName ?? "",
+        contentsText: (doc.contents_text as string | null) ?? "",
+        objectiveText: (doc.objective_text as string | null) ?? "",
+        skillsText: (doc.skills_text as string | null) ?? "",
+        instructionsText: (doc.instructions_text as string | null) ?? "",
+        studyTipsText: (doc.study_tips_text as string | null) ?? "",
+        evalTitle: evalContext?.evalTitle ?? "",
+        evalSubject: evalContext?.evalSubject ?? "",
+      };
 
-    const prompt = buildTestPrepBlueprintPrompt({
-      doc: {
-        title: doc.title as string,
+      const boundedOaCodes = (evalContext?.oaCodes ?? []).slice(0, 20).map((c) => c.slice(0, 100));
+      boundedOaCodes.forEach((code, idx) => {
+        rawUntrusted[`oaCode_${idx}`] = code;
+      });
+
+      const safetyPrep = prepareFreeTextPayloadForAi(rawUntrusted);
+      if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
+        return { ok: false, error: safetyPrep.teacherMessage || "Datos sensibles detectados." };
+      }
+
+      evalSafetyMetadata = safetyPrep.safetyMetadata;
+      const sanitized = safetyPrep.sanitizedFields;
+      const sanitizedOaCodes: string[] = [];
+      boundedOaCodes.forEach((_, idx) => {
+        const codeVal = sanitized[`oaCode_${idx}`];
+        if (typeof codeVal === "string" && codeVal.trim().length > 0) {
+          sanitizedOaCodes.push(codeVal);
+        }
+      });
+
+      const safeContext = buildEvaluationAiSafeContext({
+        purpose: "suggest_blueprint",
+        subject: sanitized.subject,
+        level: sanitized.level || null,
+        courseName: sanitized.courseName || null,
+        contentsText: sanitized.contentsText || null,
+        objectiveText: sanitized.objectiveText || null,
+        skillsText: sanitized.skillsText || null,
+        instructionsText: sanitized.instructionsText || null,
+      });
+
+      if (safeContext.blocked) {
+        return { ok: false, error: safeContext.teacherMessage || "Datos sensibles detectados." };
+      }
+
+      prompt =
+        buildTestPrepBlueprintPrompt({
+          doc: {
+            title: sanitized.title,
+            subject: sanitized.subject,
+            level: sanitized.level || null,
+            source_type: doc.source_type as string,
+            question_types: (doc.question_types as string[]) ?? [],
+            difficulty: doc.difficulty as string,
+            include_answers: doc.include_answers as boolean,
+            total_questions: doc.total_questions as number | null,
+            total_points: doc.total_points as number | null,
+            contents_text: sanitized.contentsText || null,
+            objective_text: sanitized.objectiveText || null,
+            skills_text: sanitized.skillsText || null,
+            instructions_text: sanitized.instructionsText || null,
+            study_tips_text: sanitized.studyTipsText || null,
+          },
+          courseName: sanitized.courseName || null,
+          monthlyContext: null,
+          evalContext: evalContext
+            ? {
+                evalTitle: sanitized.evalTitle,
+                evalSubject: sanitized.evalSubject || null,
+                assessmentType: evalContext.assessmentType,
+                oaCodes: sanitizedOaCodes,
+              }
+            : null,
+          creditMode,
+        }) +
+        "\n\n" +
+        safeContext.safePromptContext;
+    } else {
+      const safeContext = buildEvaluationAiSafeContext({
+        purpose: "suggest_blueprint",
         subject: doc.subject as string,
         level: doc.level as string | null,
-        source_type: doc.source_type as string,
-        question_types: (doc.question_types as string[]) ?? [],
-        difficulty: doc.difficulty as string,
-        include_answers: doc.include_answers as boolean,
-        total_questions: doc.total_questions as number | null,
-        total_points: doc.total_points as number | null,
-        contents_text: safeContext.sanitizedContents || null,
-        objective_text: safeContext.sanitizedObjectives || null,
-        skills_text: safeContext.sanitizedSkills || null,
-        instructions_text: safeContext.sanitizedInstructions || null,
-        study_tips_text: doc.study_tips_text as string | null,
-      },
-      courseName,
-      monthlyContext,
-      creditMode,
-    }) + "\n\n" + safeContext.safePromptContext;
+        courseName: courseName,
+        contentsText: doc.contents_text as string | null,
+        objectiveText: doc.objective_text as string | null,
+        skillsText: doc.skills_text as string | null,
+        instructionsText: doc.instructions_text as string | null,
+      });
+
+      if (safeContext.blocked) {
+        return { ok: false, error: safeContext.teacherMessage || "Datos sensibles detectados." };
+      }
+
+      prompt =
+        buildTestPrepBlueprintPrompt({
+          doc: {
+            title: doc.title as string,
+            subject: doc.subject as string,
+            level: doc.level as string | null,
+            source_type: doc.source_type as string,
+            question_types: (doc.question_types as string[]) ?? [],
+            difficulty: doc.difficulty as string,
+            include_answers: doc.include_answers as boolean,
+            total_questions: doc.total_questions as number | null,
+            total_points: doc.total_points as number | null,
+            contents_text: safeContext.sanitizedContents || null,
+            objective_text: safeContext.sanitizedObjectives || null,
+            skills_text: safeContext.sanitizedSkills || null,
+            instructions_text: safeContext.sanitizedInstructions || null,
+            study_tips_text: doc.study_tips_text as string | null,
+          },
+          courseName,
+          monthlyContext,
+          creditMode,
+        }) +
+        "\n\n" +
+        safeContext.safePromptContext;
+    }
 
     console.info("[test-prep] TEST_PREP_BLUEPRINT_CONTEXT_READY", {
       code: "TEST_PREP_BLUEPRINT_CONTEXT_READY",
-      documentId,
       creditMode,
       hasMonthlyPlan: !!monthlyContext,
       weeksCount: monthlyContext?.weeks.length ?? 0,
@@ -2126,6 +2357,7 @@ export async function suggestTestPrepBlueprint(
       operationType: "test_prep_suggest_blueprint",
       legacyEventType: "test_prep_suggest_blueprint",
       mode: creditMode,
+      idempotencyKey: input?.idempotencyKey,
       metadata: {
         module: "Preparación de pruebas",
         section: "Blueprint",
@@ -2134,22 +2366,29 @@ export async function suggestTestPrepBlueprint(
       },
       execute: async () => {
         // Gemini call via resilient helper (SDK + REST fallback)
-        const aiText = await generateGeminiTextForTestPrepBlueprint({
-          model: blueprintModel,
-          prompt,
-          documentId,
-          creditMode,
-        });
+        const aiText = evalSafetyMetadata
+          ? await runTestPrepBlueprintAiWithVerifiedSafety({
+              model: blueprintModel,
+              prompt,
+              documentId,
+              creditMode,
+              safetyMetadata: evalSafetyMetadata,
+            })
+          : await generateGeminiTextForTestPrepBlueprint({
+              model: blueprintModel,
+              prompt,
+              documentId,
+              creditMode,
+            });
 
         if (!aiText || !aiText.trim()) {
-          console.error("[test-prep] TEST_PREP_BLUEPRINT_EMPTY_RESPONSE", { documentId });
+          console.error("[test-prep] TEST_PREP_BLUEPRINT_EMPTY_RESPONSE");
           throw new Error("TEST_PREP_BLUEPRINT_GENERATION_FAILED");
         }
 
         const trimmedResponse = aiText.trim();
         console.info("[test-prep] TEST_PREP_BLUEPRINT_GEMINI_RESPONSE_RECEIVED", {
           code: "TEST_PREP_BLUEPRINT_GEMINI_RESPONSE_RECEIVED",
-          documentId,
           responseLength: trimmedResponse.length,
           firstChar: trimmedResponse[0],
           lastChar: trimmedResponse[trimmedResponse.length - 1],
@@ -2165,7 +2404,6 @@ export async function suggestTestPrepBlueprint(
         } catch {
           console.error("[test-prep] TEST_PREP_BLUEPRINT_JSON_EXTRACT_FAILED", {
             code: "TEST_PREP_BLUEPRINT_JSON_EXTRACT_FAILED",
-            documentId,
             responseLength: trimmedResponse.length,
             firstChar: trimmedResponse[0],
             lastChar: trimmedResponse[trimmedResponse.length - 1],
@@ -2184,8 +2422,7 @@ export async function suggestTestPrepBlueprint(
           const raw = rawJson as Record<string, unknown>;
           console.error("[test-prep] TEST_PREP_BLUEPRINT_SCHEMA_INVALID", {
             code: "TEST_PREP_BLUEPRINT_SCHEMA_INVALID",
-            documentId,
-            schemaErrorMessage: schemaErr instanceof Error ? schemaErr.message : "unknown",
+            errorName: schemaErr instanceof Error ? schemaErr.name : "SchemaError",
             hasVersion: "version" in (raw ?? {}),
             versionValue: (raw ?? {}).version,
             hasMaterialGoal: typeof (raw ?? {}).material_goal === "string",
@@ -2206,15 +2443,12 @@ export async function suggestTestPrepBlueprint(
           .eq("user_id", user.id);
 
         if (updateError) {
-          console.error("[test-prep] TEST_PREP_BLUEPRINT_DB_UPDATE_FAILED", {
-            documentId,
-          });
+          console.error("[test-prep] TEST_PREP_BLUEPRINT_DB_UPDATE_FAILED");
           throw new Error("TEST_PREP_BLUEPRINT_SAVE_FAILED");
         }
 
         console.info("[test-prep] TEST_PREP_BLUEPRINT_SUCCESS", {
           code: "TEST_PREP_BLUEPRINT_SUCCESS",
-          documentId,
           sectionsCount: validated.sections.length,
           totalQuestions: validated.estimated_total_questions,
         });
@@ -2426,7 +2660,6 @@ export async function createManualTestPrepBlueprint(
 
     console.info("[test-prep] TEST_PREP_MANUAL_BLUEPRINT_CREATED", {
       code: "TEST_PREP_MANUAL_BLUEPRINT_CREATED",
-      documentId,
       sectionsCount: validated.sections.length,
       totalQuestions: validated.estimated_total_questions,
     });
@@ -2755,17 +2988,18 @@ export async function saveTestPrepBlueprint(
 
 export async function generateTestPrepQuestions(
   documentId: string,
-  input?: { creditMode?: TestPrepCreditMode; replaceExisting?: boolean }
+  input?: { creditMode?: TestPrepCreditMode; replaceExisting?: boolean; idempotencyKey?: string }
 ): Promise<ActionResult<{ documentId: string; questionsCount: number }>> {
   try {
-    await requireCurrentLegalAcceptance();
-  } catch (error) {
-    if (isLegalAcceptanceRequiredError(error)) {
-      return { ok: false, error: error.message, code: error.code };
+    try {
+      await requireCurrentLegalAcceptance();
+    } catch (error) {
+      if (isLegalAcceptanceRequiredError(error)) {
+        return { ok: false, error: error.message, code: error.code };
+      }
+      throw error;
     }
-  }
 
-  try {
     const supabase = await createClient();
     const {
       data: { user },
@@ -2815,7 +3049,6 @@ export async function generateTestPrepQuestions(
 
     console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_START", {
       code: "TEST_PREP_GENERATE_QUESTIONS_START",
-      documentId,
       creditMode,
       sourceType: doc.source_type,
       hasBlueprint: true,
@@ -2824,7 +3057,6 @@ export async function generateTestPrepQuestions(
 
     console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_MODEL_SELECTED", {
       code: "TEST_PREP_GENERATE_QUESTIONS_MODEL_SELECTED",
-      documentId,
       modelFamily: questionsModel,
     });
 
@@ -2879,7 +3111,6 @@ export async function generateTestPrepQuestions(
 
     console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_CONTEXT_READY", {
       code: "TEST_PREP_GENERATE_QUESTIONS_CONTEXT_READY",
-      documentId,
       creditMode,
       sectionsCount: blueprint.sections.length,
       hasMonthlyPlan: !!monthlyContext,
@@ -2891,6 +3122,7 @@ export async function generateTestPrepQuestions(
       operationType: "test_prep_generate_document",
       legacyEventType: "test_prep_generate_document",
       mode: creditMode,
+      idempotencyKey: input?.idempotencyKey,
       metadata: {
         module: "Preparación de pruebas",
         section: "Preguntas",
@@ -2908,14 +3140,12 @@ export async function generateTestPrepQuestions(
         if (!aiText || !aiText.trim()) {
           console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_EMPTY_RESPONSE", {
             code: "TEST_PREP_GENERATE_QUESTIONS_EMPTY_RESPONSE",
-            documentId,
           });
           throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
         }
 
         console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_RESPONSE_RECEIVED", {
           code: "TEST_PREP_GENERATE_QUESTIONS_RESPONSE_RECEIVED",
-          documentId,
           responseLength: aiText.trim().length,
           hasOpeningBrace: aiText.includes("{"),
           hasClosingBrace: aiText.includes("}"),
@@ -2927,7 +3157,6 @@ export async function generateTestPrepQuestions(
         } catch {
           console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_JSON_EXTRACT_FAILED", {
             code: "TEST_PREP_GENERATE_QUESTIONS_JSON_EXTRACT_FAILED",
-            documentId,
             responseLength: aiText.trim().length,
           });
           throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
@@ -2939,8 +3168,7 @@ export async function generateTestPrepQuestions(
         } catch (schemaErr) {
           console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_SCHEMA_INVALID", {
             code: "TEST_PREP_GENERATE_QUESTIONS_SCHEMA_INVALID",
-            documentId,
-            schemaErrorMessage: schemaErr instanceof Error ? schemaErr.message : "unknown",
+            errorName: schemaErr instanceof Error ? schemaErr.name : "SchemaError",
           });
           throw new Error("TEST_PREP_QUESTIONS_GENERATION_FAILED");
         }
@@ -2978,7 +3206,6 @@ export async function generateTestPrepQuestions(
         if (insertError) {
           console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_DB_INSERT_FAILED", {
             code: "TEST_PREP_GENERATE_QUESTIONS_DB_INSERT_FAILED",
-            documentId,
             questionsCount: rows.length,
           });
           throw new Error("TEST_PREP_QUESTIONS_SAVE_FAILED");
@@ -2996,7 +3223,6 @@ export async function generateTestPrepQuestions(
         if (updateError) {
           console.error("[test-prep] TEST_PREP_GENERATE_QUESTIONS_DB_INSERT_FAILED", {
             code: "TEST_PREP_GENERATE_QUESTIONS_DB_INSERT_FAILED",
-            documentId,
             message: "document status update failed",
           });
           throw new Error("TEST_PREP_QUESTIONS_SAVE_FAILED");
@@ -3004,7 +3230,6 @@ export async function generateTestPrepQuestions(
 
         console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_SUCCESS", {
           code: "TEST_PREP_GENERATE_QUESTIONS_SUCCESS",
-          documentId,
           questionsCount: realTotal,
           creditMode,
         });
@@ -3254,7 +3479,7 @@ export async function exportTestPrepDocumentDocx(
 
     if (uploadError) {
       console.error("[TEST_PREP_EXPORT_UPLOAD_FAILED]", {
-        code: uploadError.message,
+        code: "UPLOAD_FAILED",
       });
       throw new Error("TEST_PREP_EXPORT_UPLOAD_FAILED");
     }
@@ -3275,7 +3500,7 @@ export async function exportTestPrepDocumentDocx(
 
     if (insertError || !exportRow) {
       console.error("[TEST_PREP_EXPORT_DB_INSERT_FAILED]", {
-        code: insertError?.message,
+        code: "DB_INSERT_FAILED",
       });
       throw new Error("UNKNOWN_ERROR");
     }
@@ -3381,7 +3606,7 @@ export async function exportTestPrepDocumentPdf(
 
     if (uploadError) {
       console.error("[TEST_PREP_PDF_EXPORT_UPLOAD_FAILED]", {
-        code: uploadError.message,
+        code: "UPLOAD_FAILED",
       });
       throw new Error("TEST_PREP_EXPORT_UPLOAD_FAILED");
     }
@@ -3402,7 +3627,7 @@ export async function exportTestPrepDocumentPdf(
 
     if (insertError || !exportRow) {
       console.error("[TEST_PREP_PDF_EXPORT_DB_INSERT_FAILED]", {
-        code: insertError?.message,
+        code: "DB_INSERT_FAILED",
       });
       throw new Error("UNKNOWN_ERROR");
     }
@@ -3547,7 +3772,7 @@ export async function createTestPrepShareLink(input: {
 
     if (insertError || !link) {
       console.error("[TEST_PREP_SHARE_LINK_INSERT_FAILED]", {
-        code: insertError?.message,
+        code: "DB_INSERT_FAILED",
       });
       throw new Error("UNKNOWN_ERROR");
     }

@@ -1,8 +1,6 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { mpClient } from "@/lib/mercadopago";
-import { Preference } from "mercadopago";
 import { randomUUID } from "crypto";
 import {
   buildCreditRechargeMetadata,

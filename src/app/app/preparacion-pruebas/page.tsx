@@ -20,7 +20,7 @@ export default async function PreparacionPruebasPage(props: {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const emptyContext = { courses: [], monthlyPlans: [], monthlyPlanWeeks: [] };
+  const emptyContext = { courses: [], monthlyPlans: [], monthlyPlanWeeks: [], evaluations: [] };
 
   const [documentsResult, contextResult] = user
     ? await Promise.all([getTestPrepDocuments(), getTestPrepCreationContext()])

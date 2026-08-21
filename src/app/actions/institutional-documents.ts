@@ -9,7 +9,7 @@ import { assertTextWithinLimit, limitTextWithInfo, buildLimitNoticeMetadata, mer
 import { runQualityCheck } from "./quality-checks";
 import { buildInstitutionalDocumentAiSafeContext } from "@/lib/ai-safety/institutional-document-safe-context";
 
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 
 // ─── TYPES ─────────────────────────────────────────────────────────────
 
@@ -238,6 +238,7 @@ export async function generateInstitutionalDocument(input: {
   audience?: string;
   additionalContext?: string;
   creditMode?: "ahorro" | "standard" | "completo";
+  idempotencyKey?: string;
 }) {
     try {
     await requireCurrentLegalAcceptance();
@@ -245,6 +246,7 @@ export async function generateInstitutionalDocument(input: {
     if (isLegalAcceptanceRequiredError(error)) {
       return { ok: false, error: (error as Error).message };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -253,6 +255,37 @@ export async function generateInstitutionalDocument(input: {
   } = await supabase.auth.getUser();
 
   if (!user) throw new Error("Unauthorized");
+
+  // Multi-tenant relational isolation checks
+  if (input.courseId) {
+    const { data: course } = await supabase
+      .from("courses")
+      .select("id")
+      .eq("id", input.courseId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (!course) {
+      throw new Error("El curso especificado no existe o no pertenece al usuario.");
+    }
+  }
+
+  if (input.studentId) {
+    const { data: student } = await supabase
+      .from("students")
+      .select("id, course_id")
+      .eq("id", input.studentId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (!student) {
+      throw new Error("El estudiante especificado no existe o no pertenece al usuario.");
+    }
+
+    if (input.courseId && student.course_id !== input.courseId) {
+      throw new Error("El estudiante no pertenece al curso especificado.");
+    }
+  }
 
   // Context collection is read-only — runs before credit reservation so failures here cost nothing.
   const context = await getInstitutionalDocumentContext({
@@ -317,16 +350,16 @@ Devuelve estrictamente un JSON válido con esta estructura:
     operationType: "generate_institutional_document",
     legacyEventType: "generate_institutional_document",
     mode: creditMode,
+    idempotencyKey: input.idempotencyKey,
     metadata: {
       module: "Materiales",
       section: "Documentos escolares",
       action: "institutional_document",
     },
     execute: async () => {
-      const aiResult = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-        operation: "institutional_document_generate",
+      const aiResult = await runAiOperation({
+        operationKey: "institutional_documents.generate",
+        userTier: "paid",
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",
@@ -340,11 +373,17 @@ Devuelve estrictamente un JSON válido con esta estructura:
           },
           required: ["title", "objective", "audience", "content_md", "teacher_notes", "risk_level"],
         },
-        safetyMetadata: {
-          safeContextApplied: true,
-          dataSafetyCheckApplied: true,
-          teacherReviewRequired: true
-        }
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "institutional_documents",
+          teacherReviewRequired: true,
+          summary: prompt,
+        },
+        metadata: {
+          userId: user.id,
+          persistMetrics: true,
+        },
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}");
@@ -398,6 +437,7 @@ export async function createManualInstitutionalDocument(formData: FormData) {
     if (isLegalAcceptanceRequiredError(error)) {
       return { ok: false, error: (error as Error).message };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -512,7 +552,10 @@ export async function deleteInstitutionalDocument(id: string) {
 
 // ─── QUALITY CHECK INTEGRATION ─────────────────────────────────────────
 
-export async function runQualityCheckForInstitutionalDocument(id: string) {
+export async function runQualityCheckForInstitutionalDocument(
+  id: string,
+  options?: { idempotencyKey?: string }
+) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -541,6 +584,7 @@ export async function runQualityCheckForInstitutionalDocument(id: string) {
     sourceId: null, // Lo guardamos en metadata para evitar problemas con la FK (source_id is UUID, but logic wise we avoid strict relation if needed, though here we could put it in sourceId but to be safe and follow prompt we put in metadata)
     courseId: doc.course_id,
     studentId: doc.student_id,
+    idempotencyKey: options?.idempotencyKey,
   });
 
   const qcId = qcResult.check.id;

@@ -1,7 +1,8 @@
-﻿import { createClient } from "@supabase/supabase-js";
+import { describe, it } from "vitest";
+import { createClient } from "@supabase/supabase-js";
 import "dotenv/config";
 import { randomUUID } from "crypto";
-import { createPersistenceRepository } from "../../src/lib/supabase/repositories/persistence";
+import { createPersistenceRepository } from "../../../src/lib/supabase/repositories/persistence";
 import { execSync } from "child_process";
 import { Client } from "pg";
 
@@ -83,7 +84,7 @@ async function runTest() {
     !supabaseUrl.includes("localhost")
   ) {
     throw new Error(
-      "El test debe usar Supabase local. Se detect� URL remota.",
+      "El test debe usar Supabase local. Se detectó URL remota.",
     );
   }
 
@@ -115,7 +116,7 @@ async function runTest() {
   };
 
   try {
-    // 1. Crear usuarios sint�ticos via signUp (auto-confirm local)
+    // 1. Crear usuarios sintéticos via signUp (auto-confirm local)
     const { data: signUpA, error: errSignUpA } = await adminClient.auth.signUp(
       {
         email: `teacher_a_${testId}@test.local`,
@@ -165,7 +166,7 @@ async function runTest() {
       [randomUUID(), teacherAId, evaluationId, studentId, courseId],
     );
 
-    // -- CONEXI�N 1 --------------------------------------------------------
+    // -- CONEXIÓN 1 --------------------------------------------------------
     const { data: authA, error: errA } =
       await adminClient.auth.signInWithPassword({
         email: `teacher_a_${testId}@test.local`,
@@ -216,8 +217,8 @@ async function runTest() {
     ids.gradingId = grading.id;
 
     const nonTrivialJson = {
-      summary: "Persistencia pedag�gica",
-      strengths: ["lectura", "participaci�n"],
+      summary: "Persistencia pedagógica",
+      strengths: ["lectura", "participación"],
       observations: { period: 2, reviewed: true },
     };
     const memory = await repoA1.memories.create({
@@ -245,10 +246,10 @@ async function runTest() {
     // 7. Aprobar memoria
     await repoA1.memories.approve(ids.memoryId);
 
-    // 8. Cerrar conexi�n 1
+    // 8. Cerrar conexión 1
     await clientA1.auth.signOut();
 
-    // -- CONEXI�N 2 (cliente totalmente nuevo) -----------------------------
+    // -- CONEXIÓN 2 (cliente totalmente nuevo) -----------------------------
     const clientA2 = createClient(supabaseUrl, anonKey, {
       global: {
         headers: { Authorization: `Bearer ${authA.session.access_token}` },
@@ -258,18 +259,18 @@ async function runTest() {
 
     const checkRubric = await repoA2.rubrics.get(ids.rubricId);
     if (checkRubric.title !== "Rubric A Updated")
-      throw new Error("R�brica no persisti� cambios");
+      throw new Error("Rúbrica no persistió cambios");
 
     const checkReport = await repoA2.reports.get(ids.reportId);
     if (checkReport.title !== "Report A Updated")
-      throw new Error("Informe no persisti� cambios");
+      throw new Error("Informe no persistió cambios");
 
     const checkGrading = await repoA2.grading.get(ids.gradingId);
     if (
       checkGrading.status !== "approved" ||
       checkGrading.approved_score !== 9
     )
-      throw new Error("Grading no persisti� aprobaci�n");
+      throw new Error("Grading no persistió aprobación");
 
     const { data: gb } = await clientA2
       .from("gradebook_entries")
@@ -277,7 +278,7 @@ async function runTest() {
       .eq("evaluation_id", evaluationId)
       .eq("student_id", studentId)
       .single();
-    if (!gb) throw new Error("Gradebook entry no existe tras reconexi�n");
+    if (!gb) throw new Error("Gradebook entry no existe tras reconexión");
 
     const { data: memCheck2, error: memCheck2Err } = await clientA2
       .from("student_memories")
@@ -288,17 +289,17 @@ async function runTest() {
     const mc2 = memCheck2 as Record<string, unknown>;
     
     if (JSON.stringify(mc2.content_json) !== JSON.stringify(nonTrivialJson)) {
-      throw new Error("Memoria no persisti� content_json exactamente");
+      throw new Error("Memoria no persistió content_json exactamente");
     }
     
     if (mc2.status !== "approved" || mc2.teacher_edited_content !== "Mem content")
-      throw new Error("Memoria no persisti� cambios o aprobaci�n");
+      throw new Error("Memoria no persistió cambios o aprobación");
     if (!mc2.approved_at)
-      throw new Error("Memoria no tiene timestamp de aprobaci�n");
+      throw new Error("Memoria no tiene timestamp de aprobación");
 
     await clientA2.auth.signOut();
 
-    // -- CONEXI�N 3 (cliente totalmente nuevo) -----------------------------
+    // -- CONEXIÓN 3 (cliente totalmente nuevo) -----------------------------
     const clientA3 = createClient(supabaseUrl, anonKey, {
       global: {
         headers: { Authorization: `Bearer ${authA.session.access_token}` },
@@ -308,7 +309,7 @@ async function runTest() {
 
     const checkGrading3 = await repoA3.grading.get(ids.gradingId);
     if (checkGrading3.status !== "approved")
-      throw new Error("Grading 3 no persisti�");
+      throw new Error("Grading 3 no persistió");
 
     const { data: memCheck3, error: memCheck3Err } = await clientA3
       .from("student_memories")
@@ -318,9 +319,9 @@ async function runTest() {
     if (memCheck3Err) throw memCheck3Err;
     const mc3 = memCheck3 as Record<string, unknown>;
     if (mc3.status !== "approved")
-      throw new Error("Memory 3 no persisti�");
+      throw new Error("Memory 3 no persistió");
     if (JSON.stringify(mc3.content_json) !== JSON.stringify(nonTrivialJson))
-      throw new Error("Memory 3 no persisti� content_json");
+      throw new Error("Memory 3 no persistió content_json");
     if (!mc3.approved_at)
       throw new Error("Memory 3 no tiene timestamp");
 
@@ -344,9 +345,9 @@ async function runTest() {
     });
     const repoB = createPersistenceRepository(clientB);
 
-    await expectError(repoB.rubrics.get(ids.rubricId), "Teacher B ley� r�brica A");
-    await expectError(repoB.reports.get(ids.reportId), "Teacher B ley� informe A");
-    await expectError(repoB.grading.get(ids.gradingId), "Teacher B ley� grading A");
+    await expectError(repoB.rubrics.get(ids.rubricId), "Teacher B leyó rúbrica A");
+    await expectError(repoB.reports.get(ids.reportId), "Teacher B leyó informe A");
+    await expectError(repoB.grading.get(ids.gradingId), "Teacher B leyó grading A");
     await expectError(
       Promise.resolve(
         clientB
@@ -359,20 +360,21 @@ async function runTest() {
             return r.data;
           }),
       ),
-      "Teacher B ley� memoria A",
+      "Teacher B leyó memoria A",
     );
 
     await expectError(
       repoB.rubrics.update(ids.rubricId, { title: "Hacked" }),
-      "Teacher B actualiz� r�brica A",
+      "Teacher B actualizó rúbrica A",
     );
     await expectError(
       repoB.grading.approve(ids.gradingId, 10),
-      "Teacher B aprob� grading A",
+      "Teacher B aprobó grading A",
     );
 
-        // --- RECONNECTION TESTS: TIMESTAMP & IMMUTABILITY ---
-    if (!supabaseUrl || !anonKey) throw new Error("Local Supabase API_URL and ANON_KEY are required"); const clientA_reconnect = createClient(
+    // --- RECONNECTION TESTS: TIMESTAMP & IMMUTABILITY ---
+    if (!supabaseUrl || !anonKey) throw new Error("Local Supabase API_URL and ANON_KEY are required");
+    const clientA_reconnect = createClient(
       supabaseUrl,
       anonKey,
       { auth: { persistSession: false, autoRefreshToken: false } }
@@ -386,7 +388,8 @@ async function runTest() {
       clientA_reconnect.from("grading_records").update({ approved_at: null }).eq("id", ids.gradingId).then(r => { if (r.error) throw r.error; return r; }),
       "Cleared approved_at on grading"
     );
-    type MockGradingRow = { approved_at?: string | null; approved_score?: number | null; }; let gradCheck = await clientA_reconnect.from("grading_records").select("approved_at").eq("id", ids.gradingId).single() as { data: MockGradingRow | null, error: unknown };
+    type MockGradingRow = { approved_at?: string | null; approved_score?: number | null; };
+    let gradCheck = await clientA_reconnect.from("grading_records").select("approved_at").eq("id", ids.gradingId).single() as { data: MockGradingRow | null, error: unknown };
     if (!gradCheck.data?.approved_at) throw new Error("grading approved_at was mutated");
 
     await expectError(
@@ -396,7 +399,8 @@ async function runTest() {
     gradCheck = await clientA_reconnect.from("grading_records").select("approved_score").eq("id", ids.gradingId).single() as { data: MockGradingRow | null, error: unknown };
     if (gradCheck.data?.approved_score !== 9) throw new Error("grading approved_score was mutated");
 
-    type MockGradebookRow = { grade_numeric?: number | null; }; const gbCheck = await clientA_reconnect.from("gradebook_entries").select("*").eq("student_id", studentId).eq("evaluation_id", evaluationId).single() as { data: MockGradebookRow | null, error: unknown };
+    type MockGradebookRow = { grade_numeric?: number | null; };
+    const gbCheck = await clientA_reconnect.from("gradebook_entries").select("*").eq("student_id", studentId).eq("evaluation_id", evaluationId).single() as { data: MockGradebookRow | null, error: unknown };
     if (gbCheck.data?.grade_numeric !== 9) throw new Error("gradebook was mutated");
 
     console.log("GRADING_TIMESTAMP_IMMUTABILITY_PASS=True");
@@ -405,7 +409,9 @@ async function runTest() {
       clientA_reconnect.from("student_memories").update({ content_json: { hacked: true } }).eq("id", ids.memoryId).then(r => { if (r.error) throw r.error; return r; }),
       "Changed content_json on approved memory"
     );
-    type MockMemoryRow = { content_json?: { hacked?: boolean } | null; approved_at?: string | null; superseded_at?: string | null; archived_at?: string | null; status?: string | null; }; let memCheck = await clientA_reconnect.from("student_memories").select("content_json").eq("id", ids.memoryId).single() as { data: MockMemoryRow | null, error: unknown }; if (memCheck.data?.content_json?.hacked) throw new Error("memory content_json was mutated");
+    type MockMemoryRow = { content_json?: { hacked?: boolean } | null; approved_at?: string | null; superseded_at?: string | null; archived_at?: string | null; status?: string | null; };
+    let memCheck = await clientA_reconnect.from("student_memories").select("content_json").eq("id", ids.memoryId).single() as { data: MockMemoryRow | null, error: unknown };
+    if (memCheck.data?.content_json?.hacked) throw new Error("memory content_json was mutated");
 
     await expectError(
       clientA_reconnect.from("student_memories").update({ approved_at: null }).eq("id", ids.memoryId).then(r => { if (r.error) throw r.error; return r; }),
@@ -421,7 +427,8 @@ async function runTest() {
       teacher_edited_content: "text",
       status: "draft"
     }).select("id").single();
-    const rpcRes = await clientA_reconnect.rpc("approve_student_memory", { p_memory_id: mem2.data!.id }); if (rpcRes.error) throw new Error("RPC error: " + JSON.stringify(rpcRes.error));
+    const rpcRes = await clientA_reconnect.rpc("approve_student_memory", { p_memory_id: mem2.data!.id });
+    if (rpcRes.error) throw new Error("RPC error: " + JSON.stringify(rpcRes.error));
     
     await expectError(
       clientA_reconnect.from("student_memories").update({ superseded_at: null }).eq("id", ids.memoryId).then(r => { if (r.error) throw r.error; return r; }),
@@ -453,7 +460,7 @@ async function runTest() {
 
     console.log("PERSISTENCE_TEST_PASS=True");
   } finally {
-    // Limpieza: borrado en orden topol�gico usando pg directo
+    // Limpieza: borrado en orden topológico usando pg directo
     if (teacherAId) {
       await pgClient
         .query<Record<string, unknown>>(
@@ -519,9 +526,8 @@ async function runTest() {
   }
 }
 
-runTest().catch((error: unknown) => {
-  const message = getErrorMessage(error);
-  console.error("Test Fall�:", message);
-  process.exit(1);
+describe("COMPLETION-01A: Server Actions Real PostgreSQL Persistence Lifecycle", () => {
+  it("executes full persistence and authorization lifecycle against local PostgreSQL", async () => {
+    await runTest();
+  });
 });
-

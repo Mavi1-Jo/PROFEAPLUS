@@ -11,11 +11,6 @@ import { Loader2, Sparkles, Save, ThumbsUp, AlertTriangle, MessageCircle, CheckC
 import { saveAssessment } from "@/app/actions/assessments";
 import { runGradingAgent, approveAndSyncGradingAction } from "@/app/actions/grading";
 import { createGradingRecord } from "@/app/actions/grading-persistence";
-import {
-  createAttachmentUploadSession,
-  finalizeAttachmentUpload,
-  deletePrivateAttachment,
-} from "@/app/actions/grading-attachments";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +18,7 @@ import { isAuthError } from "@/lib/auth-errors";
 import { AI_TRUNCATION_MARKER, DATA_LIMITS } from "@/lib/data-limits";
 import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
 import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import Link from "next/link";
 
 interface Course {
@@ -90,6 +86,10 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
   const [saving, setSaving] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const { isAuthenticated, isLoading } = useAuth();
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
+  const resumeIdempotencyKeyRef = useRef<string | null>(null);
+  const lastResumePayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -225,21 +225,42 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
     setThreadId(newThreadId);
     setStep(3); // Move to the HITL review step immediately to show progress
 
+    const currentPayload = JSON.stringify({
+      courseId,
+      studentId,
+      rubricId,
+      title,
+      inputText,
+      targetEvaluationId,
+      attachments: uploadedAttachments.map((a) => `${a.name}-${a.size}`),
+    });
+
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentIdempotencyKey = idempotencyKeyRef.current;
+
     try {
-      const stream = await runGradingAgent(newThreadId, {
-        title: title || "Evaluación",
-        courseLevel: courses.find((c) => c.id === courseId)?.level || "",
-        courseId: courseId || undefined,
-        studentId: studentId || undefined,
-        evaluationId: targetEvaluationId || undefined,
-        rubricCriteria: selectedRubric?.criteria_json || [],
-        studentResponse: inputText,
-        attachments: uploadedAttachments.map((a) => ({
-          bytes: a.bytes,
-          mimeType: a.mimeType,
-          filename: a.name,
-        })),
-      });
+      const stream = await runGradingAgent(
+        newThreadId,
+        {
+          title: title || "Evaluación",
+          courseLevel: courses.find((c) => c.id === courseId)?.level || "",
+          courseId: courseId || undefined,
+          studentId: studentId || undefined,
+          evaluationId: targetEvaluationId || undefined,
+          rubricCriteria: selectedRubric?.criteria_json || [],
+          studentResponse: inputText,
+          attachments: uploadedAttachments.map((a) => ({
+            bytes: a.bytes,
+            mimeType: a.mimeType,
+            filename: a.name,
+          })),
+        },
+        undefined,
+        { idempotencyKey: currentIdempotencyKey }
+      );
 
       for await (const chunk of stream) {
         if (chunk.error) {
@@ -283,7 +304,7 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
         setLoading(false);
         return;
       }
-      console.error("Agent error:", e);
+      console.error("Agent error:", safeErrorInfo(e));
       toast.error("Ocurrió un error al procesar la evaluación.");
       setStep(2);
       setLoading(false);
@@ -294,8 +315,16 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
     if (!requireAuth()) return;
     if (!threadId) return;
     setIsResuming(true);
+
+    const currentResumePayload = JSON.stringify({ threadId, feedbackText });
+    if (!resumeIdempotencyKeyRef.current || lastResumePayloadRef.current !== currentResumePayload) {
+      resumeIdempotencyKeyRef.current = crypto.randomUUID();
+      lastResumePayloadRef.current = currentResumePayload;
+    }
+    const currentResumeKey = resumeIdempotencyKeyRef.current;
+
     try {
-      const stream = await runGradingAgent(threadId, null, feedbackText);
+      const stream = await runGradingAgent(threadId, null, feedbackText, { idempotencyKey: currentResumeKey });
 
       for await (const chunk of stream) {
         if (chunk.error) {
@@ -326,6 +355,10 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
           setFinalGrade(draft?.suggested_grade || "");
           setStep(4);
           toast.success("¡Evaluación finalizada!");
+          idempotencyKeyRef.current = null;
+          lastPayloadRef.current = null;
+          resumeIdempotencyKeyRef.current = null;
+          lastResumePayloadRef.current = null;
           return;
         }
       }
@@ -334,7 +367,7 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
         setAuthDialogOpen(true);
         return;
       }
-      console.error("Resume agent error:", e);
+      console.error("Resume agent error:", safeErrorInfo(e));
       toast.error("Error al procesar tu feedback.");
     } finally {
       setIsResuming(false);

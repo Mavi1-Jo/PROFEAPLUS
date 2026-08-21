@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { mpClient } from "@/lib/mercadopago";
+import { getMercadoPagoClient } from "@/lib/mercadopago";
 import { PreApproval } from "mercadopago";
 import { createServiceClient } from "@/lib/supabase/service";
 import { verifyMercadoPagoWebhookSignature } from "@/lib/mercadopago-webhook";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 /**
  * Webhook IPN de MercadoPago.
@@ -69,12 +70,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ received: true });
     }
 
-    // 3. Consultar el estado real en MercadoPago (No confiar solo en el body)
-    const preapproval = new PreApproval(mpClient);
+    // 3. Consultar el estado real en MercadoPago tras validar el entorno seguro
+    const client = getMercadoPagoClient();
+    const preapproval = new PreApproval(client);
     const subscription = await preapproval.get({ id: preapprovalId });
 
     if (!subscription.id || subscription.id !== preapprovalId) {
-      console.warn(`[MP Webhook] 🔒 SECURITY REJECT: Resource ID mismatch (solicitado: ${preapprovalId}, recibido: ${subscription.id})`);
+      console.warn("[MP Webhook] 🔒 SECURITY REJECT: Resource ID mismatch");
       return NextResponse.json({ received: true });
     }
 
@@ -82,7 +84,7 @@ export async function POST(req: Request) {
     const [userId, plan] = externalRef.split("__");
 
     if (!userId || !plan) {
-      console.error(`[MP Webhook] external_reference inválido: ${externalRef}`);
+      console.error("[MP Webhook] external_reference inválido");
       return NextResponse.json({ error: "Referencia inválida" }, { status: 400 });
     }
 
@@ -97,21 +99,21 @@ export async function POST(req: Request) {
       .single();
 
     if (findError || !localSub) {
-      console.error(`[MP Webhook] 🔒 SECURITY REJECT: No existe binding local para preapproval_id ${preapprovalId}`);
+      console.error("[MP Webhook] 🔒 SECURITY REJECT: No existe binding local para preapproval");
       return NextResponse.json({ error: "Suscripción local no encontrada" }, { status: 400 });
     }
 
     // 5. Ownership verification
     if (localSub.user_id !== userId) {
-      console.error(`[MP Webhook] 🔒 SECURITY REJECT: user_id no coincide (local: ${localSub.user_id}, payload: ${userId})`);
+      console.error("[MP Webhook] 🔒 SECURITY REJECT: user_id no coincide");
       return NextResponse.json({ error: "Propiedad inválida" }, { status: 400 });
     }
     if (localSub.mp_external_reference !== externalRef) {
-      console.error(`[MP Webhook] 🔒 SECURITY REJECT: external_reference no coincide`);
+      console.error("[MP Webhook] 🔒 SECURITY REJECT: external_reference no coincide");
       return NextResponse.json({ error: "Referencia inválida" }, { status: 400 });
     }
     if (localSub.mp_plan !== plan) {
-      console.error(`[MP Webhook] 🔒 SECURITY REJECT: plan no coincide`);
+      console.error("[MP Webhook] 🔒 SECURITY REJECT: plan no coincide");
       return NextResponse.json({ error: "Plan inválido" }, { status: 400 });
     }
 
@@ -132,21 +134,21 @@ export async function POST(req: Request) {
       });
 
     if (syncError) {
-      console.error(`[MP Webhook] Error en RPC sync_mp_subscription_to_entitlements para ${userId}:`, syncError);
+      console.error("[MP Webhook] Error en RPC sync_mp_subscription_to_entitlements:", safeErrorInfo(syncError));
       return NextResponse.json({ error: "Error sincronizando pagos" }, { status: 500 });
     }
 
     if (syncResult?.stale) {
-      console.info(`[MP Webhook] Evento ignorado (stale) para ${userId}`);
+      console.info("[MP Webhook] Evento ignorado (stale)");
     } else if (syncResult?.idempotent) {
-      console.info(`[MP Webhook] Evento idempotente para ${userId} (status: ${syncResult.final_status})`);
+      console.info("[MP Webhook] Evento idempotente");
     } else {
-      console.info(`[MP Webhook] ✅ Usuario ${userId} sincronizado atómicamente a estado ${syncResult?.final_status}`);
+      console.info("[MP Webhook] Usuario sincronizado atómicamente");
     }
 
     return NextResponse.json({ received: true });
   } catch (error: unknown) {
-    console.error("[MP Webhook] Error procesando notificación:", error);
+    console.error("[MP Webhook] Error procesando notificación:", safeErrorInfo(error));
     return NextResponse.json({ error: "Error interno" }, { status: 500 });
   }
 }

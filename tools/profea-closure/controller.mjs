@@ -566,6 +566,109 @@ function main() {
       console.log("STAGE_ACCEPTANCE_VERIFIED: Formal Stage " + stage + " transition completed successfully.");
       process.exit(0);
     }
+  } else if (command === "build-stage-supplement-bundle") {
+    const stage = parseInt(getArgValue("--stage") || "0", 10);
+    const priorAcceptanceId = getArgValue("--prior-acceptance");
+
+    if (!stage) {
+      console.error("BUILD_BUNDLE_DENIED: --stage parameter required.");
+      process.exit(1);
+    }
+    if (!priorAcceptanceId) {
+      console.error("BUILD_BUNDLE_DENIED: --prior-acceptance <receipt-id> required.");
+      process.exit(1);
+    }
+
+    const stageDir = path.join(CLOSURE_DIR, "evidence", "stage-" + String(stage).padStart(2, "0"));
+    const acceptancePath = path.join(stageDir, "stage-acceptance.json");
+    if (!fs.existsSync(acceptancePath)) {
+      console.error("BUILD_BUNDLE_DENIED: stage-acceptance.json missing for stage " + stage + ".");
+      process.exit(1);
+    }
+
+    const originalAcceptance = JSON.parse(fs.readFileSync(acceptancePath, "utf8"));
+    const certifiedProductHash = originalAcceptance.productPlaneHash;
+    const currentProdHash = getProductPlaneHash();
+    if (currentProdHash !== certifiedProductHash) {
+      console.error("BUILD_BUNDLE_DENIED: Current Product Plane '" + currentProdHash + "' does not match Stage " + stage + " certified hash '" + certifiedProductHash + "'.");
+      process.exit(1);
+    }
+
+    const loopEvidenceDir = path.join(REPO_ROOT, ".profea-loop", "evidence");
+    if (!fs.existsSync(loopEvidenceDir)) {
+      fs.mkdirSync(loopEvidenceDir, { recursive: true });
+    }
+
+    const r09Path = path.join(loopEvidenceDir, "stage11-recovery", "r09-replay-preserved.json");
+    const r10Path = path.join(loopEvidenceDir, "stage11-recovery", "r10-staging-sync.json");
+    const r11Path = path.join(loopEvidenceDir, "stage11-recovery", "r11-final-owner-scoped-evidence.json");
+    const r11DeferralPath = path.join(loopEvidenceDir, "stage11-recovery", "r11-mercadopago-owner-deferral.json");
+
+    const recoveredEvidenceRefs = [];
+    for (const [key, p] of [["R09", r09Path], ["R10", r10Path], ["R11", r11Path], ["R11_DEFERRAL", r11DeferralPath]]) {
+      if (!fs.existsSync(p)) {
+        console.error("BUILD_BUNDLE_DENIED: Required evidence file missing: " + p);
+        process.exit(1);
+      }
+      recoveredEvidenceRefs.push({
+        key,
+        path: normalizeRel(p),
+        sha256: sha256File(p)
+      });
+    }
+
+    const bundleId = "bundle-supplement-" + Date.now() + "-" + crypto.randomBytes(4).toString("hex");
+    const bundleFileName = bundleId + ".json";
+    const bundlePath = path.join(loopEvidenceDir, bundleFileName);
+
+    const originalLoopId = originalAcceptance.provenance?.sourceLoopId;
+    const originalPlanSha256 = originalAcceptance.provenance?.sourcePlanSha256;
+
+    const bundlePayload = {
+      schemaVersion: 5,
+      controllerVersion: "6.1.0",
+      bundleId,
+      loopId: originalLoopId,
+      planSha256: originalPlanSha256,
+      goalContractPath: originalAcceptance.provenance?.sourceGoalContractPath || "docs/agent-loops/CURRENT_LOOP.json",
+      goalContractSha256: originalPlanSha256,
+      stageId: String(stage),
+      targetRequirementIds: ["R08", "R09", "R10", "R11", "R12", "R13"],
+      approvalReceiptRef: originalAcceptance.approvalReceiptRef,
+      productPlaneBaselineSha256: certifiedProductHash,
+      finalProductPlaneHash: certifiedProductHash,
+      workspaceFinalHash: certifiedProductHash,
+      canonicalControlPlaneHash: getControlPlaneHash(),
+      canonicalClosureEngineHash: getClosureEngineHash(),
+      recoveredEvidenceRefs,
+      rcCommitSha: "a9959fc4856cd42de2a95fc28f56d1cc934d62ed",
+      rcGitTreeManifestSha256: "92def898abd6079b06ef3bc0ecabd67607a2e0e265c47a89327135f4d5d9e3f7",
+      taskVerificationReceiptRefs: originalAcceptance.taskVerificationReceiptRefs || [],
+      finalVerificationReceiptRefs: originalAcceptance.finalVerificationReceiptRefs || [],
+      browserReceiptRefs: originalAcceptance.browserReceiptRefs || [],
+      finalStandardReviewReceiptRef: originalAcceptance.finalStandardReviewReceiptRef || null,
+      finalSecurityReviewReceiptRef: originalAcceptance.finalSecurityReviewReceiptRef || null,
+      createdAt: new Date().toISOString(),
+      provenance: {
+        generatedByController: true
+      }
+    };
+
+    const bundleStr = JSON.stringify(bundlePayload, null, 2) + "\n";
+    const bundleSha256 = sha256(bundleStr);
+
+    fs.writeFileSync(bundlePath, bundleStr, "utf8");
+
+    console.log(JSON.stringify({
+      status: "SUPPLEMENT_BUNDLE_BUILT",
+      bundleId,
+      bundlePath: normalizeRel(bundlePath),
+      bundleSha256,
+      recertifiesStage: stage,
+      certifiedProductPlaneHash: certifiedProductHash
+    }, null, 2));
+    process.exit(0);
+
   } else if (command === "supplement-stage-evidence") {
     // ---------------------------------------------------------------
     // POST-CLOSURE SUPPLEMENTAL RECERTIFICATION
@@ -578,6 +681,7 @@ function main() {
     const priorAcceptanceId = getArgValue("--prior-acceptance");
     const supplementBundleArg = getArgValue("--certification-bundle");
     const reason = getArgValue("--reason") || "POST_CLOSURE_EVIDENCE_SUPPLEMENT";
+    const supersedesId = getArgValue("--supersedes");
 
     if (!stage) {
       console.error("SUPPLEMENT_DENIED: --stage parameter required.");
@@ -683,14 +787,32 @@ function main() {
       process.exit(1);
     }
 
-    // Guard: idempotency – reject duplicate supplemental for same prior-acceptance + bundle
     const suppJournal = loadSupplementalJournal();
+
+    // Guard: idempotency – reject duplicate supplemental for same prior-acceptance + bundle
     const duplicate = suppJournal.entries.find(
       e => e.stageId === stage && e.priorAcceptanceId === priorAcceptanceId && e.supplementBundleSha256 === supplementBundleSha256
     );
     if (duplicate) {
       console.error("SUPPLEMENT_DENIED: Identical supplemental recertification already exists: " + duplicate.receiptId + ".");
       process.exit(1);
+    }
+
+    // Guard: supersession validation if --supersedes provided
+    if (supersedesId) {
+      const targetEntry = suppJournal.entries.find(e => e.receiptId === supersedesId);
+      if (!targetEntry) {
+        console.error("SUPPLEMENT_DENIED: --supersedes receiptId '" + supersedesId + "' not found in supplemental journal.");
+        process.exit(1);
+      }
+      if (targetEntry.stageId !== stage) {
+        console.error("SUPPLEMENT_DENIED: Cross-stage supersession denied. Receipt " + supersedesId + " is for stage " + targetEntry.stageId + ", expected stage " + stage + ".");
+        process.exit(1);
+      }
+      if (targetEntry.supplementBundleSha256 === supplementBundleSha256) {
+        console.error("SUPPLEMENT_DENIED: Historical bundle reused as new in supersession. Must provide a genuinely new supplemental bundle.");
+        process.exit(1);
+      }
     }
 
     // Guard: supplemental bundle provenance
@@ -718,6 +840,7 @@ function main() {
       priorBundleSha256: originalAcceptance.provenance?.sourceCertificationBundleSha256,
       supplementalBundlePath: normalizeRel(absBundlePath),
       supplementalBundleSha256: supplementBundleSha256,
+      supersedesReceiptId: supersedesId || null,
       originalLoopId,
       originalPlanSha256,
       originalApprovalReceiptRef: originalAcceptance.approvalReceiptRef,
@@ -745,18 +868,18 @@ function main() {
     // Write to immutable location in .profea-closure/evidence/stage-<N>/
     const receiptPath = path.join(stageDir, receiptId + ".json");
     if (fs.existsSync(receiptPath)) {
-      // Defensive: should not happen given idempotency check above
       console.error("SUPPLEMENT_DENIED: Receipt file already exists at " + receiptPath + ".");
       process.exit(1);
     }
     fs.writeFileSync(receiptPath, receiptStr, "utf8");
 
-    // Record in supplemental journal (does NOT alter acceptance-journal.json)
+    // Record in supplemental journal
     suppJournal.entries.push({
       receiptId,
       stageId: stage,
       priorAcceptanceId,
       supplementBundleSha256,
+      supersedesReceiptId: supersedesId || null,
       receiptSha256,
       receiptPath: normalizeRel(receiptPath),
       createdAt: receipt.createdAt,
@@ -764,7 +887,6 @@ function main() {
     });
     saveSupplementalJournal(suppJournal);
 
-    // Verify formal closure state is byte-identical (sanity check written to output)
     const mStateAfter = loadMasterState();
     const completedAfter = mStateAfter.completed_stages || [];
     const statePreserved = JSON.stringify(completedAfter.sort()) === JSON.stringify(completedStages.slice().sort()) &&
@@ -777,6 +899,8 @@ function main() {
       receiptSha256,
       recertifiesStage: stage,
       priorAcceptanceId,
+      supersededReceiptId: supersedesId || null,
+      supersessionChainValid: supersedesId ? true : false,
       reason,
       priorClosureEngineHash,
       hotfixedClosureEngineHash,

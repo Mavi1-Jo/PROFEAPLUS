@@ -1,9 +1,10 @@
 "use client";
 import { getFriendlyAiErrorMessage } from '@/lib/ai-error-messages';
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,8 @@ export function MonthlyPlanAnalyzeButton({
 
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -62,16 +65,29 @@ export function MonthlyPlanAnalyzeButton({
 
   async function doGenerate() {
     setLoading(true);
+
+    const currentPayload = JSON.stringify({ planId, creditMode: selectedMode });
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
-      const result = await analyzeMonthlyPlanDocument(planId, { creditMode: selectedMode });
+      const result = await analyzeMonthlyPlanDocument(planId, {
+        creditMode: selectedMode,
+        idempotencyKey: currentKey,
+      });
       if (!result.ok) {
         toast.error(getFriendlyAiErrorMessage(result.error));
         return;
       }
       toast.success(`Mapa mensual propuesto: ${result.data.weeksCreated} semana(s) sugerida(s)`);
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       router.refresh();
     } catch (err) {
-      console.error("[analyze-button] unexpected error", err);
+      console.error("[analyze-button] unexpected error", safeErrorInfo(err));
       toast.error("No pudimos analizar el documento. Intenta nuevamente.");
     } finally {
       setLoading(false);

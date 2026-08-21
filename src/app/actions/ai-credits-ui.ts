@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCreditBalance, estimateCredits, CreditError } from "@/lib/credits";
 import { isAiCreditsUiEnabled, isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
 import { resolveUserCreditPlan, ensureMonthlyCreditsForUser } from "@/lib/ai-credits-plan-bridge";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -162,7 +163,7 @@ export async function getAiCreditsUiState(): Promise<AiCreditsUiState> {
         return { visible: false, reason: "engine_unavailable" };
       }
       // Any other error: hide the bar rather than breaking the UI
-      console.error("[ai-credits-ui] getCreditBalance failed:", err);
+      console.error("[ai-credits-ui] getCreditBalance failed:", safeErrorInfo(err));
       return { visible: false, reason: "engine_unavailable" };
     }
 
@@ -195,7 +196,7 @@ export async function getAiCreditsUiState(): Promise<AiCreditsUiState> {
     };
   } catch (err) {
     // Top-level safety net: never break the app layout
-    console.error("[ai-credits-ui] Unexpected error in getAiCreditsUiState:", err);
+    console.error("[ai-credits-ui] Unexpected error in getAiCreditsUiState:", safeErrorInfo(err));
     return { visible: false, reason: "engine_unavailable" };
   }
 }
@@ -252,7 +253,7 @@ export async function getAiOperationEstimateForUi(
         };
       }
     }
-    console.error("[ai-credits-ui] getAiOperationEstimateForUi failed:", err);
+    console.error("[ai-credits-ui] getAiOperationEstimateForUi failed:", safeErrorInfo(err));
     return { ok: false, reason: "engine_unavailable" };
   }
 }
@@ -302,7 +303,7 @@ export async function getAiCreditEstimateWithBalance(
       console.error(
         "[ai-credits-ui] getAiCreditEstimateWithBalance catalog error for",
         operationType,
-        catalogError
+        safeErrorInfo(catalogError)
       );
       return { ok: false, estimate: null, balance: null };
     }
@@ -326,13 +327,13 @@ export async function getAiCreditEstimateWithBalance(
       const bal = await getCreditBalance(user.id);
       balance = bal.balance;
     } catch (balErr) {
-      console.error("[ai-credits-ui] getAiCreditEstimateWithBalance balance error:", balErr);
+      console.error("[ai-credits-ui] getAiCreditEstimateWithBalance balance error:", safeErrorInfo(balErr));
       // Non-fatal: box shows estimate without balance info.
     }
 
     return { ok: true, estimate, balance };
   } catch (err) {
-    console.error("[ai-credits-ui] getAiCreditEstimateWithBalance unexpected error:", err);
+    console.error("[ai-credits-ui] getAiCreditEstimateWithBalance unexpected error:", safeErrorInfo(err));
     return { ok: false, estimate: null, balance: null };
   }
 }

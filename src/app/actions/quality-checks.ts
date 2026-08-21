@@ -4,8 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
 import { revalidatePath } from "next/cache";
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
+import { prepareFreeTextPayloadForAi } from "@/lib/ai-safety/data-safety-check";
 
 export type QualityCheckFinding = {
   category: string;
@@ -92,6 +93,7 @@ export async function runQualityCheck(input: {
   sourceId?: string | null;
   courseId?: string | null;
   studentId?: string | null;
+  idempotencyKey?: string;
 }) {
     try {
     await requireCurrentLegalAcceptance();
@@ -99,6 +101,7 @@ export async function runQualityCheck(input: {
     if (isLegalAcceptanceRequiredError(error)) {
       throw new Error((error as Error).message);
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -114,13 +117,24 @@ export async function runQualityCheck(input: {
   assertTextWithinLimit(input.originalText, DATA_LIMITS.qualityCheckOriginalText);
   assertTextWithinLimit(input.contextText, DATA_LIMITS.qualityCheckContextText);
 
+  const safetyPrep = prepareFreeTextPayloadForAi({
+    originalText: input.originalText,
+    contextText: input.contextText,
+  });
+
+  if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
+    throw new Error(safetyPrep.teacherMessage ?? "Contenido no permitido por políticas de seguridad de datos.");
+  }
+
+  const sanitized = safetyPrep.sanitizedFields;
+
   const prompt = `Eres un revisor pedagógico experto de Profe A+. Tu tarea es analizar un texto educativo producido por un docente y entregar una revisión constructiva, sin reemplazar el criterio docente.
 
 TEXTO A REVISAR:
 """
-${input.originalText}
+${sanitized.originalText}
 """
-${input.contextText ? `\nCONTEXTO ADICIONAL:\n${input.contextText}` : ""}
+${sanitized.contextText ? `\nCONTEXTO ADICIONAL:\n${sanitized.contextText}` : ""}
 
 Evalúa el texto según estos criterios de Profe A+:
 1. CLARIDAD: ¿El mensaje es comprensible y directo?
@@ -149,6 +163,7 @@ Responde con JSON válido según el esquema exacto.`;
     operationType: "run_quality_check",
     legacyEventType: "run_quality_check",
     mode: "standard",
+    idempotencyKey: input.idempotencyKey,
     metadata: {
       module: "Comunicaciones",
       section: "Revisor pedagógico",
@@ -156,10 +171,9 @@ Responde con JSON válido según el esquema exacto.`;
     },
     execute: async () => {
       // Step 1: call AI
-      const aiResult = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-        operation: "quality_check",
+      const aiResult = await runAiOperation({
+        operationKey: "quality_checks.run",
+        userTier: "paid",
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",
@@ -250,11 +264,17 @@ Responde con JSON válido según el esquema exacto.`;
             "improved_text"
           ],
         },
-        safetyMetadata: {
-          safeContextApplied: true,
-          dataSafetyCheckApplied: true,
-          teacherReviewRequired: true
-        }
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "quality_checks",
+          teacherReviewRequired: true,
+          summary: prompt,
+        },
+        metadata: {
+          userId: user.id,
+          persistMetrics: true,
+        },
       });
 
       // Step 2: parse and validate
@@ -374,6 +394,7 @@ export async function deleteQualityCheck(id: string) {
 export async function runQualityCheckForSource(input: {
   sourceType: "message" | "reinforcement" | "resource" | "question" | "report" | "weekly_summary";
   sourceId: string;
+  idempotencyKey?: string;
 }) {
   const supabase = await createClient();
   const {
@@ -524,5 +545,6 @@ export async function runQualityCheckForSource(input: {
     contextText: contextText || null,
     sourceType: input.sourceType,
     sourceId: input.sourceId,
+    idempotencyKey: input.idempotencyKey,
   });
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -73,6 +73,8 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
   // Credits confirmation state
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingEstimate, setPendingEstimate] = useState<AiOperationEstimate | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -106,6 +108,23 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
 
   async function doGenerate() {
     setLoading(true);
+
+    const currentPayload = JSON.stringify({
+      documentType,
+      courseId: courseId === "none" ? null : courseId,
+      studentId: null,
+      objective: objective.trim(),
+      audience: audience.trim(),
+      additionalContext: additionalContext.trim(),
+      creditMode: selectedMode,
+    });
+
+    if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+      lastPayloadRef.current = currentPayload;
+    }
+    const currentKey = idempotencyKeyRef.current;
+
     try {
       await generateInstitutionalDocument({
         documentType: documentType as InstitutionalDocumentType,
@@ -115,8 +134,11 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
         audience: audience.trim(),
         additionalContext: additionalContext.trim(),
         creditMode: selectedMode,
+        idempotencyKey: currentKey,
       });
       toast.success("Documento generado con IA exitosamente");
+      idempotencyKeyRef.current = null;
+      lastPayloadRef.current = null;
       setOpen(false);
       resetForm();
       router.refresh();

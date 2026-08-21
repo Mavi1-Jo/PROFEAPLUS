@@ -2,6 +2,7 @@
 
 import { requireAdmin } from "@/lib/admin-access";
 import { createServiceClient } from "@/lib/supabase/service";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 export type AdminUsageSummary = {
   totalEvents24h: number;
@@ -254,7 +255,7 @@ export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
     };
 
   } catch (error) {
-    console.error("[Admin Usage Dashboard Error]", error);
+    console.error("[Admin Usage Dashboard Error]", safeErrorInfo(error));
     return {
       success: false,
       error: "El panel de uso todavía no está disponible en este entorno. Verifica que la migración de usage limits esté aplicada."

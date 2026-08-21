@@ -8,8 +8,7 @@ import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { getCurrentWeekRange } from "@/lib/week-range";
 import { buildWeeklySummaryAiSafeContext } from "@/lib/ai-safety/weekly-summary-safe-context";
-
-import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
+import { runAiOperation } from "@/lib/ai-orchestration";
 
 export type WeeklyCounts = {
   evaluations_total: number;
@@ -79,6 +78,7 @@ export async function generateWeeklySummary(input?: { weekStart?: string; weekEn
     if (isLegalAcceptanceRequiredError(error)) {
       throw new Error((error as Error).message);
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -330,7 +330,8 @@ export async function generateWeeklySummary(input?: { weekStart?: string; weekEn
 
 export async function generateWeeklySummaryNarrative(
   summaryId: string,
-  creditMode?: "ahorro" | "standard" | "completo"
+  creditMode?: "ahorro" | "standard" | "completo",
+  options?: { idempotencyKey?: string }
 ) {
     try {
     await requireCurrentLegalAcceptance();
@@ -338,6 +339,7 @@ export async function generateWeeklySummaryNarrative(
     if (isLegalAcceptanceRequiredError(error)) {
       return { ok: false, error: (error as Error).message };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -408,27 +410,33 @@ export async function generateWeeklySummaryNarrative(
     operationType: "generate_weekly_summary",
     legacyEventType: "generate_weekly_summary",
     mode,
+    idempotencyKey: options?.idempotencyKey,
     metadata: {
       module: "Seguimiento",
       section: "Resumen semanal",
       action: "weekly_summary",
     },
     execute: async () => {
-      const aiResult = await runAiGateway({
-        userId: user.id,
-        persistMetrics: true,
-        operation: "weekly_summary_generate",
+      const aiResult = await runAiOperation({
+        operationKey: "weekly_summary.generate",
+        userTier: "paid",
         prompt: safePromptContext,
         responseSchema: {
           type: "OBJECT",
           properties: { narrative: { type: "STRING" } },
           required: ["narrative"],
         },
-        safetyMetadata: {
-          safeContextApplied: true,
-          dataSafetyCheckApplied: true,
-          teacherReviewRequired: true
-        }
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "weekly_summary",
+          teacherReviewRequired: true,
+          summary: safePromptContext,
+        },
+        metadata: {
+          userId: user.id,
+          persistMetrics: true,
+        },
       });
 
       const parsed = JSON.parse(aiResult.text ?? "{}") as { narrative: string };

@@ -22,6 +22,13 @@ export const AI_OPERATION_KEYS = [
 
   "evaluations.generate",
   "evaluations.analyze_results",
+
+  "memory.generate",
+  "quality_checks.run",
+  "question_bank.generate",
+  "resources.generate",
+  "style.generate",
+  "admin.ai_diagnostic",
 ] as const;
 
 export type AiOperationKey = (typeof AI_OPERATION_KEYS)[number];

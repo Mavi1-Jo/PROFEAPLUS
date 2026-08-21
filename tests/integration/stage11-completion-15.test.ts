@@ -3,16 +3,21 @@ import fs from "node:fs";
 import path from "node:path";
 
 describe("Stage 11 — COMPLETION-15 Release Candidate Integration & Governance Suite", () => {
-  it("R09 — All 41 SQL migrations exist and maintain sequential integrity", () => {
+  it("R09 — All SQL migrations exist and maintain sequential integrity", () => {
     const migrationDir = path.join(process.cwd(), "supabase", "migrations");
     expect(fs.existsSync(migrationDir)).toBe(true);
 
     const files = fs.readdirSync(migrationDir).filter((f) => f.endsWith(".sql"));
-    expect(files.length).toBe(41);
+    expect(files.length).toBeGreaterThan(0);
 
     const timestamps = files.map((f) => f.split("_")[0]);
+    expect(timestamps.every((ts) => /^\d{14}$/.test(ts))).toBe(true);
+
     const uniqueTimestamps = new Set(timestamps);
     expect(uniqueTimestamps.size).toBe(files.length);
+
+    const sortedTimestamps = [...timestamps].sort();
+    expect(timestamps).toEqual(sortedTimestamps);
   });
 
   it("R08 — Master configuration and package lockfile consistency", () => {

@@ -18,6 +18,8 @@ export type ActionResult<T> =
       };
     };
 
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
+
 export function success<T>(data: T): ActionResult<T> {
   return { ok: true, data };
 }
@@ -52,6 +54,6 @@ export function mapDatabaseError(err: unknown): ActionResult<never> {
     return failure("VALIDATION_ERROR", err instanceof Error ? err.message : String(err));
   }
   
-  console.error("[PERSISTENCE_ACTION_ERROR]", err);
+  console.error("[PERSISTENCE_ACTION_ERROR]", safeErrorInfo(err));
   return failure("DATABASE_ERROR", "Error interno al procesar la solicitud.");
 }

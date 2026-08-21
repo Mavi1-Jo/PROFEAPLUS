@@ -62,10 +62,12 @@ export function checkFreeTextDataSafety(
     findings.push({ type: "direct_identifier", level: "red", label: "RUT chileno detectado", matchedPattern: "RUT_REGEX" });
     level = "red";
   }
+
   if (EMAIL_REGEX.test(cleanText)) {
     findings.push({ type: "contact_data", level: "red", label: "Correo detectado", matchedPattern: "EMAIL_REGEX" });
     level = "red";
   }
+
   if (PHONE_REGEX.test(cleanText)) {
     findings.push({ type: "contact_data", level: "red", label: "Teléfono detectado", matchedPattern: "PHONE_REGEX" });
     level = "red";
@@ -161,15 +163,15 @@ export function checkFreeTextDataSafety(
     level,
     findings,
     shouldBlock: level === "red",
-    sanitizedText: level !== "red" ? sanitizeFreeTextForAi(cleanText) : undefined,
+    sanitizedText: level !== "red" ? sanitizeFreeTextForAi(cleanText, maxLength) : undefined,
     teacherMessage: level === "red" ? getSafetyBlockCopy(blockedReason).title + ": " + getSafetyBlockCopy(blockedReason).description : undefined,
     blockedReason
   };
 }
 
-export function sanitizeFreeTextForAi(text?: string | null): string | undefined {
+export function sanitizeFreeTextForAi(text?: string | null, maxLength = 2000): string | undefined {
   if (!text) return undefined;
-  let clean = text.trim().replace(/\s+/g, " ").substring(0, 2000);
+  let clean = text.trim().replace(/\s+/g, " ").substring(0, maxLength);
   
   clean = clean.replace(RUT_REGEX, "[RUT omitido]");
   clean = clean.replace(EMAIL_REGEX, "[Correo omitido]");
@@ -263,5 +265,80 @@ export function prepareEvaluationFreeTextForAi(text?: string | null): {
   return {
     safeText: result.sanitizedText,
     safetyResult: result
+  };
+}
+
+export function prepareFreeTextPayloadForAi<T extends Record<string, string | null | undefined>>(
+  fields: T,
+  options?: { maxLength?: number }
+): {
+  shouldBlock: boolean;
+  sanitizedFields: T;
+  safetyMetadata?: {
+    safeContextApplied: boolean;
+    dataSafetyCheckApplied: boolean;
+    teacherReviewRequired: boolean;
+  };
+  teacherMessage?: string;
+  blockedReason?: SafetyBlockReason;
+} {
+  const sanitized = { ...fields };
+  let firstBlockedResult: DataSafetyCheckResult | null = null;
+  const combinedParts: string[] = [];
+
+  for (const [key, val] of Object.entries(fields)) {
+    if (typeof val === "string" && val.trim().length > 0) {
+      const fieldMaxLen = options?.maxLength ?? Math.max(1, val.length);
+      const result = checkFreeTextDataSafety(val, { mode: "general", maxLength: fieldMaxLen });
+      if (result.shouldBlock) {
+        if (!firstBlockedResult) {
+          firstBlockedResult = result;
+        }
+      } else {
+        if (result.sanitizedText !== undefined) {
+          (sanitized as Record<string, string | null | undefined>)[key] = result.sanitizedText;
+          combinedParts.push(`${key}:\n${result.sanitizedText}`);
+        }
+      }
+    }
+  }
+
+  if (firstBlockedResult) {
+    const reason = firstBlockedResult.blockedReason ?? "unknown";
+    const blockCopy = getSafetyBlockCopy(reason);
+    return {
+      shouldBlock: true,
+      sanitizedFields: fields,
+      teacherMessage: `${blockCopy.title}: ${blockCopy.description}`,
+      blockedReason: reason
+    };
+  }
+
+  if (combinedParts.length > 0) {
+    const combinedText = combinedParts.join("\n\n");
+    const combinedResult = checkFreeTextDataSafety(combinedText, {
+      mode: "general",
+      maxLength: Math.max(1, combinedText.length)
+    });
+    if (combinedResult.shouldBlock) {
+      const reason = combinedResult.blockedReason ?? "unknown";
+      const blockCopy = getSafetyBlockCopy(reason);
+      return {
+        shouldBlock: true,
+        sanitizedFields: fields,
+        teacherMessage: `${blockCopy.title}: ${blockCopy.description}`,
+        blockedReason: reason
+      };
+    }
+  }
+
+  return {
+    shouldBlock: false,
+    sanitizedFields: sanitized,
+    safetyMetadata: {
+      safeContextApplied: true,
+      dataSafetyCheckApplied: true,
+      teacherReviewRequired: true
+    }
   };
 }

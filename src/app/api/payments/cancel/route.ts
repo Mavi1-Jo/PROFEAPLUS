@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { mpClient } from "@/lib/mercadopago";
+import { getMercadoPagoClient } from "@/lib/mercadopago";
 import { createClient } from "@/lib/supabase/server";
 import { PreApproval } from "mercadopago";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 export async function POST(req: Request) {
   try {
@@ -26,17 +27,18 @@ export async function POST(req: Request) {
       .single();
 
     if (subError || !subscriptionRow) {
-      console.error(`[MP Cancel] Suscripción no encontrada en DB: ${preapprovalId}`);
+      console.error("[MP Cancel] Suscripción no encontrada en DB");
       return NextResponse.json({ error: "Suscripción no encontrada." }, { status: 404 });
     }
 
     if (subscriptionRow.user_id !== user.id) {
-      console.warn(`[MP Cancel] ⚠️ Intento de cancelación no autorizado: User ${user.id} intentó cancelar ID de User ${subscriptionRow.user_id}`);
+      console.warn("[MP Cancel] Intento de cancelación no autorizado");
       return NextResponse.json({ error: "No autorizado para esta suscripción." }, { status: 403 });
     }
 
-    // 2. Ejecutar cancelación en MercadoPago
-    const preapproval = new PreApproval(mpClient);
+    // 2. Validate environment & construct guarded MercadoPago client
+    const client = getMercadoPagoClient();
+    const preapproval = new PreApproval(client);
 
     await preapproval.update({
       id: preapprovalId,
@@ -60,11 +62,11 @@ export async function POST(req: Request) {
       .update({ plan: "free" })
       .eq("user_id", user.id);
 
-    console.info(`[MP Cancel] ✅ Suscripción ${preapprovalId} cancelada correctamente para usuario ${user.id}`);
+    console.info("[MP Cancel] Suscripción cancelada correctamente.");
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    console.error("Error al cancelar suscripción:", error);
+    console.error("Error al cancelar suscripción:", safeErrorInfo(error));
     return NextResponse.json({ error: "Error al cancelar." }, { status: 500 });
   }
 }

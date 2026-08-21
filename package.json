@@ -9,7 +9,7 @@
     "lint": "eslint",
     "test": "npm run test:types && npm run test:local",
     "test:types": "tsc --noEmit",
-    "test:local": "node scripts/tests/run-local-tests.mjs",
+    "test:local": "vitest run tests/integration tests/architecture src/app/actions/legal-guards.test.ts --exclude \"**/real-db/**\"",
     "smoke:ai-metrics:preview": "playwright test tests/e2e/ai-metrics-preview.smoke.spec.ts",
     "ai:gemini:smoke:dry": "tsx scripts/ai/gemini-manual-smoke.ts --mode dry-run"
   },

@@ -146,6 +146,91 @@ export function redactPrivatePii(input: PrivatePiiRedactionInput): PrivatePiiRed
         categoriesSet.add("NOMBRE_APODERADO_DOCENTE");
         sanitized = sanitized.replace(teacherHeaderRegex, "$1: [NOMBRE_REDACTADO]");
       }
+
+      // 7b. Untagged non-roster human names in contextual personal prose
+      const WB_START = `(?:^|[\\s.,;:!?¿¡\\(\\)\\[\\]])`;
+      const WB_END = `(?:$|[\\s.,;:!?\\(\\)\\[\\]])`;
+      const PARTICLES = `(?:[Dd]e\\s+la|[Dd]e\\s+los|[Dd]e\\s+las|[Dd]e|[Dd]el|y)`;
+      const NAME_SPAN = `(?:[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+|[A-ZÁÉÍÓÚÑ]{2,})(?:\\s+(?:${PARTICLES}|[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+|[A-ZÁÉÍÓÚÑ]{2,})){1,4}`;
+
+      const isPureCurricularContext = (fullText: string): boolean => {
+        const hasCurricularCue = /\b(?:estudiaremos|analizaremos|leeremos|revisaremos|veremos|abordará|tratará\s+sobre|discutiremos|aprenderemos|obra\s+de|poema\s+de|texto\s+de|fragmento\s+de|biografía\s+de|poeta|autor|autora|escrito\s+de|Revolución|Guerra|Imperio|Sistema|América|Océano|Cordillera|Vía|Edad|Siglo)\b/i.test(
+          fullText
+        );
+        const hasPrivateCue = /\b(?:asistencia|hijo|hija|apoderad|apoyo|entrevista|secretaría|reunión\s+con|conversé\s+con|hablé\s+con|le\s+escribí\s+a|conducta|médic|coordinar|jefe)\b/i.test(
+          fullText
+        );
+        return hasCurricularCue && !hasPrivateCue;
+      };
+
+      // (i) Interaction / communication prefix cues (case-insensitive cue with case-sensitive name)
+      const interactionPrefixRegex = new RegExp(
+        `(${WB_START})((?:(?:[Dd]urante\\s+la\\s+reunión|[Aa]yer|[Hh]oy|[Ee]sta\\s+mañana)\\s+)?(?:[Mm]e\\s+reuní\\s+con|[Nn]os\\s+reunimos\\s+con|[Ss]e\\s+reunió\\s+con|[Rr]eunión\\s+con|[Rr]eunirme\\s+con|[Rr]eunirnos\\s+con|[Cc]onversé\\s+con|[Cc]onversamos\\s+con|[Cc]onversar\\s+con|[Hh]ablé(?:\\s+esta\\s+mañana)?\\s+con|[Hh]ablamos\\s+con|[Hh]ablar\\s+con|[Cc]ontacté\\s+a|[Cc]ontactamos\\s+a|[Cc]ontactar\\s+a|[Ll]e\\s+escribí\\s+a|[Ll]es\\s+escribí\\s+a|[Ee]scribí\\s+a|[Ll]lamé\\s+a|[Ll]lamamos\\s+a|[Ee]ntrevisté\\s+a|[Ss]e\\s+entrevistó\\s+a|[Ee]ntrevistar\\s+a|[Cc]itó\\s+a|[Cc]itamos\\s+a|[Ee]valuó\\s+a))\\s+(${NAME_SPAN})(${WB_END})`,
+        "g"
+      );
+      sanitized = sanitized.replace(interactionPrefixRegex, (_match, wb1, prefix, _name, wb2) => {
+        totalRedacted++;
+        categoriesSet.add("NOMBRE_NO_ETIQUETADO");
+        return `${wb1}${prefix} [NOMBRE_REDACTADO]${wb2}`;
+      });
+
+      // (ii) Attribution prefix cues
+      const attributionPrefixRegex = new RegExp(
+        `(${WB_START})([Ss]egún\\s+comentó|[Ss]egún\\s+informó|[Ss]egún\\s+señaló|[Ss]egún\\s+indicó)\\s+(${NAME_SPAN})(${WB_END})`,
+        "g"
+      );
+      sanitized = sanitized.replace(attributionPrefixRegex, (_match, wb1, prefix, _name, wb2) => {
+        totalRedacted++;
+        categoriesSet.add("NOMBRE_NO_ETIQUETADO");
+        return `${wb1}${prefix} [NOMBRE_REDACTADO]${wb2}`;
+      });
+
+      // (iii) Role/relationship prefix cues
+      const rolePrefixRegex = new RegExp(
+        `(${WB_START})([Ee]l\\s+alumno|[Ll]a\\s+alumna|[Ee]l\\s+estudiante|[Ll]a\\s+estudiante|[Ee]l\\s+profesor(?:\\s+jefe)?|[Ll]a\\s+profesora(?:\\s+jefe)?|[Ee]l\\s+docente|[Ll]a\\s+docente|[Ee]l\\s+tutor(?:\\s+legal)?|[Ll]a\\s+tutora(?:\\s+legal)?|[Ss]u\\s+apoderado|[Ss]u\\s+apoderada|[Ee]l\\s+apoderado|[Ll]a\\s+apoderada|[Ll]a\\s+mamá\\s+de|[Ee]l\\s+papá\\s+de|[Ll]a\\s+madre\\s+de|[Ee]l\\s+padre\\s+de|[Ll]os\\s+padres\\s+de)\\s+(${NAME_SPAN})(${WB_END})`,
+        "g"
+      );
+      sanitized = sanitized.replace(rolePrefixRegex, (_match, wb1, prefix, name, wb2) => {
+        if (isPureCurricularContext(sanitized)) return _match;
+        totalRedacted++;
+        categoriesSet.add("NOMBRE_NO_ETIQUETADO");
+        return `${wb1}${prefix} [NOMBRE_REDACTADO]${wb2}`;
+      });
+
+      // (iv) Accompaniment prefix cues
+      const accompanimentPrefixRegex = new RegExp(
+        `(${WB_START})([Jj]unto\\s+a|[Aa]compañado\\s+por|[Aa]compañada\\s+por|[Aa]compañados\\s+por)\\s+(${NAME_SPAN})(${WB_END})`,
+        "g"
+      );
+      sanitized = sanitized.replace(accompanimentPrefixRegex, (_match, wb1, prefix, name, wb2) => {
+        if (isPureCurricularContext(sanitized)) return _match;
+        totalRedacted++;
+        categoriesSet.add("NOMBRE_NO_ETIQUETADO");
+        return `${wb1}${prefix} [NOMBRE_REDACTADO]${wb2}`;
+      });
+
+      // (v) Lowercase name following strong communication cue
+      const lowerInteractionRegex = new RegExp(
+        `(${WB_START})((?:(?:ayer|hoy)\\s+)?(?:conversé\\s+con|conversar\\s+con|hablé\\s+con|hablar\\s+con|reunión\\s+con|se\\s+reunió\\s+con|junto\\s+a|acompañado\\s+por|acompañada\\s+por|contacté\\s+a|escribí\\s+a|le\\s+escribí\\s+a|la\\s+mamá\\s+de|el\\s+papá\\s+de|la\\s+madre\\s+de|el\\s+padre\\s+de))\\s+([a-záéíóúñ]+(?:\\s+(?:de\\s+la|de\\s+los|de\\s+las|de|del|y|[a-záéíóúñ]+)){1,3})(${WB_END})`,
+        "gi"
+      );
+      sanitized = sanitized.replace(lowerInteractionRegex, (_match, wb1, prefix, _name, wb2) => {
+        totalRedacted++;
+        categoriesSet.add("NOMBRE_NO_ETIQUETADO");
+        return `${wb1}${prefix} [NOMBRE_REDACTADO]${wb2}`;
+      });
+
+      // (vi) Suffix action cues in private context
+      const suffixActionRegex = new RegExp(
+        `(${WB_START})(${NAME_SPAN})\\s+(necesita\\s+apoyo|comentó|informó|entregó|llegó(?:\\s+acompañado|\\s+acompañada)?|presentó|asistió|faltó|pidió|solicitó|revisó|respondió|participó|señaló|indicó|manifestó)(${WB_END})`,
+        "g"
+      );
+      sanitized = sanitized.replace(suffixActionRegex, (_match, wb1, name, suffix, wb2) => {
+        if (isPureCurricularContext(sanitized)) return _match;
+        totalRedacted++;
+        categoriesSet.add("NOMBRE_NO_ETIQUETADO");
+        return `${wb1}[NOMBRE_REDACTADO] ${suffix}${wb2}`;
+      });
     }
 
     return {
@@ -172,6 +257,7 @@ export type ResidualScanResult = {
   residualSensitiveCount: number;
   residualRawIdentifierCount: number;
   residualRosterNameCount: number;
+  residualUntaggedNameCount: number;
   residualBase64Count: number;
   findings: string[];
 };
@@ -210,6 +296,22 @@ export function performResidualSafetyScan(text: string, rosterRealNames: string[
     }
   }
 
+  // Check residual untagged private names in sensitive interaction contexts
+  let residualUntaggedNameCount = 0;
+  const WB_START = `(?:^|[\\s.,;:!?¿¡\\(\\)\\[\\]])`;
+  const WB_END = `(?:$|[\\s.,;:!?\\(\\)\\[\\]])`;
+  const PARTICLES = `(?:[Dd]e\\s+la|[Dd]e\\s+los|[Dd]e\\s+las|[Dd]e|[Dd]el|y)`;
+  const NAME_SPAN = `(?:[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+|[A-ZÁÉÍÓÚÑ]{2,})(?:\\s+(?:${PARTICLES}|[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+|[A-ZÁÉÍÓÚÑ]{2,})){1,4}`;
+  const residualPrivateContextRegex = new RegExp(
+    `(${WB_START})(?:(?:durante\\s+la\\s+reunión|ayer|hoy|esta\\s+mañana)\\s+)?(?:me\\s+reuní\\s+con|nos\\s+reunimos\\s+con|se\\s+reunió\\s+con|reunión\\s+con|conversé\\s+con|conversamos\\s+con|hablé\\s+con|hablamos\\s+con|contacté\\s+a|le\\s+escribí\\s+a|la\\s+mamá\\s+de|el\\s+papá\\s+de|la\\s+madre\\s+de|el\\s+padre\\s+de|el\\s+apoderado|la\\s+apoderada)\\s+(${NAME_SPAN})(${WB_END})`,
+    "gi"
+  );
+  const untaggedMatches = text.match(residualPrivateContextRegex);
+  if (untaggedMatches && untaggedMatches.length > 0) {
+    residualUntaggedNameCount += untaggedMatches.length;
+    findings.push(`Nombre privado no etiquetado residual: ${untaggedMatches.length}`);
+  }
+
   // Check Base64 strings (> 60 chars) or Data URLs
   let residualBase64Count = 0;
   if (/data:image\/[a-zA-Z]+;base64,/i.test(text) || /data:application\/pdf;base64,/i.test(text)) {
@@ -235,6 +337,7 @@ export function performResidualSafetyScan(text: string, rosterRealNames: string[
     residualSensitiveCount: findings.length,
     residualRawIdentifierCount: rawIdentifierCount,
     residualRosterNameCount: residualRosterCount,
+    residualUntaggedNameCount: residualUntaggedNameCount,
     residualBase64Count: residualBase64Count,
     findings,
   };

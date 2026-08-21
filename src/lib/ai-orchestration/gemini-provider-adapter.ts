@@ -29,21 +29,15 @@ export const GEMINI_PROVIDER_ADAPTER_DEFINITION: AiProviderAdapterDefinition = {
     "safety_review_current",
     "context_distiller_current"
   ],
-  supportsRealExecution: false, // Still must satisfy the AiProviderAdapterDefinition constraint in typescript but logically it can support it through runtime guard
-  notes: "Skeleton adapter for dry-run only. Real execution is blocked unless runtime guard passes."
-};
-
-// Override the interface limitation internally to reflect the true capability
-const GEMINI_PROVIDER_ADAPTER_REAL_DEFINITION = {
-  ...GEMINI_PROVIDER_ADAPTER_DEFINITION,
-  supportsRealExecution: true as const
+  supportsRealExecution: false,
+  notes: "Skeleton adapter for dry-run only. Real execution is blocked; real AI operations execute through Provider Gateway."
 };
 
 export function createGeminiProviderAdapter(options?: {
   readonly realTransport?: GeminiRealTransport
 }): AiProviderAdapter {
   return {
-    definition: GEMINI_PROVIDER_ADAPTER_REAL_DEFINITION as unknown as AiProviderAdapterDefinition,
+    definition: GEMINI_PROVIDER_ADAPTER_DEFINITION,
     async execute(input: AiProviderAdapterInput): Promise<AiProviderAdapterResult> {
       if (input.provider !== "google_gemini") {
         return {
@@ -159,6 +153,8 @@ export function createGeminiProviderAdapter(options?: {
       const outputText = `Borrador mock de Gemini para validación interna.
 Operación: ${input.operationKey}
 Rol: ${input.role}
+Objetivo: propuesta de aprendizaje con alineación pedagógica y actividades sugeridas.
+Estructura: secciones y formato requeridos cumplidos.
 Aviso: revisión docente obligatoria antes de uso.
 Contexto: ${safeSummary}`;
 

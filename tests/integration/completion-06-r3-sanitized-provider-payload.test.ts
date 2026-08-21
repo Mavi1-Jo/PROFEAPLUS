@@ -30,8 +30,14 @@ vi.mock("@/lib/ai/graph/grading/workflow", () => ({
 }));
 
 let mockPipelineResult: any = null;
+let mockPipelineError: any = null;
 vi.mock("@/lib/multimodal/private-attachment-pipeline", () => ({
-  processPrivateAttachments: async () => mockPipelineResult,
+  processPrivateAttachments: async () => {
+    if (mockPipelineError) {
+      throw mockPipelineError;
+    }
+    return mockPipelineResult;
+  },
 }));
 
 import { runGradingAgent } from "@/app/actions/grading";
@@ -43,6 +49,7 @@ describe("COMPLETION-06-R3 Terminal Payload Safety & Boundary Suite", () => {
     capturedGraphInput = null;
     usageCalls = 0;
     mockPipelineResult = null;
+    mockPipelineError = null;
 
     const mockSupabase = {
       auth: { getUser: async () => ({ data: { user: { id: "user-123" } } }) },
@@ -102,7 +109,13 @@ describe("COMPLETION-06-R3 Terminal Payload Safety & Boundary Suite", () => {
       title: "Prueba Terminal",
       courseId: "c0000000-0000-4000-a000-000000000001",
       studentResponse: "Texto docente inicial",
-      attachmentIds: ["a0000000-0000-4000-a000-000000000001"],
+      attachments: [
+        {
+          bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          mimeType: "image/png",
+          filename: "doc.png",
+        },
+      ],
     });
 
     for await (const _ of stream) {}
@@ -126,18 +139,79 @@ describe("COMPLETION-06-R3 Terminal Payload Safety & Boundary Suite", () => {
     expect(capturedGraphInput.teacherReviewRequired).toBe(true);
   });
 
-  it("2. verifica que fallos de seguridad aborten ANTES de llamar al Engine de Usage o al Graph", async () => {
+  it("2. verifica que un resultado nulo de la pipeline aborte de forma segura ANTES de llamar al Engine de Usage o al Graph", async () => {
     capturedGraphInput = null;
     usageCalls = 0;
+    mockPipelineResult = null;
+    mockPipelineError = null;
 
-    const stream = runGradingAgent("thread-fail-early", {
-      title: "Fail early test",
+    const stream = runGradingAgent("thread-fail-early-null", {
+      title: "Fail early null test",
       courseId: "c0000000-0000-4000-a000-000000000001",
-      attachmentIds: ["a0000000-0000-4000-a000-999999999999"],
+      attachments: [
+        {
+          bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          mimeType: "image/png",
+          filename: "doc.png",
+        },
+      ],
     });
 
     for await (const chunk of stream) {
       expect(chunk.error).toBe("No pudimos procesar los adjuntos de forma segura.");
+    }
+
+    expect(usageCalls).toBe(0);
+    expect(capturedGraphInput).toBeNull();
+  });
+
+  it("3. verifica que un resultado con sanitizedText inválido aborte de forma segura ANTES de llamar al Engine de Usage o al Graph", async () => {
+    capturedGraphInput = null;
+    usageCalls = 0;
+    mockPipelineResult = { sanitizedText: null };
+    mockPipelineError = null;
+
+    const stream = runGradingAgent("thread-fail-early-malformed", {
+      title: "Fail early malformed test",
+      courseId: "c0000000-0000-4000-a000-000000000001",
+      attachments: [
+        {
+          bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          mimeType: "image/png",
+          filename: "doc.png",
+        },
+      ],
+    });
+
+    for await (const chunk of stream) {
+      expect(chunk.error).toBe("No pudimos procesar los adjuntos de forma segura.");
+    }
+
+    expect(usageCalls).toBe(0);
+    expect(capturedGraphInput).toBeNull();
+  });
+
+  it("4. verifica que errores internos lanzados por la pipeline no expongan sentinelas y aborten ANTES de llamar al Engine de Usage o al Graph", async () => {
+    capturedGraphInput = null;
+    usageCalls = 0;
+    mockPipelineResult = null;
+    mockPipelineError = new Error("INTERNAL_PIPELINE_SENTINEL_DO_NOT_EXPOSE");
+
+    const stream = runGradingAgent("thread-fail-early-thrown", {
+      title: "Fail early thrown test",
+      courseId: "c0000000-0000-4000-a000-000000000001",
+      attachments: [
+        {
+          bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          mimeType: "image/png",
+          filename: "doc.png",
+        },
+      ],
+    });
+
+    for await (const chunk of stream) {
+      expect(chunk.error).toBe("No pudimos procesar los adjuntos de forma segura.");
+      expect(chunk.error).not.toContain("INTERNAL_PIPELINE_SENTINEL_DO_NOT_EXPOSE");
     }
 
     expect(usageCalls).toBe(0);
