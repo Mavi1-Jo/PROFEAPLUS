@@ -4,8 +4,37 @@ import crypto from 'node:crypto';
 
 const REPO_ROOT = process.cwd();
 
+export const TRUST_HASH_ALGORITHM = 'EOL_CANONICAL_TEXT_V2';
+
+const TEXT_EXTENSIONS = new Set([
+  '.ts',
+  '.tsx',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '.sql',
+  '.css',
+  '.svg',
+  '.md',
+  '.txt',
+  '.toml',
+  '.yaml',
+  '.yml'
+]);
+
+function isTextFile(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  return TEXT_EXTENSIONS.has(ext);
+}
+
 function sha256File(filePath) {
-  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+  const buf = fs.readFileSync(filePath);
+  if (isTextFile(filePath)) {
+    const canonicalText = buf.toString('utf8').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    return crypto.createHash('sha256').update(canonicalText, 'utf8').digest('hex');
+  }
+  return crypto.createHash('sha256').update(buf).digest('hex');
 }
 
 function normalizeRel(filePath, baseDir = REPO_ROOT) {

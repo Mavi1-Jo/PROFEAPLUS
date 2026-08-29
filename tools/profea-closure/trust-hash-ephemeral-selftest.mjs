@@ -165,6 +165,28 @@ try {
   const closureFiles = fs.readdirSync(path.resolve('tools/profea-closure'));
   assert(closureFiles.includes('trust-hash.mjs') && closureFiles.includes('trust-hash-ephemeral-selftest.mjs'), 'Case M: Closure Engine includes trust-hash.mjs and trust-hash-ephemeral-selftest.mjs');
 
+  // N. EOL Portability: same tree with CRLF vs lone CR vs LF produces identical hash
+  {
+    const testSrcFile = path.join(tmp, 'src', 'index.ts');
+    fs.writeFileSync(testSrcFile, 'export const a = 1;\r\nexport const b = 2;\r\n');
+    const hashCrlf = getProductPlaneHash(tmp);
+    fs.writeFileSync(testSrcFile, 'export const a = 1;\nexport const b = 2;\n');
+    const hashLf = getProductPlaneHash(tmp);
+    fs.writeFileSync(testSrcFile, 'export const a = 1;\rexport const b = 2;\r');
+    const hashCr = getProductPlaneHash(tmp);
+    assert(hashCrlf === hashLf && hashCr === hashLf, 'Case N: LF vs CRLF vs lone-CR textual files produce identical Product hash');
+  }
+
+  // O. Binary safety: binary byte change alters Product hash
+  {
+    const icoFile = path.join(tmp, 'public', 'favicon.ico');
+    fs.writeFileSync(icoFile, Buffer.from([0x00, 0x00, 0x01, 0x00, 0x01, 0x00]));
+    const hashBin1 = getProductPlaneHash(tmp);
+    fs.writeFileSync(icoFile, Buffer.from([0x00, 0x00, 0x01, 0x00, 0x02, 0x00]));
+    const hashBin2 = getProductPlaneHash(tmp);
+    assert(hashBin1 !== hashBin2, 'Case O: Binary byte difference alters Product hash');
+  }
+
 } finally {
   cleanupSandbox(tmp);
 }
