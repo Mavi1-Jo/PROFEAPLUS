@@ -1737,6 +1737,422 @@ describe("Stage 06 Test Prep - Unit & Integration Certification", () => {
         vi.resetModules();
       }
     });
+
+    it("T03R1: Reinforcement source creation succeeds for owned suggestion and fails for foreign suggestion", async () => {
+      const teacherId = "00000000-0000-4000-a000-teacher00001";
+      const ownedReinfId = "00000000-0000-4000-a000-reinf0000001";
+      const foreignReinfId = "00000000-0000-4000-b000-reinf0000002";
+
+      vi.resetModules();
+      vi.doMock("@/lib/legal/server-legal-guard", () => ({
+        requireCurrentLegalAcceptance: vi.fn().mockResolvedValue({ userId: teacherId, user: { id: teacherId } }),
+        isLegalAcceptanceRequiredError: vi.fn().mockReturnValue(false),
+      }));
+      vi.doMock("@/lib/entitlement-service", () => ({
+        assertResourceWithinLimit: vi.fn().mockResolvedValue(undefined),
+      }));
+      vi.doMock("next/cache", () => ({
+        revalidatePath: vi.fn(),
+      }));
+      vi.doMock("@/lib/supabase/server", () => ({
+        createClient: vi.fn(async () => ({
+          auth: {
+            getUser: vi.fn(async () => ({
+              data: { user: { id: teacherId } },
+              error: null,
+            })),
+          },
+          from: vi.fn((table: string) => {
+            if (table === "reinforcement_suggestions") {
+              return {
+                select: vi.fn(() => ({
+                  eq: vi.fn((field1: string, val1: string) => ({
+                    eq: vi.fn((field2: string, val2: string) => ({
+                      single: vi.fn(async () => {
+                        if (val1 === ownedReinfId && val2 === teacherId) {
+                          return {
+                            data: {
+                              id: ownedReinfId,
+                              user_id: teacherId,
+                              title: "Refuerzo Fracciones",
+                              summary: "Repaso de fracciones con distinto denominador",
+                              subject: "Matemática",
+                              level: "7° Básico",
+                              course_id: null,
+                              learning_objective: "OA 01",
+                              teacher_notes: "Foco en simplificación",
+                              ai_narrative: null,
+                            },
+                            error: null,
+                          };
+                        }
+                        return { data: null, error: { message: "Not found", code: "PGRST116" } };
+                      }),
+                    })),
+                  })),
+                })),
+              };
+            }
+            if (table === "test_prep_documents") {
+              return {
+                insert: vi.fn(() => ({
+                  select: vi.fn(() => ({
+                    single: vi.fn(async () => ({
+                      data: { id: "00000000-0000-4000-a000-doc000000001" },
+                      error: null,
+                    })),
+                  })),
+                })),
+              };
+            }
+            return {
+              select: vi.fn(() => ({ eq: vi.fn(() => ({ single: vi.fn(async () => ({ data: null, error: null })) })) })),
+            };
+          }),
+        })),
+      }));
+
+      try {
+        const { createTestPrepDocument } = await import("@/app/actions/test-prep");
+
+        // 1. Owned reinforcement creation succeeds
+        const successRes = await createTestPrepDocument({
+          title: "Preparación Refuerzo",
+          subject: "Matemática",
+          source_type: "reinforcement",
+          source_reinforcement_id: ownedReinfId,
+        });
+        expect(successRes.ok).toBe(true);
+
+        // 2. Foreign reinforcement creation fails
+        const failRes = await createTestPrepDocument({
+          title: "Preparación Refuerzo Foreign",
+          subject: "Matemática",
+          source_type: "reinforcement",
+          source_reinforcement_id: foreignReinfId,
+        });
+        expect(failRes.ok).toBe(false);
+        if (!failRes.ok) {
+          expect(failRes.code).toBe("REINFORCEMENT_NOT_FOUND");
+        }
+      } finally {
+        vi.doUnmock("@/lib/supabase/server");
+        vi.doUnmock("@/lib/legal/server-legal-guard");
+        vi.doUnmock("@/lib/entitlement-service");
+        vi.doUnmock("next/cache");
+        vi.resetModules();
+      }
+    });
+
+    it("T03R1: Reinforcement source update succeeds with ownership validation and clears incompatible source FKs", async () => {
+      const teacherId = "00000000-0000-4000-a000-teacher00001";
+      const docId = "00000000-0000-4000-a000-doc000000001";
+      const ownedReinfId = "00000000-0000-4000-a000-reinf0000001";
+      const foreignReinfId = "00000000-0000-4000-b000-reinf0000002";
+
+      let capturedUpdates: Record<string, unknown> | null = null;
+
+      vi.resetModules();
+      vi.doMock("@/lib/legal/server-legal-guard", () => ({
+        requireCurrentLegalAcceptance: vi.fn().mockResolvedValue({ userId: teacherId, user: { id: teacherId } }),
+        isLegalAcceptanceRequiredError: vi.fn().mockReturnValue(false),
+      }));
+      vi.doMock("next/cache", () => ({
+        revalidatePath: vi.fn(),
+      }));
+      vi.doMock("@/lib/supabase/server", () => ({
+        createClient: vi.fn(async () => ({
+          auth: {
+            getUser: vi.fn(async () => ({
+              data: { user: { id: teacherId } },
+              error: null,
+            })),
+          },
+          from: vi.fn((table: string) => {
+            if (table === "reinforcement_suggestions") {
+              return {
+                select: vi.fn(() => ({
+                  eq: vi.fn((f1: string, v1: string) => ({
+                    eq: vi.fn((f2: string, v2: string) => ({
+                      single: vi.fn(async () => {
+                        if (v1 === ownedReinfId && v2 === teacherId) {
+                          return {
+                            data: {
+                              id: ownedReinfId,
+                              user_id: teacherId,
+                              title: "Refuerzo Fracciones",
+                              summary: "Repaso fracciones",
+                              subject: "Matemática",
+                              level: "7° Básico",
+                              course_id: null,
+                              learning_objective: "OA 01",
+                              teacher_notes: "Foco en simplificación",
+                              ai_narrative: null,
+                            },
+                            error: null,
+                          };
+                        }
+                        return { data: null, error: { message: "Not found", code: "PGRST116" } };
+                      }),
+                    })),
+                  })),
+                })),
+              };
+            }
+            if (table === "test_prep_documents") {
+              return {
+                select: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    eq: vi.fn(() => ({
+                      single: vi.fn(async () => ({
+                        data: {
+                          id: docId,
+                          status: "draft",
+                          source_type: "manual",
+                          source_plan_id: null,
+                          source_reinforcement_id: null,
+                          source_evaluation_id: null,
+                        },
+                        error: null,
+                      })),
+                    })),
+                  })),
+                })),
+                update: vi.fn((updates: Record<string, unknown>) => {
+                  capturedUpdates = updates;
+                  return {
+                    eq: vi.fn(() => ({
+                      eq: vi.fn(async () => ({ error: null })),
+                    })),
+                  };
+                }),
+              };
+            }
+            return {
+              select: vi.fn(() => ({ eq: vi.fn(() => ({ single: vi.fn(async () => ({ data: null, error: null })) })) })),
+            };
+          }),
+        })),
+      }));
+
+      try {
+        const { updateTestPrepDocument } = await import("@/app/actions/test-prep");
+
+        // 1. Update to owned reinforcement succeeds
+        const resOk = await updateTestPrepDocument(docId, {
+          source_type: "reinforcement",
+          source_reinforcement_id: ownedReinfId,
+        });
+        expect(resOk.ok).toBe(true);
+        expect(capturedUpdates).not.toBeNull();
+        const updates = capturedUpdates as unknown as Record<string, unknown>;
+        expect(updates?.source_type).toBe("reinforcement");
+        expect(updates?.source_reinforcement_id).toBe(ownedReinfId);
+        expect(updates?.source_plan_id).toBeNull();
+        expect(updates?.source_evaluation_id).toBeNull();
+
+        // 2. Update to foreign reinforcement fails
+        const resForeign = await updateTestPrepDocument(docId, {
+          source_type: "reinforcement",
+          source_reinforcement_id: foreignReinfId,
+        });
+        expect(resForeign.ok).toBe(false);
+        if (!resForeign.ok) {
+          expect(resForeign.code).toBe("REINFORCEMENT_NOT_FOUND");
+        }
+      } finally {
+        vi.doUnmock("@/lib/supabase/server");
+        vi.doUnmock("@/lib/legal/server-legal-guard");
+        vi.doUnmock("next/cache");
+        vi.resetModules();
+      }
+    });
+
+    it("T03R1: Reinforcement pedagogical context reaches AI prompt and excludes private internal UUIDs", async () => {
+      const teacherId = "00000000-0000-4000-a000-teacher00001";
+      const docId = "00000000-0000-4000-a000-doc000000001";
+      const reinfId = "00000000-0000-4000-a000-reinf0000001";
+      const studentSentinelUuid = "00000000-0000-4000-s000-student99999";
+      const userSentinelEmail = "teacher.confidential@escuela.cl";
+
+      let capturedPrompt = "";
+
+      vi.resetModules();
+      vi.doMock("@/lib/legal/server-legal-guard", () => ({
+        requireCurrentLegalAcceptance: vi.fn().mockResolvedValue({ userId: teacherId, user: { id: teacherId, email: userSentinelEmail } }),
+        isLegalAcceptanceRequiredError: vi.fn().mockReturnValue(false),
+      }));
+      vi.doMock("next/cache", () => ({
+        revalidatePath: vi.fn(),
+      }));
+      vi.doMock("@/lib/ai-credit-guard", () => ({
+        runWithAiCredits: vi.fn(async ({ execute }: { execute: () => Promise<unknown> }) => ({
+          result: await execute(),
+        })),
+      }));
+      vi.doMock("@/lib/supabase/server", () => ({
+        createClient: vi.fn(async () => ({
+          auth: {
+            getUser: vi.fn(async () => ({
+              data: { user: { id: teacherId, email: userSentinelEmail } },
+              error: null,
+            })),
+          },
+          from: vi.fn((table: string) => {
+            if (table === "reinforcement_suggestions") {
+              return {
+                select: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    eq: vi.fn(() => ({
+                      single: vi.fn(async () => ({
+                        data: {
+                          id: reinfId,
+                          user_id: teacherId,
+                          student_id: studentSentinelUuid,
+                          title: "Refuerzo Comprensión Lectora",
+                          summary: "Estrategias de inferencia y extracción de idea principal",
+                          subject: "Lenguaje",
+                          level: "8° Básico",
+                          course_id: null,
+                          learning_objective: "OA 03 Lectura comprensiva",
+                          teacher_notes: "Priorizar textos argumentativos breves",
+                          ai_narrative: null,
+                        },
+                        error: null,
+                      })),
+                    })),
+                  })),
+                })),
+              };
+            }
+            if (table === "test_prep_documents") {
+              return {
+                select: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    eq: vi.fn(() => ({
+                      single: vi.fn(async () => ({
+                        data: {
+                          id: docId,
+                          user_id: teacherId,
+                          title: "Guía de Refuerzo Lenguaje",
+                          subject: "Lenguaje",
+                          level: "8° Básico",
+                          course_id: null,
+                          source_type: "reinforcement",
+                          source_plan_id: null,
+                          source_week_ids: [],
+                          source_evaluation_id: null,
+                          source_reinforcement_id: reinfId,
+                          contents_text: "Textos de opinión",
+                          objective_text: "Identificar tesis y argumentos",
+                          skills_text: "Inferencia",
+                          instructions_text: "Lea con atención",
+                          study_tips_text: "Subraye las ideas clave",
+                          question_types: ["alternatives", "short_answer"],
+                          difficulty: "mixed",
+                          include_answers: true,
+                          total_questions: 10,
+                          total_points: 20,
+                          credit_mode: "standard",
+                          status: "draft",
+                          blueprint_json: null,
+                        },
+                        error: null,
+                      })),
+                    })),
+                  })),
+                })),
+                update: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    eq: vi.fn(async () => ({ error: null })),
+                  })),
+                })),
+              };
+            }
+            return {
+              select: vi.fn(() => ({ eq: vi.fn(() => ({ single: vi.fn(async () => ({ data: null, error: null })) })) })),
+            };
+          }),
+        })),
+      }));
+
+      vi.doMock("@/lib/ai-orchestration", () => ({
+        runAiOperation: vi.fn(async (req: Record<string, unknown>) => {
+          capturedPrompt = String(req.prompt);
+          return {
+            ok: true,
+            text: JSON.stringify({
+              version: 1,
+              generated_at: new Date().toISOString(),
+              source_summary: {
+                source_type: "reinforcement",
+                subject: "Lenguaje",
+                level: "8° Básico",
+                course_name: null,
+                used_monthly_plan: false,
+                selected_weeks_count: null,
+                source_quality_notes: [],
+              },
+              material_goal: "Reforzar comprensión lectora",
+              estimated_total_questions: 10,
+              estimated_total_points: 20,
+              difficulty: "mixed",
+              include_answers: true,
+              recommended_duration_minutes: 45,
+              sections: [
+                {
+                  section_id: "s1",
+                  order_index: 0,
+                  title: "Comprensión",
+                  question_type: "alternatives",
+                  topic: "Inferencia",
+                  skill: "Analizar",
+                  question_count: 5,
+                  points_per_question: 2,
+                  difficulty: "mixed",
+                  instructions: "Lea y responda",
+                  answer_expectation: "Alternativa correcta",
+                  requires_calculation_steps: false,
+                },
+              ],
+              answer_key_plan: {
+                include_answer_key: true,
+                explanation_level: "standard",
+                include_calculation_steps: false,
+                include_study_tips: true,
+              },
+              study_recommendations: ["Repasar lectura"],
+              teacher_review_checklist: ["Revisar pauta"],
+              quality_notes: [],
+            }),
+          };
+        }),
+      }));
+
+      try {
+        const { suggestTestPrepBlueprint } = await import("@/app/actions/test-prep");
+        const res = await suggestTestPrepBlueprint(docId);
+        expect(res.ok).toBe(true);
+
+        // Assert pedagogical context is present
+        expect(capturedPrompt).toContain("Refuerzo Comprensión Lectora");
+        expect(capturedPrompt).toContain("Estrategias de inferencia");
+        expect(capturedPrompt).toContain("OA 03 Lectura comprensiva");
+        expect(capturedPrompt).toContain("Priorizar textos argumentativos breves");
+
+        // Assert sensitive raw sentinels are NOT leaked into prompt
+        expect(capturedPrompt).not.toContain(studentSentinelUuid);
+        expect(capturedPrompt).not.toContain(userSentinelEmail);
+        expect(capturedPrompt).not.toContain(reinfId);
+      } finally {
+        vi.doUnmock("@/lib/supabase/server");
+        vi.doUnmock("@/lib/legal/server-legal-guard");
+        vi.doUnmock("@/lib/ai-credit-guard");
+        vi.doUnmock("@/lib/ai-orchestration");
+        vi.doUnmock("next/cache");
+        vi.resetModules();
+      }
+    });
   });
 });
 

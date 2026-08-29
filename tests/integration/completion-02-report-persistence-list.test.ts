@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import fs from "fs";
 import path from "path";
-import { execSync } from "child_process";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import pg from "pg";
@@ -22,6 +21,8 @@ vi.mock("next/cache", () => ({
 // Se importa después del mock
 import { listPedagogicalReports } from "../../src/app/actions/reports-persistence";
 
+const COMPLETION02_REAL_DB_SUITE_LOCK = 8472910482;
+
 describe("COMPLETION-02 Report Persistence List", () => {
   let adminClient: SupabaseClient;
   let supabaseUrl: string;
@@ -32,15 +33,17 @@ describe("COMPLETION-02 Report Persistence List", () => {
   let studentId: string;
 
   beforeAll(async () => {
-    const statusOut = execSync("npx supabase status --output json", { encoding: "utf-8", stdio: ["pipe", "pipe", "ignore"] });
-    const status = JSON.parse(statusOut);
-    
-    supabaseUrl = status.API_URL;
-    const supabaseKey = status.SERVICE_ROLE_KEY;
-    anonKey = status.ANON_KEY;
+    supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
+    anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0";
+    const dbUrl = process.env.DATABASE_URL || "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
     
     process.env.NEXT_PUBLIC_SUPABASE_URL = supabaseUrl;
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = anonKey;
+
+    pgClient = new pg.Client({ connectionString: dbUrl });
+    await pgClient.connect();
+    await pgClient.query("SELECT pg_advisory_lock($1)", [COMPLETION02_REAL_DB_SUITE_LOCK]);
 
     adminClient = createClient(supabaseUrl, supabaseKey, {
       auth: { persistSession: false, autoRefreshToken: false }
@@ -56,9 +59,6 @@ describe("COMPLETION-02 Report Persistence List", () => {
 
     courseId = crypto.randomUUID();
     studentId = crypto.randomUUID();
-
-    pgClient = new pg.Client({ connectionString: status.DB_URL });
-    await pgClient.connect();
     
     await pgClient.query(
       `INSERT INTO public.courses (id, user_id, name, level) VALUES ($1, $2, 'Course List', '1')`,
@@ -79,11 +79,17 @@ describe("COMPLETION-02 Report Persistence List", () => {
 
     // Set the mock implementation for createClient
     mockCreateClient.mockResolvedValue(supabase);
-  });
+  }, 60_000);
 
   afterAll(async () => {
     if (pgClient) {
-      await pgClient.end();
+      try {
+        await pgClient.query("SELECT pg_advisory_unlock($1)", [COMPLETION02_REAL_DB_SUITE_LOCK]);
+      } catch {
+        // session close releases lock
+      } finally {
+        await pgClient.end();
+      }
     }
   });
 

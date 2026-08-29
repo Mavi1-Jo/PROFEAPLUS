@@ -24,6 +24,7 @@ import { processPrivateAttachments } from "@/lib/multimodal/private-attachment-p
 import { redactPrivatePii } from "@/lib/multimodal/pii-redactor";
 import { filterAiOutputPedagogicalSafety } from "@/lib/ai-safety/output-safety-filter";
 import { buildStudentAliasMap } from "@/lib/student-privacy/student-alias";
+import { prepareEvaluationFreeTextForAi } from "@/lib/ai-safety/data-safety-check";
 
 export type ApproveAndSyncGradingActionResult =
   | { success: true; data?: unknown; gradingRecordId?: string; gradebookEntryId?: string; gradeNumeric?: number }
@@ -315,14 +316,20 @@ export async function* runGradingAgent(
     if (stateSnapshot.next?.length > 0 && humanFeedback !== undefined) {
       isResuming = true;
 
-      if (humanFeedback.trim() !== "") {
+      const { safeText: safeHumanFeedback, safetyResult } = prepareEvaluationFreeTextForAi(humanFeedback);
+      if (safetyResult.shouldBlock) {
+        yield { error: safetyResult.teacherMessage || "Contenido no seguro detectado en los comentarios." };
+        return;
+      }
+
+      if (safeHumanFeedback && safeHumanFeedback.trim() !== "") {
         yield {
           status: "streaming",
           step: "Aplicando correcciones del profesor...",
         };
         await graph.updateState(
           config,
-          { humanFeedback },
+          { humanFeedback: safeHumanFeedback },
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           "corrector" as any,
         );

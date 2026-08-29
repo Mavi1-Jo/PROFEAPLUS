@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentAdminAccess } from "@/lib/admin-access";
 import { getCheckpointerModeHint } from "@/lib/ai/graph/checkpointer";
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
@@ -172,7 +173,14 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (!user) throw new Error("Unauthorized");
+  if (authError || !user) {
+    throw new Error("Unauthorized");
+  }
+
+  const adminAccess = await getCurrentAdminAccess();
+  if (!adminAccess.isAdmin) {
+    throw new Error("Forbidden");
+  }
 
   const checks: HealthCheckItem[] = [];
   const nodeEnv = process.env.NODE_ENV || "unknown";
@@ -237,25 +245,14 @@ export async function getSystemHealth(): Promise<SystemHealthReport> {
   }
 
   // ── 3. Auth / sesión activa ──────────────────────────────────────────────
-  if (authError || !user) {
-    checks.push({
-      id: "supabase_auth",
-      label: "Supabase Auth / Sesión",
-      status: "error",
-      summary: "No se pudo verificar la sesión.",
-      detail: authError?.message,
-      recommendation: "Verifica la configuración de Auth en Supabase Dashboard.",
-    });
-  } else {
-    const safeUid = `${user.id.slice(0, 8)}...`;
-    checks.push({
-      id: "supabase_auth",
-      label: "Supabase Auth / Sesión",
-      status: "ok",
-      summary: "Sesión activa y verificada.",
-      detail: `user.id: ${safeUid}`,
-    });
-  }
+  const safeUid = `${user.id.slice(0, 8)}...`;
+  checks.push({
+    id: "supabase_auth",
+    label: "Supabase Auth / Sesión",
+    status: "ok",
+    summary: "Sesión activa y verificada.",
+    detail: `user.id: ${safeUid}`,
+  });
 
   // ── 4. Supabase DB (consulta de lectura segura) ──────────────────────────
   try {

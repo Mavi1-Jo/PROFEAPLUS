@@ -5,12 +5,7 @@ import { generateDocxBuffer, sanitizeFilename } from "@/lib/export/document-expo
 import { buildReportPdfBuffer } from "@/lib/report-pdf";
 import { checkResourceLimit } from "@/lib/entitlement-service";
 
-function safeErrorInfo(error: unknown) {
-  return {
-    name: error instanceof Error ? error.name : "UnknownError",
-    message: error instanceof Error ? error.message : String(error),
-  };
-}
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -72,6 +67,13 @@ export async function GET(
     if (error || !report) {
       return new NextResponse("No se encontró el informe solicitado.", {
         status: 404,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+
+    if (report.status !== "approved") {
+      return new NextResponse("El informe debe ser aprobado por el docente antes de ser exportado.", {
+        status: 403,
         headers: { "Cache-Control": "no-store" },
       });
     }

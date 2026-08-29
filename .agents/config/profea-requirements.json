@@ -1,0 +1,531 @@
+{
+  "schema": 1,
+  "source": "latest canonical 105-requirement audit 2026-08-07",
+  "requirements": [
+    {
+      "id": "G01",
+      "category": "Gobierno y producto",
+      "description": "La decisión más reciente prevalece y existe ruta maestra canónica"
+    },
+    {
+      "id": "G02",
+      "category": "Gobierno y producto",
+      "description": "Nombre visible oficial: Profe A+"
+    },
+    {
+      "id": "G03",
+      "category": "Gobierno y producto",
+      "description": "Planes visibles: Gratis y Profe A+ USD 22/mes"
+    },
+    {
+      "id": "G04",
+      "category": "Gobierno y producto",
+      "description": "No mostrar planes legacy, créditos, saldo, recargas ni costo por operación en superficies activas"
+    },
+    {
+      "id": "G05",
+      "category": "Gobierno y producto",
+      "description": "Modos visibles: Rápido, Recomendado y Avanzado"
+    },
+    {
+      "id": "G06",
+      "category": "Gobierno y producto",
+      "description": "Copy docente sin proveedores, infraestructura ni nombres internos"
+    },
+    {
+      "id": "G07",
+      "category": "Gobierno y producto",
+      "description": "Production no tocada sin autorización"
+    },
+    {
+      "id": "G08",
+      "category": "Gobierno y producto",
+      "description": "AulaGuard permanece observe_only/shadow/simulate sin enforcement"
+    },
+    {
+      "id": "C01",
+      "category": "Comercial y uso",
+      "description": "Checkout oficial único para Profe A+"
+    },
+    {
+      "id": "C02",
+      "category": "Comercial y uso",
+      "description": "Checkout restringido a STAGING/local y Production bloqueada"
+    },
+    {
+      "id": "C03",
+      "category": "Comercial y uso",
+      "description": "Webhook transaccional, owner-bound, idempotente y anti-eventos stale"
+    },
+    {
+      "id": "C04",
+      "category": "Comercial y uso",
+      "description": "Todos los caminos legacy de créditos quedan irreversiblemente bloqueados"
+    },
+    {
+      "id": "C05",
+      "category": "Comercial y uso",
+      "description": "Una sola ruta canónica de uso IA"
+    },
+    {
+      "id": "C06",
+      "category": "Comercial y uso",
+      "description": "El Usage Engine falla cerrado si no puede consultar/registrar uso"
+    },
+    {
+      "id": "C07",
+      "category": "Comercial y uso",
+      "description": "Free limitado también en cursos, alumnos, exports, share links e historial"
+    },
+    {
+      "id": "C08",
+      "category": "Comercial y uso",
+      "description": "Cooldowns y degradación de tier"
+    },
+    {
+      "id": "C09",
+      "category": "Comercial y uso",
+      "description": "Precio cobrado coherente con USD 22 o equivalente CLP"
+    },
+    {
+      "id": "C10",
+      "category": "Comercial y uso",
+      "description": "Promesas comerciales corresponden al comportamiento real"
+    },
+    {
+      "id": "S01",
+      "category": "Seguridad, privacidad e IA",
+      "description": "SDK de proveedor solo detrás del gateway"
+    },
+    {
+      "id": "S02",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Legal guard server-side en operaciones IA sensibles"
+    },
+    {
+      "id": "S03",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Safe contexts/Data Safety en módulos textuales"
+    },
+    {
+      "id": "S04",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Student Identity Firewall: identidad real para docente, alias/contexto mínimo para IA"
+    },
+    {
+      "id": "S05",
+      "category": "Seguridad, privacidad e IA",
+      "description": "RLS habilitado en todas las tablas del esquema del ZIP"
+    },
+    {
+      "id": "S06",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Ownership y aislamiento multi-tenant en persistencias críticas"
+    },
+    {
+      "id": "S07",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Extracción privada de PDF digital"
+    },
+    {
+      "id": "S08",
+      "category": "Seguridad, privacidad e IA",
+      "description": "OCR privado de PNG/JPEG y eliminación de metadata"
+    },
+    {
+      "id": "S09",
+      "category": "Seguridad, privacidad e IA",
+      "description": "OCR privado de PDF escaneado"
+    },
+    {
+      "id": "S10",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Redacción de RUT, email, teléfono y nombres etiquetados"
+    },
+    {
+      "id": "S11",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Detección integral de diagnósticos/salud, dirección, nacimiento, familia/judicial y nombres no etiquetados"
+    },
+    {
+      "id": "S12",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Bloqueo ante OCR/redacción de baja confianza o contenido que no puede sanearse"
+    },
+    {
+      "id": "S13",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Prueba real de que el proveedor recibe solo payload saneado"
+    },
+    {
+      "id": "S14",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Demostrar arquitectura EPHEMERAL y autorización server-side del contexto pedagógico antes de procesar adjuntos, sin dependencia activa de Storage/DB/attachmentIds"
+    },
+    {
+      "id": "S15",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Ningún byte/base64/filename/metadata original llega al proveedor"
+    },
+    {
+      "id": "S16",
+      "category": "Seguridad, privacidad e IA",
+      "description": "C06-R4: revisión/aprobación docente después del flujo multimodal"
+    },
+    {
+      "id": "S17",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Filtro de salida no estigmatizante y no diagnóstico"
+    },
+    {
+      "id": "S18",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Telemetría segura persistida y operativa"
+    },
+    {
+      "id": "S19",
+      "category": "Seguridad, privacidad e IA",
+      "description": "Logs y errores no filtran mensajes crudos/PII"
+    },
+    {
+      "id": "P01",
+      "category": "Persistencia y módulos",
+      "description": "COMPLETION-01A/01B: persistencia canónica y delegación UI/actions"
+    },
+    {
+      "id": "P02",
+      "category": "Persistencia y módulos",
+      "description": "Informes: crear/listar/abrir/editar/guardar/recargar/archivar"
+    },
+    {
+      "id": "P03",
+      "category": "Persistencia y módulos",
+      "description": "Export de informes con ownership/auth"
+    },
+    {
+      "id": "P04",
+      "category": "Persistencia y módulos",
+      "description": "Rúbricas: biblioteca, crear, abrir, editar y eliminar seguro"
+    },
+    {
+      "id": "P05",
+      "category": "Persistencia y módulos",
+      "description": "Corrección/gradebook: persistencia y sincronización atómica"
+    },
+    {
+      "id": "P06",
+      "category": "Persistencia y módulos",
+      "description": "Ficha del estudiante: timeline integral con proveniencia"
+    },
+    {
+      "id": "P07",
+      "category": "Persistencia y módulos",
+      "description": "Memoria: draft editable, aprobación owner-only, versionado e inmutabilidad"
+    },
+    {
+      "id": "P08",
+      "category": "Persistencia y módulos",
+      "description": "Cursos: CRUD real y eliminación segura"
+    },
+    {
+      "id": "P09",
+      "category": "Persistencia y módulos",
+      "description": "Estudiantes: CRUD real y eliminación segura"
+    },
+    {
+      "id": "P10",
+      "category": "Persistencia y módulos",
+      "description": "Alertas tempranas"
+    },
+    {
+      "id": "P11",
+      "category": "Persistencia y módulos",
+      "description": "Tareas pendientes"
+    },
+    {
+      "id": "P12",
+      "category": "Persistencia y módulos",
+      "description": "Apoyo/reforzamiento"
+    },
+    {
+      "id": "P13",
+      "category": "Persistencia y módulos",
+      "description": "Resumen semanal"
+    },
+    {
+      "id": "P14",
+      "category": "Persistencia y módulos",
+      "description": "Recursos pedagógicos"
+    },
+    {
+      "id": "P15",
+      "category": "Persistencia y módulos",
+      "description": "Banco de preguntas"
+    },
+    {
+      "id": "P16",
+      "category": "Persistencia y módulos",
+      "description": "Documentos escolares/institucionales"
+    },
+    {
+      "id": "P17",
+      "category": "Persistencia y módulos",
+      "description": "Mensajes a apoderados"
+    },
+    {
+      "id": "P18",
+      "category": "Persistencia y módulos",
+      "description": "Revisor pedagógico/quality checks"
+    },
+    {
+      "id": "P19",
+      "category": "Persistencia y módulos",
+      "description": "Perfil de estilo"
+    },
+    {
+      "id": "M01",
+      "category": "Planificación mensual",
+      "description": "CRUD, wizard, calendario y búsqueda"
+    },
+    {
+      "id": "M02",
+      "category": "Planificación mensual",
+      "description": "Documento/temario opcional y contexto de curso"
+    },
+    {
+      "id": "M03",
+      "category": "Planificación mensual",
+      "description": "Mapa de 4/5 semanas, edición y aprobación gradual"
+    },
+    {
+      "id": "M04",
+      "category": "Planificación mensual",
+      "description": "Generación selectiva/masiva de materiales, visor, estados y ajustes IA"
+    },
+    {
+      "id": "M05",
+      "category": "Planificación mensual",
+      "description": "Integración contextual hacia Preparación de pruebas"
+    },
+    {
+      "id": "M06",
+      "category": "Planificación mensual",
+      "description": "Regeneración del mapa transaccional"
+    },
+    {
+      "id": "M07",
+      "category": "Planificación mensual",
+      "description": "E2E de máquina de estados completa"
+    },
+    {
+      "id": "M08",
+      "category": "Planificación mensual",
+      "description": "Copy vigente y no técnico"
+    },
+    {
+      "id": "M09",
+      "category": "Planificación mensual",
+      "description": "Certificación actual reproducible del módulo sobre este working tree"
+    },
+    {
+      "id": "T01",
+      "category": "Preparación de pruebas",
+      "description": "Biblioteca, CRUD, duplicar, archivar y wizard"
+    },
+    {
+      "id": "T02",
+      "category": "Preparación de pruebas",
+      "description": "Flujo manual y desde planificación mensual"
+    },
+    {
+      "id": "T03",
+      "category": "Preparación de pruebas",
+      "description": "Blueprint editable manual o IA"
+    },
+    {
+      "id": "T04",
+      "category": "Preparación de pruebas",
+      "description": "Preguntas IA/manual, respuestas, explicaciones, edición y eliminación"
+    },
+    {
+      "id": "T05",
+      "category": "Preparación de pruebas",
+      "description": "DOCX, Storage privado y share link seguro"
+    },
+    {
+      "id": "T06",
+      "category": "Preparación de pruebas",
+      "description": "Crear desde Apoyo/reforzamiento"
+    },
+    {
+      "id": "T07",
+      "category": "Preparación de pruebas",
+      "description": "Crear desde una evaluación existente"
+    },
+    {
+      "id": "T08",
+      "category": "Preparación de pruebas",
+      "description": "Guardar/reutilizar preguntas en Banco de preguntas"
+    },
+    {
+      "id": "T09",
+      "category": "Preparación de pruebas",
+      "description": "Versiones diferenciadas para estudiante y docente"
+    },
+    {
+      "id": "T10",
+      "category": "Preparación de pruebas",
+      "description": "Exportación PDF"
+    },
+    {
+      "id": "T11",
+      "category": "Preparación de pruebas",
+      "description": "Pruebas focales y E2E del módulo"
+    },
+    {
+      "id": "T12",
+      "category": "Preparación de pruebas",
+      "description": "Errores visibles sin proveedor"
+    },
+    {
+      "id": "T13",
+      "category": "Preparación de pruebas",
+      "description": "Interconexión Test Prep → Evaluación"
+    },
+    {
+      "id": "U01",
+      "category": "UX, navegación y administración",
+      "description": "Sidebar desktop coherente con rutas reales"
+    },
+    {
+      "id": "U02",
+      "category": "UX, navegación y administración",
+      "description": "Navegación móvil equivalente al desktop"
+    },
+    {
+      "id": "U03",
+      "category": "UX, navegación y administración",
+      "description": "Cero enlaces móviles a páginas eliminadas"
+    },
+    {
+      "id": "U04",
+      "category": "UX, navegación y administración",
+      "description": "Admin truthful: páginas simuladas retiradas"
+    },
+    {
+      "id": "U05",
+      "category": "UX, navegación y administración",
+      "description": "Dashboard muestra métricas reales"
+    },
+    {
+      "id": "U06",
+      "category": "UX, navegación y administración",
+      "description": "Marca consistente en metadata y páginas públicas"
+    },
+    {
+      "id": "U07",
+      "category": "UX, navegación y administración",
+      "description": "Errores de autenticación seguros y docentes"
+    },
+    {
+      "id": "E01",
+      "category": "Exportaciones y hardening",
+      "description": "Ruta export de informe auditada en el ZIP"
+    },
+    {
+      "id": "E02",
+      "category": "Exportaciones y hardening",
+      "description": "Ruta export de documento institucional auditada en el ZIP"
+    },
+    {
+      "id": "E03",
+      "category": "Exportaciones y hardening",
+      "description": "Ruta export de Test Prep auditada en el ZIP"
+    },
+    {
+      "id": "E04",
+      "category": "Exportaciones y hardening",
+      "description": "Share links usan token hash y descarga temporal"
+    },
+    {
+      "id": "E05",
+      "category": "Exportaciones y hardening",
+      "description": "Hardening HTML/document.write y admin logs sin PII"
+    },
+    {
+      "id": "E06",
+      "category": "Exportaciones y hardening",
+      "description": "Generación real de PDF de salida"
+    },
+    {
+      "id": "R01",
+      "category": "Entorno, pruebas y release",
+      "description": ".env.example sanitizado existe"
+    },
+    {
+      "id": "R02",
+      "category": "Entorno, pruebas y release",
+      "description": "Matriz de variables y validación por entorno"
+    },
+    {
+      "id": "R03",
+      "category": "Entorno, pruebas y release",
+      "description": "AI Orchestrator real no expone NotImplemented accesible"
+    },
+    {
+      "id": "R04",
+      "category": "Entorno, pruebas y release",
+      "description": "Persistencia de telemetría"
+    },
+    {
+      "id": "R05",
+      "category": "Entorno, pruebas y release",
+      "description": "Base de pruebas unitarias/integración para core"
+    },
+    {
+      "id": "R06",
+      "category": "Entorno, pruebas y release",
+      "description": "Suite de negocio de todos los módulos principales"
+    },
+    {
+      "id": "R07",
+      "category": "Entorno, pruebas y release",
+      "description": "Playwright E2E suficiente"
+    },
+    {
+      "id": "R08",
+      "category": "Entorno, pruebas y release",
+      "description": "TypeScript, ESLint, build y tests del working tree actual"
+    },
+    {
+      "id": "R09",
+      "category": "Entorno, pruebas y release",
+      "description": "Replay limpio de las 38 migraciones actuales"
+    },
+    {
+      "id": "R10",
+      "category": "Entorno, pruebas y release",
+      "description": "Staging limpio y sincronizado con el snapshot"
+    },
+    {
+      "id": "R11",
+      "category": "Entorno, pruebas y release",
+      "description": "Preview QA transversal y pagos sandbox"
+    },
+    {
+      "id": "R12",
+      "category": "Entorno, pruebas y release",
+      "description": "Release en commit limpio y reproducible"
+    },
+    {
+      "id": "R13",
+      "category": "Entorno, pruebas y release",
+      "description": "Documentación maestra sin contradicciones"
+    },
+    {
+      "id": "R14",
+      "category": "Entorno, pruebas y release",
+      "description": "Autorización de Production / proyecto 100% terminado"
+    }
+  ]
+}

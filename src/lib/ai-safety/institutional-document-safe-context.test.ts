@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { buildInstitutionalDocumentAiSafeContext } from "./institutional-document-safe-context";
 
 async function runTests() {
@@ -50,7 +51,8 @@ async function runTests() {
   console.log("All institutional-document-safe-context tests passed! ✅");
 }
 
-runTests().catch((e) => {
-  console.error(e);
-  process.exit(1);
+describe("institutional-document-safe-context", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

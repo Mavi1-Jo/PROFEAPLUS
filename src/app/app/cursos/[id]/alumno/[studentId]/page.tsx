@@ -80,7 +80,7 @@ export default async function StudentProfilePage({
                 <div className="p-8 mt-4 text-center bg-muted/50 rounded-md border border-dashed border-border">
                   <BookOpen className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
                   <p className="text-muted-foreground font-medium">No hay memoria pedagógica generada aún.</p>
-                  <p className="text-sm text-muted-foreground mt-1">Haz clic en generar para resumir el historial clínico del alumno.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Haz clic en generar para resumir el historial pedagógico y antecedentes de aprendizaje del estudiante.</p>
                 </div>
               ) : (
                 <div className="space-y-6 animate-fade-in mt-2">

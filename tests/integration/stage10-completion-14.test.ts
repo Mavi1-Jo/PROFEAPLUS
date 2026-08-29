@@ -51,6 +51,33 @@ vi.mock("@/lib/supabase/service", () => ({
       upsert: () => Promise.resolve({ error: null }),
       update: () => createQueryChain(),
     }),
+    rpc: (fn: string) => {
+      if (fn === "profea_check_and_reserve_ai_usage") {
+        if (mockUsageCount > 50) {
+          return Promise.resolve({
+            data: {
+              allowed: false,
+              applied_tier: "basic",
+              is_degraded: false,
+              idempotent: false,
+              reason: "AI_MONTHLY_LIMIT_REACHED",
+            },
+            error: null,
+          });
+        }
+        return Promise.resolve({
+          data: {
+            allowed: true,
+            applied_tier: "basic",
+            is_degraded: false,
+            idempotent: false,
+            reason: null,
+          },
+          error: null,
+        });
+      }
+      return Promise.resolve({ data: null, error: { message: `Unknown RPC: ${fn}` } });
+    },
   }),
 }));
 

@@ -1,14 +1,18 @@
+import { describe, it, expect } from "vitest";
 import {
   validateAiQualityRubrics,
   getAiQualityRubric,
   AI_QUALITY_RUBRICS
 } from "./quality-rubrics";
+
 import {
   evaluateAiOutputQuality,
   calculateFinalQualityScore,
   normalizeAiQualityScore
 } from "./quality-evaluator";
+
 import { AI_OPERATION_KEYS, AiOperationKey } from "./operation-keys";
+
 import { AiQualityScores } from "./types";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
@@ -241,7 +245,8 @@ async function runTests() {
   console.log("All quality-evaluator tests passed! ✅");
 }
 
-runTests().catch((e) => {
-  console.error(e);
-  process.exit(1);
+describe("quality-evaluator", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

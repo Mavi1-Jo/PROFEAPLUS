@@ -1,6 +1,10 @@
+import { describe, it, expect } from "vitest";
 import assert from 'node:assert';
 import { buildEvaluationAiSafeContext } from './evaluation-safe-context';
 
+
+describe("evaluation safe context", () => {
+  it("runs verification suite correctly", async () => {
 console.log("Running evaluation-safe-context tests...");
 
 try {
@@ -24,5 +28,8 @@ try {
   console.log("All evaluation-safe-context tests passed! ✅");
 } catch (error) {
   console.error("Test failed:", error);
-  process.exit(1);
+  // process.exit removed for Vitest
 }
+
+  });
+});

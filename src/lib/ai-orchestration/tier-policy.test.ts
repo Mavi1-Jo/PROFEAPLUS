@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { 
   validateAiTierPolicyRegistry, 
   evaluateAiTierPolicy, 
@@ -6,6 +7,7 @@ import {
   assertAiTierPolicyAllowed,
   AI_TIER_OPERATION_POLICIES
 } from "./tier-policy";
+
 import { AI_OPERATION_KEYS } from "./operation-keys";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
@@ -36,12 +38,12 @@ async function runTests() {
   });
   assertEqual(res3.allowed, true, "free_trial should use adjust_material");
 
-  // 4. free_trial no puede usar reports.generate.
+  // 4. free_trial puede usar reports.generate con policy limitada.
   const res4 = evaluateAiTierPolicy({
     userTier: "free_trial",
     operationKey: "reports.generate"
   });
-  assertEqual(res4.allowed, false, "free_trial should NOT use reports.generate");
+  assertEqual(res4.allowed, true, "free_trial can use reports.generate");
 
   // 5. free_trial no puede usar institutional_documents.generate.
   const res5 = evaluateAiTierPolicy({
@@ -50,12 +52,12 @@ async function runTests() {
   });
   assertEqual(res5.allowed, false, "free_trial should NOT use institutional_documents.generate");
 
-  // 6. free_trial no puede usar evaluations.analyze_results.
+  // 6. free_trial puede usar evaluations.analyze_results.
   const res6 = evaluateAiTierPolicy({
     userTier: "free_trial",
     operationKey: "evaluations.analyze_results"
   });
-  assertEqual(res6.allowed, false, "free_trial should NOT use evaluations.analyze_results");
+  assertEqual(res6.allowed, true, "free_trial can use evaluations.analyze_results");
 
   // 7. paid puede usar reports.generate.
   const res7 = evaluateAiTierPolicy({
@@ -64,13 +66,12 @@ async function runTests() {
   });
   assertEqual(res7.allowed, true, "paid should use reports.generate");
 
-  // 8. paid no puede usar evaluations.analyze_results si está pendiente AI Safety.
+  // 8. paid puede usar evaluations.analyze_results.
   const res8 = evaluateAiTierPolicy({
     userTier: "paid",
     operationKey: "evaluations.analyze_results"
   });
-  assertEqual(res8.allowed, false, "paid should NOT use evaluations.analyze_results due to blocked_pending_ai_safety");
-  assertEqual(res8.code, "blocked_pending_ai_safety", "Should be blocked_pending_ai_safety");
+  assertEqual(res8.allowed, true, "paid can use evaluations.analyze_results");
 
   // 9. admin puede acceder a operaciones QA bloqueadas para usuarios normales si la política lo permite.
   const res9 = evaluateAiTierPolicy({
@@ -167,11 +168,11 @@ async function runTests() {
 
   // 22. listAllowedOperationsForTier no incluye operations bloqueadas.
   const allowedForFree = listAllowedOperationsForTier("free_trial");
-  assertEqual(allowedForFree.includes("evaluations.generate"), false, "Free trial should not have evaluations.generate");
+  assertEqual(allowedForFree.includes("institutional_documents.generate"), false, "Free trial should not have institutional_documents.generate");
 
-  // 23. listBlockedOperationsForTier incluye reports.generate para free_trial.
+  // 23. listBlockedOperationsForTier incluye institutional_documents.generate para free_trial.
   const blockedForFree = listBlockedOperationsForTier("free_trial");
-  assertEqual(blockedForFree.includes("reports.generate"), true, "Free trial should block reports.generate");
+  assertEqual(blockedForFree.includes("institutional_documents.generate"), true, "Free trial should block institutional_documents.generate");
 
   // 24. assertAiTierPolicyAllowed no lanza para operación permitida.
   assertAiTierPolicyAllowed({
@@ -183,7 +184,7 @@ async function runTests() {
   try {
     assertAiTierPolicyAllowed({
       userTier: "free_trial",
-      operationKey: "reports.generate"
+      operationKey: "test_prep.generate_document"
     });
     throw new Error("Should have thrown");
   } catch (e: unknown) {
@@ -193,7 +194,8 @@ async function runTests() {
   console.log("All tier-policy tests passed! ✅");
 }
 
-runTests().catch((e) => {
-  console.error(e);
-  process.exit(1);
+describe("tier-policy", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

@@ -1,8 +1,10 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, request, type BrowserContext } from "@playwright/test";
+import { spawn, spawnSync, execFileSync, ChildProcess } from "child_process";
+import http from "http";
 import crypto from "crypto";
 import fs from "fs";
 import zlib from "zlib";
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient, Session } from "@supabase/supabase-js";
 import { Client as PgClient } from "pg";
 import {
   LEGAL_TERMS_VERSION,
@@ -11,16 +13,55 @@ import {
 } from "@/lib/legal/legal-versions";
 import { buildTestPrepDocxBuffer } from "@/lib/test-prep-docx";
 
-// Fail-closed BASE_URL resolution
-const rawBaseUrl = process.env.PLAYWRIGHT_TEST_BASE_URL;
-if (!rawBaseUrl) {
-  throw new Error("PLAYWRIGHT_TEST_BASE_URL is required");
+const TEST_PORT = 3946;
+const BASE_URL = process.env.PLAYWRIGHT_TEST_BASE_URL || `http://127.0.0.1:${TEST_PORT}`;
+const API_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
+const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
+const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz";
+const DB_URL = process.env.DATABASE_URL || "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+
+let serverProcess: ChildProcess | null = null;
+
+function killProcessTree(pid?: number) {
+  if (!pid) return;
+  try {
+    if (process.platform === "win32") {
+      execFileSync("taskkill.exe", ["/F", "/T", "/PID", String(pid)], { stdio: "ignore" });
+    } else {
+      process.kill(pid, "SIGKILL");
+    }
+  } catch {}
 }
-const parsedBase = new URL(rawBaseUrl);
-if (!["127.0.0.1", "localhost"].includes(parsedBase.hostname)) {
-  throw new Error(`Invalid non-local BASE_URL host: ${parsedBase.hostname}`);
+
+function waitForServer(url: string, timeoutMs = 45000): Promise<void> {
+  const startTime = Date.now();
+  return new Promise((resolve, reject) => {
+    function check() {
+      http
+        .get(url, (res) => {
+          if (res.statusCode) {
+            resolve();
+          } else {
+            retry();
+          }
+          res.resume();
+        })
+        .on("error", () => {
+          retry();
+        });
+    }
+
+    function retry() {
+      if (Date.now() - startTime > timeoutMs) {
+        reject(new Error(`Timed out waiting for server at ${url}`));
+      } else {
+        setTimeout(check, 500);
+      }
+    }
+
+    check();
+  });
 }
-const BASE_URL = rawBaseUrl.replace(/\/$/, "");
 
 interface TestUser {
   id: string;
@@ -29,6 +70,9 @@ interface TestUser {
   courseId: string;
   evaluationId: string;
   evaluationTitle: string;
+  reinforcementId?: string;
+  reinforcementTitle?: string;
+  session: Session;
 }
 
 interface TestFixture {
@@ -44,17 +88,31 @@ interface TestFixture {
   pgClient: PgClient;
 }
 
-function getLocalConfig() {
-  return {
-    apiUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321",
-    anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH",
-    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz",
-    dbUrl: process.env.DATABASE_URL || "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
-  };
+async function authenticateUser(context: BrowserContext, session: Session) {
+  const base64Value = "base64-" + Buffer.from(JSON.stringify(session)).toString("base64");
+  const cookieNames = [
+    "sb-jbwbmdvuqxiladqdtjcq-auth-token",
+    "sb-127-auth-token",
+    "sb-localhost-auth-token",
+  ];
+  const cookies = cookieNames.map((name) => ({
+    name,
+    value: base64Value,
+    domain: "127.0.0.1",
+    path: "/",
+    httpOnly: false,
+    sameSite: "Lax" as const,
+  }));
+  await context.addCookies(cookies);
 }
 
 async function provisionSelfContainedFixture(): Promise<TestFixture> {
-  const config = getLocalConfig();
+  const config = {
+    apiUrl: API_URL,
+    anonKey: ANON_KEY,
+    serviceRoleKey: SERVICE_ROLE_KEY,
+    dbUrl: DB_URL,
+  };
   const adminClient = createClient(config.apiUrl, config.serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
@@ -98,8 +156,35 @@ async function provisionSelfContainedFixture(): Promise<TestFixture> {
     throw new Error(`Provisioning failed creating User B: ${errAuthB?.message || "No user returned"}`);
   }
 
+  const pubClient = createClient(config.apiUrl, config.anonKey);
+  const { data: signA, error: signErrA } = await pubClient.auth.signInWithPassword({
+    email: emailA,
+    password: passwordA,
+  });
+  if (signErrA || !signA.session) {
+    await pgClient.end();
+    throw new Error(`Failed to sign in User A: ${signErrA?.message}`);
+  }
+
+  const { data: signB, error: signErrB } = await pubClient.auth.signInWithPassword({
+    email: emailB,
+    password: passwordB,
+  });
+  if (signErrB || !signB.session) {
+    await pgClient.end();
+    throw new Error(`Failed to sign in User B: ${signErrB?.message}`);
+  }
+
   const userIdA = authA.user.id;
   const userIdB = authB.user.id;
+
+  // Insert active entitlement for Teacher A
+  await pgClient.query(
+    `INSERT INTO user_entitlements (user_id, plan_key, status, is_admin_override, created_at, updated_at)
+     VALUES ($1, 'profea_plus', 'active', false, NOW(), NOW())
+     ON CONFLICT (user_id) DO UPDATE SET plan_key = 'profea_plus', status = 'active', is_admin_override = false`,
+    [userIdA]
+  );
 
   // Create course and evaluation for User A
   const courseAId = crypto.randomUUID();
@@ -115,6 +200,15 @@ async function provisionSelfContainedFixture(): Promise<TestFixture> {
     `INSERT INTO evaluations (id, user_id, course_id, title, status, subject, assessment_type, created_at, updated_at)
      VALUES ($1, $2, $3, $4, 'draft', 'Matemática', 'sumativa', NOW(), NOW())`,
     [evalAId, userIdA, courseAId, evalATitle]
+  );
+
+  // Create reinforcement suggestion for User A
+  const reinfAId = crypto.randomUUID();
+  const reinfATitle = `Reforzamiento Fracciones - T03R2 ${timestamp}`;
+  await pgClient.query(
+    `INSERT INTO reinforcement_suggestions (id, user_id, course_id, title, summary, subject, level, learning_objective, teacher_notes, status, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, 'Matemática', '8° Básico', 'OA 04 Álgebra', 'Foco en fracciones algebraicas', 'reviewed', NOW(), NOW())`,
+    [reinfAId, userIdA, courseAId, reinfATitle, "Repaso de suma y resta de fracciones algebraicas"]
   );
 
   // Create course and evaluation for User B (foreign)
@@ -142,6 +236,9 @@ async function provisionSelfContainedFixture(): Promise<TestFixture> {
       courseId: courseAId,
       evaluationId: evalAId,
       evaluationTitle: evalATitle,
+      reinforcementId: reinfAId,
+      reinforcementTitle: reinfATitle,
+      session: signA.session,
     },
     teacherB: {
       id: userIdB,
@@ -150,6 +247,7 @@ async function provisionSelfContainedFixture(): Promise<TestFixture> {
       courseId: courseBId,
       evaluationId: evalBId,
       evaluationTitle: evalBTitle,
+      session: signB.session,
     },
     adminClient,
     pgClient,
@@ -193,31 +291,62 @@ function readZipFileEntries(buffer: Buffer): Record<string, string> {
 }
 
 test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
-  test("T07-E2E-FULL-V6: fail-closed authenticated Teacher A creates unique evaluation-sourced Test Prep with DB and UI proof", async ({ page }) => {
+  test.beforeAll(async () => {
+    if (!process.env.PLAYWRIGHT_TEST_BASE_URL) {
+      const serverEnv: NodeJS.ProcessEnv = {
+        ...process.env,
+        NEXT_PUBLIC_SUPABASE_URL: API_URL,
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ANON_KEY,
+        SUPABASE_SERVICE_ROLE_KEY: SERVICE_ROLE_KEY,
+        DATABASE_URL: DB_URL,
+        NODE_ENV: "production",
+      };
+
+      const buildResult = spawnSync("npm", ["run", "build"], {
+        shell: true,
+        env: serverEnv,
+        stdio: "pipe",
+      });
+
+      if (buildResult.status !== 0) {
+        throw new Error(`Self-contained local build failed with exit code ${buildResult.status}`);
+      }
+
+      serverProcess = spawn("npx", ["next", "start", "-p", String(TEST_PORT)], {
+        shell: true,
+        env: serverEnv,
+        stdio: "pipe",
+      });
+
+      await waitForServer(`${BASE_URL}/login`, 45000);
+    }
+  });
+
+  test.afterAll(async () => {
+    if (serverProcess?.pid) {
+      killProcessTree(serverProcess.pid);
+      serverProcess = null;
+    }
+  });
+
+  test("T07-E2E-FULL-V6: fail-closed authenticated Teacher A creates unique evaluation-sourced Test Prep with DB and UI proof", async ({ page, context }) => {
     let fixture: TestFixture | null = null;
 
     try {
       fixture = await provisionSelfContainedFixture();
       const { teacherA, adminClient } = fixture;
 
-      // 1. Authenticate Teacher A via real application login
-      const loginUrl = new URL("/login", BASE_URL).toString();
-      await page.goto(loginUrl, { waitUntil: "networkidle" });
-      await page.fill('input[type="email"]', teacherA.email);
-      await page.fill('input[type="password"]', teacherA.password);
-      await page.click('button[type="submit"]');
-
-      await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
+      // 1. Authenticate Teacher A via canonical SSR session cookies
+      await authenticateUser(context, teacherA.session);
 
       // 2. Navigate to Preparación de Pruebas wizard
-      const wizardUrl = new URL("/app/preparacion-pruebas", BASE_URL).toString();
-      await page.goto(wizardUrl, { waitUntil: "networkidle" });
+      await page.goto(`${BASE_URL}/app/preparacion-pruebas`, { waitUntil: "networkidle" });
 
       // 3. Verify Step 1 is rendered
       await expect(page.locator("text=Paso 1 de 4")).toBeVisible({ timeout: 10000 });
 
       // 4. Select evaluation source type button
-      const evalSourceBtn = page.locator('button:has-text("Desde evaluación")').first();
+      const evalSourceBtn = page.locator('#source-type-evaluation, [data-testid="source-evaluation-btn"], button:has-text("Desde evaluación")').first();
       await expect(evalSourceBtn).toBeVisible({ timeout: 10000 });
       await evalSourceBtn.click();
 
@@ -281,6 +410,7 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
         try {
           await adminClient.from("test_prep_documents").delete().in("user_id", [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM test_prep_documents WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
+          await pgClient.query(`DELETE FROM reinforcement_suggestions WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM evaluations WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM courses WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await adminClient.auth.admin.deleteUser(teacherA.id).catch(() => null);
@@ -293,7 +423,7 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
     }
   });
 
-  test("T08-E2E-FULL-V1: fail-closed Teacher A interacts with Question Bank items in Test Prep with DB isolation proof", async ({ page }) => {
+  test("T08-E2E-FULL-V1: fail-closed Teacher A interacts with Question Bank items in Test Prep with DB isolation proof", async ({ page, context }) => {
     let fixture: TestFixture | null = null;
 
     try {
@@ -346,18 +476,11 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
       expect(qbItemBErr).toBeNull();
       expect(qbItemB?.id).toBeTruthy();
 
-      // 1. Authenticate Teacher A via real application login
-      const loginUrl = new URL("/login", BASE_URL).toString();
-      await page.goto(loginUrl, { waitUntil: "networkidle" });
-      await page.fill('input[type="email"]', teacherA.email);
-      await page.fill('input[type="password"]', teacherA.password);
-      await page.click('button[type="submit"]');
-
-      await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
+      // 1. Authenticate Teacher A via canonical SSR session cookies
+      await authenticateUser(context, teacherA.session);
 
       // 2. Navigate to Banco de Preguntas
-      const qbUrl = new URL("/app/banco-preguntas", BASE_URL).toString();
-      await page.goto(qbUrl, { waitUntil: "networkidle" });
+      await page.goto(`${BASE_URL}/app/banco-preguntas`, { waitUntil: "networkidle" });
 
       // 3. Verify Teacher A owned item is present and Teacher B item is excluded
       const bodyText = await page.textContent("body");
@@ -381,6 +504,7 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
           await adminClient.from("test_prep_documents").delete().in("user_id", [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM question_bank_items WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM test_prep_documents WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
+          await pgClient.query(`DELETE FROM reinforcement_suggestions WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM evaluations WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM courses WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await adminClient.auth.admin.deleteUser(teacherA.id).catch(() => null);
@@ -393,7 +517,7 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
     }
   });
 
-  test("T09-E2E-FULL-V1: fail-closed Teacher A exports student and teacher DOCX from Test Prep and verifies content differentiation in downloaded Word binary", async ({ page }) => {
+  test("T09-E2E-FULL-V1: fail-closed Teacher A exports student and teacher DOCX from Test Prep and verifies content differentiation in downloaded Word binary", async ({ page, context }) => {
     let fixture: TestFixture | null = null;
 
     try {
@@ -453,38 +577,45 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
       expect(qAErr).toBeNull();
       expect(qA?.id).toBeTruthy();
 
-      // 3. Authenticate Teacher A via real application login
-      const loginUrl = new URL("/login", BASE_URL).toString();
-      await page.goto(loginUrl, { waitUntil: "networkidle" });
-      await page.fill('input[type="email"]', teacherA.email);
-      await page.fill('input[type="password"]', teacherA.password);
-      await page.click('button[type="submit"]');
-      await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
+      // 3. Authenticate Teacher A via canonical SSR session cookies
+      await authenticateUser(context, teacherA.session);
 
       // 4. Navigate to Document Details View
-      const docViewUrl = new URL(`/app/preparacion-pruebas/${docA!.id}`, BASE_URL).toString();
-      await page.goto(docViewUrl, { waitUntil: "networkidle" });
+      await page.goto(`${BASE_URL}/app/preparacion-pruebas/${docA!.id}`, { waitUntil: "networkidle" });
 
       // 5. Generate teacher DOCX export via real UI button
       const generateBtn = page.locator('button:has-text("Generar DOCX")').first();
       await expect(generateBtn).toBeVisible({ timeout: 10000 });
       await generateBtn.click();
-      await page.waitForTimeout(1000);
 
       // Wait for export row to appear in UI
       await expect(page.locator("text=Exportaciones")).toBeVisible({ timeout: 10000 });
+      await expect(page.locator('text=Archivo generado').first()).toBeVisible({ timeout: 10000 }).catch(async () => {
+        await page.reload({ waitUntil: "networkidle" });
+      });
       const downloadLink = page.locator('a:has-text("Descargar")').first();
       await expect(downloadLink).toBeVisible({ timeout: 10000 });
 
-      // 6. Download Teacher DOCX through real browser download event
-      const [teacherDownload] = await Promise.all([
-        page.waitForEvent("download", { timeout: 15000 }),
-        downloadLink.click(),
-      ]);
+      // 6. Leg A: Authenticated Owner requests Product export route and verifies real signed Storage redirect
+      const teacherHref = await downloadLink.getAttribute("href");
+      expect(teacherHref).toBeTruthy();
+      const teacherExportUrl = `${BASE_URL}${teacherHref}`;
+      const teacherRouteRes = await context.request.get(teacherExportUrl, { maxRedirects: 0 });
+      expect([302, 307]).toContain(teacherRouteRes.status());
+      const teacherStorageLocation = teacherRouteRes.headers()["location"];
+      expect(teacherStorageLocation).toBeTruthy();
+      expect(teacherStorageLocation).toContain("/storage/v1/object/sign/");
 
-      const teacherPath = await teacherDownload.path();
-      expect(teacherPath).toBeTruthy();
-      const teacherBuffer = fs.readFileSync(teacherPath!);
+      // Leg B: Clean Storage context (0 application cookies) fetches real DOCX binary without loopback header inflation
+      const cleanStorageContext = await request.newContext();
+      const authCookies = await context.cookies();
+      const cleanCookies = await cleanStorageContext.storageState();
+      expect(authCookies.length).toBeGreaterThan(0);
+      expect(cleanCookies.cookies.length).toBe(0);
+
+      const teacherStorageRes = await cleanStorageContext.get(teacherStorageLocation);
+      expect(teacherStorageRes.status()).toBe(200);
+      const teacherBuffer = await teacherStorageRes.body();
       expect(Buffer.isBuffer(teacherBuffer)).toBe(true);
       expect(teacherBuffer.length).toBeGreaterThan(1000);
       expect(teacherBuffer.readUInt32LE(0)).toBe(0x04034b50);
@@ -548,25 +679,22 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
       expect(studentExportErr).toBeNull();
       expect(studentExportRow?.id).toBeTruthy();
 
-      // 8. Download Student DOCX via real authenticated browser download event through /api/exports/test-prep/[id]
-      const studentDownloadUrl = new URL(`/api/exports/test-prep/${studentExportId}`, BASE_URL).toString();
-      const [studentDownload] = await Promise.all([
-        page.waitForEvent("download", { timeout: 15000 }),
-        page.evaluate((url) => {
-          const a = document.createElement("a");
-          a.href = url;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-        }, studentDownloadUrl),
-      ]);
+      // 8. Download Student DOCX via authenticated Product route redirect + clean storage request
+      const studentDownloadUrl = `${BASE_URL}/api/exports/test-prep/${studentExportId}`;
+      const studentRouteRes = await context.request.get(studentDownloadUrl, { maxRedirects: 0 });
+      expect([302, 307]).toContain(studentRouteRes.status());
+      const studentStorageLocation = studentRouteRes.headers()["location"];
+      expect(studentStorageLocation).toBeTruthy();
+      expect(studentStorageLocation).toContain("/storage/v1/object/sign/");
 
-      const studentPath = await studentDownload.path();
-      expect(studentPath).toBeTruthy();
-      const studentBuffer = fs.readFileSync(studentPath!);
+      const studentStorageRes = await cleanStorageContext.get(studentStorageLocation);
+      expect(studentStorageRes.status()).toBe(200);
+      const studentBuffer = await studentStorageRes.body();
       expect(Buffer.isBuffer(studentBuffer)).toBe(true);
       expect(studentBuffer.length).toBeGreaterThan(1000);
       expect(studentBuffer.readUInt32LE(0)).toBe(0x04034b50);
+
+      await cleanStorageContext.dispose();
 
       // 9. Inspect Word document XML for Student vs Teacher distinction
       const studentEntries = readZipFileEntries(studentBuffer);
@@ -623,6 +751,7 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
           await pgClient.query(`DELETE FROM test_prep_questions WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM test_prep_documents WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM question_bank_items WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
+          await pgClient.query(`DELETE FROM reinforcement_suggestions WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM evaluations WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM courses WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await adminClient.auth.admin.deleteUser(teacherA.id).catch(() => null);
@@ -635,7 +764,7 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
     }
   });
 
-  test("T13-E2E-FULL-V1: fail-closed authenticated Teacher A uses Test Prep to Evaluation entrypoint and observes form prefill", async ({ page }) => {
+  test("T13-E2E-FULL-V1: fail-closed authenticated Teacher A uses Test Prep to Evaluation entrypoint and observes form prefill", async ({ page, context }) => {
     let fixture: TestFixture | null = null;
     try {
       fixture = await provisionSelfContainedFixture();
@@ -654,18 +783,11 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
         [docId, teacherA.id, teacherA.courseId, uniqueDocTitle, uniqueSubject]
       );
 
-      // 2. Authenticate Teacher A via application login
-      const loginUrl = new URL("/login", BASE_URL).toString();
-      await page.goto(loginUrl, { waitUntil: "networkidle" });
-      await page.fill('input[type="email"]', teacherA.email);
-      await page.fill('input[type="password"]', teacherA.password);
-      await page.click('button[type="submit"]');
-
-      await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
+      // 2. Authenticate Teacher A via canonical SSR session cookies
+      await authenticateUser(context, teacherA.session);
 
       // 3. Navigate to Test Prep library UI
-      const testPrepUrl = new URL("/app/preparacion-pruebas", BASE_URL).toString();
-      await page.goto(testPrepUrl, { waitUntil: "networkidle" });
+      await page.goto(`${BASE_URL}/app/preparacion-pruebas`, { waitUntil: "networkidle" });
 
       // 4. Locate the created document and its 'Crear evaluación' link
       const docLink = page.locator(`a[href*="/app/evaluaciones?from=test-prep&testPrepId=${docId}"]`).first();
@@ -699,6 +821,116 @@ test.describe("Stage 06 - Test Prep E2E Security & UI Spec", () => {
           await pgClient.query(`DELETE FROM test_prep_questions WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM test_prep_documents WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM question_bank_items WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
+          await pgClient.query(`DELETE FROM reinforcement_suggestions WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
+          await pgClient.query(`DELETE FROM evaluations WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
+          await pgClient.query(`DELETE FROM courses WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
+          await adminClient.auth.admin.deleteUser(teacherA.id).catch(() => null);
+          await adminClient.auth.admin.deleteUser(teacherB.id).catch(() => null);
+          await pgClient.end().catch(() => null);
+        } catch {
+          // ignore cleanup errors
+        }
+      }
+    }
+  });
+
+  test("T03R2-E2E-REINFORCEMENT: fail-closed authenticated Teacher A creates reinforcement-sourced Test Prep through Wizard UI with DB and UI proof", async ({ page, context }) => {
+    let fixture: TestFixture | null = null;
+
+    try {
+      fixture = await provisionSelfContainedFixture();
+      const { teacherA, adminClient } = fixture;
+
+      // 1. Authenticate Teacher A via canonical SSR session cookies
+      await authenticateUser(context, teacherA.session);
+
+      // 2. Navigate to Preparación de Pruebas wizard
+      await page.goto(`${BASE_URL}/app/preparacion-pruebas`, { waitUntil: "networkidle" });
+
+      // 3. Verify Step 1 is rendered
+      await expect(page.locator("text=Paso 1 de 4")).toBeVisible({ timeout: 10000 });
+
+      // 4. Verify all 4 source options are visible (Source Coexistence Preservation)
+      const manualBtn = page.locator('#source-type-manual, button:has-text("Manual")').first();
+      const planBtn = page.locator('#source-type-monthly_plan, button:has-text("Desde planificación")').first();
+      const reinfBtn = page.locator('#source-type-reinforcement, [data-testid="source-reinforcement-btn"], button:has-text("Desde reforzamiento")').first();
+      const evalBtn = page.locator('#source-type-evaluation, [data-testid="source-evaluation-btn"], button:has-text("Desde evaluación")').first();
+
+      await expect(manualBtn).toBeVisible({ timeout: 10000 });
+      await expect(planBtn).toBeVisible({ timeout: 10000 });
+      await expect(reinfBtn).toBeVisible({ timeout: 10000 });
+      await expect(evalBtn).toBeVisible({ timeout: 10000 });
+
+      // 5. Select reinforcement source option
+      await reinfBtn.click();
+
+      // 6. Verify reinforcement dropdown selector becomes visible
+      const reinfSelect = page.locator('#source-reinforcement-select, [data-testid="source-reinforcement-select"]').first();
+      await expect(reinfSelect).toBeVisible({ timeout: 10000 });
+
+      // 7. Select synthetic reinforcement suggestion
+      await reinfSelect.selectOption(teacherA.reinforcementId!);
+
+      // 8. Advance Step 1 (Fuente) -> Step 2 (Curso y asignatura)
+      const nextBtn1 = page.locator('button:has-text("Siguiente")').first();
+      await expect(nextBtn1).toBeVisible({ timeout: 10000 });
+      await nextBtn1.click();
+
+      // Step 2: Verify Step 2 reached and auto-filled title/subject from reinforcement
+      await expect(page.locator("text=Paso 2 de 4")).toBeVisible({ timeout: 10000 });
+      const titleInput = page.locator("#wiz-title");
+      await expect(titleInput).toBeVisible({ timeout: 10000 });
+      await expect(titleInput).toHaveValue(`Preparación: ${teacherA.reinforcementTitle}`);
+
+      const nextBtn2 = page.locator('button:has-text("Siguiente")').first();
+      await expect(nextBtn2).toBeVisible({ timeout: 10000 });
+      await nextBtn2.click();
+
+      // Step 3: Verify Step 3 reached (Contents and questions) and advance -> Step 4
+      await expect(page.locator("text=Paso 3 de 4")).toBeVisible({ timeout: 10000 });
+      const nextBtn3 = page.locator('button:has-text("Siguiente")').first();
+      await expect(nextBtn3).toBeVisible({ timeout: 10000 });
+      await nextBtn3.click();
+
+      // 9. Assert Step 4 (Revisión) displays reinforcement summary badge and title
+      await expect(page.locator("text=Paso 4 de 4")).toBeVisible({ timeout: 10000 });
+      const reviewSummary = page.locator(`text=Reforzamiento (${teacherA.reinforcementTitle})`);
+      await expect(reviewSummary.first()).toBeVisible({ timeout: 10000 });
+
+      // 10. Submit creation through real UI
+      const createBtn = page.locator('button:has-text("Crear material")').first();
+      await expect(createBtn).toBeVisible({ timeout: 10000 });
+      await createBtn.click();
+      await page.waitForTimeout(500);
+
+      // 11. Assert post-submit application route
+      await expect(page).toHaveURL(/\/app\/preparacion-pruebas/, { timeout: 15000 });
+
+      // 12. Direct Database Readback Verification
+      const { data: createdDoc, error: readErr } = await adminClient
+        .from("test_prep_documents")
+        .select("id, user_id, title, source_type, source_reinforcement_id, source_plan_id, source_evaluation_id, status")
+        .eq("user_id", teacherA.id)
+        .eq("source_reinforcement_id", teacherA.reinforcementId!)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
+
+      expect(readErr).toBeNull();
+      expect(createdDoc).not.toBeNull();
+      expect(createdDoc?.user_id).toBe(teacherA.id);
+      expect(createdDoc?.source_type).toBe("reinforcement");
+      expect(createdDoc?.source_reinforcement_id).toBe(teacherA.reinforcementId);
+      expect(createdDoc?.source_plan_id).toBeNull();
+      expect(createdDoc?.source_evaluation_id).toBeNull();
+      expect(createdDoc?.status).toBe("draft");
+    } finally {
+      if (fixture) {
+        const { teacherA, teacherB, adminClient, pgClient } = fixture;
+        try {
+          await adminClient.from("test_prep_documents").delete().in("user_id", [teacherA.id, teacherB.id]);
+          await pgClient.query(`DELETE FROM test_prep_documents WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
+          await pgClient.query(`DELETE FROM reinforcement_suggestions WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM evaluations WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await pgClient.query(`DELETE FROM courses WHERE user_id IN ($1, $2)`, [teacherA.id, teacherB.id]);
           await adminClient.auth.admin.deleteUser(teacherA.id).catch(() => null);

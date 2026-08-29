@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import {
   normalizeCourseLabel,
   createStudentAlias,
@@ -75,7 +76,8 @@ function runTests() {
   console.log("All tests passed! ✅");
 }
 
-// Ejecutar pruebas si se llama directamente (p. ej. con tsx)
-if (typeof require !== "undefined" && require.main === module) {
-  runTests();
-}
+describe("student-alias", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
+});

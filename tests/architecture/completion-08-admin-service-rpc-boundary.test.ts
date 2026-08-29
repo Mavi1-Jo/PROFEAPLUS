@@ -145,8 +145,8 @@ describe("COMPLETION-08: Admin, Service Role y RPC Boundary", () => {
       mockAuthGetUser.mockResolvedValue({ data: { user: { id: "user123", email: "user@test.com" } } });
       const mockMaybeSingle = vi.fn().mockResolvedValue({ data: null });
       const mockEq2 = vi.fn().mockReturnValue({ maybeSingle: mockMaybeSingle });
-      const mockOr = vi.fn().mockReturnValue({ eq: mockEq2 });
-      const mockSelect = vi.fn().mockReturnValue({ or: mockOr });
+      const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
+      const mockSelect = vi.fn().mockReturnValue({ eq: mockEq1 });
       mockServiceFrom.mockReturnValue({ select: mockSelect });
 
       const access = await adminAccess.getCurrentAdminAccess();
@@ -158,8 +158,8 @@ describe("COMPLETION-08: Admin, Service Role y RPC Boundary", () => {
       mockAuthGetUser.mockResolvedValue({ data: { user: { id: "admin1", email: "admin@test.com" } } });
       const mockMaybeSingle = vi.fn().mockResolvedValue({ data: { role: "admin", is_active: true } });
       const mockEq2 = vi.fn().mockReturnValue({ maybeSingle: mockMaybeSingle });
-      const mockOr = vi.fn().mockReturnValue({ eq: mockEq2 });
-      const mockSelect = vi.fn().mockReturnValue({ or: mockOr });
+      const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
+      const mockSelect = vi.fn().mockReturnValue({ eq: mockEq1 });
       mockServiceFrom.mockReturnValue({ select: mockSelect });
 
       const access = await adminAccess.getCurrentAdminAccess();
@@ -190,8 +190,8 @@ describe("COMPLETION-08: Admin, Service Role y RPC Boundary", () => {
       // Override requireAdmin for this test by intercepting
       const mockMaybeSingle = vi.fn().mockResolvedValue({ data: { role: "admin", is_active: true } });
       const mockEq2 = vi.fn().mockReturnValue({ maybeSingle: mockMaybeSingle });
-      const mockOr = vi.fn().mockReturnValue({ eq: mockEq2 });
-      const mockAdminSelect = vi.fn().mockReturnValue({ or: mockOr });
+      const mockEq1 = vi.fn().mockReturnValue({ eq: mockEq2 });
+      const mockAdminSelect = vi.fn().mockReturnValue({ eq: mockEq1 });
       
       mockServiceFrom.mockImplementation((table) => {
          if (table === "admin_users") return { select: mockAdminSelect };
@@ -210,7 +210,7 @@ describe("COMPLETION-08: Admin, Service Role y RPC Boundary", () => {
       mockAuthGetUser.mockResolvedValue({ data: { user: { id: "admin1", email: "admin@test.com" } } });
       const mockMaybeSingle = vi.fn().mockResolvedValue({ data: { role: "admin", is_active: true } });
       mockServiceFrom.mockImplementation((table) => {
-         if (table === "admin_users") return { select: vi.fn().mockReturnValue({ or: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ maybeSingle: mockMaybeSingle }) }) }) };
+         if (table === "admin_users") return { select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ maybeSingle: mockMaybeSingle }) }) }) };
          return {
             select: vi.fn().mockImplementation(() => {
                 throw new Error("SQL HY000 FATAL ERROR WITH SERVICE_ROLE KEY 1234");

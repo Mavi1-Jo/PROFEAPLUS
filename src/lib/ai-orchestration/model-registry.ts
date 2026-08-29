@@ -88,8 +88,8 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
   {
     key: "google_gemini.budget_text",
     provider: "google_gemini",
-    providerModelId: "gemini-1.5-flash-8b",
-    displayName: "Gemini 1.5 Flash-8B",
+    providerModelId: "gemini-3.5-flash-lite",
+    displayName: "Gemini 3.5 Flash-Lite",
     enabled: false,
     stability: "stable",
     roles: ["generator", "formatter", "json_repair", "context_distiller"],
@@ -100,8 +100,8 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
       "educational_context",
       "student_safe_alias"
     ],
-    inputCostUsdPer1M: 0.0375,
-    outputCostUsdPer1M: 0.15,
+    inputCostUsdPer1M: 0.30,
+    outputCostUsdPer1M: 2.50,
     maxContextTokens: 1000000,
     maxOutputTokens: 8192,
     defaultTemperature: 0.7,
@@ -109,14 +109,14 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
     speedScore: 9,
     safetyScore: 8,
     jsonScore: 8,
-    lastPricingReviewAt: "2026-07-04",
+    lastPricingReviewAt: "2026-08-29",
     notes: "Pricing must be reviewed manually before production use."
   },
   {
     key: "google_gemini.balanced_text",
     provider: "google_gemini",
-    providerModelId: "gemini-1.5-flash",
-    displayName: "Gemini 1.5 Flash",
+    providerModelId: "gemini-3.6-flash",
+    displayName: "Gemini 3.6 Flash",
     enabled: false,
     stability: "stable",
     roles: ["generator", "reviewer", "validator", "safety_reviewer", "rubric_evaluator"],
@@ -128,8 +128,8 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
       "student_safe_alias",
       "institutional_document"
     ],
-    inputCostUsdPer1M: 0.075,
-    outputCostUsdPer1M: 0.30,
+    inputCostUsdPer1M: 0.75,
+    outputCostUsdPer1M: 3.75,
     maxContextTokens: 1000000,
     maxOutputTokens: 8192,
     defaultTemperature: 0.5,
@@ -137,14 +137,14 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
     speedScore: 8,
     safetyScore: 9,
     jsonScore: 9,
-    lastPricingReviewAt: "2026-07-04",
-    notes: "Pricing must be reviewed manually before production use."
+    lastPricingReviewAt: "2026-08-29",
+    notes: "Introductory pricing through 2026-12-31."
   },
   {
     key: "google_gemini.premium_text",
     provider: "google_gemini",
-    providerModelId: "gemini-1.5-pro",
-    displayName: "Gemini 1.5 Pro",
+    providerModelId: "gemini-3.7-flash",
+    displayName: "Gemini 3.7 Flash",
     enabled: false,
     stability: "stable",
     roles: ["generator", "critic", "validator", "safety_reviewer", "rubric_evaluator", "finalizer"],
@@ -156,8 +156,8 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
       "student_safe_alias",
       "institutional_document"
     ],
-    inputCostUsdPer1M: 1.25,
-    outputCostUsdPer1M: 5.0,
+    inputCostUsdPer1M: 0.75,
+    outputCostUsdPer1M: 3.75,
     maxContextTokens: 2000000,
     maxOutputTokens: 8192,
     defaultTemperature: 0.3,
@@ -165,8 +165,8 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
     speedScore: 5,
     safetyScore: 10,
     jsonScore: 10,
-    lastPricingReviewAt: "2026-07-04",
-    notes: "Pricing must be reviewed manually before production use."
+    lastPricingReviewAt: "2026-08-29",
+    notes: "Introductory pricing through 2026-12-31."
   },
   {
     key: "deepseek.budget_text",

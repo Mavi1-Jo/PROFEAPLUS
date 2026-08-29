@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { runAiOperation } from "@/lib/ai-orchestration";
+import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
 
 function getCleanGeminiApiKey(): string | undefined {
   const raw = process.env.GEMINI_API_KEY;
@@ -40,7 +41,7 @@ export async function runAdminAiDiagnostics(): Promise<AiDiagnosticsResult> {
 
   const apiKey = getCleanGeminiApiKey();
   const vercelEnv = process.env.VERCEL_ENV || "development";
-  const model = "gemini-2.5-flash"; // El que usa planificación
+  const model = GEMINI_FLASH_MODEL; // El que usa planificación
 
   const result: AiDiagnosticsResult = {
     ok: false,

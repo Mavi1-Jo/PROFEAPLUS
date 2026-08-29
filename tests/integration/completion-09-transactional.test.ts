@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
-import { execSync } from "child_process";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import pg from "pg";
@@ -7,15 +6,17 @@ import crypto from "crypto";
 
 const { randomUUID } = crypto;
 
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "http://127.0.0.1:54321";
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
+const DATABASE_URL = process.env.DATABASE_URL || "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+
 let adminClient: SupabaseClient;
 let pgClient: pg.Client;
 let testUsers: string[] = [];
 
 beforeAll(async () => {
-  const statusOut = execSync("npx supabase status --output json", { encoding: "utf-8", stdio: ["pipe", "pipe", "ignore"] });
-  const status = JSON.parse(statusOut);
-  const supabaseUrl = status.API_URL;
-  const supabaseKey = status.SERVICE_ROLE_KEY;
+  const supabaseUrl = SUPABASE_URL;
+  const supabaseKey = SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl.includes("127.0.0.1") && !supabaseUrl.includes("localhost")) {
     throw new Error("ABORT: Tests must run against LOCAL Supabase only.");
@@ -25,7 +26,7 @@ beforeAll(async () => {
     auth: { persistSession: false, autoRefreshToken: false }
   });
 
-  pgClient = new pg.Client({ connectionString: status.DB_URL });
+  pgClient = new pg.Client({ connectionString: DATABASE_URL });
   await pgClient.connect();
 });
 
@@ -72,7 +73,7 @@ async function seedSubscription(userId: string, mpPreapprovalId: string, mpExter
   return id;
 }
 
-describe("COMPLETION-09 Transactional Webhook & Entitlements (Idempotency, Concurrency, Cancellation)", () => {
+describe("COMPLETION-09 Transactional Webhook & Entitlements (Idempotency, Concurrency, Cancellation)", { timeout: 30_000 }, () => {
   it("7. Caso base aprobado", async () => {
     const userId = await createTestUser();
     const preapprovalId = `pre_${randomUUID()}`;
@@ -106,7 +107,7 @@ describe("COMPLETION-09 Transactional Webhook & Entitlements (Idempotency, Concu
 
     const profRes = await pgClient.query("SELECT plan FROM public.profiles WHERE user_id = $1", [userId]);
     expect(profRes.rows[0].plan).toBe("profeaplus");
-  });
+  }, 30_000);
 
   it("8. Duplicado secuencial", async () => {
     const userId = await createTestUser();

@@ -15,12 +15,7 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function safeErrorInfo(error: unknown) {
-  return {
-    name: error instanceof Error ? error.name : "UnknownError",
-    message: error instanceof Error ? error.message : String(error),
-  };
-}
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 type RpcRow = {
   link_id: string;
@@ -93,9 +88,9 @@ export async function GET(
       );
     }
 
-    // Step 3: record download (best-effort, non-blocking)
+    // Step 3: record download (best-effort, non-blocking capability-bound)
     supabase
-      .rpc("profea_record_test_prep_share_download", { p_link_id: row.link_id })
+      .rpc("profea_record_test_prep_share_download", { p_token_hash: tokenHash })
       .then(() => {});
 
     return NextResponse.redirect(signedData.signedUrl);

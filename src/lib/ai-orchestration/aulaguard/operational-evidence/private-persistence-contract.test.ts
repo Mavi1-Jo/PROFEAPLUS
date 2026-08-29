@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import * as fs from "fs";
+
 import * as path from "path";
 
 async function runTests() {
@@ -11,7 +13,7 @@ async function runTests() {
 
   if (!migrationFile) {
     console.error("❌ Migration file not found");
-    process.exit(1);
+    throw new Error("Test assertion failed via process.exit");
   }
 
   const sql = fs.readFileSync(path.join(migrationsDir, migrationFile), "utf-8").toLowerCase();
@@ -56,13 +58,14 @@ async function runTests() {
   }
 
   if (failed) {
-    process.exit(1);
+    throw new Error("Test assertion failed via process.exit");
   } else {
     console.log("✅ All Private Persistence Contract tests passed.");
   }
 }
 
-runTests().catch(e => {
-  console.error(e);
-  process.exit(1);
+describe("private-persistence-contract", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

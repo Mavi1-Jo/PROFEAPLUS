@@ -1,6 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it } from "vitest";
 import { ExistingMetricsAulaGuardEvidenceSink } from "./persistent-sink";
 import { buildAulaGuardOperationalEvent } from "./event-builder";
+import { evaluateAulaGuardPreflight } from "../integration/aulaguard-preflight";
 
 async function runTests() {
   console.log("Running Persistent Sink Tests...");
@@ -8,26 +9,25 @@ async function runTests() {
 
   const sink = new ExistingMetricsAulaGuardEvidenceSink();
   
-  const serverContext = {
+  const serverContext: Parameters<typeof buildAulaGuardOperationalEvent>[0]["serverContext"] = {
     requestId: "req_123",
+    idempotencyKey: "idem_123",
     tenantKey: "tenant_abc",
     userKey: "user_456",
-    operationKey: "op_test",
-    moduleKey: "test",
+    operationKey: "report_generate",
+    moduleKey: "reports",
     planTier: "free",
-    source: "server_action",
+    source: "structured_operation",
     userText: "This is a prompt",
     requestedOutputUnits: 100,
     fileMetadata: { fileCount: 0, imageCount: 0, totalCharacters: 0, totalPages: 0 },
     planStatus: "resolved",
-    usageStatus: "complete"
-  } as any;
+    usageStatus: "complete",
+    retryCount: 0,
+    nowMs: 1000000
+  };
 
-  const preflight = {
-    scopeResult: { proposedDecision: "allow", effectiveDecision: "allow", reasonCodes: [], warnings: [] },
-    hardCostResult: { decision: "simulate_allow", reservationId: null, maximumEstimatedCostUnits: 10, reasonCodes: [] },
-    allContextFound: true
-  } as any;
+  const preflight = evaluateAulaGuardPreflight(serverContext);
 
   const event = buildAulaGuardOperationalEvent({
     phase: "execution_completed",
@@ -42,7 +42,9 @@ async function runTests() {
   });
 
   // Verify that the event builder strips tenant/user text
-  if ((event as any).prompt || (event as any).userText) {
+  const rawEvent: unknown = event;
+  const eventRecord = rawEvent as Record<string, unknown>;
+  if (eventRecord.prompt || eventRecord.userText) {
     console.error("❌ Event contains prompt");
     failed = true;
   }
@@ -65,13 +67,14 @@ async function runTests() {
   }
 
   if (failed) {
-    process.exit(1);
+    throw new Error("Test assertion failed via process.exit");
   } else {
     console.log("✅ All Persistent Sink tests passed.");
   }
 }
 
-runTests().catch(e => {
-  console.error(e);
-  process.exit(1);
+describe("persistent-sink", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

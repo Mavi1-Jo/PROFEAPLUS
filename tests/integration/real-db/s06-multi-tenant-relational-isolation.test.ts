@@ -9,7 +9,7 @@ const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publi
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz";
 
 // Synthetic UUIDs for Teacher A and Teacher B
-const TEACHER_A_ID = "00000000-0000-4000-a000-000000000001";
+const TEACHER_A_ID = "00000000-0000-4000-e060-000000000001";
 const TEACHER_B_ID = "00000000-0000-4000-b000-000000000002";
 
 // Admin service-role client for setup/cleanup ONLY
@@ -36,14 +36,14 @@ describe("S06 — Multi-Tenant Relational Isolation Suite", () => {
 
   beforeAll(async () => {
     // 1. Ensure test auth users exist in auth.users
-    await adminClient.auth.admin.createUser({ id: TEACHER_A_ID, email: "teacher_a_s06@example.com", password: "Password123!", email_confirm: true }).catch(() => null);
+    await adminClient.auth.admin.createUser({ id: TEACHER_A_ID, email: "teacher_a_s06_e060@example.com", password: "Password123!", email_confirm: true }).catch(() => null);
     await adminClient.auth.admin.createUser({ id: TEACHER_B_ID, email: "teacher_b_s06@example.com", password: "Password123!", email_confirm: true }).catch(() => null);
 
     // 2. Initialize authenticated clients for Teacher A and Teacher B
     teacherAClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
     teacherBClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
 
-    await teacherAClient.auth.signInWithPassword({ email: "teacher_a_s06@example.com", password: "Password123!" });
+    await teacherAClient.auth.signInWithPassword({ email: "teacher_a_s06_e060@example.com", password: "Password123!" });
     await teacherBClient.auth.signInWithPassword({ email: "teacher_b_s06@example.com", password: "Password123!" });
 
     // 3. Clean synthetic test fixtures
@@ -71,6 +71,13 @@ describe("S06 — Multi-Tenant Relational Isolation Suite", () => {
     await adminClient.from("evaluations").delete().in("user_id", [TEACHER_A_ID, TEACHER_B_ID]);
     await adminClient.from("students").delete().in("user_id", [TEACHER_A_ID, TEACHER_B_ID]);
     await adminClient.from("courses").delete().in("user_id", [TEACHER_A_ID, TEACHER_B_ID]);
+
+    // Explicitly model Teacher A as active Profe A+ paid teacher for multi-course fixture
+    await adminClient.from("user_entitlements").upsert({
+      user_id: TEACHER_A_ID,
+      plan_key: "profea_plus",
+      status: "active"
+    }, { onConflict: "user_id" });
 
     // 4. Insert Courses via authenticated clients
     const { data: cA, error: errCA } = await teacherAClient.from("courses").insert({ name: "Matemáticas 8A", user_id: TEACHER_A_ID }).select().single();

@@ -1,0 +1,352 @@
+{
+  "schema": 1,
+  "totalStages": 12,
+  "prompt13Allowed": false,
+  "productionLocked": true,
+  "stages": [
+    {
+      "stageId": 1,
+      "name": "CLOSURE ENGINE BOOTSTRAP",
+      "loopMode": "FORBIDDEN_CONTROL_PLANE",
+      "riskFloor": "critical",
+      "regressionMode": "CURATED",
+      "mandatoryRegressionIds": [],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard"
+      ],
+      "allowNewMigration": false,
+      "requiredFinalVerify": [],
+      "notes": "Control Plane macro only; never repair Closure Engine from a product Decision Loop."
+    },
+    {
+      "stageId": 2,
+      "name": "C06-R3 DIRECT FIX + CERTIFICATION",
+      "loopMode": "PRODUCT_REPAIR",
+      "riskFloor": "high",
+      "regressionMode": "CURATED",
+      "mandatoryRegressionIds": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S15",
+        "G07",
+        "G08"
+      ],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-ai-privacy",
+        "profea-supabase-rls",
+        "profea-verification"
+      ],
+      "allowNewMigration": false,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint",
+        "npm run test:local",
+        "npm run build"
+      ],
+      "notes": "EPHEMERAL attachments, owner context, OCR confidence/residual PII fail-closed, real provider boundary."
+    },
+    {
+      "stageId": 3,
+      "name": "C06-R4 + COMPLETION-06",
+      "loopMode": "PRODUCT_REPAIR",
+      "riskFloor": "high",
+      "regressionMode": "CURATED",
+      "mandatoryRegressionIds": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14",
+        "S15",
+        "P05"
+      ],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-human-review",
+        "profea-ai-privacy",
+        "profea-verification"
+      ],
+      "allowNewMigration": true,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint",
+        "npm run test:local",
+        "npm run build"
+      ],
+      "notes": "Draft -> teacher edit -> approval -> atomic persistence -> reload; no definitive grade pre-approval."
+    },
+    {
+      "stageId": 4,
+      "name": "TRUTHFUL UX",
+      "loopMode": "PRODUCT_REPAIR",
+      "riskFloor": "medium",
+      "regressionMode": "CURATED",
+      "mandatoryRegressionIds": [
+        "G03",
+        "G04",
+        "G07",
+        "G08",
+        "U01",
+        "U04"
+      ],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-truthful-ux",
+        "profea-verification"
+      ],
+      "allowNewMigration": false,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint"
+      ],
+      "notes": "Provider/infra-neutral copy, mobile=desktop navigation, real dashboard, safe auth errors, official brand/modes."
+    },
+    {
+      "stageId": 5,
+      "name": "MONTHLY PLANNING",
+      "loopMode": "PRODUCT_REPAIR",
+      "riskFloor": "high",
+      "regressionMode": "CURATED",
+      "mandatoryRegressionIds": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "G05",
+        "S03"
+      ],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-monthly-planning",
+        "profea-supabase-rls",
+        "profea-ai-privacy",
+        "profea-verification"
+      ],
+      "allowNewMigration": true,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint",
+        "npm run test:local",
+        "npm run build"
+      ],
+      "notes": "Atomic regeneration/RPC, rollback, idempotency, concurrency, state machine and cross-module E2E."
+    },
+    {
+      "stageId": 6,
+      "name": "TEST PREP",
+      "loopMode": "PRODUCT_REPAIR",
+      "riskFloor": "high",
+      "regressionMode": "CURATED",
+      "mandatoryRegressionIds": [
+        "T01",
+        "T02",
+        "T03",
+        "T04",
+        "T12",
+        "T13",
+        "E03",
+        "E04"
+      ],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-test-prep",
+        "profea-exports",
+        "profea-supabase-rls",
+        "profea-ai-privacy",
+        "profea-verification"
+      ],
+      "allowNewMigration": true,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint",
+        "npm run test:local",
+        "npm run build"
+      ],
+      "notes": "Reinforcement/evaluation/question bank sources, student/teacher variants, DOCX/PDF, share, ownership and E2E."
+    },
+    {
+      "stageId": 7,
+      "name": "COMMERCIAL + USAGE",
+      "loopMode": "PRODUCT_REPAIR",
+      "riskFloor": "high",
+      "regressionMode": "CURATED",
+      "mandatoryRegressionIds": [
+        "C01",
+        "C02",
+        "C03",
+        "C05",
+        "C08",
+        "G03",
+        "G04",
+        "G07"
+      ],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-commercial-usage",
+        "profea-supabase-rls",
+        "profea-verification"
+      ],
+      "allowNewMigration": true,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint",
+        "npm run test:local",
+        "npm run build"
+      ],
+      "notes": "Usage fail-closed, Free server limits, legacy credits non-reactivatable, MercadoPago staging, truthful commercial promises. Pricing decisions remain human."
+    },
+    {
+      "stageId": 8,
+      "name": "EXPORTS",
+      "loopMode": "PRODUCT_REPAIR",
+      "riskFloor": "high",
+      "regressionMode": "CURATED",
+      "mandatoryRegressionIds": [
+        "E02",
+        "E03",
+        "E04",
+        "E05",
+        "P02"
+      ],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-exports",
+        "profea-supabase-rls",
+        "profea-verification"
+      ],
+      "allowNewMigration": false,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint",
+        "npm run test:local",
+        "npm run build"
+      ],
+      "notes": "Report export repaired; auth/ownership/cross-tenant, safe filenames/MIME, expiring shares and real PDF when promised."
+    },
+    {
+      "stageId": 9,
+      "name": "COMPLETION-13",
+      "loopMode": "PRODUCT_REPAIR",
+      "riskFloor": "high",
+      "regressionMode": "CURATED",
+      "mandatoryRegressionIds": [
+        "S01",
+        "S02",
+        "S03",
+        "G07"
+      ],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-observability-runtime",
+        "profea-ai-privacy",
+        "profea-verification"
+      ],
+      "allowNewMigration": true,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint",
+        "npm run test:local",
+        "npm run build"
+      ],
+      "notes": "Environment contract/fail-fast, real-or-inaccessible orchestrator, persistent PII-safe telemetry and retention."
+    },
+    {
+      "stageId": 10,
+      "name": "COMPLETION-14",
+      "loopMode": "PRODUCT_REPAIR",
+      "riskFloor": "high",
+      "regressionMode": "ALL_FULFILLED",
+      "mandatoryRegressionIds": [],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-business-e2e",
+        "profea-verification"
+      ],
+      "allowNewMigration": false,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint",
+        "npm run test:local",
+        "npm run build"
+      ],
+      "notes": "Transversal business Integration + Playwright across core modules, mobile, multi-tenant, human approval and payments."
+    },
+    {
+      "stageId": 11,
+      "name": "COMPLETION-15 / RELEASE CANDIDATE",
+      "loopMode": "LOCAL_REPAIR_ONLY",
+      "riskFloor": "critical",
+      "regressionMode": "ALL_FULFILLED",
+      "mandatoryRegressionIds": [],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-release-candidate",
+        "profea-verification"
+      ],
+      "allowNewMigration": true,
+      "requiredFinalVerify": [
+        "npm run test:types",
+        "npm run lint",
+        "npm run test:local",
+        "npm run build"
+      ],
+      "notes": "Decision Loops may repair local code only. Clean install, remote staging, migration replay, MercadoPago sandbox and release actions remain macro/human-approved."
+    },
+    {
+      "stageId": 12,
+      "name": "FINAL AUDIT 105/105",
+      "loopMode": "READ_ONLY_AUDIT",
+      "riskFloor": "critical",
+      "regressionMode": "ALL_FULFILLED",
+      "mandatoryRegressionIds": [],
+      "requiredSkills": [
+        "profea-stage-contract",
+        "profea-regression-guard",
+        "profea-final-audit",
+        "profea-verification"
+      ],
+      "allowNewMigration": false,
+      "requiredFinalVerify": [],
+      "notes": "No product writes. Audit 105/105; defects route to appropriate existing Stage, never Stage 13."
+    }
+  ],
+  "policy_version": "5.2.0",
+  "architecture_name": "PROFEA_ANTIGRAVITY_CONFIG_V5_2_0_EVIDENCE_HARDENED",
+  "hardening": {
+    "evidenceChain": "FULL",
+    "managedStateWriterCount": 1,
+    "approvalBinding": "NONCE_HARDENED",
+    "reviewerIsolation": "READ_ONLY_NO_RUN_COMMAND",
+    "selectiveBrowserAcceptance": "FULL"
+  }
+}

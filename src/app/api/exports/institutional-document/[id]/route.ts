@@ -4,12 +4,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { generateDocxBuffer, sanitizeFilename } from "@/lib/export/document-export";
 import { checkResourceLimit } from "@/lib/entitlement-service";
 
-function safeErrorInfo(error: unknown) {
-  return {
-    name: error instanceof Error ? error.name : "UnknownError",
-    message: error instanceof Error ? error.message : String(error),
-  };
-}
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

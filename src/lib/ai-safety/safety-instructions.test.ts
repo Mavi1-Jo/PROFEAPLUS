@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import assert from "node:assert";
+
 import { buildCompactSafetyInstructions, EDUCATIONAL_DRAFT_INSTRUCTIONS, NO_PII_INSTRUCTIONS, NO_FINAL_DECISION_INSTRUCTIONS } from "./safety-instructions";
 
 async function runTests() {
@@ -27,7 +29,8 @@ async function runTests() {
   console.log("All safety-instructions tests passed!");
 }
 
-runTests().catch((err) => {
-  console.error("Test failed:", err);
-  process.exit(1);
+describe("safety-instructions", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

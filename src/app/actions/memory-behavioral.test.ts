@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars, prefer-const */
-import { test, describe } from "node:test";
+import { describe, it as test, expect } from "vitest";
 import assert from "node:assert";
 import { generateStudentMemory, __setMemoryDeps } from "./memory";
 import type { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";

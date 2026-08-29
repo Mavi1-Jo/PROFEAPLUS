@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import {
   buildAiSafePayload,
   serializeAiSafePayloadForPrompt,
@@ -88,6 +89,8 @@ function runTests() {
   console.log("All tests passed! ✅");
 }
 
-if (typeof require !== "undefined" && require.main === module) {
-  runTests();
-}
+describe("ai-safe-payload", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
+});

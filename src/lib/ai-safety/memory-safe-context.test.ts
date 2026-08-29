@@ -1,6 +1,10 @@
+import { describe, it, expect } from "vitest";
 import { buildMemoryAiSafeContext } from "./memory-safe-context";
 import assert from "assert";
 
+
+describe("memory safe context", () => {
+  it("runs verification suite correctly", async () => {
 console.log("Running memory-safe-context tests...");
 
 let error: Error | null = null;
@@ -38,3 +42,6 @@ assert(safePromptContext.includes("borrador para revisión docente"), "Must inst
 assert(safePromptContext.includes("No diagnostiques"), "Must include safety instructions");
 
 console.log("All memory-safe-context tests passed! ✅");
+
+  });
+});

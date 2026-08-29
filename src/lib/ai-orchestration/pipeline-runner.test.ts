@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import { planAiPipeline, runAiPipeline, buildMockPipelineStepOutput } from "./pipeline-runner";
+
 import { AiPipelineRunnerInput, AiSafeContextContract, AiPipelineMode } from "./types";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
@@ -88,7 +90,7 @@ async function runTests() {
   assertEqual(resPaidAdp.pipelineMode, "validated", "Adaptive mapped to validated");
   assertEqual(resPaidAdp.steps.length, 3, "Validated should have 3 steps executed");
 
-  // 10. evaluations.generate queda bloqueado para paid por AI Safety pendiente.
+  // 10. evaluations.generate está habilitado para paid en runtime moderno.
   const inputEvalPaid: AiPipelineRunnerInput = {
     request: {
       ...baseInput.request,
@@ -96,8 +98,8 @@ async function runTests() {
     }
   };
   const resEvalPaid = await runAiPipeline(inputEvalPaid);
-  assertEqual(resEvalPaid.ok, false, "evaluations blocked for paid");
-  assertEqual(resEvalPaid.decision, "blocked", "decision blocked");
+  assertEqual(resEvalPaid.ok, true, "evaluations allowed for paid");
+  assertEqual(resEvalPaid.decision, "completed", "decision completed");
 
   // 11. admin puede ejecutar mock QA en evaluations.generate si política lo permite.
   const inputEvalAdmin: AiPipelineRunnerInput = {
@@ -204,7 +206,8 @@ async function runTests() {
   console.log("All pipeline-runner tests passed! ✅");
 }
 
-runTests().catch((e) => {
-  console.error(e);
-  process.exit(1);
+describe("pipeline-runner", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

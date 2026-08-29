@@ -10,8 +10,21 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
+# testing & test runners
 /coverage
+/test-results/
+/playwright-report/
+/blob-report/
+
+# ephemeral execution, attack, oracle, and e2e raw artifacts
+attack-results-*.jsonl
+execution-result-*.json
+network-events-*.jsonl
+observed-rsc-exchanges-*.jsonl
+oracle-results-*.jsonl
+playwright-c06-r3-report-*.json
+playwright-c06-r3-stdout-*.txt
+playwright-c06-r3-stderr-*.txt
 
 # next.js
 /.next/

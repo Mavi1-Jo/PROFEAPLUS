@@ -1,8 +1,7 @@
+import { describe, it, expect } from "vitest";
 import { persistAiGatewayMetricsSafe } from "./ai-metrics-persistence";
-import * as assert from "assert";
 
-// Mock Supabase is hard in a pure tsx runner without jest, so we will test the boundary logic.
-// We'll trust that supabase client works or fails gracefully because it's caught in a try/catch.
+import * as assert from "assert";
 
 async function runTests() {
   console.log("Running ai-metrics-persistence tests...");
@@ -37,9 +36,8 @@ async function runTests() {
   console.log("All ai-metrics-persistence tests passed! ✅");
 }
 
-if (require.main === module) {
-  runTests().catch(err => {
-    console.error(err);
-    process.exit(1);
+describe("ai-metrics-persistence", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
   });
-}
+});

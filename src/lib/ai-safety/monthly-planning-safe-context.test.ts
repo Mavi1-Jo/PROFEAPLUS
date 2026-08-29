@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import { buildMonthlyPlanningAiSafeContext } from "./monthly-planning-safe-context";
+
 import assert from "assert";
 
 function testAnalyzeDocumentBlockedByPII() {
@@ -112,4 +114,8 @@ function runTests() {
   console.log("All monthly-planning-safe-context tests passed! ✅");
 }
 
-runTests();
+describe("monthly-planning-safe-context", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
+});

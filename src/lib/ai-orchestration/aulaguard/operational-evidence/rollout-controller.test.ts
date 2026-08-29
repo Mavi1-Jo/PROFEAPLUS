@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import { evaluateAulaGuardRollout } from "./rollout-controller";
+
 import { AULAGUARD_FORCE_OBSERVE_ONLY } from "./constants";
 
 async function runTests() {
@@ -80,7 +82,7 @@ async function runTests() {
     }
 
     if (failed) {
-      process.exit(1);
+      throw new Error("Test assertion failed via process.exit");
     } else {
       console.log("✅ All Rollout Controller tests passed.");
     }
@@ -89,7 +91,8 @@ async function runTests() {
   }
 }
 
-runTests().catch(e => {
-  console.error(e);
-  process.exit(1);
+describe("rollout-controller", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

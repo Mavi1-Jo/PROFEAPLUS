@@ -1,0 +1,30 @@
+{
+  "$schema": "https://profea.plus/schemas/profea-browser-acceptance-v5.2.0.json",
+  "version": "5.2.0",
+  "name": "PROFE A+ Selective Browser/UI Acceptance Policy",
+  "rules": {
+    "autoRequiredRequirements": [
+      "U01",
+      "U02",
+      "U03",
+      "U04",
+      "U05",
+      "U06",
+      "U07",
+      "R06",
+      "R07"
+    ],
+    "autoRequiredStages": [
+      4,
+      10,
+      11
+    ]
+  },
+  "stagePolicies": {
+    "05": {
+      "mode": "NOT_REQUIRED",
+      "reason": "M06, M07, M09 are server-side state machine, concurrency, and persistence verification requirements without UI spec requirement.",
+      "specs": []
+    }
+  }
+}

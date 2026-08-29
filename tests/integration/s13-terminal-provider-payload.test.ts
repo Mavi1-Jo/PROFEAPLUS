@@ -339,7 +339,7 @@ describe("GATE 2 / S13: Terminal Provider Payload Verification Suite", () => {
 
       const terminalPayload = capturedSdkArguments[0];
       expect(terminalPayload).toBeDefined();
-      expect(terminalPayload.model).toBe("gemini-2.5-flash");
+      expect(terminalPayload.model).toBe("gemini-3.6-flash");
 
       // 4. Perform deep recursive inspection of the terminal SDK argument
       const findings = collectTerminalForbiddenFindings(terminalPayload);

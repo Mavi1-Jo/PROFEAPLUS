@@ -1,5 +1,8 @@
+import { describe, it, expect } from "vitest";
 import { evaluateEducationalScope } from "./educational-scope-guard";
+
 import { EDUCATIONAL_SCOPE_CORPUS } from "./educational-scope-corpus";
+
 import { AulaGuardInput } from "./types";
 
 function assertEqual<T>(actual: T, expected: T, message: string) {
@@ -86,7 +89,8 @@ async function runTests() {
   }
 }
 
-runTests().catch(e => {
-  console.error(e);
-  process.exit(1);
+describe("educational-scope-guard", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

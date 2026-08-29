@@ -245,12 +245,21 @@ export type TestPrepCreationContext = {
     proposed_content: string | null;
     proposed_activities: string | null;
   }>;
-  evaluations: Array<{
+  evaluations?: Array<{
     id: string;
     title: string;
     subject: string | null;
     course_id: string | null;
     assessment_type: string | null;
+  }>;
+  reinforcements?: Array<{
+    id: string;
+    title: string;
+    summary: string;
+    subject: string | null;
+    level: string | null;
+    course_id: string | null;
+    learning_objective: string | null;
   }>;
 };
 
@@ -525,6 +534,54 @@ async function getEvaluationContextForBlueprint(
     evalSubject: evaluation.subject,
     assessmentType: evaluation.assessment_type,
     oaCodes: oaCodes.slice(0, 20),
+  };
+}
+
+export async function assertReinforcementOwnership(
+  supabase: Db,
+  userId: string,
+  reinforcementId: string
+): Promise<{
+  id: string;
+  course_id: string | null;
+  title: string;
+  summary: string;
+  subject: string | null;
+  level: string | null;
+  learning_objective: string | null;
+  teacher_notes: string | null;
+  ai_narrative: string | null;
+}> {
+  const { data } = await supabase
+    .from("reinforcement_suggestions")
+    .select("id, course_id, title, summary, subject, level, learning_objective, teacher_notes, ai_narrative")
+    .eq("id", reinforcementId)
+    .eq("user_id", userId)
+    .single();
+  if (!data) throw new Error("REINFORCEMENT_NOT_FOUND");
+  return data;
+}
+
+async function getReinforcementContextForBlueprint(
+  supabase: Db,
+  userId: string,
+  reinforcementId: string
+): Promise<{
+  reinfTitle: string;
+  reinfSummary: string;
+  reinfSubject: string | null;
+  reinfLevel: string | null;
+  learningObjective: string | null;
+  teacherNotes: string | null;
+}> {
+  const reinf = await assertReinforcementOwnership(supabase, userId, reinforcementId);
+  return {
+    reinfTitle: reinf.title,
+    reinfSummary: reinf.summary,
+    reinfSubject: reinf.subject,
+    reinfLevel: reinf.level,
+    learningObjective: reinf.learning_objective,
+    teacherNotes: reinf.teacher_notes,
   };
 }
 
@@ -827,9 +884,10 @@ function buildTestPrepBlueprintPrompt(args: {
   courseName: string | null;
   monthlyContext: { planSubject: string; planLevel: string | null; weeks: MonthlyWeekContext[]; qualityNotes: string[] } | null;
   evalContext?: { evalTitle: string; evalSubject: string | null; assessmentType: string | null; oaCodes: string[] } | null;
+  reinfContext?: { reinfTitle: string; reinfSummary: string; reinfSubject: string | null; reinfLevel: string | null; learningObjective: string | null; teacherNotes: string | null } | null;
   creditMode: TestPrepCreditMode;
 }): string {
-  const { doc, courseName, monthlyContext, evalContext, creditMode } = args;
+  const { doc, courseName, monthlyContext, evalContext, reinfContext, creditMode } = args;
   const range = getBlueprintQuestionRangeByMode(creditMode);
   const explLevel = getExplanationLevelByMode(creditMode);
 
@@ -842,40 +900,41 @@ function buildTestPrepBlueprintPrompt(args: {
     : `Sugiere entre ${range.min} y ${range.max} preguntas en total.`;
 
   const pointsHint = doc.total_points
-    ? `El puntaje total indicado es ${doc.total_points} puntos. Distribúyelos entre las secciones.`
-    : "Define un puntaje razonable por pregunta según el tipo.";
+    ? `Puntaje total deseado: ${doc.total_points} puntos.`
+    : "Asigna puntajes coherentes a cada sección (1–4 pts por pregunta).";
 
   let weeksBlock = "";
   if (monthlyContext && monthlyContext.weeks.length > 0) {
     const parts = monthlyContext.weeks
-      .slice(0, 6)
       .map(
         (w) =>
           `Semana ${w.week_number}${w.week_label ? ` (${w.week_label})` : ""}:\n` +
-          (w.proposed_objectives
-            ? `  Objetivos: ${compactText(w.proposed_objectives, 300)}\n`
-            : "") +
-          (w.proposed_content
-            ? `  Contenidos: ${compactText(w.proposed_content, 400)}\n`
-            : "") +
-          (w.proposed_activities
-            ? `  Actividades: ${compactText(w.proposed_activities, 200)}\n`
-            : "")
+          (w.proposed_objectives ? `  - Objetivos propuestos: ${w.proposed_objectives}\n` : "") +
+          (w.proposed_content ? `  - Contenidos propuestos: ${w.proposed_content}\n` : "") +
+          (w.proposed_activities ? `  - Actividades propuestas: ${w.proposed_activities}\n` : "")
       )
       .join("\n");
-    weeksBlock = `\nCONTEXTO DE SEMANAS DE PLANIFICACIÓN MENSUAL:\n${parts}`;
+    weeksBlock = `\nCONTEXTO DE PLANIFICACIÓN MENSUAL (${monthlyContext.planSubject}${monthlyContext.planLevel ? ` - ${monthlyContext.planLevel}` : ""}):\n${parts}`;
   }
 
   let evalBlock = "";
   if (evalContext) {
     evalBlock =
       `\nCONTEXTO DE EVALUACIÓN BASE:\n` +
-      `- Título de evaluación: ${evalContext.evalTitle}\n` +
-      (evalContext.evalSubject ? `- Asignatura evaluación: ${evalContext.evalSubject}\n` : "") +
+      `- Título: ${evalContext.evalTitle}\n` +
+      (evalContext.evalSubject ? `- Asignatura: ${evalContext.evalSubject}\n` : "") +
       (evalContext.assessmentType ? `- Tipo: ${evalContext.assessmentType}\n` : "") +
-      (evalContext.oaCodes.length > 0
-        ? `- Objetivos de aprendizaje (OA): ${evalContext.oaCodes.join(", ")}\n`
-        : "");
+      (evalContext.oaCodes.length ? `- Objetivos de Aprendizaje: ${evalContext.oaCodes.join(", ")}\n` : "");
+  }
+
+  let reinfBlock = "";
+  if (reinfContext) {
+    reinfBlock =
+      `\nCONTEXTO DE REFORZAMIENTO:\n` +
+      `- Foco de sugerencia: ${reinfContext.reinfTitle}\n` +
+      `- Resumen pedagógico: ${reinfContext.reinfSummary}\n` +
+      (reinfContext.learningObjective ? `- Objetivo a reforzar: ${reinfContext.learningObjective}\n` : "") +
+      (reinfContext.teacherNotes ? `- Notas del docente: ${reinfContext.teacherNotes}\n` : "");
   }
 
   const qualityWarning =
@@ -946,7 +1005,7 @@ Responde SOLO JSON válido. Sin markdown. Sin bloque \`\`\`json. Sin texto antes
 DATOS DEL MATERIAL:
 - Título: ${doc.title}
 - Asignatura: ${doc.subject}${doc.level ? ` — Nivel: ${doc.level}` : ""}${courseName ? ` — Curso: ${courseName}` : ""}
-- Fuente: ${doc.source_type === "monthly_plan" ? "Planificación mensual" : doc.source_type === "evaluation" ? "Evaluación existente" : "Contenidos manuales"}
+- Fuente: ${doc.source_type === "monthly_plan" ? "Planificación mensual" : doc.source_type === "evaluation" ? "Evaluación existente" : doc.source_type === "reinforcement" ? "Sugerencia de reforzamiento" : "Contenidos manuales"}
 - Tipos de preguntas seleccionados: ${qtList}
 - Dificultad: ${doc.difficulty}
 - Incluir respuestas al final: ${doc.include_answers ? "Sí" : "No"}
@@ -959,6 +1018,7 @@ ${doc.skills_text ? `\nHABILIDADES:\n${compactText(doc.skills_text, 800)}` : ""}
 ${doc.instructions_text ? `\nINSTRUCCIONES BASE:\n${compactText(doc.instructions_text, 800)}` : ""}
 ${weeksBlock}
 ${evalBlock}
+${reinfBlock}
 ${qualityWarning}
 
 MODO DE GENERACIÓN: ${creditMode.toUpperCase()} — ${modeDesc}
@@ -1001,8 +1061,9 @@ function buildTestPrepQuestionsPrompt(args: {
   blueprint: TestPrepBlueprint;
   creditMode: TestPrepCreditMode;
   monthlyContext: { weeks: MonthlyWeekContext[] } | null;
+  reinfContext?: { reinfTitle: string; reinfSummary: string; reinfSubject: string | null; reinfLevel: string | null; learningObjective: string | null; teacherNotes: string | null } | null;
 }): string {
-  const { doc, blueprint, creditMode, monthlyContext } = args;
+  const { doc, blueprint, creditMode, monthlyContext, reinfContext } = args;
   const range = getQuestionRangeByMode(creditMode);
   const explLevel = getExplanationLevelByMode(creditMode);
 
@@ -1043,6 +1104,16 @@ function buildTestPrepQuestionsPrompt(args: {
     weeksBlock = `\nCONTEXTO SEMANAS:\n${parts}`;
   }
 
+  let reinfBlock = "";
+  if (reinfContext) {
+    reinfBlock =
+      `\nCONTEXTO DE REFORZAMIENTO:\n` +
+      `- Foco de sugerencia: ${reinfContext.reinfTitle}\n` +
+      `- Resumen pedagógico: ${reinfContext.reinfSummary}\n` +
+      (reinfContext.learningObjective ? `- Objetivo a reforzar: ${reinfContext.learningObjective}\n` : "") +
+      (reinfContext.teacherNotes ? `- Notas del docente: ${reinfContext.teacherNotes}\n` : "");
+  }
+
   return `IMPORTANTE: Responde SOLO JSON válido. Sin markdown. Sin bloque \`\`\`json. Sin texto antes ni después del JSON.
 
 Eres un asistente pedagógico para docentes. Genera las preguntas FINALES de un material de evaluación siguiendo la estructura aprobada (blueprint).
@@ -1057,6 +1128,7 @@ ${doc.contents_text ? `\nCONTENIDOS:\n${compactText(doc.contents_text, 1800)}` :
 ${doc.skills_text ? `\nHABILIDADES:\n${compactText(doc.skills_text, 400)}` : ""}
 ${doc.instructions_text ? `\nINSTRUCCIONES:\n${compactText(doc.instructions_text, 400)}` : ""}
 ${weeksBlock}
+${reinfBlock}
 
 BLUEPRINT APROBADO:
 Objetivo del material: ${blueprint.material_goal}
@@ -1509,7 +1581,7 @@ export async function getTestPrepCreationContext(): Promise<
   } = await supabase.auth.getUser();
   if (!user) return safeError(new Error("AUTH_REQUIRED"));
 
-  const [coursesRes, plansRes, weeksRes, evalsRes] = await Promise.all([
+  const [coursesRes, plansRes, weeksRes, evalsRes, reinfRes] = await Promise.all([
     supabase
       .from("courses")
       .select("id, name, level")
@@ -1537,6 +1609,13 @@ export async function getTestPrepCreationContext(): Promise<
       .not("status", "eq", "archived")
       .order("created_at", { ascending: false })
       .limit(50),
+    supabase
+      .from("reinforcement_suggestions")
+      .select("id, title, summary, subject, level, course_id, learning_objective")
+      .eq("user_id", user.id)
+      .not("status", "eq", "archived")
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
 
   return {
@@ -1546,6 +1625,7 @@ export async function getTestPrepCreationContext(): Promise<
       monthlyPlans: (plansRes.data ?? []) as TestPrepCreationContext["monthlyPlans"],
       monthlyPlanWeeks: (weeksRes.data ?? []) as TestPrepCreationContext["monthlyPlanWeeks"],
       evaluations: (evalsRes.data ?? []) as TestPrepCreationContext["evaluations"],
+      reinforcements: (reinfRes.data ?? []) as TestPrepCreationContext["reinforcements"],
     },
   };
 }
@@ -1824,7 +1904,7 @@ export async function updateTestPrepDocument(
 
     const { data: existing, error: fetchError } = await supabase
       .from("test_prep_documents")
-      .select("id, status, source_type, source_plan_id, source_evaluation_id")
+      .select("id, status, source_type, source_plan_id, source_reinforcement_id, source_evaluation_id")
       .eq("id", documentId)
       .eq("user_id", user.id)
       .single();
@@ -1920,20 +2000,20 @@ export async function updateTestPrepDocument(
       input.source_type !== undefined ||
       input.source_plan_id !== undefined ||
       input.source_week_ids !== undefined ||
+      input.source_reinforcement_id !== undefined ||
       input.source_evaluation_id !== undefined;
 
     if (isChangingSource) {
       if (input.source_type !== undefined) {
         if (!(TEST_PREP_SOURCE_TYPES as readonly string[]).includes(input.source_type))
           throw new Error("INVALID_SOURCE_TYPE");
-        if (input.source_type === "reinforcement")
-          throw new Error("SOURCE_TYPE_NOT_IMPLEMENTED");
         updates.source_type = input.source_type;
       }
 
       if (effectiveSourceType === "manual") {
         updates.source_plan_id = null;
         updates.source_week_ids = [];
+        updates.source_reinforcement_id = null;
         updates.source_evaluation_id = null;
       } else if (effectiveSourceType === "monthly_plan") {
         const planId =
@@ -1943,6 +2023,7 @@ export async function updateTestPrepDocument(
         if (!planId) throw new Error("MONTHLY_PLAN_NOT_FOUND");
         await assertMonthlyPlanOwnership(supabase, user.id, planId);
         updates.source_plan_id = planId;
+        updates.source_reinforcement_id = null;
         updates.source_evaluation_id = null;
 
         if (input.source_week_ids !== undefined) {
@@ -1953,6 +2034,17 @@ export async function updateTestPrepDocument(
             await assertMonthlyWeeksOwnership(supabase, user.id, planId, weekIds);
           updates.source_week_ids = weekIds;
         }
+      } else if (effectiveSourceType === "reinforcement") {
+        const reinfId =
+          input.source_reinforcement_id !== undefined
+            ? input.source_reinforcement_id
+            : (existing.source_reinforcement_id as string | null);
+        if (!reinfId) throw new Error("REINFORCEMENT_NOT_FOUND");
+        await assertReinforcementOwnership(supabase, user.id, reinfId);
+        updates.source_reinforcement_id = reinfId;
+        updates.source_plan_id = null;
+        updates.source_week_ids = [];
+        updates.source_evaluation_id = null;
       } else if (effectiveSourceType === "evaluation") {
         const evalId =
           input.source_evaluation_id !== undefined
@@ -1963,6 +2055,7 @@ export async function updateTestPrepDocument(
         updates.source_evaluation_id = evalId;
         updates.source_plan_id = null;
         updates.source_week_ids = [];
+        updates.source_reinforcement_id = null;
       }
     }
 
@@ -2150,7 +2243,7 @@ export async function suggestTestPrepBlueprint(
     const { data: doc, error: docError } = await supabase
       .from("test_prep_documents")
       .select(
-        "id, title, subject, level, course_id, source_type, source_plan_id, source_week_ids, source_evaluation_id, contents_text, objective_text, skills_text, instructions_text, study_tips_text, question_types, difficulty, include_answers, total_questions, total_points, credit_mode, status"
+        "id, title, subject, level, course_id, source_type, source_plan_id, source_week_ids, source_evaluation_id, source_reinforcement_id, contents_text, objective_text, skills_text, instructions_text, study_tips_text, question_types, difficulty, include_answers, total_questions, total_points, credit_mode, status"
       )
       .eq("id", documentId)
       .eq("user_id", user.id)
@@ -2199,12 +2292,23 @@ export async function suggestTestPrepBlueprint(
       );
     }
 
+    // Collect reinforcement context if applicable
+    let reinfContext: Awaited<ReturnType<typeof getReinforcementContextForBlueprint>> | null = null;
+    if (doc.source_type === "reinforcement" && doc.source_reinforcement_id) {
+      reinfContext = await getReinforcementContextForBlueprint(
+        supabase,
+        user.id,
+        doc.source_reinforcement_id as string
+      );
+    }
+
     console.info("[test-prep] TEST_PREP_BLUEPRINT_START", {
       code: "TEST_PREP_BLUEPRINT_START",
       sourceType: doc.source_type,
       creditMode,
       hasMonthlyPlan: !!monthlyContext,
       hasEvaluation: !!evalContext,
+      hasReinforcement: !!reinfContext,
     });
 
     const blueprintModel = GEMINI_FLASH_MODEL;
@@ -2299,32 +2403,72 @@ export async function suggestTestPrepBlueprint(
                 oaCodes: sanitizedOaCodes,
               }
             : null,
+          reinfContext: null,
           creditMode,
         }) +
         "\n\n" +
         safeContext.safePromptContext;
     } else {
+      const rawUntrusted: Record<string, string> = {
+        title: (doc.title as string) ?? "",
+        subject: (doc.subject as string) ?? "",
+        level: (doc.level as string | null) ?? "",
+        courseName: courseName ?? "",
+        contentsText: (doc.contents_text as string | null) ?? "",
+        objectiveText: (doc.objective_text as string | null) ?? "",
+        skillsText: (doc.skills_text as string | null) ?? "",
+        instructionsText: (doc.instructions_text as string | null) ?? "",
+        studyTipsText: (doc.study_tips_text as string | null) ?? "",
+      };
+      if (reinfContext) {
+        rawUntrusted.reinfTitle = reinfContext.reinfTitle;
+        rawUntrusted.reinfSummary = reinfContext.reinfSummary;
+        if (reinfContext.reinfSubject) rawUntrusted.reinfSubject = reinfContext.reinfSubject;
+        if (reinfContext.reinfLevel) rawUntrusted.reinfLevel = reinfContext.reinfLevel;
+        if (reinfContext.learningObjective) rawUntrusted.reinfLearningObjective = reinfContext.learningObjective;
+        if (reinfContext.teacherNotes) rawUntrusted.reinfTeacherNotes = reinfContext.teacherNotes;
+      }
+
+      const safetyPrep = prepareFreeTextPayloadForAi(rawUntrusted);
+      if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
+        return { ok: false, error: safetyPrep.teacherMessage || "Datos sensibles detectados." };
+      }
+
+      evalSafetyMetadata = safetyPrep.safetyMetadata;
+      const sanitized = safetyPrep.sanitizedFields;
+
       const safeContext = buildEvaluationAiSafeContext({
         purpose: "suggest_blueprint",
-        subject: doc.subject as string,
-        level: doc.level as string | null,
-        courseName: courseName,
-        contentsText: doc.contents_text as string | null,
-        objectiveText: doc.objective_text as string | null,
-        skillsText: doc.skills_text as string | null,
-        instructionsText: doc.instructions_text as string | null,
+        subject: sanitized.subject,
+        level: sanitized.level || null,
+        courseName: sanitized.courseName || null,
+        contentsText: sanitized.contentsText || null,
+        objectiveText: sanitized.objectiveText || null,
+        skillsText: sanitized.skillsText || null,
+        instructionsText: sanitized.instructionsText || null,
       });
 
       if (safeContext.blocked) {
         return { ok: false, error: safeContext.teacherMessage || "Datos sensibles detectados." };
       }
 
+      const sanitizedReinfContext = reinfContext
+        ? {
+            reinfTitle: sanitized.reinfTitle || reinfContext.reinfTitle,
+            reinfSummary: sanitized.reinfSummary || reinfContext.reinfSummary,
+            reinfSubject: sanitized.reinfSubject || reinfContext.reinfSubject,
+            reinfLevel: sanitized.reinfLevel || reinfContext.reinfLevel,
+            learningObjective: sanitized.reinfLearningObjective || reinfContext.learningObjective,
+            teacherNotes: sanitized.reinfTeacherNotes || reinfContext.teacherNotes,
+          }
+        : null;
+
       prompt =
         buildTestPrepBlueprintPrompt({
           doc: {
-            title: doc.title as string,
-            subject: doc.subject as string,
-            level: doc.level as string | null,
+            title: sanitized.title,
+            subject: sanitized.subject,
+            level: sanitized.level || null,
             source_type: doc.source_type as string,
             question_types: (doc.question_types as string[]) ?? [],
             difficulty: doc.difficulty as string,
@@ -2335,10 +2479,11 @@ export async function suggestTestPrepBlueprint(
             objective_text: safeContext.sanitizedObjectives || null,
             skills_text: safeContext.sanitizedSkills || null,
             instructions_text: safeContext.sanitizedInstructions || null,
-            study_tips_text: doc.study_tips_text as string | null,
+            study_tips_text: sanitized.studyTipsText || null,
           },
-          courseName,
+          courseName: sanitized.courseName || null,
           monthlyContext,
+          reinfContext: sanitizedReinfContext,
           creditMode,
         }) +
         "\n\n" +
@@ -3077,6 +3222,15 @@ export async function generateTestPrepQuestions(
       );
     }
 
+    let reinfContext: Awaited<ReturnType<typeof getReinforcementContextForBlueprint>> | null = null;
+    if (doc.source_type === "reinforcement" && doc.source_reinforcement_id) {
+      reinfContext = await getReinforcementContextForBlueprint(
+        supabase,
+        user.id,
+        doc.source_reinforcement_id as string
+      );
+    }
+
     const safeContext = buildEvaluationAiSafeContext({
       purpose: "generate_questions",
       subject: doc.subject as string,
@@ -3107,6 +3261,7 @@ export async function generateTestPrepQuestions(
       blueprint,
       creditMode,
       monthlyContext,
+      reinfContext,
     }) + "\n\n" + safeContext.safePromptContext;
 
     console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_CONTEXT_READY", {
@@ -3114,6 +3269,7 @@ export async function generateTestPrepQuestions(
       creditMode,
       sectionsCount: blueprint.sections.length,
       hasMonthlyPlan: !!monthlyContext,
+      hasReinforcement: !!reinfContext,
       replaceExisting,
     });
 

@@ -1,10 +1,13 @@
+import { describe, it, expect } from "vitest";
 import { 
   validateAiProviderAdapterRegistry, 
   listAiProviderAdapters,
   getAiProviderAdapterDefinition,
   executeAiProviderAdapter
 } from "./provider-adapter-registry";
+
 import { GEMINI_PROVIDER_ADAPTER_DEFINITION } from "./gemini-provider-adapter";
+
 import { runAiPipeline } from "./pipeline-runner";
 
 async function runTests() {
@@ -221,10 +224,14 @@ async function runTests() {
   if (errors.length > 0) {
     console.error("❌ Provider adapter tests failed:");
     errors.forEach(e => console.error(`  - ${e}`));
-    process.exit(1);
+    throw new Error("Test assertion failed via process.exit");
   } else {
     console.log("All provider-adapter tests passed! ✅");
   }
 }
 
-runTests();
+describe("provider-adapter", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
+});

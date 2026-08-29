@@ -1,0 +1,21 @@
+{
+  "schema": 2,
+  "packageId": "PROFEA_ANTIGRAVITY_CONFIG_V5_1_2_PROJECT_AWARE_HARDENED",
+  "packageVersion": "5.1.2",
+  "installedAt": "2026-08-08T03:41:28.958Z",
+  "backupDir": ".profea-antigravity-backup\\v5-1-2-2026-08-08T03-41-28-957Z",
+  "previousInstallStateBackup": ".profea-antigravity-backup\\v5-1-2-2026-08-08T03-41-28-957Z\\previous-install-state.json",
+  "created": [],
+  "updated": [
+    {
+      "target": ".agents/scripts/profea-loop-controller.mjs",
+      "action": "managed-drift-repair",
+      "backup": ".profea-antigravity-backup\\v5-1-2-2026-08-08T03-41-28-957Z\\files\\.agents\\scripts\\profea-loop-controller.mjs",
+      "previousSha256": "6f2527b29cd12bf64b6886a41083bd6bcb5afc7ef1145b3545edc598c57593b8",
+      "trustedPreviousSha256": "c1b7ba884043b2f85e418c86dbcfef51acd751537231c9abd06f1297f0bed296",
+      "installedSha256": "16025b41eed52922c0fd25a466d48bd90037548cd096629cbfeacc27f9362563"
+    }
+  ],
+  "productBaselineSha256": "d74a7ed711e7a57a3bdb741cddbb4536d1047294e97965b0771ca9e2fdea25c7",
+  "closureBaselineSha256": "81301f7e48f29073124e1d189030f9c226537a2232b4973b191066e7f0460fed"
+}

@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import { getAulaGuardServerConfig } from "./private-persistence-config";
+
 import assert from "assert";
 
 async function runTests() {
@@ -67,13 +69,14 @@ async function runTests() {
     console.log("✅ All Config tests passed.");
   } catch (e) {
     console.error("❌ Config tests failed:", e);
-    process.exit(1);
+    throw new Error("Test assertion failed via process.exit");
   } finally {
     process.env = originalEnv;
   }
 }
 
-runTests().catch(e => {
-  console.error(e);
-  process.exit(1);
+describe("private-persistence-config", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

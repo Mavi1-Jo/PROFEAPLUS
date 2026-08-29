@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { 
   estimateTokensFromText, 
   estimateTokensFromPayload, 
@@ -5,6 +6,7 @@ import {
   estimateAiPipelineCost, 
   calculateCostPerAcceptedOutput 
 } from "./cost-estimator";
+
 import { 
   createStableTelemetryHash, 
   sanitizeTelemetryMetadata, 
@@ -12,6 +14,7 @@ import {
   validateAiSafeTelemetryEvent, 
   recordAiTelemetryNoop 
 } from "./safe-telemetry";
+
 import { AiPipelineMode, AiUserTier } from "./types";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
@@ -184,7 +187,8 @@ async function runTests() {
   console.log("All cost-telemetry tests passed! ✅");
 }
 
-runTests().catch(e => {
-  console.error("Test failed:", e);
-  process.exit(1);
+describe("cost-telemetry", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

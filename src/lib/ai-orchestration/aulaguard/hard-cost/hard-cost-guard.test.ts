@@ -1,6 +1,10 @@
+import { describe, it, expect } from "vitest";
 import { evaluateHardCostRequest } from "./hard-cost-guard";
+
 import { HARD_COST_CORPUS, TEST_POLICY, BASE_VALID_INPUT } from "./corpus";
+
 import { InMemoryHardCostStore } from "./in-memory-store";
+
 import { calculateSettlement } from "./settlement";
 
 function assertEqual<T>(actual: T, expected: T, message: string) {
@@ -215,7 +219,8 @@ async function runTests() {
   }
 }
 
-runTests().catch(err => {
-  console.error("Test failed:", err);
-  process.exit(1);
+describe("hard-cost-guard", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

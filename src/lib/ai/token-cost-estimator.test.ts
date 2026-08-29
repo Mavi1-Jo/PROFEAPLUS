@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import assert from "node:assert";
+
 import { estimateTokensFromText, estimateAiRequestCostUsd } from "./token-cost-estimator";
 
 async function runTests() {
@@ -37,7 +39,8 @@ async function runTests() {
   console.log("All token-cost-estimator tests passed!");
 }
 
-runTests().catch((err) => {
-  console.error("Test failed:", err);
-  process.exit(1);
+describe("token-cost-estimator", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

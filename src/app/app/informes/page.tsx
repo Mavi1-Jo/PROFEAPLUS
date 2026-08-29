@@ -111,7 +111,7 @@ export default async function InformesPage() {
                           day: "numeric", month: "short", year: "numeric",
                         })}
                       </span>
-                      {(doc.teacher_edited_content || doc.ai_draft_content) && (
+                      {doc.status === "approved" && (doc.teacher_edited_content || doc.ai_draft_content) && (
                         <DownloadDocxButton href={`/api/exports/report/${doc.id}`} />
                       )}
                     </div>

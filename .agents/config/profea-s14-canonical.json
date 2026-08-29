@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "requirementId": "S14",
+  "canonicalName": "S14_CANONICAL_EPHEMERAL_SEMANTICS",
+  "formalStatus": "FAILED",
+  "attachmentModel": "EPHEMERAL",
+  "attachmentsPersisted": false,
+  "originalAttachmentStorageRequired": false,
+  "originalAttachmentReopenRequired": false,
+  "attachmentIdRequired": false,
+  "canonicalDescription": "Demostrar arquitectura EPHEMERAL y autorización server-side del contexto pedagógico antes de procesar adjuntos, sin dependencia activa de Storage/DB/attachmentIds.",
+  "canonicalWording": "S14_CANONICAL:\n\nEl flujo multimodal moderno usa adjuntos EPHEMERAL.\n\nLos bytes originales:\n- no se persisten en DB;\n- no se persisten en Supabase Storage;\n- no requieren attachmentId;\n- no requieren reapertura posterior.\n\nAntes de procesar bytes, el servidor debe autenticar al docente y validar owner/context scope de:\n- curso;\n- alumno;\n- evaluación/submission;\n- relaciones pedagógicas necesarias.\n\nTodo intento cross-tenant o contexto inconsistente falla cerrado antes del procesamiento de contenido, Usage y Provider.\n\nLa existencia de tablas, migraciones o código histórico de private_grading_attachments no convierte la arquitectura moderna en persistente.",
+  "authorityPrecedence": [
+    "CURRENT_PRODUCT_CONTRACT",
+    "STAGE_SEMANTIC_OVERRIDE",
+    "CURRENT_REQUIREMENT_STATE",
+    "HISTORICAL_REQUIREMENT_WORDING",
+    "LEGACY_CODE",
+    "HISTORICAL_EVIDENCE"
+  ]
+}

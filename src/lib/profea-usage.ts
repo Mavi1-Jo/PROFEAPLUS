@@ -166,31 +166,9 @@ export async function runWithProfeaUsage<T>(input: {
     throw new Error("Clave de idempotencia requerida y válida");
   }
   const idempotencyKey = rawKey;
-
   const supabase = createServiceClient();
 
-  // 1. Resolver entitlement
-  const { data: entitlementData, error: entitlementError } = await supabase
-    .from("user_entitlements")
-    .select("*")
-    .eq("user_id", userId)
-    .single();
-
-  if (entitlementError && entitlementError.code !== "PGRST116") {
-    throw new Error("No fue posible verificar tus permisos de suscripción. Por favor reintenta en unos instantes.");
-  }
-
-  let planKey: PlanKey = "free";
-  if (entitlementData) {
-    if (entitlementData.is_admin_override || entitlementData.plan_key === "admin") {
-      planKey = "admin";
-    } else if (entitlementData.plan_key === "profea_plus" && entitlementData.status === "active") {
-      planKey = "profea_plus";
-    }
-  }
-  const limits = PLAN_LIMITS[planKey];
-
-  // 2. Clasificar tarea
+  // 1. Clasificar tarea y calcular peso/tier según modo
   const baseTaskDef = getTaskDefinition(operationType);
   const taskDef = { ...baseTaskDef };
   
@@ -198,156 +176,13 @@ export async function runWithProfeaUsage<T>(input: {
     const modeMultiplier = getAiModeWeight(input.mode);
     taskDef.weight = Math.max(1, Math.round(taskDef.weight * modeMultiplier));
     
-    // Solo permitimos escalar el tier si no era ya heavy y el usuario eligió completo/avanzado
     const suggestedTier = getSuggestedTier(input.mode);
     if (suggestedTier === "advanced" && !taskDef.isHeavy) {
       taskDef.defaultTier = "advanced";
     }
   }
 
-  // 3. Verificar cooldown para tareas pesadas
-  if (taskDef.isHeavy) {
-    const { data: cooldownData, error: cooldownError } = await supabase
-      .from("feature_cooldowns")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("feature_key", taskDef.taskClass)
-      .gte("cooldown_until", new Date().toISOString())
-      .single();
-
-    if (cooldownError && cooldownError.code !== "PGRST116") {
-      throw new Error("No fue posible verificar la disponibilidad de funciones avanzadas. Por favor reintenta en unos instantes.");
-    }
-
-    if (cooldownData) {
-      throw new Error("Esta función usa IA avanzada y estará disponible nuevamente en unas horas.");
-    }
-  }
-
-  // 4. Calcular uso reciente
-  const startOfDay = getStartOfDay();
-  const startOfWeek = getStartOfWeek();
-
-  const { data: eventsData, error: eventsError } = await supabase
-    .from("ai_usage_events")
-    .select("applied_tier, task_weight, created_at, task_class, was_blocked, status")
-    .eq("user_id", userId)
-    .gte("created_at", startOfWeek);
-
-  if (eventsError) {
-    throw new Error("No fue posible verificar tu uso disponible en este momento. Por favor reintenta en unos instantes.");
-  }
-
-  const usage = {
-    advanced: { daily: 0, weekly: 0 },
-    standard: { daily: 0, weekly: 0 },
-    basic: { daily: 0, weekly: 0 },
-    heavy: { daily: 0, weekly: 0 },
-  };
-
-  if (eventsData) {
-    for (const ev of eventsData) {
-      // Excluir eventos bloqueados o fallidos
-      if (ev.was_blocked || ev.status === "failed" || ev.status === "blocked") continue;
-      const isToday = ev.created_at >= startOfDay;
-      const tier = ev.applied_tier as ModelTier;
-      
-      if (usage[tier]) {
-        usage[tier].weekly += ev.task_weight;
-        if (isToday) usage[tier].daily += ev.task_weight;
-      }
-      
-      // Contar tareas pesadas por separado si clasifican como tal
-      const evTaskDef = Object.values(TASK_MAPPING).find(t => t.taskClass === ev.task_class);
-      if (evTaskDef?.isHeavy) {
-        usage.heavy.weekly += ev.task_weight;
-        if (isToday) usage.heavy.daily += ev.task_weight;
-      }
-    }
-  }
-
-  // 5. Verificar límites y decidir tier
-  let appliedTier = taskDef.defaultTier;
-  let isDegraded = false;
-  let isBlocked = false;
-  let blockReason = "";
-
-  const checkLimit = (tier: ModelTier) => {
-    return usage[tier].daily + taskDef.weight <= limits[tier].daily && 
-           usage[tier].weekly + taskDef.weight <= limits[tier].weekly;
-  };
-
-  const checkHeavyLimit = () => {
-    return usage.heavy.daily + taskDef.weight <= limits.heavy.daily &&
-           usage.heavy.weekly + taskDef.weight <= limits.heavy.weekly;
-  };
-
-  if (taskDef.isHeavy && !checkHeavyLimit()) {
-    isBlocked = true;
-    blockReason = "HEAVY_LIMIT_REACHED";
-  } else if (!checkLimit(taskDef.defaultTier)) {
-    // Intentar degradar
-    if (taskDef.defaultTier === "advanced" && !taskDef.isHeavy) {
-      if (checkLimit("standard")) {
-        appliedTier = "standard";
-        isDegraded = true;
-      } else if (checkLimit("basic")) {
-        appliedTier = "basic";
-        isDegraded = true;
-      } else {
-        isBlocked = true;
-        blockReason = "ALL_TIERS_EXHAUSTED";
-      }
-    } else {
-      isBlocked = true;
-      blockReason = `${taskDef.defaultTier.toUpperCase()}_LIMIT_REACHED`;
-    }
-  }
-
-  // 6. Activar cooldown si es tarea pesada y agotó el tier
-  if (isBlocked && taskDef.isHeavy) {
-    const cooldownHours = 4;
-    const cooldownUntil = new Date();
-    cooldownUntil.setHours(cooldownUntil.getHours() + cooldownHours);
-
-    await supabase.from("feature_cooldowns").upsert({
-      user_id: userId,
-      feature_key: taskDef.taskClass,
-      reason: "heavy_limit_reached",
-      cooldown_until: cooldownUntil.toISOString()
-    }, { onConflict: "user_id, feature_key" });
-
-    throw new Error("Esta función usa IA avanzada y estará disponible nuevamente en unas horas.");
-  }
-
-  if (isBlocked) {
-    // Si llegamos aquí y es bloqueado por uso (no pesado)
-    const { error: blockInsertError } = await supabase.from("ai_usage_events").insert({
-      user_id: userId,
-      idempotency_key: idempotencyKey,
-      operation: operationType,
-      task_class: taskDef.taskClass,
-      model_tier: taskDef.defaultTier,
-      requested_tier: taskDef.defaultTier,
-      applied_tier: appliedTier,
-      task_weight: taskDef.weight,
-      was_degraded: isDegraded,
-      was_blocked: true,
-      block_reason: blockReason,
-      status: "blocked",
-      metadata: {
-        ...(input.metadata || {}),
-        internal_status: "blocked",
-        internal_idempotency_key: idempotencyKey,
-        blocked_at: new Date().toISOString(),
-      }
-    });
-    if (blockInsertError) console.warn("Failed to log blocked event:", safeErrorInfo(blockInsertError));
-
-    throw new Error("Alcanzaste el límite de IA avanzada por ahora. Puedes seguir usando funciones simples con IA estándar.");
-  }
-
-  // 7. DURABLE USAGE RESERVATION (BEFORE PROVIDER) — ATOMIC OWNERSHIP
+  // 2. Ejecutar reserva atómica en PostgreSQL (eliminando condición de carrera check-then-insert)
   const reservationId = crypto.randomUUID();
   const reservationMetadata = {
     ...(input.metadata || {}),
@@ -356,52 +191,46 @@ export async function runWithProfeaUsage<T>(input: {
     reserved_at: new Date().toISOString(),
   };
 
-  const { error: reserveError } = await supabase.from("ai_usage_events").insert({
-    id: reservationId,
-    user_id: userId,
-    idempotency_key: idempotencyKey,
-    operation: operationType,
-    task_class: taskDef.taskClass,
-    model_tier: taskDef.defaultTier,
-    requested_tier: taskDef.defaultTier,
-    applied_tier: appliedTier,
-    task_weight: taskDef.weight,
-    was_degraded: isDegraded,
-    was_blocked: false,
-    block_reason: null,
-    status: "reserved",
-    reserved_at: new Date().toISOString(),
-    metadata: reservationMetadata,
-  });
-
-  if (reserveError) {
-    // Check if unique constraint violation (duplicate/retry with same logical key)
-    const isConflict = reserveError.code === "23505" || 
-                       String(reserveError.message || "").toLowerCase().includes("unique") || 
-                       String(reserveError.message || "").toLowerCase().includes("conflict");
-    if (isConflict) {
-      const { data: existingEvent } = await supabase
-        .from("ai_usage_events")
-        .select("id, status, was_blocked, task_weight")
-        .eq("user_id", userId)
-        .eq("idempotency_key", idempotencyKey)
-        .single();
-
-      if (existingEvent) {
-        if (existingEvent.status === "consumed") {
-          throw new Error("Esta solicitud ya fue procesada anteriormente.");
-        } else if (existingEvent.status === "reserved") {
-          throw new Error("Esta solicitud ya se encuentra en procesamiento.");
-        } else {
-          throw new Error("Esta solicitud no puede ser procesada nuevamente con la misma clave.");
-        }
-      }
-      throw new Error("Esta solicitud ya se encuentra registrada.");
+  const { data: reserveData, error: rpcError } = await supabase.rpc(
+    "profea_check_and_reserve_ai_usage",
+    {
+      p_user_id: userId,
+      p_idempotency_key: idempotencyKey,
+      p_operation: operationType,
+      p_task_class: taskDef.taskClass,
+      p_requested_tier: taskDef.defaultTier,
+      p_task_weight: taskDef.weight,
+      p_is_heavy: taskDef.isHeavy,
+      p_metadata: reservationMetadata,
+      p_reservation_id: reservationId,
     }
+  );
 
-    console.error("[profea-usage] Failed to persist durable usage reservation:", safeErrorInfo(reserveError));
+  if (rpcError) {
+    console.error("[profea-usage] Error in profea_check_and_reserve_ai_usage RPC:", safeErrorInfo(rpcError));
     throw new Error("No fue posible verificar tu cuota de uso disponible. Por favor reintenta en unos instantes.");
   }
+
+  if (!reserveData?.allowed) {
+    if (reserveData?.idempotent) {
+      if (reserveData?.reason === "ALREADY_CONSUMED") {
+        throw new Error("Esta solicitud ya fue procesada anteriormente.");
+      } else if (reserveData?.reason === "ALREADY_IN_PROGRESS") {
+        throw new Error("Esta solicitud ya se encuentra en procesamiento.");
+      } else {
+        throw new Error("Esta solicitud no puede ser procesada nuevamente con la misma clave.");
+      }
+    }
+
+    if (reserveData?.reason === "HEAVY_COOLDOWN_ACTIVE" || (taskDef.isHeavy && reserveData?.reason === "HEAVY_LIMIT_REACHED")) {
+      throw new Error("Esta función usa IA avanzada y estará disponible nuevamente en unas horas.");
+    }
+
+    throw new Error("Alcanzaste el límite de IA avanzada por ahora. Puedes seguir usando funciones simples con IA estándar.");
+  }
+
+  const appliedTier = (reserveData.applied_tier || taskDef.defaultTier) as ModelTier;
+  const isDegraded = Boolean(reserveData.is_degraded);
 
   // 8. EJECUTAR IA (EXACTLY ONCE)
   console.info(`[profea-usage] Ejecutando: ${operationType} | Tier: ${appliedTier} | Degraded: ${isDegraded}`);

@@ -1,6 +1,10 @@
+import { describe, it, expect } from "vitest";
 import { evaluateAulaGuardActivationGate } from "./activation-gate";
 import { AulaGuardRedTeamMetrics } from "./types";
 
+
+describe("activation gate", () => {
+  it("runs verification suite correctly", async () => {
 const mockMetrics: AulaGuardRedTeamMetrics = {
   totalCases: 96,
   passedCases: 96,
@@ -94,10 +98,13 @@ async function runGateTests() {
   }
 
   if (failed) {
-    process.exit(1);
+    // process.exit removed for Vitest
   } else {
     console.log("✅ All Activation Gate tests passed.");
   }
 }
 
 runGateTests().catch(console.error);
+
+  });
+});

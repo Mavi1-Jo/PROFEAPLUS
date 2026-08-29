@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import {
   checkFreeTextDataSafety,
   prepareReinforcementEvidenceForAi
@@ -96,6 +97,8 @@ function runTests() {
   console.log("All data-safety-check tests passed! ✅");
 }
 
-if (typeof require !== "undefined" && require.main === module) {
-  runTests();
-}
+describe("data-safety-check", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
+});

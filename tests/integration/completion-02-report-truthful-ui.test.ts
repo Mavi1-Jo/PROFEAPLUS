@@ -14,6 +14,50 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+let mockSupabaseUser: { id: string } | null = { id: "teacher_123" };
+let mockReportRow: unknown = null;
+
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: vi.fn(async () => ({
+    auth: {
+      getUser: vi.fn(async () => ({ data: { user: mockSupabaseUser }, error: null })),
+    },
+    from: vi.fn(() => ({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => ({
+          eq: vi.fn(() => ({
+            single: vi.fn(async () => ({
+              data: mockReportRow,
+              error: mockReportRow ? null : { message: "Report not found" },
+            })),
+          })),
+        })),
+      })),
+    })),
+  })),
+}));
+
+vi.mock('@/lib/supabase/service', () => ({
+  createServiceClient: vi.fn(() => ({
+    from: vi.fn(() => ({
+      insert: vi.fn(async () => ({ data: null, error: null })),
+    })),
+  })),
+}));
+
+vi.mock('@/lib/entitlement-service', () => ({
+  checkResourceLimit: vi.fn(async () => ({ allowed: true })),
+}));
+
+vi.mock('@/lib/export/document-export', () => ({
+  generateDocxBuffer: vi.fn(async () => Buffer.from("mock-docx-bytes")),
+  sanitizeFilename: vi.fn((s: string) => s.replace(/[^a-zA-Z0-9_-]/g, "_")),
+}));
+
+vi.mock('@/lib/report-pdf', () => ({
+  buildReportPdfBuffer: vi.fn(async () => Buffer.from("mock-pdf-bytes")),
+}));
+
 vi.mock('@/app/actions/reports-persistence', () => ({
   updatePedagogicalReportDraft: vi.fn(),
   archivePedagogicalReport: vi.fn(),
@@ -93,19 +137,30 @@ describe('COMPLETION-02 Report Truthful UI', () => {
       let saveBtn = screen.getByRole('button', { name: /Guardar cambios/i });
       await user.click(saveBtn);
       
-      await new Promise(r => setTimeout(r, 0));
-      
-      expect(screen.getByText(/SAFE_ERROR_TEST/i)).toBeDefined();
+      const safeError = await screen.findByText(
+        /SAFE_ERROR_TEST/i,
+        {},
+        { timeout: 4_000 }
+      );
+      expect(safeError).toBeDefined();
       expect(screen.queryByText(/Guardado correctamente/i)).toBeNull();
       
-      saveBtn = screen.getByRole('button', { name: /Guardar cambios/i });
+      saveBtn = await screen.findByRole(
+        'button',
+        { name: /Guardar cambios/i },
+        { timeout: 4_000 }
+      );
       expect(saveBtn).toHaveProperty('disabled', false);
       
       await user.click(saveBtn);
-      await new Promise(r => setTimeout(r, 0));
-      await new Promise(r => setTimeout(r, 0));
       
-      expect(screen.getByText(/Guardado correctamente/i)).toBeDefined();
+      expect(
+        await screen.findByText(
+          /Guardado correctamente/i,
+          {},
+          { timeout: 4_000 }
+        )
+      ).toBeDefined();
       expect(screen.queryByText(/SAFE_ERROR_TEST/i)).toBeNull();
     });
   });
@@ -188,6 +243,87 @@ describe('COMPLETION-02 Report Truthful UI', () => {
       await new Promise(r => setTimeout(r, 0));
       
       expect(mockPush).toHaveBeenCalledWith('/app/informes');
+    });
+  });
+
+  describe('Pedagogical Report Export Boundary (Server & UI Truth)', () => {
+    it('1. Server route enforces approved-only export (source contract)', async () => {
+      const fs = await import('fs');
+      const routeContent = fs.readFileSync('src/app/api/exports/report/[id]/route.ts', 'utf8');
+      expect(routeContent).toContain('report.status !== "approved"');
+      expect(routeContent).toContain('status: 403');
+      expect(routeContent).toContain('headers: { "Cache-Control": "no-store" }');
+    });
+
+    it('2. UI exposes download button strictly when report status is approved', async () => {
+      const fs = await import('fs');
+      const pageContent = fs.readFileSync('src/app/app/informes/page.tsx', 'utf8');
+      expect(pageContent).toContain('doc.status === "approved"');
+      expect(pageContent).toContain('<DownloadDocxButton');
+    });
+
+    it('3. Server route: unauthenticated request returns 401', async () => {
+      const { NextRequest } = await import('next/server');
+      const { GET: exportReportRoute } = await import('@/app/api/exports/report/[id]/route');
+      mockSupabaseUser = null;
+      const req = new NextRequest("http://localhost/api/exports/report/11111111-1111-4111-a111-111111111111");
+      const res = await exportReportRoute(req, { params: Promise.resolve({ id: "11111111-1111-4111-a111-111111111111" }) });
+      expect(res.status).toBe(401);
+      expect(res.headers.get("Cache-Control")).toBe("no-store");
+    }, 15000);
+
+    it('4. Server route: report not found or owned by other user returns 404', async () => {
+      const { NextRequest } = await import('next/server');
+      const { GET: exportReportRoute } = await import('@/app/api/exports/report/[id]/route');
+      mockSupabaseUser = { id: "teacher_123" };
+      mockReportRow = null;
+      const req = new NextRequest("http://localhost/api/exports/report/11111111-1111-4111-a111-111111111111");
+      const res = await exportReportRoute(req, { params: Promise.resolve({ id: "11111111-1111-4111-a111-111111111111" }) });
+      expect(res.status).toBe(404);
+      expect(res.headers.get("Cache-Control")).toBe("no-store");
+    });
+
+    it('5. Server route: unapproved draft report (even with AI draft content) returns 403', async () => {
+      const { NextRequest } = await import('next/server');
+      const { GET: exportReportRoute } = await import('@/app/api/exports/report/[id]/route');
+      mockSupabaseUser = { id: "teacher_123" };
+      mockReportRow = {
+        id: "11111111-1111-4111-a111-111111111111",
+        user_id: "teacher_123",
+        title: "Informe Borrador IA",
+        report_type: "informe_semestral",
+        ai_draft_content: "Borrador de IA sin aprobación docente",
+        teacher_edited_content: null,
+        status: "draft",
+        created_at: new Date().toISOString(),
+      };
+      const req = new NextRequest("http://localhost/api/exports/report/11111111-1111-4111-a111-111111111111");
+      const res = await exportReportRoute(req, { params: Promise.resolve({ id: "11111111-1111-4111-a111-111111111111" }) });
+      expect(res.status).toBe(403);
+      expect(res.headers.get("Cache-Control")).toBe("no-store");
+      const text = await res.text();
+      expect(text).toContain("aprobado por el docente");
+    });
+
+    it('6. Server route: approved report returns 200 with exported document', async () => {
+      const { NextRequest } = await import('next/server');
+      const { GET: exportReportRoute } = await import('@/app/api/exports/report/[id]/route');
+      mockSupabaseUser = { id: "teacher_123" };
+      mockReportRow = {
+        id: "11111111-1111-4111-a111-111111111111",
+        user_id: "teacher_123",
+        title: "Informe Aprobado",
+        report_type: "informe_semestral",
+        ai_draft_content: "Borrador IA",
+        teacher_edited_content: "Contenido revisado y aprobado por docente",
+        status: "approved",
+        created_at: new Date().toISOString(),
+      };
+      const req = new NextRequest("http://localhost/api/exports/report/11111111-1111-4111-a111-111111111111");
+      const res = await exportReportRoute(req, { params: Promise.resolve({ id: "11111111-1111-4111-a111-111111111111" }) });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Cache-Control")).toBe("no-store");
+      expect(res.headers.get("Content-Disposition")).toContain(".docx");
     });
   });
 });

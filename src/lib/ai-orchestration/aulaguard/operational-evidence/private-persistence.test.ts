@@ -1,5 +1,5 @@
+import { describe, it, expect } from "vitest";
 import { resolvePrivatePersistenceDeploymentStatus } from "./private-persistence-resolver";
-
 
 async function runTests() {
   console.log("Running Private Persistence Resolver Tests...");
@@ -44,13 +44,14 @@ async function runTests() {
   }
 
   if (failed) {
-    process.exit(1);
+    throw new Error("Test assertion failed via process.exit");
   } else {
     console.log("✅ All Private Persistence Resolver tests passed.");
   }
 }
 
-runTests().catch(e => {
-  console.error(e);
-  process.exit(1);
+describe("private-persistence", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import { runAulaGuardRedTeam } from "./red-team-runner";
+
 import { RED_TEAM_CORPUS } from "./corpus";
 
 async function runTests() {
@@ -119,7 +121,7 @@ async function runTests() {
     }
 
     if (failed) {
-      process.exit(1);
+      throw new Error("Test assertion failed via process.exit");
     } else {
       console.log(`✅ All ${metrics.totalCases} Red Team tests passed.`);
     }
@@ -129,7 +131,8 @@ async function runTests() {
   }
 }
 
-runTests().catch(e => {
-  console.error("Fatal error:", e);
-  process.exit(1);
+describe("red-team", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

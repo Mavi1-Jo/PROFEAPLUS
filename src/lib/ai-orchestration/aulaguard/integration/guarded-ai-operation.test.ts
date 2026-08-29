@@ -1,10 +1,16 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it, expect } from "vitest";
 import { runGuardedAiGateway, runGuardedAiOperation } from "./guarded-ai-operation";
+
 import { InMemoryEvidenceSink } from "../operational-evidence/in-memory-sink";
+
 import { noopEvidenceSink } from "../operational-evidence/noop-sink";
+
 import { AiGatewayRequest } from "../../../ai/provider-gateway";
+
 import { DEFAULT_AULAGUARD_INTEGRATION_MODE } from "./constants";
+
 import { evaluateAulaGuardPreflight } from "./aulaguard-preflight";
+
 import { buildAulaGuardServerContext } from "./server-context";
 
 let failed = false;
@@ -176,8 +182,13 @@ try {
       evidenceSink: memorySink,
       execute: async () => { throw new Error("Original Error"); }
     });
-  } catch (e: any) {
-    if (e.message !== "Original Error") {
+  } catch (e: unknown) {
+    if (e instanceof Error) {
+      if (e.message !== "Original Error") {
+        console.error("❌ Error was altered");
+        failed = true;
+      }
+    } else {
       console.error("❌ Error was altered");
       failed = true;
     }
@@ -205,9 +216,14 @@ try {
 }
 
 if (failed) {
-  process.exit(1);
+  throw new Error("Test assertion failed via process.exit");
 } else {
   console.log("✅ All guarded-ai-operation tests passed.");
 }
 }
-runTests();
+
+describe("guarded-ai-operation", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
+});

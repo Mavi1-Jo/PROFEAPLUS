@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import { compactSafeContext } from "./compact-safe-context";
+
 import { checkFreeTextDataSafety } from "./data-safety-check";
 
 function assert(condition: boolean, message: string) {
@@ -137,6 +139,8 @@ function runTests() {
   console.log(`    Case 5: ${res5.estimatedBeforeChars} -> ${res5.estimatedAfterChars} (${res5.estimatedReductionPercent.toFixed(1)}%)`);
 }
 
-if (typeof require !== "undefined" && require.main === module) {
-  runTests();
-}
+describe("compact-safe-context", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
+});

@@ -1,9 +1,11 @@
+import { describe, it, expect } from "vitest";
 import {
   validateAiBenchmarkCases,
   listAiBenchmarkCases,
   listAiBenchmarkCasesByDataset,
   listAiBenchmarkCasesByOperation
 } from "./benchmark-cases";
+
 import {
   buildDefaultAiBenchmarkCandidates,
   calculateBenchmarkFinalWeightedScore,
@@ -12,6 +14,7 @@ import {
   summarizeAiBenchmarkResults,
   evaluateMonthlyModelRecommendations
 } from "./benchmark-engine";
+
 import { AiBenchmarkCandidate, AiBenchmarkDatasetId, AiBenchmarkRunResult } from "./types";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
@@ -252,7 +255,8 @@ async function runTests() {
   console.log("All benchmark-engine tests passed! ✅");
 }
 
-runTests().catch((err) => {
-  console.error(err);
-  process.exit(1);
+describe("benchmark-engine", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

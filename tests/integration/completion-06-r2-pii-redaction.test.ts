@@ -92,5 +92,5 @@ describe("COMPLETION-06-R2 Private PII Redaction Suite", () => {
     const redacted = redactPrivatePii({ text: extracted.text });
     expect(redacted.sanitizedText).toBeDefined();
     expect(redacted.byteLength).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });

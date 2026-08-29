@@ -7,6 +7,7 @@ import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
 import { buildMessageAiSafeContext } from "@/lib/ai-safety/message-safe-context";
+import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
 
 export async function generateMessage(params: {
   courseId: string | null;
@@ -120,7 +121,7 @@ Debes responder usando el esquema JSON proporcionado.`;
     legacyEventType: "generate_message",
     mode: "standard",
     idempotencyKey,
-    metadata: { model: "gemini-2.5-flash", message_type: messageType, tone },
+    metadata: { model: GEMINI_FLASH_MODEL, message_type: messageType, tone },
     execute: async () => {
       const response = await runAiOperation({
         operationKey: "messages.generate",
@@ -375,7 +376,7 @@ Responde en el esquema JSON indicado.`;
     legacyEventType: "generate_message",
     mode: "standard",
     idempotencyKey: options?.idempotencyKey,
-    metadata: { model: "gemini-2.5-flash", source: "task", task_type: task.task_type },
+    metadata: { model: GEMINI_FLASH_MODEL, source: "task", task_type: task.task_type },
     execute: async () => {
       const response = await runAiOperation({
         operationKey: "messages.generate",
@@ -530,7 +531,7 @@ Responde en el esquema JSON indicado.`;
     legacyEventType: "generate_message",
     mode: "standard",
     idempotencyKey: options?.idempotencyKey,
-    metadata: { model: "gemini-2.5-flash", source: "alert", alert_type: alert.alert_type },
+    metadata: { model: GEMINI_FLASH_MODEL, source: "alert", alert_type: alert.alert_type },
     execute: async () => {
       const response = await runAiOperation({
         operationKey: "messages.generate",

@@ -12,15 +12,31 @@ function normalizeRel(filePath, baseDir = REPO_ROOT) {
   return path.relative(baseDir, filePath).replace(/\\/g, '/');
 }
 
-export function getProductPlaneHash(baseDir = REPO_ROOT) {
+function isExcludedPath(relPath) {
+  return (
+    relPath === 'supabase/.temp' ||
+    relPath.startsWith('supabase/.temp/') ||
+    relPath === 'supabase/.branches' ||
+    relPath.startsWith('supabase/.branches/')
+  );
+}
+
+export function getProductFiles(baseDir = REPO_ROOT) {
   const dirs = ['src', 'tests', 'supabase', 'public'].map((d) => path.join(baseDir, d));
   let files = [];
   const getFiles = (dir) => {
     if (!fs.existsSync(dir)) return;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) getFiles(full);
-      else if (entry.isFile()) files.push(full);
+      const rel = normalizeRel(full, baseDir);
+      if (isExcludedPath(rel)) {
+        continue;
+      }
+      if (entry.isDirectory()) {
+        getFiles(full);
+      } else if (entry.isFile()) {
+        files.push(full);
+      }
     }
   };
   dirs.forEach(getFiles);
@@ -38,7 +54,11 @@ export function getProductPlaneHash(baseDir = REPO_ROOT) {
     if (fs.existsSync(fp)) files.push(fp);
   }
   files.sort((a, b) => normalizeRel(a, baseDir).localeCompare(normalizeRel(b, baseDir)));
+  return files;
+}
 
+export function getProductPlaneHash(baseDir = REPO_ROOT) {
+  const files = getProductFiles(baseDir);
   const hasher = crypto.createHash('sha256');
   for (const f of files) {
     const rel = normalizeRel(f, baseDir);

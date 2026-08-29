@@ -63,9 +63,10 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
   const initialWeek = initialWeekId ? context.monthlyPlanWeeks.find(w => w.id === initialWeekId) : null;
 
   // Step 1 — Source
-  const [sourceType, setSourceType] = useState<"manual" | "monthly_plan" | "evaluation">(initialPlan ? "monthly_plan" : "manual");
+  const [sourceType, setSourceType] = useState<"manual" | "monthly_plan" | "reinforcement" | "evaluation">(initialPlan ? "monthly_plan" : "manual");
   const [sourcePlanId, setSourcePlanId] = useState(initialPlan?.id || "");
   const [sourceWeekIds, setSourceWeekIds] = useState<string[]>(initialWeek?.id ? [initialWeek.id] : []);
+  const [sourceReinforcementId, setSourceReinforcementId] = useState("");
   const [sourceEvaluationId, setSourceEvaluationId] = useState("");
 
   // Step 2 — Course & subject
@@ -120,6 +121,20 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
     }
   }
 
+  function handleReinforcementChange(id: string) {
+    setSourceReinforcementId(id);
+    if (!id) return;
+    const reinf = (context.reinforcements ?? []).find((r) => r.id === id);
+    if (reinf) {
+      if (!title) setTitle(`Preparación: ${reinf.title}`);
+      if (!subject && reinf.subject) setSubject(reinf.subject);
+      if (!level && reinf.level) setLevel(reinf.level);
+      if (!courseId && reinf.course_id) setCourseId(reinf.course_id);
+      if (reinf.learning_objective && !objectiveText) setObjectiveText(reinf.learning_objective);
+      if (reinf.summary && !contentsText) setContentsText(reinf.summary);
+    }
+  }
+
   function handleEvaluationChange(id: string) {
     setSourceEvaluationId(id);
     if (!id) return;
@@ -156,6 +171,8 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
     if (sourceType === "monthly_plan") {
       if (!sourcePlanId) return "Selecciona una planificación mensual.";
       if (sourceWeekIds.length === 0) return "Selecciona al menos una semana.";
+    } else if (sourceType === "reinforcement") {
+      if (!sourceReinforcementId) return "Selecciona una sugerencia de reforzamiento.";
     } else if (sourceType === "evaluation") {
       if (!sourceEvaluationId) return "Selecciona una evaluación existente.";
     }
@@ -234,6 +251,7 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
         source_type: sourceType,
         source_plan_id: sourceType === "monthly_plan" ? sourcePlanId : null,
         source_week_ids: sourceType === "monthly_plan" ? sourceWeekIds : [],
+        source_reinforcement_id: sourceType === "reinforcement" ? sourceReinforcementId : null,
         source_evaluation_id: sourceType === "evaluation" ? sourceEvaluationId : null,
         contents_text: contentsText.trim() || null,
         objective_text: objectiveText.trim() || null,
@@ -323,8 +341,8 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                 <Label className="text-xs font-medium">
                   Fuente del material <span className="text-destructive">*</span>
                 </Label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {(["manual", "monthly_plan", "evaluation"] as const).map((type) => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {(["manual", "monthly_plan", "reinforcement", "evaluation"] as const).map((type) => (
                     <button
                       key={type}
                       id={`source-type-${type}`}
@@ -346,6 +364,8 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                             ? "Manual"
                             : type === "monthly_plan"
                             ? "Desde planificación"
+                            : type === "reinforcement"
+                            ? "Desde reforzamiento"
                             : "Desde evaluación"}
                         </p>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -353,6 +373,8 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                             ? "Ingresa los contenidos directamente"
                             : type === "monthly_plan"
                             ? "Usa semanas de una planificación mensual"
+                            : type === "reinforcement"
+                            ? "Usa sugerencias de reforzamiento pedagógico"
                             : "Usa contenidos de una evaluación existente"}
                         </p>
                       </div>
@@ -437,6 +459,35 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                     </p>
                   )}
                 </>
+              )}
+
+              {sourceType === "reinforcement" && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium" htmlFor="source-reinforcement-select">
+                    Sugerencia de reforzamiento <span className="text-destructive">*</span>
+                  </Label>
+                  {(context.reinforcements ?? []).length === 0 ? (
+                    <p className="text-xs text-muted-foreground border rounded-lg p-3 bg-muted/20">
+                      No tienes sugerencias de reforzamiento disponibles.
+                    </p>
+                  ) : (
+                    <select
+                      id="source-reinforcement-select"
+                      data-testid="source-reinforcement-select"
+                      value={sourceReinforcementId}
+                      onChange={(e) => handleReinforcementChange(e.target.value)}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                      disabled={isPending}
+                    >
+                      <option value="">Selecciona una sugerencia de reforzamiento…</option>
+                      {(context.reinforcements ?? []).map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.title}{r.subject ? ` (${r.subject})` : ""}{r.level ? ` · ${r.level}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
               )}
 
               {sourceType === "evaluation" && (
@@ -748,6 +799,8 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                         ? "Manual"
                         : sourceType === "monthly_plan"
                         ? `Planificación (${sourceWeekIds.length} semana${sourceWeekIds.length !== 1 ? "s" : ""})`
+                        : sourceType === "reinforcement"
+                        ? `Reforzamiento (${(context.reinforcements ?? []).find((r) => r.id === sourceReinforcementId)?.title || "Seleccionado"})`
                         : `Evaluación (${(context.evaluations ?? []).find((e) => e.id === sourceEvaluationId)?.title || "Seleccionada"})`}
                     </span>
                   </div>

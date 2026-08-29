@@ -134,10 +134,12 @@ describe("Legacy actions delegation to 1A persistence core", () => {
     const draftResult = await saveStudentMemory("student-123", {
       strengths: ["a"],
     });
-    expect(memoryPersistence.createStudentMemoryDraft).toHaveBeenCalledWith({
-      studentId: "student-123",
-      contentJson: { strengths: ["a"] },
-    });
+    expect(memoryPersistence.createStudentMemoryDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        studentId: "student-123",
+        contentJson: { strengths: ["a"] },
+      })
+    );
     expect(draftResult.id).toBe("memory-123");
 
     const approveResult = await approveMemory("memory-123");

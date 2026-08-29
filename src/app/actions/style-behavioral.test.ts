@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, prefer-const */
-import { test, describe } from "node:test";
+import { describe, it as test, expect } from "vitest";
 import assert from "node:assert";
 import { generateStyleProfile, __setStyleDeps } from "./style";
 import type { requireCurrentLegalAcceptance } from "@/lib/legal/server-legal-guard";

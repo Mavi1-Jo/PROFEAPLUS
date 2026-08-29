@@ -18,7 +18,7 @@ import {
 import { extractTextFromPrivateImage } from "@/lib/multimodal/image-ocr-extractor";
 import { createValidSyntheticPngBuffer } from "../helpers/synthetic-image-fixtures";
 
-describe("COMPLETION-06-R1B-B Private Scanned PDF OCR Extractor Suite", () => {
+describe("COMPLETION-06-R1B-B Private Scanned PDF OCR Extractor Suite", { timeout: 30_000 }, () => {
   it("1. PDF escaneado de una página reconoce HOLA", async () => {
     const pdfBytes = await createSyntheticScannedPdfOnePage();
     const result = await extractTextFromPrivateScannedPdf({

@@ -1,8 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import { describe, it } from "vitest";
 import { buildAulaGuardOperationalEvent } from "./event-builder";
 import { InMemoryEvidenceSink } from "./in-memory-sink";
 import { noopEvidenceSink } from "./noop-sink";
 import { aggregateAulaGuardEvidence } from "./aggregator";
+import { evaluateAulaGuardPreflight } from "../integration/aulaguard-preflight";
 
 async function runTests() {
   console.log("Running AulaGuard Operational Evidence Tests...");
@@ -14,31 +15,30 @@ async function runTests() {
   };
 
   try {
-    const preflight = {
-      scopeResult: { decision: "allow" as const, reasonCodes: ["educational_context_found"], warnings: [] },
-      hardCostResult: { decision: "simulate_allow" as const, reservationId: null, maximumEstimatedCostUnits: 10, reasonCodes: [] },
-      allContextFound: true
-    };
-    
-    const serverContext = {
+    const serverContext: Parameters<typeof buildAulaGuardOperationalEvent>[0]["serverContext"] = {
       requestId: "test_req_123",
+      idempotencyKey: "idem_123",
       tenantKey: "tenant_abc",
       userKey: "user_123",
-      operationKey: "op_test",
-      moduleKey: "test",
+      operationKey: "report_generate",
+      moduleKey: "reports",
       planTier: "free",
-      source: "server_action",
+      source: "structured_operation",
       userText: "This is a test prompt.",
       requestedOutputUnits: 100,
       fileMetadata: { fileCount: 0, imageCount: 0, totalCharacters: 0, totalPages: 0 },
       planStatus: "resolved",
-      usageStatus: "complete"
-    } as unknown as typeof preflight; // using unknown first to bypass type check safely for tests
+      usageStatus: "complete",
+      retryCount: 0,
+      nowMs: 1000000
+    };
+
+    const preflight = evaluateAulaGuardPreflight(serverContext);
 
     const event = buildAulaGuardOperationalEvent({
       phase: "execution_completed",
-      serverContext: serverContext as any, // using any here safely for test
-      preflight: preflight as any,
+      serverContext,
+      preflight,
       resultClass: "success",
       executorCallsObserved: 1,
       duplicateExecutionSuspected: false,
@@ -47,8 +47,8 @@ async function runTests() {
       nowMs: 1000000
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const anyEvent = event as any;
+    const rawEvent: unknown = event;
+    const anyEvent = rawEvent as Record<string, unknown>;
     if (anyEvent.prompt || anyEvent.output || anyEvent.userText) {
       console.error("❌ Event contains prompt or output");
       failed = true;
@@ -107,7 +107,7 @@ async function runTests() {
     }
 
     if (failed) {
-      process.exit(1);
+      throw new Error("Test assertion failed via process.exit");
     } else {
       console.log("✅ All Operational Evidence tests passed.");
     }
@@ -116,7 +116,8 @@ async function runTests() {
   }
 }
 
-runTests().catch(e => {
-  console.error(e);
-  process.exit(1);
+describe("operational-evidence", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

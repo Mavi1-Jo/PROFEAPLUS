@@ -95,7 +95,7 @@ REGLAS DE CONTENIDO:
     operation: "report_generate",
     userId: gatewayConfig.userId,
     safetyMetadata: gatewayConfig.safetyMetadata,
-    model: "gemini-2.5-pro",
+    model: "gemini-3.7-flash",
     temperature: 0.7,
     prompt: prompt,
     responseSchema: reportGatewaySchema
@@ -140,7 +140,7 @@ RESPONDE EXCLUSIVAMENTE con un JSON con estos dos campos:
     operation: "report_generate",
     userId: gatewayConfig.userId,
     safetyMetadata: gatewayConfig.safetyMetadata,
-    model: "gemini-2.5-pro",
+    model: "gemini-3.7-flash",
     temperature: 0.7,
     prompt: prompt,
     responseSchema: reviewGatewaySchema
@@ -189,7 +189,7 @@ INSTRUCCIONES:
     operation: "report_generate",
     userId: gatewayConfig.userId,
     safetyMetadata: gatewayConfig.safetyMetadata,
-    model: "gemini-2.5-pro",
+    model: "gemini-3.7-flash",
     temperature: 0.7,
     prompt: prompt,
     responseSchema: reportGatewaySchema
@@ -230,7 +230,7 @@ INSTRUCCIONES:
     operation: "report_generate",
     userId: gatewayConfig.userId,
     safetyMetadata: gatewayConfig.safetyMetadata,
-    model: "gemini-2.5-pro",
+    model: "gemini-3.7-flash",
     temperature: 0.7,
     prompt: prompt,
     responseSchema: reportGatewaySchema

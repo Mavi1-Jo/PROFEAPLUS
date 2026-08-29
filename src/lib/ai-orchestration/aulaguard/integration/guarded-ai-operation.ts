@@ -41,7 +41,8 @@ export async function runGuardedAiOperation<TResult>(input: {
   
   const nowMs = Date.now();
 
-  const sinkStatus: AulaGuardEvidenceSinkStatus = "noop";
+  const isNoopSink = !sink || sink === noopEvidenceSink || sink.sinkName === "NoopEvidenceSink";
+  const sinkStatus: AulaGuardEvidenceSinkStatus = isNoopSink ? "noop" : "recorded";
   let executorCallsObserved = 0;
 
   // 2. En observe_only, no bloquea ni rechaza.
@@ -69,9 +70,14 @@ export async function runGuardedAiOperation<TResult>(input: {
         latencyMs: Date.now() - nowMs,
         nowMs: Date.now()
       });
-      await sink.record(failedEvent).catch(() => {});
+      try {
+        const returnedStatus = await sink.record(failedEvent);
+        failedEvent.sinkStatus = returnedStatus;
+      } catch {
+        failedEvent.sinkStatus = "failed_safe";
+      }
     } catch {
-      // ignore sink error
+      // ignore event construction error — fail-safe
     }
 
     throw e;
@@ -89,9 +95,14 @@ export async function runGuardedAiOperation<TResult>(input: {
       latencyMs: Date.now() - nowMs,
       nowMs: Date.now()
     });
-    await sink.record(completedEvent).catch(() => {});
+    try {
+      const returnedStatus = await sink.record(completedEvent);
+      completedEvent.sinkStatus = returnedStatus;
+    } catch {
+      completedEvent.sinkStatus = "failed_safe";
+    }
   } catch {
-    // ignore sink error
+    // ignore event construction error — fail-safe
   }
 
   return result;

@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { POST } from "./route";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
@@ -28,7 +29,8 @@ async function runTests() {
   console.log("Legacy Checkout Endpoint tests passed! ✅");
 }
 
-runTests().catch((e) => {
-  console.error(e);
-  process.exit(1);
+describe("route", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

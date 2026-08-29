@@ -36,6 +36,30 @@ vi.mock("@/lib/legal/server-legal-guard", () => ({
   isLegalAcceptanceRequiredError: () => false,
 }));
 
+const { getGlobalMockServiceClient, setGlobalMockServiceClient } = vi.hoisted(() => {
+  let mock: any = () => ({
+    from: () => ({ insert: async () => ({ error: null }) }),
+    storage: {
+      from: () => ({
+        createSignedUrl: async () => ({ data: { signedUrl: "https://storage.mock/signed" }, error: null }),
+      }),
+    },
+  });
+  return {
+    getGlobalMockServiceClient: () => mock(),
+    setGlobalMockServiceClient: (m: any) => {
+      mock = m;
+    },
+  };
+});
+
+vi.mock("@/lib/entitlement-service", () => ({
+  checkResourceLimit: async () => ({ allowed: true }),
+}));
+vi.mock("@/lib/supabase/service", () => ({
+  createServiceClient: () => getGlobalMockServiceClient(),
+}));
+
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => getGlobalMockSupabase(),
 }));
@@ -66,6 +90,12 @@ import { runGradingAgent } from "@/app/actions/grading";
 import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { mapDatabaseError } from "@/app/actions/persistence-types";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
+import { GET as getReportExport } from "@/app/api/exports/report/[id]/route";
+import { GET as getDocxExport } from "@/app/api/exports/institutional-document/[id]/route";
+import { GET as getTestPrepExport } from "@/app/api/exports/test-prep/[id]/route";
+import { GET as getPublicTestPrepExport } from "@/app/api/public/test-prep/[token]/route";
+import { NextRequest } from "next/server";
+
 
 describe("STAGE 19: Raw & PII Logging Elimination Adversarial Suite", () => {
   const capturedLogs: string[] = [];
@@ -352,5 +382,227 @@ describe("STAGE 19: Raw & PII Logging Elimination Adversarial Suite", () => {
     expect(allLogged).toContain("[monthly-planning] Gemini call failed");
     expect(allLogged).toContain("MONTHLY_ANALYZE_GEMINI_CALL_FAILED");
     expect(allLogged).toContain("Error");
+  });
+  it("P. report export outer catch does not log raw error message or sentinel", async () => {
+    const N01_REPORT_SENTINEL = "N01_RAW_PII_SENTINEL_student@example.invalid_REPORT_EXPORT";
+    setGlobalMockSupabase(() => ({
+      auth: {
+        getUser: async () => {
+          throw new Error(`Database connection failure: ${N01_REPORT_SENTINEL}`);
+        },
+      },
+    }));
+
+    const req = new NextRequest("http://localhost/api/exports/report/c0000000-0000-4000-a000-000000000001");
+    const res = await getReportExport(req, { params: Promise.resolve({ id: "c0000000-0000-4000-a000-000000000001" }) });
+
+    expect(res.status).toBe(500);
+    const body = await res.text();
+    expect(body).toBe("No se pudo generar el archivo. Intenta nuevamente.");
+
+    const allLogged = capturedLogs.join("\n");
+    expect(allLogged).toContain("[REPORT_EXPORT_ERROR]");
+    expect(allLogged).not.toContain(N01_REPORT_SENTINEL);
+    expect(allLogged).not.toContain("Database connection failure");
+  });
+
+  it("Q. institutional document export outer catch does not log raw error message or sentinel", async () => {
+    const N01_DOCX_SENTINEL = "N01_RAW_PII_SENTINEL_student@example.invalid_DOCX_EXPORT";
+    setGlobalMockSupabase(() => ({
+      auth: {
+        getUser: async () => {
+          throw new Error(`Docx generator fault: ${N01_DOCX_SENTINEL}`);
+        },
+      },
+    }));
+
+    const req = new NextRequest("http://localhost/api/exports/institutional-document/d0000000-0000-4000-a000-000000000001");
+    const res = await getDocxExport(req, { params: Promise.resolve({ id: "d0000000-0000-4000-a000-000000000001" }) });
+
+    expect(res.status).toBe(500);
+    const body = await res.text();
+    expect(body).toBe("No se pudo generar el archivo. Intenta nuevamente.");
+
+    const allLogged = capturedLogs.join("\n");
+    expect(allLogged).toContain("[DOCX_EXPORT_ERROR]");
+    expect(allLogged).not.toContain(N01_DOCX_SENTINEL);
+    expect(allLogged).not.toContain("Docx generator fault");
+  });
+
+  it("R. authenticated test-prep signed url failure does not log raw error message or sentinel", async () => {
+    const N01_SIGN_SENTINEL = "N01_RAW_PII_SENTINEL_student@example.invalid_TEST_PREP_SIGN_FAIL";
+    setGlobalMockSupabase(() => ({
+      auth: {
+        getUser: async () => ({
+          data: { user: { id: "11111111-1111-4111-a111-111111111111" } },
+        }),
+      },
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              is: () => ({
+                single: async () => ({
+                  data: {
+                    id: "e0000000-0000-4000-a000-000000000001",
+                    user_id: "11111111-1111-4111-a111-111111111111",
+                    storage_bucket: "test_prep_exports",
+                    storage_path: "11111111-1111-4111-a111-111111111111/e0000000-0000-4000-a000-000000000001.pdf",
+                    status: "ready",
+                    deleted_at: null,
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        }),
+      }),
+      storage: {
+        from: () => ({
+          createSignedUrl: async () => ({
+            data: null,
+            error: new Error(`Storage backend error: ${N01_SIGN_SENTINEL}`),
+          }),
+        }),
+      },
+    }));
+
+    const req = new NextRequest("http://localhost/api/exports/test-prep/e0000000-0000-4000-a000-000000000001");
+    const res = await getTestPrepExport(req, { params: Promise.resolve({ id: "e0000000-0000-4000-a000-000000000001" }) });
+
+    expect(res.status).toBe(500);
+    const body = await res.text();
+    expect(body).toBe("No se pudo generar el enlace de descarga. Intenta nuevamente.");
+
+    const allLogged = capturedLogs.join("\n");
+    expect(allLogged).toContain("[TEST_PREP_DOWNLOAD_SIGN_FAILED]");
+    expect(allLogged).not.toContain(N01_SIGN_SENTINEL);
+    expect(allLogged).not.toContain("Storage backend error");
+  });
+
+  it("S. authenticated test-prep outer catch does not log raw error message or sentinel", async () => {
+    const N01_OUTER_SENTINEL = "N01_RAW_PII_SENTINEL_student@example.invalid_TEST_PREP_OUTER";
+    setGlobalMockSupabase(() => ({
+      auth: {
+        getUser: async () => {
+          throw new Error(`Unexpected export error: ${N01_OUTER_SENTINEL}`);
+        },
+      },
+    }));
+
+    const req = new NextRequest("http://localhost/api/exports/test-prep/e0000000-0000-4000-a000-000000000001");
+    const res = await getTestPrepExport(req, { params: Promise.resolve({ id: "e0000000-0000-4000-a000-000000000001" }) });
+
+    expect(res.status).toBe(500);
+    const body = await res.text();
+    expect(body).toBe("No se pudo procesar la descarga. Intenta nuevamente.");
+
+    const allLogged = capturedLogs.join("\n");
+    expect(allLogged).toContain("[TEST_PREP_DOWNLOAD_ERROR]");
+    expect(allLogged).not.toContain(N01_OUTER_SENTINEL);
+    expect(allLogged).not.toContain("Unexpected export error");
+  });
+
+  it("T. public test-prep RPC failure does not log raw error message or sentinel", async () => {
+    const N01_RPC_SENTINEL = "N01_RAW_PII_SENTINEL_student@example.invalid_PUBLIC_RPC_ERROR";
+    setGlobalMockSupabase(() => ({
+      rpc: async (fn: string) => {
+        if (fn === "profea_resolve_test_prep_share_link") {
+          return {
+            data: null,
+            error: {
+              name: "PostgrestError",
+              message: `RPC resolution failure: ${N01_RPC_SENTINEL}`,
+              code: "P0001",
+            },
+          };
+        }
+        return { data: null, error: null };
+      },
+    }));
+
+    const req = new NextRequest("http://localhost/api/public/test-prep/valid-long-token-1234567890");
+    const res = await getPublicTestPrepExport(req, { params: Promise.resolve({ token: "valid-long-token-1234567890" }) });
+
+    expect(res.status).toBe(500);
+    const body = await res.text();
+    expect(body).toBe("Error al validar el link.");
+
+    const allLogged = capturedLogs.join("\n");
+    expect(allLogged).toContain("[PUBLIC_TEST_PREP_RPC_ERROR]");
+    expect(allLogged).not.toContain(N01_RPC_SENTINEL);
+    expect(allLogged).not.toContain("RPC resolution failure");
+  });
+
+  it("U. public test-prep signed url failure does not log raw error message or sentinel", async () => {
+    const N01_PUBLIC_SIGN_SENTINEL = "N01_RAW_PII_SENTINEL_student@example.invalid_PUBLIC_SIGN_FAIL";
+    setGlobalMockSupabase(() => ({
+      rpc: async (fn: string) => {
+        if (fn === "profea_resolve_test_prep_share_link") {
+          return {
+            data: [
+              {
+                link_id: "l0000000-0000-4000-a000-000000000001",
+                document_title: "Evaluación Test Prep",
+                subject: "Lenguaje",
+                level: "3° Básico",
+                export_id: "e0000000-0000-4000-a000-000000000001",
+                storage_bucket: "test_prep_exports",
+                storage_path: "public/export.pdf",
+                expires_at: null,
+                download_count: 0,
+              },
+            ],
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      },
+    }));
+
+    setGlobalMockServiceClient(() => ({
+      storage: {
+        from: () => ({
+          createSignedUrl: async () => ({
+            data: null,
+            error: new Error(`Service role Storage failure: ${N01_PUBLIC_SIGN_SENTINEL}`),
+          }),
+        }),
+      },
+    }));
+
+    const req = new NextRequest("http://localhost/api/public/test-prep/valid-long-token-1234567890");
+    const res = await getPublicTestPrepExport(req, { params: Promise.resolve({ token: "valid-long-token-1234567890" }) });
+
+    expect(res.status).toBe(500);
+    const body = await res.text();
+    expect(body).toBe("No se pudo generar el enlace de descarga. Intenta nuevamente.");
+
+    const allLogged = capturedLogs.join("\n");
+    expect(allLogged).toContain("[PUBLIC_TEST_PREP_SIGN_FAILED]");
+    expect(allLogged).not.toContain(N01_PUBLIC_SIGN_SENTINEL);
+    expect(allLogged).not.toContain("Service role Storage failure");
+  });
+
+  it("V. public test-prep outer catch does not log raw error message or sentinel", async () => {
+    const N01_PUBLIC_OUTER_SENTINEL = "N01_RAW_PII_SENTINEL_student@example.invalid_PUBLIC_OUTER_ERROR";
+    setGlobalMockSupabase(() => ({
+      rpc: async () => {
+        throw new Error(`Unexpected public share error: ${N01_PUBLIC_OUTER_SENTINEL}`);
+      },
+    }));
+
+    const req = new NextRequest("http://localhost/api/public/test-prep/valid-long-token-1234567890");
+    const res = await getPublicTestPrepExport(req, { params: Promise.resolve({ token: "valid-long-token-1234567890" }) });
+
+    expect(res.status).toBe(500);
+    const body = await res.text();
+    expect(body).toBe("No se pudo procesar la descarga. Intenta nuevamente.");
+
+    const allLogged = capturedLogs.join("\n");
+    expect(allLogged).toContain("[PUBLIC_TEST_PREP_DOWNLOAD_ERROR]");
+    expect(allLogged).not.toContain(N01_PUBLIC_OUTER_SENTINEL);
+    expect(allLogged).not.toContain("Unexpected public share error");
   });
 });

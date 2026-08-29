@@ -16,8 +16,9 @@ import {
   safeErrorInfo,
   isRecoverableInfraError,
 } from "@/lib/ai/user-facing-error";
+import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
 
-const SIMPLE_REPORT_MODEL = "gemini-2.5-flash";
+const SIMPLE_REPORT_MODEL = GEMINI_FLASH_MODEL;
 
 const DOC_TYPES: Record<string, string> = {
   informe_semestral: "Informe semestral de evaluación del alumno",

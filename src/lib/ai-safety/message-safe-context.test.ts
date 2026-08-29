@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { buildMessageAiSafeContext } from "./message-safe-context";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
@@ -37,7 +38,8 @@ async function runTests() {
   console.log("All message-safe-context tests passed! ✅");
 }
 
-runTests().catch((e) => {
-  console.error(e);
-  process.exit(1);
+describe("message-safe-context", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

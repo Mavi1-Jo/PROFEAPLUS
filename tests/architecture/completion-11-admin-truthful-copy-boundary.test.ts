@@ -123,4 +123,18 @@ describe("COMPLETION-11: Admin Truthful Copy Boundary", () => {
       expect(fs.existsSync(pagePath)).toBe(true);
     });
   });
+
+  it("la página de detalle del alumno no contiene terminología clínica ('historial clínico') y describe su función pedagógicamente", () => {
+    const studentPagePath = path.join(PROJECT_ROOT, "src/app/app/cursos/[id]/alumno/[studentId]/page.tsx");
+    expect(fs.existsSync(studentPagePath)).toBe(true);
+    const content = fs.readFileSync(studentPagePath, "utf-8");
+
+    // Must not contain false clinical framing
+    expect(content.toLowerCase()).not.toContain("historial clínico");
+    expect(content.toLowerCase()).not.toContain("diagnóstico clínico");
+
+    // Must contain truthful pedagogical terminology
+    expect(content).toContain("historial pedagógico");
+    expect(content).toContain("antecedentes de aprendizaje");
+  });
 });

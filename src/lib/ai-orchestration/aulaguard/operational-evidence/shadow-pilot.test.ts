@@ -1,6 +1,10 @@
+import { describe, it, expect } from "vitest";
 import { shouldSampleAulaGuardPilot } from "./pilot-sampler";
+
 import { resolveAulaGuardPilotSink } from "./pilot-sink-resolver";
+
 import { resolveAulaGuardServerDeploymentStage } from "./pilot-environment";
+
 import { AULAGUARD_SHADOW_PILOT_POLICY } from "./pilot-constants";
 
 async function runTests() {
@@ -78,13 +82,14 @@ async function runTests() {
   }
 
   if (failed) {
-    process.exit(1);
+    throw new Error("Test assertion failed via process.exit");
   } else {
     console.log("✅ All Shadow Pilot tests passed.");
   }
 }
 
-runTests().catch(e => {
-  console.error(e);
-  process.exit(1);
+describe("shadow-pilot", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

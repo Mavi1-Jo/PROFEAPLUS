@@ -258,7 +258,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     throw new Error(`Provider ${provider} is not currently supported by AI Gateway.`);
   }
 
-  const model = request.model || "gemini-2.5-flash";
+  const model = request.model || "gemini-3.6-flash";
   const operation = request.operation;
   const parts = buildProviderParts(request);
 

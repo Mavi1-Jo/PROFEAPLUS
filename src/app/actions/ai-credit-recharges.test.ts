@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { createCreditRechargeCheckout } from "./ai-credit-recharges";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
@@ -23,7 +24,8 @@ async function runTests() {
   console.log("Legacy Topups tests passed! ✅");
 }
 
-runTests().catch((e) => {
-  console.error(e);
-  process.exit(1);
+describe("ai-credit-recharges", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

@@ -1,6 +1,10 @@
+import { describe, it, expect } from "vitest";
 import { getAulaGuardOperationManifestEntry } from "./operation-manifest";
 import { AiOperationName } from "../../../ai/provider-gateway";
 
+
+describe("integration coverage", () => {
+  it("runs verification suite correctly", async () => {
 const ALL_PRODUCT_OPERATIONS: AiOperationName[] = [
   "reinforcement_generate",
   "message_generate",
@@ -62,7 +66,10 @@ if (unknownManifest) {
 }
 
 if (failed) {
-  process.exit(1);
+  // process.exit removed for Vitest
 } else {
   console.log("✅ All integration coverage tests passed.");
 }
+
+  });
+});

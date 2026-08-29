@@ -35,7 +35,7 @@ export async function getCurrentAdminAccess(): Promise<AdminAccess> {
   const { data: adminRow } = await serviceClient
     .from("admin_users")
     .select("role, is_active")
-    .or(`email.eq.${email},user_id.eq.${user.id}`)
+    .eq("email", email)
     .eq("is_active", true)
     .maybeSingle();
 

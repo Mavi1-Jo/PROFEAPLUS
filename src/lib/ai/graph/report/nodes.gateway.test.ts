@@ -119,7 +119,7 @@ describe("Report Graph Nodes - Gateway Integration", () => {
       expect(callArgs.operation).toBe("report_generate");
       expect(callArgs.userId).toBe(dummyUserId);
       expect(callArgs.safetyMetadata).toEqual(dummySafetyMetadata);
-      expect(callArgs.model).toBe("gemini-2.5-pro");
+      expect(callArgs.model).toBe("gemini-3.7-flash");
       expect(callArgs.temperature).toBe(0.7);
       expect(callArgs.persistMetrics).toBeUndefined();
       expect(callArgs.responseSchema).toEqual({

@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     // 1. Verificar propiedad de la suscripción antes de llamar a MercadoPago
     const { data: subscriptionRow, error: subError } = await supabase
       .from("subscriptions")
-      .select("user_id, mp_status")
+      .select("user_id, mp_status, mp_plan, mp_external_reference")
       .eq("mp_preapproval_id", preapprovalId)
       .single();
 
@@ -40,31 +40,40 @@ export async function POST(req: Request) {
     const client = getMercadoPagoClient();
     const preapproval = new PreApproval(client);
 
-    await preapproval.update({
+    // 3. Execute remote MercadoPago cancellation FIRST
+    const mpResponse = await preapproval.update({
       id: preapprovalId,
       body: {
         status: "cancelled",
       },
     });
 
-    // 3. Actualizar estado local
-    await supabase
-      .from("subscriptions")
-      .update({ 
-        mp_status: "cancelled",
-        mp_last_event_at: new Date().toISOString()
-      })
-      .eq("mp_preapproval_id", preapprovalId);
+    // 4. Execute single local atomic RPC to synchronize subscription, profile, and entitlement
+    const { data: syncResult, error: syncError } = await supabase.rpc(
+      "sync_mp_subscription_to_entitlements",
+      {
+        p_user_id: user.id,
+        p_mp_preapproval_id: preapprovalId,
+        p_mp_external_reference: subscriptionRow.mp_external_reference,
+        p_mp_status: "cancelled",
+        p_mp_plan: subscriptionRow.mp_plan || "profeaplus",
+        p_provider_updated_at: mpResponse?.last_modified || new Date().toISOString(),
+        p_current_period_end: mpResponse?.next_payment_date || null,
+        p_metadata: {
+          cancelled_by: user.id,
+          cancelled_at: new Date().toISOString(),
+        },
+      }
+    );
 
-    // 4. Revertir plan a free (fuente efectiva para gating)
-    await supabase
-      .from("profiles")
-      .update({ plan: "free" })
-      .eq("user_id", user.id);
+    if (syncError) {
+      console.error("[MP Cancel] Error en RPC sync_mp_subscription_to_entitlements:", safeErrorInfo(syncError));
+      return NextResponse.json({ error: "Error sincronizando cancelación local" }, { status: 500 });
+    }
 
-    console.info("[MP Cancel] Suscripción cancelada correctamente.");
+    console.info("[MP Cancel] Suscripción cancelada y sincronizada atómicamente.");
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, result: syncResult });
   } catch (error: unknown) {
     console.error("Error al cancelar suscripción:", safeErrorInfo(error));
     return NextResponse.json({ error: "Error al cancelar." }, { status: 500 });

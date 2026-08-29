@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import { evaluateAiProviderReadinessChecklist } from "./provider-readiness-checklist";
+
 import { AiProviderReadinessChecklistInput } from "./types";
 
 function assertEqual<T>(actual: T, expected: T, message: string) {
@@ -95,7 +97,8 @@ async function runTests() {
   console.log("All provider-readiness-checklist tests passed! ✅");
 }
 
-runTests().catch(e => {
-  console.error("Tests failed:", e);
-  process.exit(1);
+describe("provider-readiness-checklist", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

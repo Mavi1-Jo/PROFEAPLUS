@@ -1,4 +1,6 @@
+import { describe, it, expect } from "vitest";
 import { validateAiProviderRegistry, validateAiModelRegistry, validateAiModelAliasRegistry, resolveAiModelAlias } from "./model-alias-resolver";
+import { AI_MODEL_REGISTRY } from "./model-registry";
 
 function assertEqual(actual: unknown, expected: unknown, message: string) {
   if (actual !== expected) {
@@ -18,6 +20,23 @@ async function runTests() {
 
   const aliasErrors = validateAiModelAliasRegistry();
   assertEqual(aliasErrors.length, 0, `Alias registry errors: ${aliasErrors.join(", ")}`);
+
+  // Assert Google Gemini models use current GA 3.x models
+  const budgetGemini = AI_MODEL_REGISTRY.find(m => m.key === "google_gemini.budget_text");
+  assertEqual(budgetGemini?.providerModelId, "gemini-3.5-flash-lite", "budget_text should map to gemini-3.5-flash-lite");
+
+  const balancedGemini = AI_MODEL_REGISTRY.find(m => m.key === "google_gemini.balanced_text");
+  assertEqual(balancedGemini?.providerModelId, "gemini-3.6-flash", "balanced_text should map to gemini-3.6-flash");
+
+  const premiumGemini = AI_MODEL_REGISTRY.find(m => m.key === "google_gemini.premium_text");
+  assertEqual(premiumGemini?.providerModelId, "gemini-3.7-flash", "premium_text should map to gemini-3.7-flash");
+
+  // Assert no active Google model uses decommissioned 1.5 or 2.5 models
+  const googleModels = AI_MODEL_REGISTRY.filter(m => m.provider === "google_gemini");
+  for (const gm of googleModels) {
+    const isOld = gm.providerModelId.startsWith("gemini-1.5") || gm.providerModelId.startsWith("gemini-2.5");
+    assertEqual(isOld, false, `Google model ${gm.key} (${gm.providerModelId}) must not use decommissioned 1.5/2.5`);
+  }
 
   // 10. resolve budget_text_current devuelve modelo enabled.
   const budget = resolveAiModelAlias("budget_text_current");
@@ -91,7 +110,8 @@ async function runTests() {
   console.log("All model-registry tests passed! ✅");
 }
 
-runTests().catch((e) => {
-  console.error(e);
-  process.exit(1);
+describe("model-registry", () => {
+  it("runs all test assertions", async () => {
+    await runTests();
+  });
 });

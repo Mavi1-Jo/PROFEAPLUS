@@ -159,6 +159,98 @@ vi.mock("@/lib/supabase/service", () => ({
 
       return {};
     },
+    rpc: (fn: string, args: Record<string, unknown>) => {
+      if (fn !== "profea_check_and_reserve_ai_usage") {
+        return Promise.resolve({ data: null, error: { message: `Unknown RPC: ${fn}` } });
+      }
+
+      if (dbFailureFlag.insert || dbFailureFlag.select) {
+        return Promise.resolve({ data: null, error: { message: "DB_RPC_FAILURE" } });
+      }
+
+      const p_user_id = args.p_user_id as string;
+      const p_idempotency_key = args.p_idempotency_key as string;
+      const p_operation = args.p_operation as string;
+      const p_task_class = args.p_task_class as string;
+      const p_requested_tier = args.p_requested_tier as string;
+      const p_task_weight = (args.p_task_weight as number) ?? 1;
+      const p_metadata = (args.p_metadata as Record<string, unknown>) || {};
+      const p_reservation_id = (args.p_reservation_id as string) || crypto.randomUUID();
+
+      const existing = mockEventsTable.find(
+        (e) => e.user_id === p_user_id && e.idempotency_key === p_idempotency_key
+      );
+
+      if (existing) {
+        if (existing.status === "consumed") {
+          return Promise.resolve({
+            data: {
+              allowed: false,
+              applied_tier: existing.applied_tier,
+              is_degraded: existing.was_degraded,
+              idempotent: true,
+              reason: "ALREADY_CONSUMED",
+            },
+            error: null,
+          });
+        }
+        if (existing.status === "reserved") {
+          return Promise.resolve({
+            data: {
+              allowed: false,
+              applied_tier: existing.applied_tier,
+              is_degraded: existing.was_degraded,
+              idempotent: true,
+              reason: "ALREADY_IN_PROGRESS",
+            },
+            error: null,
+          });
+        }
+        return Promise.resolve({
+          data: {
+            allowed: false,
+            applied_tier: existing.applied_tier,
+            is_degraded: existing.was_degraded,
+            idempotent: true,
+            reason: "IDEMPOTENT_FAILED_PREVIOUSLY",
+          },
+          error: null,
+        });
+      }
+
+      const newRow: MockUsageEvent = {
+        id: p_reservation_id,
+        user_id: p_user_id,
+        idempotency_key: p_idempotency_key,
+        operation: p_operation,
+        task_class: p_task_class,
+        model_tier: p_requested_tier,
+        requested_tier: p_requested_tier,
+        applied_tier: p_requested_tier,
+        task_weight: p_task_weight,
+        was_degraded: false,
+        was_blocked: false,
+        block_reason: null,
+        status: "reserved",
+        reserved_at: new Date().toISOString(),
+        finalized_at: null,
+        created_at: new Date().toISOString(),
+        metadata: p_metadata,
+      };
+
+      mockEventsTable.push(newRow);
+
+      return Promise.resolve({
+        data: {
+          allowed: true,
+          applied_tier: p_requested_tier,
+          is_degraded: false,
+          idempotent: false,
+          reason: null,
+        },
+        error: null,
+      });
+    },
   }),
 }));
 
@@ -210,7 +302,7 @@ describe("Stage 07 — Commercial + Usage Integration Suite", () => {
             return "result";
           },
         })
-      ).rejects.toThrow(/No fue posible verificar tu uso disponible/);
+      ).rejects.toThrow(/No fue posible verificar tu cuota de uso disponible/);
 
       expect(providerCalled).toBe(0);
     });

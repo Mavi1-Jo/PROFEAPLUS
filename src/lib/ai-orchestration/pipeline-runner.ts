@@ -23,7 +23,7 @@ import { buildAiSafeTelemetryEvent } from "./safe-telemetry";
 import { executeAiProviderAdapter } from "./provider-adapter-registry";
 import { AiSafeTelemetryEvent } from "./types";
 import { runGuardedAiGateway } from "./aulaguard";
-import type { AiOperationName } from "@/lib/ai/provider-gateway";
+import type { AiOperationName, AiGatewayJsonSchema } from "@/lib/ai/provider-gateway";
 
 const OPERATION_KEY_TO_GATEWAY_NAME: Record<string, AiOperationName> = {
   "monthly_planning.analyze_document": "monthly_planning_analyze",
@@ -306,9 +306,21 @@ export async function runAiPipeline<TOutput = unknown>(
       try {
         const opKey = request.operationKey as AiOperationKey;
         const gatewayOp = OPERATION_KEY_TO_GATEWAY_NAME[opKey] || "general";
-        const promptText = request.safeContext?.summary || `Operación de IA: ${request.operationKey}`;
-
         const meta = request.metadata as Record<string, unknown> | undefined;
+        const initialPrompt = (meta?.prompt as string) || request.safeContext?.summary || `Operación de IA: ${request.operationKey}`;
+
+        let stepPrompt = initialPrompt;
+        if (step.role === "reviewer" && currentOutputText) {
+          stepPrompt = `Revisa, pule y optimiza el siguiente borrador pedagógico previamente generado:\n\n${currentOutputText}\n\nContexto original: ${initialPrompt}`;
+        } else if (step.role === "finalizer" && currentOutputText) {
+          stepPrompt = `Finaliza y valida con máxima calidad pedagógica el siguiente contenido revisado:\n\n${currentOutputText}\n\nContexto original: ${initialPrompt}`;
+        }
+
+        const targetModel =
+          (meta?.model as string) ||
+          aliasRes.selectedModel.providerModelId ||
+          "gemini-3.6-flash";
+
         const persistMetrics =
           meta?.persistMetrics !== undefined
             ? Boolean(meta.persistMetrics)
@@ -319,8 +331,10 @@ export async function runAiPipeline<TOutput = unknown>(
         const gatewayRes = await runGuardedAiGateway({
           userId: (meta?.userId as string) || "11111111-1111-4111-a111-111111111111",
           operation: gatewayOp,
-          prompt: promptText,
-          model: "gemini-2.5-flash",
+          prompt: stepPrompt,
+          model: targetModel,
+          systemInstruction: meta?.systemInstruction as string | undefined,
+          responseSchema: meta?.responseSchema as AiGatewayJsonSchema | undefined,
           persistMetrics,
           safetyMetadata: {
             safeContextApplied: true,

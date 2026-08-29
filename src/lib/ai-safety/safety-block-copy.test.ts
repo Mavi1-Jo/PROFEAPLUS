@@ -1,3 +1,4 @@
+import { describe, it, expect } from "vitest";
 import { getSafetyBlockCopy, SafetyBlockReason } from "./safety-block-copy";
 
 function assert(condition: boolean, message: string) {
@@ -59,3 +60,9 @@ async function main() {
 }
 
 main().catch(console.error);
+
+describe("safety-block-copy", () => {
+  it("runs all test assertions", async () => {
+    await main();
+  });
+});

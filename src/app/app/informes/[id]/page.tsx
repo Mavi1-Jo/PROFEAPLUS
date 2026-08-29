@@ -2,7 +2,6 @@ import { getPedagogicalReport } from "@/app/actions/reports-persistence";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Clock } from "lucide-react";
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
 import { ReportEditor } from "@/components/reports/report-editor";
 import { ArchiveReportButton } from "@/components/reports/archive-report-button";
 
@@ -24,7 +23,7 @@ export default async function InformeDetallePage({ params }: { params: Promise<{
     <div className="space-y-6 max-w-4xl mx-auto">
       <div className="flex items-center justify-between">
         <div>
-          <Link href="/app/informes" className={buttonVariants({ variant: "outline" })}>
+          <Link href="/app/informes" className="inline-flex items-center justify-center rounded-lg border border-border bg-background px-2.5 h-8 text-sm font-medium hover:bg-muted hover:text-foreground transition-all select-none">
             <ArrowLeft className="w-4 h-4 mr-2" /> Volver a informes
           </Link>
           <div className="flex items-center gap-4 text-sm text-muted-foreground mt-2">
