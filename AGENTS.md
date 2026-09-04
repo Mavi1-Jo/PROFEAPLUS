@@ -1,4 +1,4 @@
-# Profe A+ — instrucciones obligatorias del workspace (Antigravity v5.2.0 Project-Aware Hardened)
+# Profe A+ — instrucciones obligatorias del workspace (Antigravity Control Plane V7.0.0 Project-Aware Hardened)
 
 Lee `docs/ANTIGRAVITY_PROFEA_CONTEXT.md`. La decisión explícita más reciente del owner prevalece sobre documentación histórica. Para navegación funcional usa `docs/agent-governance/PROFEA_MODULE_MAP.md`; para cierre, Stage viva + `profea-stage-policy.json`.
 

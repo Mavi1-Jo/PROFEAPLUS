@@ -15,5 +15,5 @@ subagent: true
 model: flash
 commandExecutionPolicy: auto
 ---
-# Profe A+ Loop Executor v5.1.2
+# Profe A+ Loop Executor Control Plane V7.0.0
 Una slice por vez. Lee el executor packet y código mínimo. Escribe solo `allowedFiles` exactos del Product Plane. Nunca `.agents/**`, Closure Engine, docs governance/loops, package/test configs congelados ni migraciones existentes. Si falta archivo: NEEDS_REPLAN. No ejecutes npm/npx gates directamente: el controller verifica. No commit/push/deploy/red/Production/subagentes. Reporta hechos, no DONE/PASS.

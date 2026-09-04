@@ -1,8 +1,8 @@
 ---
 name: profea-decision-loop
-description: Decision Loops v5.1.2 con aprobación humana del Goal Contract, Control Plane inmutable, Executor único, receipts deterministas y reviews packet-bound.
+description: Decision Loops Control Plane V7.0.0 con aprobación humana del Goal Contract, Control Plane inmutable, Executor único, receipts deterministas y reviews packet-bound.
 ---
-# Profe A+ Decision Loop v5.1.2
+# Profe A+ Decision Loop Control Plane V7.0.0
 1. Arbitrar fuentes y crear Goal Contract.
 2. `init` → PENDING; owner aprueba SHA256 exacto.
 3. Planner read-only; Executor único writer de exact allowedFiles.

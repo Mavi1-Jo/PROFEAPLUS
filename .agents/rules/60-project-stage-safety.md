@@ -1,4 +1,4 @@
-# Stage-aware safety — Profe A+ v5.1.2
+# Stage-aware safety — Profe A+ Control Plane V7.0.0
 
 - Antes de planificar cierre, lee Stage viva y `profea-stage-policy.json`; no uses una Stage del prompt si contradice el filesystem.
 - Cada Goal Contract schema 4 declara `stageContract.stageId` y `targetRequirementIds`; solo pueden ser requisitos abiertos asignados a la Stage actual.

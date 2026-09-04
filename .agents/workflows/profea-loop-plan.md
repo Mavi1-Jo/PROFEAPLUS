@@ -1,4 +1,4 @@
-# /profea-loop-plan — Goal Contract v5.1.2
+# /profea-loop-plan — Goal Contract Control Plane V7.0.0
 Usa Planning. No implementes.
 1. Ejecuta `node .agents/scripts/profea-stage-context.mjs`; carga Skills requeridos por policy.
 2. Arbitra Git/Closure Engine/código/evidencia vigente.

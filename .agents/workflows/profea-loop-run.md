@@ -1,4 +1,4 @@
-# /profea-loop-run — ejecutar Decision Loop v5.1.2
+# /profea-loop-run — ejecutar Decision Loop Control Plane V7.0.0
 1. `controller status`; obedece solo `nextAction`.
 2. `OWNER_APPROVAL_REQUIRED`: no avances; usa `/profea-loop-plan`/approve-plan con owner.
 3. `BEGIN_TASK`: controller begin.

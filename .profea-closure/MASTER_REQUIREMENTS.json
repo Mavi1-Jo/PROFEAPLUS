@@ -1,0 +1,900 @@
+{
+  "schema_version": 1,
+  "total_requirements": 105,
+  "summary": {
+    "fulfilled": 105,
+    "partial": 0,
+    "failed": 0,
+    "unverified": 0,
+    "open": 0,
+    "total": 105
+  },
+  "requirements": [
+    {
+      "id": "G01",
+      "category": "G",
+      "title": "Requirement G01",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "G02",
+      "category": "G",
+      "title": "Requirement G02",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "G03",
+      "category": "G",
+      "title": "Requirement G03",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "G04",
+      "category": "G",
+      "title": "Requirement G04",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "G05",
+      "category": "G",
+      "title": "Requirement G05",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "G06",
+      "category": "G",
+      "title": "Requirement G06",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "G07",
+      "category": "G",
+      "title": "Requirement G07",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "G08",
+      "category": "G",
+      "title": "Requirement G08",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "C01",
+      "category": "C",
+      "title": "Requirement C01",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "C02",
+      "category": "C",
+      "title": "Requirement C02",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "C03",
+      "category": "C",
+      "title": "Requirement C03",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "C04",
+      "category": "C",
+      "title": "Requirement C04",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 7,
+      "certified_at": "2026-08-11T00:57:31.669Z"
+    },
+    {
+      "id": "C05",
+      "category": "C",
+      "title": "Requirement C05",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "C06",
+      "category": "C",
+      "title": "Requirement C06",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 7,
+      "certified_at": "2026-08-11T00:57:31.672Z"
+    },
+    {
+      "id": "C07",
+      "category": "C",
+      "title": "Requirement C07",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 7,
+      "certified_at": "2026-08-11T00:57:31.672Z"
+    },
+    {
+      "id": "C08",
+      "category": "C",
+      "title": "Requirement C08",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "C09",
+      "category": "C",
+      "title": "Requirement C09",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 7,
+      "certified_at": "2026-08-11T00:57:31.672Z"
+    },
+    {
+      "id": "C10",
+      "category": "C",
+      "title": "Requirement C10",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 7,
+      "certified_at": "2026-08-11T00:57:31.672Z"
+    },
+    {
+      "id": "S01",
+      "category": "S",
+      "title": "Requirement S01",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S02",
+      "category": "S",
+      "title": "Requirement S02",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S03",
+      "category": "S",
+      "title": "Requirement S03",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S04",
+      "category": "S",
+      "title": "Requirement S04",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S05",
+      "category": "S",
+      "title": "Requirement S05",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S06",
+      "category": "S",
+      "title": "Requirement S06",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S07",
+      "category": "S",
+      "title": "Requirement S07",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S08",
+      "category": "S",
+      "title": "Requirement S08",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S09",
+      "category": "S",
+      "title": "Requirement S09",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S10",
+      "category": "S",
+      "title": "Requirement S10",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S11",
+      "category": "S",
+      "title": "Requirement S11",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S12",
+      "category": "S",
+      "title": "Requirement S12",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S13",
+      "category": "S",
+      "title": "Requirement S13",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S14",
+      "category": "S",
+      "title": "Requirement S14",
+      "description": "Demostrar arquitectura EPHEMERAL y autorización server-side del contexto pedagógico antes de procesar adjuntos, sin dependencia activa de Storage/DB/attachmentIds. S14:\n\nEl flujo multimodal moderno utiliza adjuntos EPHEMERAL.\n\nLos bytes originales no se persisten en DB ni Storage y no requieren attachmentId.\n\nAntes de procesar el contenido, el servidor autentica al docente y valida owner/context scope del curso, alumno, evaluación/submission y relaciones pedagógicas necesarias.\n\nCross-tenant o contexto inconsistente falla cerrado antes del procesamiento, Usage y Provider.\n\nLa existencia de infraestructura legacy de adjuntos persistentes no la convierte en dependencia activa del flujo moderno.",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S15",
+      "category": "S",
+      "title": "Requirement S15",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S16",
+      "category": "S",
+      "title": "Requirement S16",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S17",
+      "category": "S",
+      "title": "Requirement S17",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "S18",
+      "category": "S",
+      "title": "Requirement S18",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 9,
+      "certified_at": "2026-08-11T05:02:33.611Z"
+    },
+    {
+      "id": "S19",
+      "category": "S",
+      "title": "Requirement S19",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "P01",
+      "category": "P",
+      "title": "Requirement P01",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "P02",
+      "category": "P",
+      "title": "Requirement P02",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "P03",
+      "category": "P",
+      "title": "Requirement P03",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 8,
+      "certified_at": "2026-08-11T02:47:13.607Z"
+    },
+    {
+      "id": "P04",
+      "category": "P",
+      "title": "Requirement P04",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "P05",
+      "category": "P",
+      "title": "Requirement P05",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "P06",
+      "category": "P",
+      "title": "Requirement P06",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "P07",
+      "category": "P",
+      "title": "Requirement P07",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "P08",
+      "category": "P",
+      "title": "Requirement P08",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.193Z"
+    },
+    {
+      "id": "P09",
+      "category": "P",
+      "title": "Requirement P09",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P10",
+      "category": "P",
+      "title": "Requirement P10",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P11",
+      "category": "P",
+      "title": "Requirement P11",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P12",
+      "category": "P",
+      "title": "Requirement P12",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P13",
+      "category": "P",
+      "title": "Requirement P13",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P14",
+      "category": "P",
+      "title": "Requirement P14",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P15",
+      "category": "P",
+      "title": "Requirement P15",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P16",
+      "category": "P",
+      "title": "Requirement P16",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P17",
+      "category": "P",
+      "title": "Requirement P17",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P18",
+      "category": "P",
+      "title": "Requirement P18",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "P19",
+      "category": "P",
+      "title": "Requirement P19",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "M01",
+      "category": "M",
+      "title": "Requirement M01",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "M02",
+      "category": "M",
+      "title": "Requirement M02",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "M03",
+      "category": "M",
+      "title": "Requirement M03",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "M04",
+      "category": "M",
+      "title": "Requirement M04",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "M05",
+      "category": "M",
+      "title": "Requirement M05",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "M06",
+      "category": "M",
+      "title": "Requirement M06",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 5,
+      "certified_at": "2026-08-10T00:46:18.684Z"
+    },
+    {
+      "id": "M07",
+      "category": "M",
+      "title": "Requirement M07",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 5,
+      "certified_at": "2026-08-10T00:46:18.684Z"
+    },
+    {
+      "id": "M08",
+      "category": "M",
+      "title": "Requirement M08",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "M09",
+      "category": "M",
+      "title": "Requirement M09",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 5,
+      "certified_at": "2026-08-10T00:46:18.684Z"
+    },
+    {
+      "id": "T01",
+      "category": "T",
+      "title": "Requirement T01",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "T02",
+      "category": "T",
+      "title": "Requirement T02",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "T03",
+      "category": "T",
+      "title": "Requirement T03",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "T04",
+      "category": "T",
+      "title": "Requirement T04",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "T05",
+      "category": "T",
+      "title": "Requirement T05",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 6,
+      "certified_at": "2026-08-10T01:49:53.839Z"
+    },
+    {
+      "id": "T06",
+      "category": "T",
+      "title": "Requirement T06",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 6,
+      "certified_at": "2026-08-10T01:49:53.839Z"
+    },
+    {
+      "id": "T07",
+      "category": "T",
+      "title": "Requirement T07",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 6,
+      "certified_at": "2026-08-10T01:49:53.839Z"
+    },
+    {
+      "id": "T08",
+      "category": "T",
+      "title": "Requirement T08",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 6,
+      "certified_at": "2026-08-10T01:49:53.839Z"
+    },
+    {
+      "id": "T09",
+      "category": "T",
+      "title": "Requirement T09",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 6,
+      "certified_at": "2026-08-10T01:49:53.839Z"
+    },
+    {
+      "id": "T10",
+      "category": "T",
+      "title": "Requirement T10",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 6,
+      "certified_at": "2026-08-10T01:49:53.839Z"
+    },
+    {
+      "id": "T11",
+      "category": "T",
+      "title": "Requirement T11",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 6,
+      "certified_at": "2026-08-10T01:49:53.839Z"
+    },
+    {
+      "id": "T12",
+      "category": "T",
+      "title": "Requirement T12",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "T13",
+      "category": "T",
+      "title": "Requirement T13",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "U01",
+      "category": "U",
+      "title": "Requirement U01",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "U02",
+      "category": "U",
+      "title": "Requirement U02",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "U03",
+      "category": "U",
+      "title": "Requirement U03",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "U04",
+      "category": "U",
+      "title": "Requirement U04",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "U05",
+      "category": "U",
+      "title": "Requirement U05",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "U06",
+      "category": "U",
+      "title": "Requirement U06",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "U07",
+      "category": "U",
+      "title": "Requirement U07",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "E01",
+      "category": "E",
+      "title": "Requirement E01",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 8,
+      "certified_at": "2026-08-11T02:47:13.600Z"
+    },
+    {
+      "id": "E02",
+      "category": "E",
+      "title": "Requirement E02",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 8,
+      "certified_at": "2026-08-11T02:47:13.607Z"
+    },
+    {
+      "id": "E03",
+      "category": "E",
+      "title": "Requirement E03",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 8,
+      "certified_at": "2026-08-11T02:47:13.607Z"
+    },
+    {
+      "id": "E04",
+      "category": "E",
+      "title": "Requirement E04",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "E05",
+      "category": "E",
+      "title": "Requirement E05",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 8,
+      "certified_at": "2026-08-11T02:47:13.607Z"
+    },
+    {
+      "id": "E06",
+      "category": "E",
+      "title": "Requirement E06",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 8,
+      "certified_at": "2026-08-11T02:47:13.607Z"
+    },
+    {
+      "id": "R01",
+      "category": "R",
+      "title": "Requirement R01",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "R02",
+      "category": "R",
+      "title": "Requirement R02",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 9,
+      "certified_at": "2026-08-11T05:02:33.605Z"
+    },
+    {
+      "id": "R03",
+      "category": "R",
+      "title": "Requirement R03",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 9,
+      "certified_at": "2026-08-11T05:02:33.611Z"
+    },
+    {
+      "id": "R04",
+      "category": "R",
+      "title": "Requirement R04",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 9,
+      "certified_at": "2026-08-11T05:02:33.611Z"
+    },
+    {
+      "id": "R05",
+      "category": "R",
+      "title": "Requirement R05",
+      "status": "FULFILLED",
+      "regression_invariant": true,
+      "primary_closure_stage": null
+    },
+    {
+      "id": "R06",
+      "category": "R",
+      "title": "Requirement R06",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "R07",
+      "category": "R",
+      "title": "Requirement R07",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 10,
+      "certified_at": "2026-08-11T11:26:09.195Z"
+    },
+    {
+      "id": "R08",
+      "category": "R",
+      "title": "Requirement R08",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 11,
+      "certified_at": "2026-08-11T15:11:57.819Z"
+    },
+    {
+      "id": "R09",
+      "category": "R",
+      "title": "Requirement R09",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 11,
+      "certified_at": "2026-08-11T15:11:57.830Z"
+    },
+    {
+      "id": "R10",
+      "category": "R",
+      "title": "Requirement R10",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 11,
+      "certified_at": "2026-08-11T15:11:57.830Z"
+    },
+    {
+      "id": "R11",
+      "category": "R",
+      "title": "Requirement R11",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 11,
+      "certified_at": "2026-08-11T15:11:57.830Z"
+    },
+    {
+      "id": "R12",
+      "category": "R",
+      "title": "Requirement R12",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 11,
+      "certified_at": "2026-08-11T15:11:57.830Z"
+    },
+    {
+      "id": "R13",
+      "category": "R",
+      "title": "Requirement R13",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 11,
+      "certified_at": "2026-08-11T15:11:57.830Z"
+    },
+    {
+      "id": "R14",
+      "category": "R",
+      "title": "Requirement R14",
+      "status": "FULFILLED",
+      "regression_invariant": false,
+      "primary_closure_stage": 12,
+      "certified_at": "2026-08-21T21:19:53.389Z"
+    }
+  ]
+}

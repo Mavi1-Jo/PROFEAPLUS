@@ -66,3 +66,43 @@ backup-before-*.sql
 # local logs and session locks
 /build.log
 /.claude/*.lock
+
+# Profe A+ Control Plane V7 Runtime State
+.profea-loop/
+.profea-cp7-*/
+.profea-antigravity-backup/
+
+# Profe A+ Stage Closure Historical Evidence
+.profea-closure/acceptance-journal.json
+.profea-closure/ACCESS_REQUIREMENTS.json
+.profea-closure/CURRENT_STAGE.json
+.profea-closure/FAILURE_HISTORY.json
+.profea-closure/MASTER_DECISIONS.json
+.profea-closure/MASTER_ROUTE.json
+.profea-closure/MASTER_STATE.json
+.profea-closure/RESUME.md
+.profea-closure/supplemental-recertification-journal.json
+.profea-closure/baseline/
+.profea-closure/evidence/
+.profea-closure/stage-recertification-*
+
+# Local tool metadata
+supabase/.branches/
+.claude/settings.local.json
+
+# Narrow external certification / audit evidence
+PROFEA_CP7_*.zip
+PROFEA_CP7_*.zip.sha256
+PROFEAPLUS_STAGE01_*_EVIDENCE.zip
+PROFEAPLUS_STAGE01_*_EVIDENCE.zip.sha256
+PROFEAPLUS_STAGE01_*_REPAIR_EVIDENCE.zip
+PROFEAPLUS_STAGE01_*_REPAIR_EVIDENCE.zip.sha256
+CP7_*_EXTERNAL_RECERTIFICATION_MANIFEST.json
+CP7_*_EXTERNAL_RECERTIFICATION_MANIFEST.json.sha256
+FINAL_EXTERNAL_RECERTIFICATION_MANIFEST.json
+FINAL_EXTERNAL_RECERTIFICATION_MANIFEST.json.sha256
+
+AGH_P0*.json
+AGH_P1_*_RESULTS.json
+AGH_P1_*_INVENTORY.json
+

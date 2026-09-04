@@ -1,4 +1,4 @@
-# Decision Loops — Profe A+ v5.1.2
+# Decision Loops — Profe A+ Control Plane V7.0.0
 
 Aplicar cuando exista `.profea-loop/state.json` activo o se invoque `/profea-loop-*`.
 

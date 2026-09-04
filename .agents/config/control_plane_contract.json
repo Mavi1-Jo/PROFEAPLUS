@@ -1,0 +1,2180 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Profea Development Control Plane V7 Canonical Machine Contract",
+  "control_plane_version": "7.0.0",
+  "goal_contract_schema": 5,
+  "guard_registry": {
+    "VALID_PLAN": {
+      "guard_id": "VALID_PLAN",
+      "inputs": [
+        "plan_path"
+      ],
+      "evaluation_owner": "CONTROLLER_INIT",
+      "side_effect_free": true,
+      "truth_condition": "Goal Contract satisfies Schema 5 Canonical without validation errors",
+      "failure_meaning": "Goal plan does not conform to Schema 5 contract"
+    },
+    "VALID_CHALLENGE_NONCE": {
+      "guard_id": "VALID_CHALLENGE_NONCE",
+      "inputs": [
+        "approval_nonce",
+        "plan_sha256"
+      ],
+      "evaluation_owner": "CONTROLLER_APPROVAL",
+      "side_effect_free": true,
+      "truth_condition": "Approval nonce matches generated challenge and plan SHA-256 matches disk",
+      "failure_meaning": "Invalid or expired plan approval challenge nonce"
+    },
+    "ZERO_DRIFT": {
+      "guard_id": "ZERO_DRIFT",
+      "inputs": [
+        "parent_closure_hash",
+        "product_working_tree"
+      ],
+      "evaluation_owner": "CONTROLLER_BEGIN",
+      "side_effect_free": true,
+      "truth_condition": "Product git working tree is clean and parent closure baseline hash is identical",
+      "failure_meaning": "Product plane has drifted from certified closure baseline"
+    },
+    "VALID_TASK_PLAN": {
+      "guard_id": "VALID_TASK_PLAN",
+      "inputs": [
+        "task_plan_diff"
+      ],
+      "evaluation_owner": "CONTROLLER_PLAN_TASK",
+      "side_effect_free": true,
+      "truth_condition": "Planned files subset of goal allowedFiles and micro-diff is bounded",
+      "failure_meaning": "Task plan modifies files outside authorized allowedFiles"
+    },
+    "CHANGES_COMMITTED": {
+      "guard_id": "CHANGES_COMMITTED",
+      "inputs": [
+        "task_cursor"
+      ],
+      "evaluation_owner": "CONTROLLER_EXECUTOR",
+      "side_effect_free": true,
+      "truth_condition": "Executor committed changes to working tree within allowedFiles",
+      "failure_meaning": "No changes committed for active task"
+    },
+    "TESTS_PASS": {
+      "guard_id": "TESTS_PASS",
+      "inputs": [
+        "verification_command"
+      ],
+      "evaluation_owner": "CONTROLLER_VERIFY",
+      "side_effect_free": true,
+      "truth_condition": "Verification test exit code equals 0",
+      "failure_meaning": "Verification tests failed"
+    },
+    "TESTS_FAIL": {
+      "guard_id": "TESTS_FAIL",
+      "inputs": [
+        "verification_command"
+      ],
+      "evaluation_owner": "CONTROLLER_VERIFY",
+      "side_effect_free": true,
+      "truth_condition": "Verification test exit code != 0",
+      "failure_meaning": "Verification tests passed (unexpected for fail branch)"
+    },
+    "REPAIR_PLANNED": {
+      "guard_id": "REPAIR_PLANNED",
+      "inputs": [
+        "root_cause_plan"
+      ],
+      "evaluation_owner": "CONTROLLER_ROOT_CAUSE",
+      "side_effect_free": true,
+      "truth_condition": "Root cause analysis completed and repair diff planned",
+      "failure_meaning": "Root cause analysis incomplete"
+    },
+    "STANDARD_PASS_PRESENT": {
+      "guard_id": "STANDARD_PASS_PRESENT",
+      "inputs": [
+        "evaluator_receipt"
+      ],
+      "evaluation_owner": "CONTROLLER_EVALUATE",
+      "side_effect_free": true,
+      "truth_condition": "Standard evaluator issued PASS verdict",
+      "failure_meaning": "Standard review has not issued PASS"
+    },
+    "SECURITY_REVIEW_REQUIRED": {
+      "guard_id": "SECURITY_REVIEW_REQUIRED",
+      "inputs": [
+        "task.risk"
+      ],
+      "evaluation_owner": "CONTROLLER_EVALUATE",
+      "side_effect_free": true,
+      "truth_condition": "Task risk level is HIGH or CRITICAL",
+      "failure_meaning": "Security review not required for low/medium risk task"
+    },
+    "SAME_REVIEW_PACKET": {
+      "guard_id": "SAME_REVIEW_PACKET",
+      "inputs": [
+        "packet_id",
+        "packet_sha256"
+      ],
+      "evaluation_owner": "CONTROLLER_EVALUATE",
+      "side_effect_free": true,
+      "truth_condition": "Security review packet ID and SHA-256 match standard review packet",
+      "failure_meaning": "Security review evaluated different packet than standard review"
+    },
+    "SAME_TESTED_CONTENT_HASH": {
+      "guard_id": "SAME_TESTED_CONTENT_HASH",
+      "inputs": [
+        "tested_content_hash"
+      ],
+      "evaluation_owner": "CONTROLLER_EVALUATE",
+      "side_effect_free": true,
+      "truth_condition": "Product content hash matches tested hash in verification receipt",
+      "failure_meaning": "Product plane mutated between verification and security review"
+    },
+    "EVALUATION_REPAIR_NEEDED": {
+      "guard_id": "EVALUATION_REPAIR_NEEDED",
+      "inputs": [
+        "evaluator_receipt"
+      ],
+      "evaluation_owner": "CONTROLLER_EVALUATE",
+      "side_effect_free": true,
+      "truth_condition": "Evaluator issued REVISE or FAIL verdict",
+      "failure_meaning": "Evaluator did not issue repair verdict"
+    },
+    "EVALUATION_FATAL_REJECT": {
+      "guard_id": "EVALUATION_FATAL_REJECT",
+      "inputs": [
+        "evaluator_receipt"
+      ],
+      "evaluation_owner": "CONTROLLER_EVALUATE",
+      "side_effect_free": true,
+      "truth_condition": "Evaluator issued fatal rejection",
+      "failure_meaning": "Evaluator did not issue fatal reject"
+    },
+    "TASK_VERIFIED": {
+      "guard_id": "TASK_VERIFIED",
+      "inputs": [
+        "task_state"
+      ],
+      "evaluation_owner": "CONTROLLER_COMPLETE",
+      "side_effect_free": true,
+      "truth_condition": "Current task state equals verified",
+      "failure_meaning": "Active task not yet verified"
+    },
+    "ALL_TASKS_DONE": {
+      "guard_id": "ALL_TASKS_DONE",
+      "inputs": [
+        "task_list"
+      ],
+      "evaluation_owner": "CONTROLLER_FINAL_VERIFY",
+      "side_effect_free": true,
+      "truth_condition": "All tasks in goal contract marked done",
+      "failure_meaning": "Pending uncompleted tasks remain in goal contract"
+    },
+    "REGRESSION_SUITE_PASS": {
+      "guard_id": "REGRESSION_SUITE_PASS",
+      "inputs": [
+        "regression_suite"
+      ],
+      "evaluation_owner": "CONTROLLER_FINAL_VERIFY",
+      "side_effect_free": true,
+      "truth_condition": "Full stage regression test suite exited with code 0",
+      "failure_meaning": "Regression gate failures detected"
+    },
+    "REGRESSION_SUITE_FAIL": {
+      "guard_id": "REGRESSION_SUITE_FAIL",
+      "inputs": [
+        "regression_suite"
+      ],
+      "evaluation_owner": "CONTROLLER_FINAL_VERIFY",
+      "side_effect_free": true,
+      "truth_condition": "Full stage regression test suite exited with non-zero code",
+      "failure_meaning": "Regression suite passed (unexpected for fail branch)"
+    },
+    "FINAL_EVALUATION_PASS": {
+      "guard_id": "FINAL_EVALUATION_PASS",
+      "inputs": [
+        "final_evaluator_receipt"
+      ],
+      "evaluation_owner": "CONTROLLER_FINAL_REVIEW",
+      "side_effect_free": true,
+      "truth_condition": "Final evaluator recorded PASS verdict",
+      "failure_meaning": "Final review did not issue PASS"
+    },
+    "FINAL_EVALUATION_REJECT": {
+      "guard_id": "FINAL_EVALUATION_REJECT",
+      "inputs": [
+        "final_evaluator_receipt"
+      ],
+      "evaluation_owner": "CONTROLLER_FINAL_REVIEW",
+      "side_effect_free": true,
+      "truth_condition": "Final evaluator recorded REJECT/FAIL verdict",
+      "failure_meaning": "Final review did not issue REJECT"
+    },
+    "SECURITY_REVIEW_NOT_REQUIRED": {
+      "guard_id": "SECURITY_REVIEW_NOT_REQUIRED",
+      "inputs": [
+        "task.risk"
+      ],
+      "evaluation_owner": "CONTROLLER_EVALUATE",
+      "side_effect_free": true,
+      "truth_condition": "Task risk level is LOW or MEDIUM",
+      "failure_meaning": "Security review required for high/critical risk task"
+    },
+    "MORE_TASKS_REMAIN": {
+      "guard_id": "MORE_TASKS_REMAIN",
+      "inputs": [
+        "task_list",
+        "task_cursor"
+      ],
+      "evaluation_owner": "CONTROLLER_COMPLETE",
+      "side_effect_free": true,
+      "truth_condition": "Active task is not the final task in goal contract",
+      "failure_meaning": "No more pending tasks remain in goal contract"
+    },
+    "VALID_CURRENT_EVALUATOR_PACKET": {
+      "guard_id": "VALID_CURRENT_EVALUATOR_PACKET",
+      "inputs": [
+        "packet_id",
+        "packet_sha256",
+        "tested_content_hash"
+      ],
+      "evaluation_owner": "CONTROLLER_EVALUATE",
+      "side_effect_free": true,
+      "truth_condition": "Packet ID, SHA-256, and tested content hash match active evaluator packet",
+      "failure_meaning": "Stale or mismatched task evaluator packet"
+    },
+    "VALID_CURRENT_FINAL_EVALUATOR_PACKET": {
+      "guard_id": "VALID_CURRENT_FINAL_EVALUATOR_PACKET",
+      "inputs": [
+        "packet_id",
+        "packet_sha256",
+        "tested_content_hash"
+      ],
+      "evaluation_owner": "CONTROLLER_FINAL_REVIEW",
+      "side_effect_free": true,
+      "truth_condition": "Packet ID, SHA-256, and tested content hash match active final evaluator packet",
+      "failure_meaning": "Stale or mismatched final evaluator packet"
+    }
+  },
+  "public_actions": {
+    "status": {
+      "name": "status",
+      "aliases": [],
+      "required_args": [],
+      "optional_args": [
+        "--json"
+      ],
+      "arg_schema": {
+        "type": "object",
+        "properties": {
+          "json": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR",
+        "PLANNER",
+        "EXECUTOR",
+        "STANDARD_EVALUATOR",
+        "SECURITY_EVALUATOR",
+        "AUXILIARY_READ_ONLY"
+      ],
+      "allowed_loop_states": [
+        "UNINITIALIZED",
+        "INITIALIZED",
+        "APPROVED",
+        "ACTIVE",
+        "PAUSED",
+        "FINAL_REVIEW_PENDING",
+        "FINAL_STANDARD_REVIEW_PASSED",
+        "LOOP_COMPLETE",
+        "ABORTED",
+        "REJECTED",
+        "BUDGET_EXHAUSTED",
+        "AGENT_ERROR"
+      ],
+      "allowed_task_states": [
+        "ANY"
+      ],
+      "state_effect": "NONE",
+      "transition_ids": [],
+      "preserves_loop_state": true,
+      "control_plane_mutation": false,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Emits current loop state, task cursor, and dynamically derived allowedActions[]"
+    },
+    "init": {
+      "name": "init",
+      "aliases": [],
+      "required_args": [
+        "--plan"
+      ],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "SUPERVISOR"
+      ],
+      "allowed_loop_states": [
+        "UNINITIALIZED"
+      ],
+      "allowed_task_states": [
+        "pending"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-INIT-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Initializes loop state from Schema 5 Goal Contract and generates approval challenge nonce"
+    },
+    "approve-plan": {
+      "name": "approve-plan",
+      "aliases": [],
+      "required_args": [
+        "--plan-sha256",
+        "--approval-nonce"
+      ],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {
+          "plan-sha256": {
+            "type": "string"
+          },
+          "approval-nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan-sha256",
+          "approval-nonce"
+        ],
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "SUPERVISOR"
+      ],
+      "allowed_loop_states": [
+        "INITIALIZED"
+      ],
+      "allowed_task_states": [
+        "pending"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-APPROVE-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Consumes supervisor plan approval nonce and transitions state to APPROVED"
+    },
+    "begin": {
+      "name": "begin",
+      "aliases": [],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ],
+      "allowed_loop_states": [
+        "APPROVED",
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "pending"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-BEGIN-01",
+        "TR-BEGIN-NEXT-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Checks zero drift against parent closure and transitions active task to planning_pending"
+    },
+    "plan-task": {
+      "name": "plan-task",
+      "aliases": [
+        "replan"
+      ],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "PLANNER"
+      ],
+      "allowed_loop_states": [
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "planning_pending"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-PLAN-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Transitions task cursor to working state for executor"
+    },
+    "executor-done": {
+      "name": "executor-done",
+      "aliases": [
+        "worker-done"
+      ],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "EXECUTOR"
+      ],
+      "allowed_loop_states": [
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "working"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-EXEC-DONE-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "ALLOWED_EXECUTOR_ONLY",
+      "description": "Signals completion of micro-diff and transitions to verification_pending"
+    },
+    "verify": {
+      "name": "verify",
+      "aliases": [],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "EXECUTOR"
+      ],
+      "allowed_loop_states": [
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "verification_pending"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-VERIFY-PASS-01",
+        "TR-VERIFY-FAIL-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Executes verification test commands and records verification receipt"
+    },
+    "root-cause": {
+      "name": "root-cause",
+      "aliases": [
+        "repair"
+      ],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "PLANNER"
+      ],
+      "allowed_loop_states": [
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "repair_needed"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-ROOT-CAUSE-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Increments repair counter and transitions task back to working state"
+    },
+    "evaluate": {
+      "name": "evaluate",
+      "aliases": [],
+      "required_args": [
+        "--reviewer",
+        "--verdict",
+        "--packet-id",
+        "--packet-sha256"
+      ],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {
+          "reviewer": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "security"
+            ]
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "REVISE",
+              "FAIL",
+              "REPAIR",
+              "REJECT"
+            ]
+          },
+          "packet-id": {
+            "type": "string"
+          },
+          "packet-sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewer",
+          "verdict",
+          "packet-id",
+          "packet-sha256"
+        ],
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "STANDARD_EVALUATOR",
+        "SECURITY_EVALUATOR"
+      ],
+      "allowed_loop_states": [
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "evaluation_pending",
+        "standard_review_passed"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-EVAL-STD-PASS-LOW-01",
+        "TR-EVAL-STD-PASS-HIGH-01",
+        "TR-EVAL-SEC-PASS-01",
+        "TR-EVAL-REPAIR-01",
+        "TR-EVAL-REJECT-01",
+        "TR-EVAL-SEC-REJECT-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Records evaluator review receipt with packet hash binding"
+    },
+    "complete": {
+      "name": "complete",
+      "aliases": [],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ],
+      "allowed_loop_states": [
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "verified"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-COMPLETE-ADVANCE-01",
+        "TR-COMPLETE-FINAL-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Marks verified task done and advances task cursor"
+    },
+    "final-verify": {
+      "name": "final-verify",
+      "aliases": [],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ],
+      "allowed_loop_states": [
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "done"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-FINAL-VERIFY-PASS-01",
+        "TR-FINAL-VERIFY-FAIL-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Executes full final regression gate suite across all tasks"
+    },
+    "final-review": {
+      "name": "final-review",
+      "aliases": [],
+      "required_args": [
+        "--reviewer",
+        "--verdict",
+        "--packet-id",
+        "--packet-sha256"
+      ],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {
+          "reviewer": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "security"
+            ]
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "CERTIFIED_PASS",
+              "REVISE",
+              "FAIL",
+              "REJECT"
+            ]
+          },
+          "packet-id": {
+            "type": "string"
+          },
+          "packet-sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewer",
+          "verdict",
+          "packet-id",
+          "packet-sha256"
+        ],
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "STANDARD_EVALUATOR",
+        "SECURITY_EVALUATOR"
+      ],
+      "allowed_loop_states": [
+        "FINAL_REVIEW_PENDING",
+        "FINAL_STANDARD_REVIEW_PASSED"
+      ],
+      "allowed_task_states": [
+        "done"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-FINAL-REVIEW-PASS-LOW-01",
+        "TR-FINAL-REVIEW-PASS-HIGH-01",
+        "TR-FINAL-REVIEW-SEC-PASS-01",
+        "TR-FINAL-REVIEW-REJECT-01",
+        "TR-FINAL-REVIEW-SEC-REJECT-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Records final review receipt and transitions loop to LOOP_COMPLETE"
+    },
+    "record-stop": {
+      "name": "record-stop",
+      "aliases": [],
+      "required_args": [
+        "--action"
+      ],
+      "optional_args": [
+        "--reason"
+      ],
+      "arg_schema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "pause-quota",
+              "agent-error",
+              "budget-exhausted",
+              "increment-continuation"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ],
+      "allowed_loop_states": [
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "ANY"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-STOP-PAUSE-01",
+        "TR-STOP-ERROR-01",
+        "TR-STOP-BUDGET-01",
+        "TR-STOP-CONT-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Records stop reason with required --action argument"
+    },
+    "pause": {
+      "name": "pause",
+      "aliases": [],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ],
+      "allowed_loop_states": [
+        "ACTIVE"
+      ],
+      "allowed_task_states": [
+        "ANY"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-PAUSE-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Pauses active loop execution"
+    },
+    "resume": {
+      "name": "resume",
+      "aliases": [],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ],
+      "allowed_loop_states": [
+        "PAUSED"
+      ],
+      "allowed_task_states": [
+        "ANY"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-RESUME-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Resumes paused loop execution back to ACTIVE state"
+    },
+    "abort": {
+      "name": "abort",
+      "aliases": [],
+      "required_args": [],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ],
+      "allowed_loop_states": [
+        "INITIALIZED",
+        "APPROVED",
+        "ACTIVE",
+        "PAUSED"
+      ],
+      "allowed_task_states": [
+        "ANY"
+      ],
+      "state_effect": "STATE_MUTATION",
+      "transition_ids": [
+        "TR-ABORT-INIT-01",
+        "TR-ABORT-APP-01",
+        "TR-ABORT-ACT-01",
+        "TR-ABORT-PAUSE-01"
+      ],
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Transitions loop state permanently to terminal ABORTED"
+    },
+    "claim-orchestrator": {
+      "name": "claim-orchestrator",
+      "aliases": [],
+      "required_args": [],
+      "optional_args": [
+        "--conversation-id"
+      ],
+      "arg_schema": {
+        "type": "object",
+        "properties": {
+          "conversation-id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ],
+      "allowed_loop_states": [
+        "UNINITIALIZED",
+        "INITIALIZED",
+        "APPROVED",
+        "ACTIVE",
+        "PAUSED"
+      ],
+      "allowed_task_states": [
+        "ANY"
+      ],
+      "state_effect": "STATE_METADATA_MUTATION",
+      "transition_ids": [],
+      "preserves_loop_state": true,
+      "control_plane_mutation": true,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Binds active supervisor orchestrator conversation identity without altering state"
+    },
+    "validate-plan": {
+      "name": "validate-plan",
+      "aliases": [],
+      "required_args": [
+        "--plan"
+      ],
+      "optional_args": [],
+      "arg_schema": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "additionalProperties": false
+      },
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ],
+      "allowed_loop_states": [
+        "UNINITIALIZED",
+        "INITIALIZED",
+        "APPROVED",
+        "ACTIVE",
+        "PAUSED"
+      ],
+      "allowed_task_states": [
+        "ANY"
+      ],
+      "state_effect": "NONE",
+      "transition_ids": [],
+      "preserves_loop_state": true,
+      "control_plane_mutation": false,
+      "product_plane_mutation_permission": "FORBIDDEN",
+      "description": "Read-only validation of Goal Contract Schema 5"
+    }
+  },
+  "internal_packet_generators": {
+    "planner-packet": {
+      "name": "planner-packet",
+      "category": "INTERNAL_PACKET_GENERATOR",
+      "consumer_roles": [
+        "PLANNER"
+      ],
+      "required_loop_state": "ACTIVE",
+      "required_task_state": "planning_pending",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "packet_id": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "task_description": {
+            "type": "string"
+          },
+          "allowed_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "goal_summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "packet_id",
+          "task_id",
+          "allowed_files"
+        ],
+        "additionalProperties": false
+      },
+      "control_plane_mutation": false,
+      "product_plane_mutation": false
+    },
+    "executor-packet": {
+      "name": "executor-packet",
+      "category": "INTERNAL_PACKET_GENERATOR",
+      "consumer_roles": [
+        "EXECUTOR"
+      ],
+      "required_loop_state": "ACTIVE",
+      "required_task_state": "working",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "packet_id": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "task_plan": {
+            "type": "string"
+          },
+          "allowed_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "base_commit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "packet_id",
+          "task_id",
+          "task_plan",
+          "allowed_files"
+        ],
+        "additionalProperties": false
+      },
+      "control_plane_mutation": false,
+      "product_plane_mutation": false
+    },
+    "evaluator-packet": {
+      "name": "evaluator-packet",
+      "category": "INTERNAL_PACKET_GENERATOR",
+      "consumer_roles": [
+        "STANDARD_EVALUATOR",
+        "SECURITY_EVALUATOR"
+      ],
+      "required_loop_state": "ACTIVE",
+      "required_task_state": "evaluation_pending",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "packet_id": {
+            "type": "string"
+          },
+          "packet_sha256": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "task_diff": {
+            "type": "string"
+          },
+          "tested_content_hash": {
+            "type": "string"
+          },
+          "verification_receipt": {
+            "$ref": "#/receipt_schemas/verification_receipt"
+          }
+        },
+        "required": [
+          "packet_id",
+          "packet_sha256",
+          "task_id",
+          "task_diff",
+          "tested_content_hash",
+          "verification_receipt"
+        ],
+        "additionalProperties": false
+      },
+      "control_plane_mutation": true,
+      "product_plane_mutation": false,
+      "packet_generation_state": "evaluation_pending",
+      "packet_reuse_states": [
+        "evaluation_pending",
+        "standard_review_passed"
+      ],
+      "immutable_after_standard_review": true
+    },
+    "final-evaluator-packet": {
+      "name": "final-evaluator-packet",
+      "category": "INTERNAL_PACKET_GENERATOR",
+      "consumer_roles": [
+        "STANDARD_EVALUATOR",
+        "SECURITY_EVALUATOR"
+      ],
+      "required_loop_state": "FINAL_REVIEW_PENDING",
+      "required_task_state": "done",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "packet_id": {
+            "type": "string"
+          },
+          "packet_sha256": {
+            "type": "string"
+          },
+          "loop_id": {
+            "type": "string"
+          },
+          "tested_content_hash": {
+            "type": "string"
+          },
+          "all_task_receipts": {
+            "type": "array"
+          },
+          "final_verification_receipt": {
+            "$ref": "#/receipt_schemas/verification_receipt"
+          }
+        },
+        "required": [
+          "packet_id",
+          "packet_sha256",
+          "loop_id",
+          "tested_content_hash",
+          "all_task_receipts",
+          "final_verification_receipt"
+        ],
+        "additionalProperties": false
+      },
+      "control_plane_mutation": true,
+      "product_plane_mutation": false,
+      "packet_generation_state": "FINAL_REVIEW_PENDING",
+      "packet_reuse_states": [
+        "FINAL_REVIEW_PENDING",
+        "FINAL_STANDARD_REVIEW_PASSED"
+      ],
+      "immutable_after_standard_review": true
+    },
+    "task-diff": {
+      "name": "task-diff",
+      "category": "INTERNAL_PACKET_GENERATOR",
+      "consumer_roles": [
+        "SUPERVISOR"
+      ],
+      "required_loop_state": "ACTIVE",
+      "required_task_state": "verification_pending",
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "diff_content": {
+            "type": "string"
+          },
+          "modified_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "diff_sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "diff_content",
+          "modified_files",
+          "diff_sha256"
+        ],
+        "additionalProperties": false
+      },
+      "control_plane_mutation": false,
+      "product_plane_mutation": false
+    }
+  },
+  "diagnostic_tools": {
+    "doctor": {
+      "name": "doctor",
+      "category": "DIAGNOSTIC_TOOL",
+      "inputs": [],
+      "outputs": [
+        "DIAGNOSTIC_REPORT"
+      ],
+      "read_only": true,
+      "mutates_product": false,
+      "mutates_control_plane": false,
+      "exit_contract": {
+        "0": "PASS",
+        "1": "BLOCKED"
+      }
+    },
+    "selftest": {
+      "name": "selftest",
+      "category": "DIAGNOSTIC_TOOL",
+      "inputs": [],
+      "outputs": [
+        "SELFTEST_REPORT"
+      ],
+      "read_only": true,
+      "mutates_product": false,
+      "mutates_control_plane": false,
+      "exit_contract": {
+        "0": "PASS",
+        "1": "FAIL"
+      }
+    },
+    "simulate": {
+      "name": "simulate",
+      "category": "DIAGNOSTIC_TOOL",
+      "inputs": [
+        "--plan"
+      ],
+      "outputs": [
+        "SIMULATION_REPORT"
+      ],
+      "read_only": true,
+      "mutates_product": false,
+      "mutates_control_plane": false,
+      "exit_contract": {
+        "0": "VALID_PLAN",
+        "1": "INVALID_PLAN"
+      }
+    }
+  },
+  "aliases": {
+    "replan": "plan-task",
+    "worker-done": "executor-done",
+    "repair": "root-cause"
+  },
+  "loop_states": [
+    "UNINITIALIZED",
+    "INITIALIZED",
+    "APPROVED",
+    "ACTIVE",
+    "PAUSED",
+    "FINAL_REVIEW_PENDING",
+    "FINAL_STANDARD_REVIEW_PASSED"
+  ],
+  "task_states": [
+    "pending",
+    "planning_pending",
+    "working",
+    "verification_pending",
+    "evaluation_pending",
+    "standard_review_passed",
+    "repair_needed",
+    "verified",
+    "done"
+  ],
+  "terminal_states": [
+    "LOOP_COMPLETE",
+    "ABORTED",
+    "REJECTED",
+    "BUDGET_EXHAUSTED",
+    "AGENT_ERROR"
+  ],
+  "approval_states": [
+    "PENDING_CHALLENGE",
+    "APPROVED",
+    "REJECTED"
+  ],
+  "state_transitions": [
+    {
+      "transition_id": "TR-INIT-01",
+      "from_loop_state": "UNINITIALIZED",
+      "from_task_state": "pending",
+      "action": "init",
+      "outcome": "SUCCESS",
+      "to_loop_state": "INITIALIZED",
+      "to_task_state": "pending",
+      "guards": [
+        "VALID_PLAN"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "SUPERVISOR"
+      ]
+    },
+    {
+      "transition_id": "TR-APPROVE-01",
+      "from_loop_state": "INITIALIZED",
+      "from_task_state": "pending",
+      "action": "approve-plan",
+      "outcome": "SUCCESS",
+      "to_loop_state": "APPROVED",
+      "to_task_state": "pending",
+      "guards": [
+        "VALID_CHALLENGE_NONCE"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "SUPERVISOR"
+      ]
+    },
+    {
+      "transition_id": "TR-BEGIN-01",
+      "from_loop_state": "APPROVED",
+      "from_task_state": "pending",
+      "action": "begin",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "planning_pending",
+      "guards": [
+        "ZERO_DRIFT"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-BEGIN-NEXT-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "pending",
+      "action": "begin",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "planning_pending",
+      "guards": [
+        "ZERO_DRIFT"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-PLAN-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "planning_pending",
+      "action": "plan-task",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "working",
+      "guards": [
+        "VALID_TASK_PLAN"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "PLANNER"
+      ]
+    },
+    {
+      "transition_id": "TR-EXEC-DONE-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "working",
+      "action": "executor-done",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "verification_pending",
+      "guards": [
+        "CHANGES_COMMITTED"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "EXECUTOR"
+      ]
+    },
+    {
+      "transition_id": "TR-VERIFY-PASS-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "verification_pending",
+      "action": "verify",
+      "outcome": "PASS",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "evaluation_pending",
+      "guards": [
+        "TESTS_PASS"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "EXECUTOR"
+      ]
+    },
+    {
+      "transition_id": "TR-VERIFY-FAIL-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "verification_pending",
+      "action": "verify",
+      "outcome": "FAIL",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "repair_needed",
+      "guards": [
+        "TESTS_FAIL"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "EXECUTOR"
+      ]
+    },
+    {
+      "transition_id": "TR-ROOT-CAUSE-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "repair_needed",
+      "action": "root-cause",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "working",
+      "guards": [
+        "REPAIR_PLANNED"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "PLANNER"
+      ]
+    },
+    {
+      "transition_id": "TR-EVAL-STD-PASS-LOW-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "evaluation_pending",
+      "action": "evaluate",
+      "outcome": "PASS_LOW_MEDIUM",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "verified",
+      "guards": [
+        "VALID_CURRENT_EVALUATOR_PACKET",
+        "STANDARD_PASS_PRESENT",
+        "SECURITY_REVIEW_NOT_REQUIRED"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "STANDARD_EVALUATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-EVAL-STD-PASS-HIGH-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "evaluation_pending",
+      "action": "evaluate",
+      "outcome": "PASS_HIGH_CRITICAL",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "standard_review_passed",
+      "guards": [
+        "VALID_CURRENT_EVALUATOR_PACKET",
+        "STANDARD_PASS_PRESENT",
+        "SECURITY_REVIEW_REQUIRED"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "STANDARD_EVALUATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-EVAL-SEC-PASS-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "standard_review_passed",
+      "action": "evaluate",
+      "outcome": "PASS_SECURITY",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "verified",
+      "guards": [
+        "VALID_CURRENT_EVALUATOR_PACKET",
+        "SAME_REVIEW_PACKET",
+        "SAME_TESTED_CONTENT_HASH",
+        "STANDARD_PASS_PRESENT"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "SECURITY_EVALUATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-EVAL-REPAIR-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "evaluation_pending",
+      "action": "evaluate",
+      "outcome": "REPAIR",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "repair_needed",
+      "guards": [
+        "VALID_CURRENT_EVALUATOR_PACKET",
+        "EVALUATION_REPAIR_NEEDED"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "STANDARD_EVALUATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-EVAL-REJECT-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "evaluation_pending",
+      "action": "evaluate",
+      "outcome": "REJECT",
+      "to_loop_state": "REJECTED",
+      "to_task_state": "repair_needed",
+      "guards": [
+        "VALID_CURRENT_EVALUATOR_PACKET",
+        "EVALUATION_FATAL_REJECT"
+      ],
+      "terminal": true,
+      "allowed_roles": [
+        "STANDARD_EVALUATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-COMPLETE-ADVANCE-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "verified",
+      "action": "complete",
+      "outcome": "NEXT_TASK_PENDING",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "pending",
+      "guards": [
+        "TASK_VERIFIED",
+        "MORE_TASKS_REMAIN"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-COMPLETE-FINAL-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "verified",
+      "action": "complete",
+      "outcome": "ALL_TASKS_COMPLETED",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "done",
+      "guards": [
+        "TASK_VERIFIED",
+        "ALL_TASKS_DONE"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-FINAL-VERIFY-PASS-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "done",
+      "action": "final-verify",
+      "outcome": "PASS",
+      "to_loop_state": "FINAL_REVIEW_PENDING",
+      "to_task_state": "done",
+      "guards": [
+        "ALL_TASKS_DONE",
+        "REGRESSION_SUITE_PASS"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-FINAL-VERIFY-FAIL-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "done",
+      "action": "final-verify",
+      "outcome": "FAIL",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "repair_needed",
+      "guards": [
+        "REGRESSION_SUITE_FAIL"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-FINAL-REVIEW-PASS-LOW-01",
+      "from_loop_state": "FINAL_REVIEW_PENDING",
+      "from_task_state": "done",
+      "action": "final-review",
+      "outcome": "PASS_LOW_MEDIUM",
+      "to_loop_state": "LOOP_COMPLETE",
+      "to_task_state": "done",
+      "guards": [
+        "VALID_CURRENT_FINAL_EVALUATOR_PACKET",
+        "FINAL_EVALUATION_PASS",
+        "SECURITY_REVIEW_NOT_REQUIRED"
+      ],
+      "terminal": true,
+      "allowed_roles": [
+        "STANDARD_EVALUATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-FINAL-REVIEW-PASS-HIGH-01",
+      "from_loop_state": "FINAL_REVIEW_PENDING",
+      "from_task_state": "done",
+      "action": "final-review",
+      "outcome": "PASS_HIGH_CRITICAL",
+      "to_loop_state": "FINAL_STANDARD_REVIEW_PASSED",
+      "to_task_state": "done",
+      "guards": [
+        "VALID_CURRENT_FINAL_EVALUATOR_PACKET",
+        "FINAL_EVALUATION_PASS",
+        "SECURITY_REVIEW_REQUIRED"
+      ],
+      "terminal": false,
+      "allowed_roles": [
+        "STANDARD_EVALUATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-FINAL-REVIEW-SEC-PASS-01",
+      "from_loop_state": "FINAL_STANDARD_REVIEW_PASSED",
+      "from_task_state": "done",
+      "action": "final-review",
+      "outcome": "PASS_SECURITY",
+      "to_loop_state": "LOOP_COMPLETE",
+      "to_task_state": "done",
+      "guards": [
+        "VALID_CURRENT_FINAL_EVALUATOR_PACKET",
+        "SAME_REVIEW_PACKET",
+        "SAME_TESTED_CONTENT_HASH",
+        "FINAL_EVALUATION_PASS"
+      ],
+      "terminal": true,
+      "allowed_roles": [
+        "SECURITY_EVALUATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-FINAL-REVIEW-REJECT-01",
+      "from_loop_state": "FINAL_REVIEW_PENDING",
+      "from_task_state": "done",
+      "action": "final-review",
+      "outcome": "REJECT",
+      "to_loop_state": "REJECTED",
+      "to_task_state": "done",
+      "guards": [
+        "VALID_CURRENT_FINAL_EVALUATOR_PACKET",
+        "FINAL_EVALUATION_REJECT"
+      ],
+      "terminal": true,
+      "allowed_roles": [
+        "STANDARD_EVALUATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-PAUSE-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "ANY",
+      "action": "pause",
+      "outcome": "SUCCESS",
+      "to_loop_state": "PAUSED",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": false,
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-RESUME-01",
+      "from_loop_state": "PAUSED",
+      "from_task_state": "ANY",
+      "action": "resume",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": false,
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-ABORT-INIT-01",
+      "from_loop_state": "INITIALIZED",
+      "from_task_state": "ANY",
+      "action": "abort",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ABORTED",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": true,
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-ABORT-APP-01",
+      "from_loop_state": "APPROVED",
+      "from_task_state": "ANY",
+      "action": "abort",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ABORTED",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": true,
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-ABORT-ACT-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "ANY",
+      "action": "abort",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ABORTED",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": true,
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-ABORT-PAUSE-01",
+      "from_loop_state": "PAUSED",
+      "from_task_state": "ANY",
+      "action": "abort",
+      "outcome": "SUCCESS",
+      "to_loop_state": "ABORTED",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": true,
+      "allowed_roles": [
+        "SUPERVISOR",
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-STOP-PAUSE-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "ANY",
+      "action": "record-stop",
+      "outcome": "PAUSE_QUOTA",
+      "to_loop_state": "PAUSED",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": false,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-STOP-ERROR-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "ANY",
+      "action": "record-stop",
+      "outcome": "AGENT_ERROR",
+      "to_loop_state": "AGENT_ERROR",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": true,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-STOP-BUDGET-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "ANY",
+      "action": "record-stop",
+      "outcome": "BUDGET_EXHAUSTED",
+      "to_loop_state": "BUDGET_EXHAUSTED",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": true,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-STOP-CONT-01",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "ANY",
+      "action": "record-stop",
+      "outcome": "INCREMENT_CONTINUATION",
+      "to_loop_state": "ACTIVE",
+      "to_task_state": "PRESERVE",
+      "guards": [],
+      "terminal": false,
+      "allowed_roles": [
+        "ORCHESTRATOR"
+      ]
+    },
+    {
+      "transition_id": "TR-EVAL-SEC-REJECT-01",
+      "action": "evaluate",
+      "from_loop_state": "ACTIVE",
+      "from_task_state": "standard_review_passed",
+      "to_loop_state": "REJECTED",
+      "to_task_state": "done",
+      "allowed_roles": [
+        "SECURITY_EVALUATOR"
+      ],
+      "guards": [
+        "VALID_CURRENT_EVALUATOR_PACKET",
+        "EVALUATION_FATAL_REJECT"
+      ],
+      "outcome": "EVALUATION_FATAL_REJECT",
+      "terminal": true
+    },
+    {
+      "transition_id": "TR-FINAL-REVIEW-SEC-REJECT-01",
+      "action": "final-review",
+      "from_loop_state": "FINAL_STANDARD_REVIEW_PASSED",
+      "from_task_state": "done",
+      "to_loop_state": "REJECTED",
+      "to_task_state": "done",
+      "allowed_roles": [
+        "SECURITY_EVALUATOR"
+      ],
+      "guards": [
+        "VALID_CURRENT_FINAL_EVALUATOR_PACKET",
+        "FINAL_EVALUATION_REJECT"
+      ],
+      "outcome": "FINAL_EVALUATION_REJECT",
+      "terminal": true
+    }
+  ],
+  "receipt_schemas": {
+    "approval_receipt": {
+      "type": "object",
+      "properties": {
+        "receipt_type": {
+          "type": "string",
+          "enum": [
+            "PLAN_APPROVAL"
+          ]
+        },
+        "plan_sha256": {
+          "type": "string"
+        },
+        "approval_nonce": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "receipt_type",
+        "plan_sha256",
+        "approval_nonce",
+        "timestamp"
+      ],
+      "additionalProperties": false
+    },
+    "verification_receipt": {
+      "type": "object",
+      "properties": {
+        "receipt_type": {
+          "type": "string",
+          "enum": [
+            "VERIFICATION"
+          ]
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "test_command": {
+          "type": "string"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "output_hash": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "receipt_type",
+        "task_id",
+        "test_command",
+        "exit_code",
+        "output_hash",
+        "timestamp"
+      ],
+      "additionalProperties": false
+    },
+    "evaluation_receipt": {
+      "type": "object",
+      "properties": {
+        "receipt_type": {
+          "type": "string",
+          "enum": [
+            "STANDARD_EVALUATION",
+            "SECURITY_EVALUATION"
+          ]
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "evaluator_role": {
+          "type": "string",
+          "enum": [
+            "profea-loop-evaluator",
+            "profea-security-reviewer",
+            "STANDARD_EVALUATOR",
+            "SECURITY_EVALUATOR"
+          ]
+        },
+        "review_class": {
+          "type": "string",
+          "enum": [
+            "STANDARD",
+            "SECURITY"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "REVISE",
+            "FAIL",
+            "REPAIR",
+            "REJECT"
+          ]
+        },
+        "packet_id": {
+          "type": "string"
+        },
+        "packet_sha256": {
+          "type": "string"
+        },
+        "tested_content_hash": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "receipt_type",
+        "task_id",
+        "evaluator_role",
+        "review_class",
+        "verdict",
+        "packet_id",
+        "packet_sha256",
+        "tested_content_hash",
+        "timestamp"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "receipt_type": {
+              "enum": [
+                "STANDARD_EVALUATION"
+              ]
+            },
+            "evaluator_role": {
+              "enum": [
+                "profea-loop-evaluator",
+                "STANDARD_EVALUATOR"
+              ]
+            },
+            "review_class": {
+              "enum": [
+                "STANDARD"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "receipt_type": {
+              "enum": [
+                "SECURITY_EVALUATION"
+              ]
+            },
+            "evaluator_role": {
+              "enum": [
+                "profea-security-reviewer",
+                "SECURITY_EVALUATOR"
+              ]
+            },
+            "review_class": {
+              "enum": [
+                "SECURITY"
+              ]
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "final_review_receipt": {
+      "type": "object",
+      "properties": {
+        "receipt_type": {
+          "type": "string",
+          "enum": [
+            "FINAL_REVIEW"
+          ]
+        },
+        "loop_id": {
+          "type": "string"
+        },
+        "evaluator_role": {
+          "type": "string",
+          "enum": [
+            "profea-loop-evaluator",
+            "profea-security-reviewer",
+            "STANDARD_EVALUATOR",
+            "SECURITY_EVALUATOR"
+          ]
+        },
+        "review_class": {
+          "type": "string",
+          "enum": [
+            "STANDARD",
+            "SECURITY"
+          ]
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "CERTIFIED_PASS",
+            "REJECT"
+          ]
+        },
+        "packet_id": {
+          "type": "string"
+        },
+        "packet_sha256": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "receipt_type",
+        "loop_id",
+        "evaluator_role",
+        "review_class",
+        "verdict",
+        "packet_id",
+        "packet_sha256",
+        "timestamp"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "receipt_type": {
+              "enum": [
+                "FINAL_REVIEW"
+              ]
+            },
+            "evaluator_role": {
+              "enum": [
+                "profea-loop-evaluator",
+                "STANDARD_EVALUATOR"
+              ]
+            },
+            "review_class": {
+              "enum": [
+                "STANDARD"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "receipt_type": {
+              "enum": [
+                "FINAL_REVIEW"
+              ]
+            },
+            "evaluator_role": {
+              "enum": [
+                "profea-security-reviewer",
+                "SECURITY_EVALUATOR"
+              ]
+            },
+            "review_class": {
+              "enum": [
+                "SECURITY"
+              ]
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "browser_acceptance_receipt": {
+      "type": "object",
+      "properties": {
+        "receipt_type": {
+          "type": "string",
+          "enum": [
+            "BROWSER_ACCEPTANCE"
+          ]
+        },
+        "task_id": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "REQUIRED",
+            "NOT_REQUIRED"
+          ]
+        },
+        "screenshot_hashes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "receipt_type",
+        "task_id",
+        "mode",
+        "screenshot_hashes",
+        "timestamp"
+      ],
+      "additionalProperties": false
+    },
+    "certification_bundle": {
+      "type": "object",
+      "properties": {
+        "bundle_id": {
+          "type": "string"
+        },
+        "loop_id": {
+          "type": "string"
+        },
+        "final_verdict": {
+          "type": "string",
+          "enum": [
+            "CERTIFIED_PASS"
+          ]
+        },
+        "receipt_hashes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bundle_sha256": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bundle_id",
+        "loop_id",
+        "final_verdict",
+        "receipt_hashes",
+        "bundle_sha256",
+        "timestamp"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "closure_baseline_policy": {
+    "capture_at": "CAPTURED_DURING_INIT_RECORDED_IN_LOOP_STATE",
+    "compare_at": [
+      "begin",
+      "final-review"
+    ],
+    "drift_behavior": "FAIL_CLOSED_HALT_EXECUTION",
+    "error_code": "PARENT_CLOSURE_DRIFT_DETECTED",
+    "read_only_allowed_after_drift": true
+  },
+  "product_plane_drift_guards": {
+    "pre_execution_check": "ZERO_DRIFT",
+    "git_status_check": "REQUIRE_CLEAN_WORKING_TREE"
+  },
+  "reviewer_role_bindings": {
+    "STANDARD_EVALUATOR": {
+      "allowed_reviewer_args": [
+        "standard"
+      ],
+      "error_code_on_mismatch": "REVIEWER_ROLE_MISMATCH"
+    },
+    "SECURITY_EVALUATOR": {
+      "allowed_reviewer_args": [
+        "security"
+      ],
+      "error_code_on_mismatch": "REVIEWER_ROLE_MISMATCH"
+    }
+  }
+}

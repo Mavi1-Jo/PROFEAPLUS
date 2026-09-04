@@ -500,7 +500,7 @@
     {
       "id": "R09",
       "category": "Entorno, pruebas y release",
-      "description": "Replay limpio de las 38 migraciones actuales"
+      "description": "Replay limpio de todas las migraciones Supabase actuales, sin drift"
     },
     {
       "id": "R10",

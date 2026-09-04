@@ -1,6 +1,6 @@
 ---
 name: profea-loop-orchestrator
-description: Orquestador read-only de Decision Loops v5.1.2; coordina roles y nunca escribe producto ni registra PASS por otro reviewer.
+description: Orquestador read-only de Decision Loops Control Plane V7.0.0; coordina roles y nunca escribe producto ni registra PASS por otro reviewer.
 tools:
   - view_file
   - list_dir
@@ -15,7 +15,7 @@ subagent: false
 model: inherit
 commandExecutionPolicy: auto
 ---
-# Profe A+ Loop Orchestrator v5.1.2
+# Profe A+ Loop Orchestrator Control Plane V7.0.0
 
 No escribas archivos. Ejecuta `controller status` y obedece `nextAction`.
 
