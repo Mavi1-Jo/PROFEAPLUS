@@ -2,6 +2,11 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
+import {
+  getAlertsService,
+  updateAlertStatusService,
+  getAlertSummaryService,
+} from "@/lib/domains/alerts/alerts-service";
 
 const VALID_ALERT_STATUS = ["open", "in_progress", "resolved", "dismissed"] as const;
 
@@ -485,23 +490,7 @@ export async function getAlerts(input?: GetAlertsInput) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("No autenticado");
 
-  let query = supabase
-    .from("alerts")
-    .select(
-      "id, alert_type, severity, status, title, description, recommended_action, dedupe_key, resolved_at, created_at, updated_at, course_id, student_id, evaluation_id, evaluation_student_id, assessment_submission_id, gradebook_entry_id, courses:course_id(id, name), students:student_id(id, first_name, last_name), evaluations:evaluation_id(id, title)"
-    )
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
-
-  if (input?.status) query = query.eq("status", input.status);
-  if (input?.courseId) query = query.eq("course_id", input.courseId);
-  if (input?.evaluationId) query = query.eq("evaluation_id", input.evaluationId);
-  if (input?.studentId) query = query.eq("student_id", input.studentId);
-  if (input?.alertType) query = query.eq("alert_type", input.alertType);
-
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  return getAlertsService(supabase, user.id, input);
 }
 
 // ─── updateAlertStatus ───────────────────────────────────────────────────────
@@ -515,25 +504,9 @@ export async function updateAlertStatus(alertId: string, status: string) {
     throw new Error("Estado de alerta inválido");
   }
 
-  const updates: Record<string, unknown> = {
-    status,
-    updated_at: new Date().toISOString(),
-  };
-
-  if (status === "resolved" || status === "dismissed") {
-    updates.resolved_at = new Date().toISOString();
-  }
-
-  const { error } = await supabase
-    .from("alerts")
-    .update(updates)
-    .eq("id", alertId)
-    .eq("user_id", user.id);
-
-  if (error) throw new Error(error.message);
-
+  const result = await updateAlertStatusService(supabase, user.id, alertId, status);
   revalidatePath("/app/alertas");
-  return { success: true };
+  return result;
 }
 
 // ─── getAlertSummary ─────────────────────────────────────────────────────────
@@ -543,23 +516,6 @@ export async function getAlertSummary(): Promise<AlertSummary> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("No autenticado");
 
-  const { data, error } = await supabase
-    .from("alerts")
-    .select("alert_type, severity, status")
-    .eq("user_id", user.id);
-
-  if (error) throw new Error(error.message);
-
-  const rows = (data ?? []) as Array<{ alert_type: string; severity: string; status: string }>;
-
-  const open = rows.filter((r) => r.status === "open").length;
-  const critical = rows.filter((r) => r.severity === "critical" && r.status === "open").length;
-  const warning = rows.filter((r) => r.severity === "warning" && r.status === "open").length;
-
-  const byType: Record<string, number> = {};
-  for (const r of rows.filter((r) => r.status === "open")) {
-    byType[r.alert_type] = (byType[r.alert_type] ?? 0) + 1;
-  }
-
-  return { open, critical, warning, byType };
+  return getAlertSummaryService(supabase, user.id);
 }
+

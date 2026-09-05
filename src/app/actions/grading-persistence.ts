@@ -5,6 +5,7 @@ import { createPersistenceRepository } from "@/lib/supabase/repositories/persist
 import { ActionResult, success, failure, mapDatabaseError } from "./persistence-types";
 import { z } from "zod";
 import type { GradingRecord } from "@/lib/supabase/repositories/persistence-types";
+import { approveAndSyncGradingService } from "@/lib/domains/evaluations/grading-service";
 
 const createGradingSchema = z.object({
   courseId: z.string().uuid("Invalid courseId"),
@@ -210,17 +211,18 @@ export async function approveAndSyncGrading(
       return failure("VALIDATION_ERROR", "Datos inválidos", parsed.error.flatten().fieldErrors);
     }
 
-    const { data: result, error } = await supabase.rpc("approve_and_sync_grading", {
-      p_grading_record_id: gradingRecordId,
-      p_approved_score: parsed.data.approvedScore,
+    const res = await approveAndSyncGradingService(supabase, {
+      gradingRecordId,
+      approvedScore: parsed.data.approvedScore,
     });
 
-    if (error) {
-      return mapDatabaseError(error);
+    if (!res.ok) {
+      return failure(res.error.code, res.error.message);
     }
 
-    return success(result as ApproveAndSyncGradingResult);
+    return success(res.data as ApproveAndSyncGradingResult);
   } catch (err) {
     return mapDatabaseError(err);
   }
 }
+
