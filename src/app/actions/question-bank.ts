@@ -279,10 +279,10 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
       section: "Banco de preguntas",
       action: "question_bank",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const aiResult = await runAiOperation({
         operationKey: "question_bank.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",

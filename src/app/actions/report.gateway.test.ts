@@ -50,7 +50,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/profea-usage", () => ({
   runWithProfeaUsage: vi.fn(async (args) => {
-    return { result: await args.execute() };
+    return { result: await args.execute({ reservationId: "mock-res", planKey: "free", isAdminOverride: false }) };
   }),
 }));
 

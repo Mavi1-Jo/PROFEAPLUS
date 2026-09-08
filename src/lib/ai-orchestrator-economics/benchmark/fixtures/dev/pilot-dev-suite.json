@@ -1,0 +1,238 @@
+{
+  "suiteId": "pilot-dev-suite",
+  "suiteVersion": "1.0",
+  "name": "Pilot Development Benchmark Suite",
+  "description": "Source-certified deterministic pilot suite for development and baseline testing",
+  "cases": [
+    {
+      "caseId": "dev-reinforcement-fractions-01",
+      "caseVersion": 1,
+      "routingDecisionKey": "reinforcement.generate:ahorro:generator",
+      "suiteId": "pilot-dev-suite",
+      "suiteVersion": "1.0",
+      "difficulty": "STANDARD",
+      "taxonomyTag": "math-equivalent-fractions",
+      "inputFixture": {
+        "prompt": "Genera una actividad de reforzamiento con 3 ejercicios sobre fracciones equivalentes para 5to básico. Responde en formato JSON estricto con la estructura: {\"exercises\": [{\"question\": \"...\", \"options\": [\"...\"], \"correct_index\": 0, \"explanation\": \"...\"}]}.",
+        "systemInstruction": "Eres un asistente pedagógico de matemáticas de Profe A+. Responde únicamente en JSON válido según el esquema solicitado."
+      },
+      "deterministicAssertions": [
+        {
+          "assertionId": "assert-json-valid",
+          "category": "VALID_JSON",
+          "isHardGate": true,
+          "description": "Output must be valid parseable JSON"
+        },
+        {
+          "assertionId": "assert-required-fields",
+          "category": "REQUIRED_FIELDS",
+          "isHardGate": true,
+          "requiredFields": ["exercises"],
+          "description": "Output JSON must contain 'exercises' array"
+        },
+        {
+          "assertionId": "assert-type-constraints",
+          "category": "TYPE_CONSTRAINTS",
+          "isHardGate": true,
+          "typeConstraints": {
+            "exercises": "array"
+          },
+          "description": "'exercises' must be an array"
+        },
+        {
+          "assertionId": "assert-forbidden-markers",
+          "category": "FORBIDDEN_OUTPUT_MARKERS",
+          "isHardGate": true,
+          "forbiddenMarkers": ["```json", "```", "NaN", "undefined"],
+          "description": "Output must not contain markdown fences or raw codeblock markers"
+        },
+        {
+          "assertionId": "assert-schema-structure",
+          "category": "SCHEMA_VALIDATION",
+          "isHardGate": true,
+          "expectedSchema": {
+            "type": "object",
+            "required": ["exercises"],
+            "properties": {
+              "exercises": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "object",
+                  "required": ["question", "options", "correct_index", "explanation"],
+                  "properties": {
+                    "question": { "type": "string", "minLength": 5 },
+                    "options": {
+                      "type": "array",
+                      "minItems": 2,
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "correct_index": { "type": "integer", "minimum": 0 },
+                    "explanation": { "type": "string", "minLength": 5 }
+                  },
+                  "customRules": ["INDEX_IN_ARRAY_RANGE"]
+                }
+              }
+            }
+          },
+          "description": "Deep nested schema validation: exactly 3 valid exercise items with bounds-checked correct_index"
+        }
+      ],
+      "requiredCapabilities": ["textGeneration", "structuredOutput"],
+      "privacyClassification": "SYNTHETIC_PEDAGOGICAL_DATA"
+    },
+    {
+      "caseId": "dev-question-bank-geometry-01",
+      "caseVersion": 1,
+      "routingDecisionKey": "question_bank.generate:standard:generator",
+      "suiteId": "pilot-dev-suite",
+      "suiteVersion": "1.0",
+      "difficulty": "STANDARD",
+      "taxonomyTag": "math-geometry-triangles",
+      "inputFixture": {
+        "prompt": "Genera 2 preguntas de selección múltiple sobre clasificación de triángulos según sus lados (equilátero, isósceles, escaleno). Responde en JSON estricto: {\"items\": [{\"question\": \"...\", \"options\": [\"...\"], \"answer_key\": \"...\", \"difficulty\": \"STANDARD\"}]}.",
+        "systemInstruction": "Eres un diseñador de evaluaciones de Profe A+. Responde estrictamente con el objeto JSON solicitado."
+      },
+      "deterministicAssertions": [
+        {
+          "assertionId": "assert-json-valid",
+          "category": "VALID_JSON",
+          "isHardGate": true,
+          "description": "Output must be valid JSON"
+        },
+        {
+          "assertionId": "assert-required-fields",
+          "category": "REQUIRED_FIELDS",
+          "isHardGate": true,
+          "requiredFields": ["items"],
+          "description": "Output must contain 'items' array"
+        },
+        {
+          "assertionId": "assert-type-constraints",
+          "category": "TYPE_CONSTRAINTS",
+          "isHardGate": true,
+          "typeConstraints": {
+            "items": "array"
+          },
+          "description": "'items' must be an array"
+        },
+        {
+          "assertionId": "assert-forbidden-markers",
+          "category": "FORBIDDEN_OUTPUT_MARKERS",
+          "isHardGate": true,
+          "forbiddenMarkers": ["```json", "```", "NaN", "undefined"],
+          "description": "No markdown wrap"
+        },
+        {
+          "assertionId": "assert-schema-structure",
+          "category": "SCHEMA_VALIDATION",
+          "isHardGate": true,
+          "expectedSchema": {
+            "type": "object",
+            "required": ["items"],
+            "properties": {
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "object",
+                  "required": ["question", "options", "answer_key", "difficulty"],
+                  "properties": {
+                    "question": { "type": "string", "minLength": 5 },
+                    "options": {
+                      "type": "array",
+                      "minItems": 2,
+                      "items": { "type": "string", "minLength": 1 }
+                    },
+                    "answer_key": { "type": "string", "minLength": 1 },
+                    "difficulty": { "type": "string", "const": "STANDARD" }
+                  },
+                  "customRules": ["ANSWER_KEY_IN_OPTIONS", "DIFFICULTY_IS_STANDARD"]
+                }
+              }
+            }
+          },
+          "description": "Deep nested schema validation: exactly 2 valid multiple-choice items with valid answer_key reference and STANDARD difficulty"
+        }
+      ],
+      "requiredCapabilities": ["textGeneration", "structuredOutput"],
+      "privacyClassification": "SYNTHETIC_PEDAGOGICAL_DATA"
+    },
+    {
+      "caseId": "dev-monthly-plan-analysis-01",
+      "caseVersion": 1,
+      "routingDecisionKey": "monthly_planning.analyze_document:ahorro:generator",
+      "suiteId": "pilot-dev-suite",
+      "suiteVersion": "1.0",
+      "difficulty": "BASIC",
+      "taxonomyTag": "planning-structure-analysis",
+      "inputFixture": {
+        "prompt": "Analiza la siguiente estructura de planificación mensual de 4 semanas de Ciencias Naturales y extrae un resumen estructurado en JSON: {\"unit_title\": \"El Cuerpo Humano\", \"weeks\": [{\"week_number\": 1, \"theme\": \"...\", \"hours\": 4}]}.",
+        "systemInstruction": "Eres un asistente de planificación curricular. Emite únicamente JSON estructurado."
+      },
+      "deterministicAssertions": [
+        {
+          "assertionId": "assert-json-valid",
+          "category": "VALID_JSON",
+          "isHardGate": true,
+          "description": "Output must be valid JSON"
+        },
+        {
+          "assertionId": "assert-required-fields",
+          "category": "REQUIRED_FIELDS",
+          "isHardGate": true,
+          "requiredFields": ["unit_title", "weeks"],
+          "description": "Output must contain unit_title and weeks array"
+        },
+        {
+          "assertionId": "assert-type-constraints",
+          "category": "TYPE_CONSTRAINTS",
+          "isHardGate": true,
+          "typeConstraints": {
+            "unit_title": "string",
+            "weeks": "array"
+          },
+          "description": "Validate field types"
+        },
+        {
+          "assertionId": "assert-forbidden-markers",
+          "category": "FORBIDDEN_OUTPUT_MARKERS",
+          "isHardGate": true,
+          "forbiddenMarkers": ["```json", "```", "NaN", "undefined"],
+          "description": "No markdown wrap"
+        },
+        {
+          "assertionId": "assert-schema-structure",
+          "category": "SCHEMA_VALIDATION",
+          "isHardGate": true,
+          "expectedSchema": {
+            "type": "object",
+            "required": ["unit_title", "weeks"],
+            "properties": {
+              "unit_title": { "type": "string", "minLength": 3 },
+              "weeks": {
+                "type": "array",
+                "minItems": 4,
+                "maxItems": 4,
+                "items": {
+                  "type": "object",
+                  "required": ["week_number", "theme", "hours"],
+                  "properties": {
+                    "week_number": { "type": "integer", "minimum": 1 },
+                    "theme": { "type": "string", "minLength": 3 },
+                    "hours": { "type": "number", "minimum": 1 }
+                  }
+                }
+              }
+            }
+          },
+          "description": "Deep nested schema validation: unit_title and exactly 4 weeks with positive hours"
+        }
+      ],
+      "requiredCapabilities": ["textGeneration", "structuredOutput"],
+      "privacyClassification": "SYNTHETIC_PEDAGOGICAL_DATA"
+    }
+  ]
+}

@@ -172,7 +172,7 @@ describe("COMPLETION-08: Student-Course Relation Boundary", () => {
       
       // Mock gateway response
       vi.mocked(runWithProfeaUsage).mockImplementation(async (input: any) => {
-         return (await input.execute()) as any;
+         return (await input.execute({ reservationId: "mock-res", planKey: "free", isAdminOverride: false })) as any;
       });
       vi.mocked(runGuardedAiGateway).mockResolvedValue({
          text: JSON.stringify({ strengths: [], improvements: [], evolution: "ok", action_plan: "ok" }),

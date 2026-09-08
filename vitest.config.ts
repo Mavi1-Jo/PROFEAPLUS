@@ -9,6 +9,7 @@ export default defineConfig({
       'src/**/*.test.{ts,tsx}',
       'tests/architecture/**/*.test.{ts,tsx}',
       'tests/integration/**/*.test.{ts,tsx}',
+      'tests/unit/**/*.test.{ts,tsx}',
     ],
     exclude: [
       ...configDefaults.exclude,

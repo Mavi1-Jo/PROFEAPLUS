@@ -1,7 +1,17 @@
 import { GoogleGenAI, Type, type GenerateContentConfig, type SchemaUnion } from "@google/genai";
-import { estimateAiRequestCostUsd, estimateTokensFromText } from "./token-cost-estimator";
+import {
+  estimateAiRequestCostUsd,
+  estimateTokensFromText,
+  getAiCostProvenance,
+  type TokenMeasurementSource,
+  type CostEstimateStatus,
+  type AiCostProvenance,
+} from "./token-cost-estimator";
 import { persistAiGatewayMetricsSafe } from "./ai-metrics-persistence";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
+import type { AiTrafficClass } from "@/lib/ai-orchestration/types";
+
+export type { TokenMeasurementSource, CostEstimateStatus, AiCostProvenance, AiTrafficClass };
 
 export type AiProviderId = "gemini";
 
@@ -107,6 +117,13 @@ export interface AiGatewayRequest {
   };
   userId?: string | null;
   persistMetrics?: boolean;
+  correlationId?: string;
+  aiMode?: "ahorro" | "standard" | "completo" | string;
+  pipelineMode?: string;
+  stepRole?: string;
+  stepIndex?: number;
+  planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN" | string;
+  trafficClass?: AiTrafficClass;
 }
 
 type ProviderTextPart = {
@@ -137,6 +154,33 @@ export interface AiGatewayMetrics {
   estimatedCostUsd: number;
   latencyMs: number;
   blockedBeforeProvider: boolean;
+  inputTokens?: number;
+  cachedInputTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
+  inputTokenSource?: TokenMeasurementSource;
+  cachedTokenSource?: TokenMeasurementSource;
+  outputTokenSource?: TokenMeasurementSource;
+  reasoningTokenSource?: TokenMeasurementSource;
+  retryCount?: number;
+  fallbackCount?: number;
+  costEstimateStatus?: CostEstimateStatus;
+  costBasisId?: string;
+  costBasisSource?: string;
+  costBasisVersion?: string;
+  costBasisRateClass?: string;
+  costBasisRetrievedAt?: string;
+  costBasisEffectiveUntil?: string;
+  currency?: string;
+  providerBilledCostUsd?: number | null;
+  correlationId?: string;
+  aiMode?: string;
+  pipelineMode?: string;
+  stepRole?: string;
+  stepIndex?: number;
+  planAtExecution?: string;
+  trafficClass?: AiTrafficClass;
 }
 
 let _aiInstance: GoogleGenAI | null = null;
@@ -279,9 +323,11 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
   try {
     const ai = getGeminiClient();
 
-    const config: GenerateContentConfig = {
-      temperature: request.temperature ?? 0.7,
-    };
+    const config: GenerateContentConfig = {};
+
+    if (request.temperature !== undefined) {
+      config.temperature = request.temperature;
+    }
 
     if (request.maxOutputTokens) {
       config.maxOutputTokens = request.maxOutputTokens;
@@ -305,16 +351,88 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     const responseText = aiResult.text || "";
     const latencyMs = Date.now() - startTime;
     const estimatedOutputTokens = estimateTokensFromText(responseText);
-    const estimatedTotalTokens = estimatedInputTokens + estimatedOutputTokens;
-    const estimatedCostUsd = estimateAiRequestCostUsd(estimatedInputTokens, estimatedOutputTokens, { provider, model, operation });
+
+    // Inspect @google/genai usageMetadata if provided
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const usageMeta = (aiResult as any)?.usageMetadata;
+
+    const inputTokens = typeof usageMeta?.promptTokenCount === "number" && usageMeta.promptTokenCount >= 0
+      ? usageMeta.promptTokenCount
+      : estimatedInputTokens;
+    const inputTokenSource: TokenMeasurementSource = typeof usageMeta?.promptTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "LOCALLY_ESTIMATED";
+
+    const outputTokens = typeof usageMeta?.candidatesTokenCount === "number" && usageMeta.candidatesTokenCount >= 0
+      ? usageMeta.candidatesTokenCount
+      : estimatedOutputTokens;
+    const outputTokenSource: TokenMeasurementSource = typeof usageMeta?.candidatesTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "LOCALLY_ESTIMATED";
+
+    const cachedInputTokens = typeof usageMeta?.cachedContentTokenCount === "number" && usageMeta.cachedContentTokenCount >= 0
+      ? usageMeta.cachedContentTokenCount
+      : 0;
+    const cachedTokenSource: TokenMeasurementSource = typeof usageMeta?.cachedContentTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "UNKNOWN";
+
+    const reasoningTokens = typeof usageMeta?.thoughtsTokenCount === "number" && usageMeta.thoughtsTokenCount >= 0
+      ? usageMeta.thoughtsTokenCount
+      : (typeof usageMeta?.thinkingTokenCount === "number" && usageMeta.thinkingTokenCount >= 0
+          ? usageMeta.thinkingTokenCount
+          : 0);
+    const reasoningTokenSource: TokenMeasurementSource = typeof usageMeta?.thoughtsTokenCount === "number" || typeof usageMeta?.thinkingTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "UNKNOWN";
+
+    const totalTokens = typeof usageMeta?.totalTokenCount === "number" && usageMeta.totalTokenCount >= 0
+      ? usageMeta.totalTokenCount
+      : (inputTokens + outputTokens + reasoningTokens);
+
+    const costProvenance = getAiCostProvenance(model);
+    const estimatedCostUsd = estimateAiRequestCostUsd(inputTokens, outputTokens, {
+      provider,
+      model,
+      operation,
+      cachedInputTokens,
+      reasoningTokens,
+    });
 
     const metrics: AiGatewayMetrics = {
-      estimatedInputTokens,
-      estimatedOutputTokens,
-      estimatedTotalTokens,
+      estimatedInputTokens: inputTokens,
+      estimatedOutputTokens: outputTokens,
+      estimatedTotalTokens: totalTokens,
       estimatedCostUsd,
       latencyMs,
       blockedBeforeProvider: request.safetyMetadata?.blockedBeforeProvider || false,
+      inputTokens,
+      cachedInputTokens,
+      outputTokens,
+      reasoningTokens,
+      totalTokens,
+      inputTokenSource,
+      cachedTokenSource,
+      outputTokenSource,
+      reasoningTokenSource,
+      retryCount: 0,
+      fallbackCount: 0,
+      costEstimateStatus: costProvenance.costEstimateStatus,
+      costBasisId: costProvenance.costBasisId,
+      costBasisSource: costProvenance.costBasisSource,
+      costBasisVersion: costProvenance.costBasisVersion,
+      costBasisRateClass: costProvenance.costBasisRateClass,
+      costBasisRetrievedAt: costProvenance.retrievedAt,
+      costBasisEffectiveUntil: costProvenance.effectiveUntil,
+      currency: costProvenance.currency || "USD",
+      providerBilledCostUsd: null, // Gemini Developer API returns token counts, not billed dollar amounts in payload
+      correlationId: request.correlationId,
+      aiMode: request.aiMode,
+      pipelineMode: request.pipelineMode,
+      stepRole: request.stepRole,
+      stepIndex: request.stepIndex ?? 0,
+      planAtExecution: request.planAtExecution,
+      trafficClass: request.trafficClass || "PRODUCT",
     };
 
     if (request.persistMetrics !== false) {
@@ -323,15 +441,26 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         dataSafetyCheckApplied: false,
         teacherReviewRequired: false
       };
-      await persistAiGatewayMetricsSafe({
-        userId: request.userId || null,
-        operation,
-        provider,
-        model,
-        metrics,
-        safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
-        success: true
-      });
+      try {
+        await persistAiGatewayMetricsSafe({
+          userId: request.userId || null,
+          operation,
+          provider,
+          model,
+          metrics,
+          safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
+          success: true,
+          correlationId: request.correlationId,
+          aiMode: request.aiMode,
+          pipelineMode: request.pipelineMode,
+          stepRole: request.stepRole,
+          stepIndex: request.stepIndex ?? 0,
+          planAtExecution: request.planAtExecution,
+          trafficClass: request.trafficClass || "PRODUCT",
+        });
+      } catch (metricsErr) {
+        console.warn("[AI_GATEWAY_METRICS_PERSISTENCE_FAILED]", safeErrorInfo(metricsErr));
+      }
     }
 
     return {
@@ -349,24 +478,64 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         dataSafetyCheckApplied: false,
         teacherReviewRequired: false
       };
-      await persistAiGatewayMetricsSafe({
-        userId: request.userId || null,
-        operation,
-        provider,
-        model,
-        metrics: {
-          estimatedInputTokens,
-          estimatedOutputTokens: 0,
-          estimatedTotalTokens: estimatedInputTokens,
-          estimatedCostUsd: 0,
-          latencyMs,
-          blockedBeforeProvider: false,
-        },
-        safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
-        success: false
-      });
+      const costProvenance = getAiCostProvenance(model);
+      try {
+        await persistAiGatewayMetricsSafe({
+          userId: request.userId || null,
+          operation,
+          provider,
+          model,
+          metrics: {
+            estimatedInputTokens,
+            estimatedOutputTokens: 0,
+            estimatedTotalTokens: estimatedInputTokens,
+            estimatedCostUsd: 0,
+            latencyMs,
+            blockedBeforeProvider: false,
+            inputTokens: estimatedInputTokens,
+            cachedInputTokens: 0,
+            outputTokens: 0,
+            reasoningTokens: 0,
+            totalTokens: estimatedInputTokens,
+            inputTokenSource: "LOCALLY_ESTIMATED",
+            cachedTokenSource: "UNKNOWN",
+            outputTokenSource: "UNKNOWN",
+            reasoningTokenSource: "UNKNOWN",
+            retryCount: 0,
+            fallbackCount: 0,
+            costEstimateStatus: costProvenance.costEstimateStatus,
+            costBasisId: costProvenance.costBasisId,
+            costBasisSource: costProvenance.costBasisSource,
+            costBasisVersion: costProvenance.costBasisVersion,
+            costBasisRateClass: costProvenance.costBasisRateClass,
+            costBasisRetrievedAt: costProvenance.retrievedAt,
+            costBasisEffectiveUntil: costProvenance.effectiveUntil,
+            currency: costProvenance.currency || "USD",
+            providerBilledCostUsd: null,
+            correlationId: request.correlationId,
+            aiMode: request.aiMode,
+            pipelineMode: request.pipelineMode,
+            stepRole: request.stepRole,
+            stepIndex: request.stepIndex ?? 0,
+            planAtExecution: request.planAtExecution,
+            trafficClass: request.trafficClass || "PRODUCT",
+          },
+          safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
+          success: false,
+          correlationId: request.correlationId,
+          aiMode: request.aiMode,
+          pipelineMode: request.pipelineMode,
+          stepRole: request.stepRole,
+          stepIndex: request.stepIndex ?? 0,
+          planAtExecution: request.planAtExecution,
+          trafficClass: request.trafficClass || "PRODUCT",
+        });
+      } catch (metricsErr) {
+        console.warn("[AI_GATEWAY_METRICS_PERSISTENCE_FAILED]", safeErrorInfo(metricsErr));
+      }
     }
     console.error("[AI_GATEWAY_ERROR]", safeErrorInfo(error));
     throw error;
   }
 }
+

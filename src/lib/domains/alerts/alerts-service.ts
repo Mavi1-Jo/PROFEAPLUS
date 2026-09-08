@@ -92,11 +92,26 @@ export async function createTeacherAlert(
     .select('id')
     .single();
 
-  if (error && !error.message.includes('duplicate key')) {
+  if (error) {
+    if (error.message.includes('duplicate key') || (error as { code?: string }).code === '23505') {
+      const { data: winning } = await supabase
+        .from('alerts')
+        .select('id')
+        .eq('user_id', input.userId)
+        .eq('dedupe_key', dedupeKey)
+        .single();
+      const winningId = (winning as { id: string } | null)?.id;
+      if (winningId) {
+        return { alertId: winningId, status: 'created' };
+      }
+    }
     throw new Error(error.message);
   }
 
-  const alertId = (data as { id: string } | null)?.id || (existing as { id: string } | null)?.id || 'created';
+  const alertId = (data as { id: string } | null)?.id || (existing as { id: string } | null)?.id;
+  if (!alertId) {
+    throw new Error("Failed to create or retrieve alert: No alert ID resolved");
+  }
   return { alertId, status: 'created' };
 }
 

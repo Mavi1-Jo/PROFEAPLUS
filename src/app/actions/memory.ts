@@ -289,10 +289,10 @@ export async function generateStudentMemory(
       legacyEventType: "generate_memory",
       idempotencyKey,
       metadata: { student_id: studentId },
-      execute: async () => {
+      execute: async (usageCtx) => {
         return await _memoryDeps.runAiOperation({
           operationKey: "memory.generate",
-          userTier: "paid",
+          usageContext: usageCtx,
           prompt: safePromptContext,
           temperature: 0.7,
           responseSchema: {

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   AiOperationRequest,
   AiOperationResult,
@@ -6,11 +7,28 @@ import {
   AiUserTier,
   AiModelAlias,
   AiOperationMetadata,
+  AiUsageExecutionContext,
 } from "./types";
 import { assertAiOperationRequest } from "./operation-contract";
 import { runAiPipeline } from "./pipeline-runner";
 import { isAiOperationKey } from "./operation-keys";
 import { inspectOutputSafety } from "@/lib/ai-safety/output-safety-filter";
+import { normalizeAiDepthMode } from "@/lib/ai-modes";
+
+export function mapUserTierToPlanSnapshot(
+  userTier?: AiUserTier | string
+): "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN" {
+  if (!userTier) return "GRATIS";
+  if (userTier === "admin") return "NONCOMMERCIAL_ADMIN";
+  if (
+    userTier === "paid" ||
+    userTier === "institutional" ||
+    userTier === "institutional_strict"
+  ) {
+    return "PROFE_PLUS";
+  }
+  return "GRATIS";
+}
 
 const LEGACY_OP_TO_ORCHESTRATOR_KEY: Record<string, string> = {
   monthly_planning_analyze: "monthly_planning.analyze_document",
@@ -50,7 +68,9 @@ export type AiOrchestrationRequest<TOutput = unknown> =
   | {
       readonly operationKey?: string;
       readonly operation?: string;
-      readonly userTier?: AiUserTier;
+      readonly usageContext: AiUsageExecutionContext;
+      readonly userTier?: never;
+      readonly planAtExecution?: never;
       readonly prompt?: string;
       readonly systemInstruction?: string;
       readonly responseSchema?: unknown;
@@ -62,11 +82,38 @@ export type AiOrchestrationRequest<TOutput = unknown> =
       readonly dryRun?: boolean;
       readonly requestedMode?: "single" | "reviewed" | "validated" | "mock" | "adaptive";
       readonly requestedModelAlias?: AiModelAlias;
+      readonly correlationId?: string;
+      readonly aiMode?: string;
     };
 
 export async function runAiOperation<TOutput = unknown>(
   input: AiOrchestrationRequest<TOutput>
 ): Promise<AiOperationResult<TOutput>> {
+  const usageCtx = input?.usageContext;
+  if (!usageCtx || typeof usageCtx !== "object" || !usageCtx.planKey) {
+    throw new Error(
+      "[ai-orchestrator] Missing or invalid usageContext. Operational AI execution requires an authoritative usage context."
+    );
+  }
+
+  let userTier: AiUserTier;
+  let planAtExecution: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
+
+  if (usageCtx.planKey === "free") {
+    userTier = "free_trial";
+    planAtExecution = "GRATIS";
+  } else if (usageCtx.planKey === "profea_plus") {
+    userTier = "paid";
+    planAtExecution = "PROFE_PLUS";
+  } else if (usageCtx.planKey === "admin" || usageCtx.isAdminOverride) {
+    userTier = "admin";
+    planAtExecution = "NONCOMMERCIAL_ADMIN";
+  } else {
+    throw new Error(
+      `[ai-orchestrator] Unknown or invalid planKey in usageContext: ${(usageCtx as { planKey?: string }).planKey}`
+    );
+  }
+
   const genericInput = input as Record<string, unknown>;
   let resolvedKey = (input.operationKey || genericInput.operation || "") as string;
   if (!isAiOperationKey(resolvedKey) && LEGACY_OP_TO_ORCHESTRATOR_KEY[resolvedKey]) {
@@ -83,9 +130,24 @@ export async function runAiOperation<TOutput = unknown>(
     summary: promptText,
   };
 
-  const normalizedRequest: AiOperationRequest<TOutput> = {
+  const rawAiMode =
+    (genericInput.aiMode as string | undefined) ||
+    (genericInput.uiMode as string | undefined) ||
+    (input.metadata?.aiMode as string | undefined) ||
+    (input.metadata?.uiMode as string | undefined);
+  const aiMode = normalizeAiDepthMode(rawAiMode);
+
+  const correlationId =
+    (typeof genericInput.correlationId === "string" && genericInput.correlationId.trim() !== ""
+      ? genericInput.correlationId
+      : typeof input.metadata?.correlationId === "string" && (input.metadata.correlationId as string).trim() !== ""
+        ? (input.metadata.correlationId as string)
+        : randomUUID());
+
+  const internalRequest: import("./types").AiPipelineInternalRequest<TOutput> = {
     operationKey: resolvedKey,
-    userTier: input.userTier || "paid",
+    userTier,
+    usageContext: usageCtx,
     safeContext,
     teacherReviewRequired: true,
     requestedMode: input.requestedMode || "single",
@@ -97,16 +159,19 @@ export async function runAiOperation<TOutput = unknown>(
       systemInstruction: genericInput.systemInstruction,
       responseSchema: genericInput.responseSchema,
       model: genericInput.model,
+      correlationId,
+      aiMode,
+      planAtExecution,
     } as unknown as AiOperationMetadata,
   };
 
-  assertAiOperationRequest(normalizedRequest);
+  assertAiOperationRequest(internalRequest as unknown as AiOperationRequest);
 
-  const isDryRun = normalizedRequest.dryRun === true || normalizedRequest.requestedMode === "mock";
+  const isDryRun = internalRequest.dryRun === true || internalRequest.requestedMode === "mock";
 
   const pipelineResult = await runAiPipeline<TOutput>({
     request: {
-      ...normalizedRequest,
+      ...internalRequest,
       dryRun: isDryRun,
     },
   });
@@ -131,7 +196,11 @@ export async function runAiOperation<TOutput = unknown>(
       pipelineMode: pipelineResult.pipelineMode,
       output: pipelineResult.output,
       text: pipelineResult.outputText,
-      trace: pipelineResult.trace,
+      trace: {
+        ...pipelineResult.trace,
+        planAtExecution,
+        userTier,
+      },
     };
     return dryRunResult;
   }
@@ -155,6 +224,8 @@ export async function runAiOperation<TOutput = unknown>(
       text: "",
       trace: {
         ...pipelineResult.trace,
+        planAtExecution,
+        userTier,
         success: false,
         safety: {
           prechecked: pipelineResult.trace?.safety?.prechecked ?? true,
@@ -173,6 +244,8 @@ export async function runAiOperation<TOutput = unknown>(
     text: pipelineResult.outputText,
     trace: {
       ...pipelineResult.trace,
+      planAtExecution,
+      userTier,
       safety: {
         prechecked: pipelineResult.trace?.safety?.prechecked ?? true,
         postchecked: true,

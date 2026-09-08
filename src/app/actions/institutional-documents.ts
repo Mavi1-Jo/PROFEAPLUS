@@ -356,10 +356,10 @@ Devuelve estrictamente un JSON válido con esta estructura:
       section: "Documentos escolares",
       action: "institutional_document",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const aiResult = await runAiOperation({
         operationKey: "institutional_documents.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",

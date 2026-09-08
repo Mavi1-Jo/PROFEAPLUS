@@ -3,7 +3,6 @@ import { createClient } from "@supabase/supabase-js";
 import "dotenv/config";
 import { randomUUID } from "crypto";
 import { createPersistenceRepository } from "../../../src/lib/supabase/repositories/persistence";
-import { execSync } from "child_process";
 import { Client } from "pg";
 
 // -- Helper: extract a message from an unknown catch value ------------------
@@ -62,22 +61,16 @@ async function expectError(
 }
 
 async function runTest() {
-  const statusOut = execSync("npx supabase status --output json", {
-    encoding: "utf-8",
-    stdio: ["pipe", "pipe", "ignore"],
-  });
-  let status: Record<string, unknown> = {};
-  try {
-    status = JSON.parse(statusOut) as Record<string, unknown>;
-  } catch (e: unknown) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const pgConnectionString = process.env.DATABASE_URL;
+
+  if (!supabaseUrl || !supabaseKey || !anonKey || !pgConnectionString) {
     throw new Error(
-      "No se pudo obtener el estado local de Supabase: " + getErrorMessage(e),
+      "CANONICAL_HARNESS_ENV_MISSING: Required harness environment variables (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_SUPABASE_ANON_KEY, DATABASE_URL) are not set."
     );
   }
-
-  const supabaseUrl = status.API_URL as string;
-  const supabaseKey = status.SERVICE_ROLE_KEY as string;
-  const anonKey = status.ANON_KEY as string;
 
   if (
     !supabaseUrl.includes("127.0.0.1") &&
@@ -87,10 +80,6 @@ async function runTest() {
       "El test debe usar Supabase local. Se detectó URL remota.",
     );
   }
-
-  const dbUrl = status.DB_URL as string | undefined;
-  const pgConnectionString =
-    dbUrl ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 
   const pgClient = new Client({ connectionString: pgConnectionString });
   await pgClient.connect();

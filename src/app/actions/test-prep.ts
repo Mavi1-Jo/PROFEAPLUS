@@ -1443,11 +1443,12 @@ async function runTestPrepBlueprintAiWithVerifiedSafety(args: {
     dataSafetyCheckApplied: boolean;
     teacherReviewRequired: boolean;
   };
+  usageCtx: import("@/lib/profea-usage").AiUsageExecutionContext;
 }): Promise<string> {
   try {
     const aiResult = await runAiOperation({
       operationKey: "test_prep.suggest_blueprint",
-      userTier: "paid",
+      usageContext: args.usageCtx,
       prompt: args.prompt,
       model: args.model,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1496,6 +1497,7 @@ export async function generateGeminiTextForTestPrepBlueprint(args: {
   prompt: string;
   documentId: string;
   creditMode: TestPrepCreditMode;
+  usageCtx: import("@/lib/profea-usage").AiUsageExecutionContext;
 }): Promise<string> {
   const safetyPrep = prepareFreeTextPayloadForAi({ prompt: args.prompt });
   if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
@@ -1508,6 +1510,7 @@ export async function generateGeminiTextForTestPrepBlueprint(args: {
     documentId: args.documentId,
     creditMode: args.creditMode,
     safetyMetadata: safetyPrep.safetyMetadata,
+    usageCtx: args.usageCtx,
   });
 }
 
@@ -1516,6 +1519,7 @@ export async function generateGeminiTextForTestPrepQuestions(args: {
   prompt: string;
   documentId: string;
   creditMode: TestPrepCreditMode;
+  usageCtx: import("@/lib/profea-usage").AiUsageExecutionContext;
 }): Promise<string> {
   const safetyPrep = prepareFreeTextPayloadForAi({ prompt: args.prompt });
   if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
@@ -1525,7 +1529,7 @@ export async function generateGeminiTextForTestPrepQuestions(args: {
   try {
     const aiResult = await runAiOperation({
       operationKey: "test_prep.generate_document",
-      userTier: "paid",
+      usageContext: args.usageCtx,
       prompt: safetyPrep.sanitizedFields.prompt,
       model: args.model,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -2509,7 +2513,7 @@ export async function suggestTestPrepBlueprint(
         action: "suggest_blueprint",
         documentId,
       },
-      execute: async () => {
+      execute: async (usageCtx) => {
         // Gemini call via resilient helper (SDK + REST fallback)
         const aiText = evalSafetyMetadata
           ? await runTestPrepBlueprintAiWithVerifiedSafety({
@@ -2518,12 +2522,14 @@ export async function suggestTestPrepBlueprint(
               documentId,
               creditMode,
               safetyMetadata: evalSafetyMetadata,
+              usageCtx,
             })
           : await generateGeminiTextForTestPrepBlueprint({
               model: blueprintModel,
               prompt,
               documentId,
               creditMode,
+              usageCtx,
             });
 
         if (!aiText || !aiText.trim()) {
@@ -3285,12 +3291,13 @@ export async function generateTestPrepQuestions(
         action: "generate_questions",
         documentId,
       },
-      execute: async () => {
+      execute: async (usageCtx) => {
         const aiText = await generateGeminiTextForTestPrepQuestions({
           model: questionsModel,
           prompt,
           documentId,
           creditMode,
+          usageCtx,
         });
 
         if (!aiText || !aiText.trim()) {

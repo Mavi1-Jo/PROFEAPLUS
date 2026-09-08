@@ -260,15 +260,24 @@ export async function runAiPipeline<TOutput = unknown>(
   let pipelineFailed = false;
   const pipelineBlockers: string[] = [];
 
+  const meta = request.metadata as Record<string, unknown> | undefined;
+  const correlationId = (meta?.correlationId as string) || undefined;
+  const aiMode = (meta?.aiMode as "ahorro" | "standard" | "completo") || "standard";
+  const planAtExecution = (meta?.planAtExecution as "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN") || "PROFE_PLUS";
+
   telemetryEvents.push(buildAiSafeTelemetryEvent({
     eventType: "ai_operation_started",
     operationKey: request.operationKey as AiOperationKey,
     userTier: request.userTier,
     pipelineMode: effectiveMode,
+    correlationId,
+    aiMode,
+    planAtExecution,
     success: true
   }));
 
-  for (const step of plan.steps) {
+  for (let stepIndex = 0; stepIndex < plan.steps.length; stepIndex++) {
+    const step = plan.steps[stepIndex];
     let aliasRes;
     try {
       aliasRes = resolveAiModelAliasWithTrace(
@@ -306,7 +315,6 @@ export async function runAiPipeline<TOutput = unknown>(
       try {
         const opKey = request.operationKey as AiOperationKey;
         const gatewayOp = OPERATION_KEY_TO_GATEWAY_NAME[opKey] || "general";
-        const meta = request.metadata as Record<string, unknown> | undefined;
         const initialPrompt = (meta?.prompt as string) || request.safeContext?.summary || `Operación de IA: ${request.operationKey}`;
 
         let stepPrompt = initialPrompt;
@@ -336,6 +344,12 @@ export async function runAiPipeline<TOutput = unknown>(
           systemInstruction: meta?.systemInstruction as string | undefined,
           responseSchema: meta?.responseSchema as AiGatewayJsonSchema | undefined,
           persistMetrics,
+          correlationId,
+          aiMode,
+          pipelineMode: effectiveMode,
+          stepRole: step.role,
+          stepIndex,
+          planAtExecution,
           safetyMetadata: {
             safeContextApplied: true,
             dataSafetyCheckApplied: true,
@@ -433,6 +447,11 @@ export async function runAiPipeline<TOutput = unknown>(
       modelKey: aliasRes.selectedModel.key,
       modelAlias: step.modelAlias,
       stepRole: step.role,
+      stepIndex,
+      correlationId,
+      aiMode,
+      planAtExecution,
+      costBasisRateClass: "standard_paid",
       inputTokens: stepMockInputTokens,
       outputTokens: stepMockOutputTokens,
       estimatedCostUsd: stepTotalCost,
@@ -485,6 +504,9 @@ export async function runAiPipeline<TOutput = unknown>(
       operationKey: request.operationKey as AiOperationKey,
       userTier: request.userTier,
       pipelineMode: effectiveMode,
+      correlationId,
+      aiMode,
+      planAtExecution,
       success: false,
       safetyBlocked: true
     }));
@@ -542,6 +564,9 @@ export async function runAiPipeline<TOutput = unknown>(
     operationKey: request.operationKey as AiOperationKey,
     userTier: request.userTier,
     pipelineMode: effectiveMode,
+    correlationId,
+    aiMode,
+    planAtExecution,
     qualityScore: qualityRes.finalQualityScore,
     qualityDecision: qualityRes.decision,
     success: qualityRes.decision === "accept" || qualityRes.decision === "accept_with_warnings"
@@ -574,6 +599,9 @@ export async function runAiPipeline<TOutput = unknown>(
     operationKey: request.operationKey as AiOperationKey,
     userTier: request.userTier,
     pipelineMode: effectiveMode,
+    correlationId,
+    aiMode,
+    planAtExecution,
     success: isOk,
     estimatedCostUsd: fullCostEst.estimatedCostUsd,
     inputTokens: fullCostEst.estimatedInputTokens,

@@ -294,10 +294,10 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
       section: "Recursos pedagógicos",
       action: "teaching_resource",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const aiResult = await runAiOperation({
         operationKey: "resources.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",

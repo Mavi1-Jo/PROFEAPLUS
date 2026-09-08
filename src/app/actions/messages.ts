@@ -122,10 +122,10 @@ Debes responder usando el esquema JSON proporcionado.`;
     mode: "standard",
     idempotencyKey,
     metadata: { model: GEMINI_FLASH_MODEL, message_type: messageType, tone },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const response = await runAiOperation({
         operationKey: "messages.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         temperature: 0.7,
         responseSchema: {
@@ -377,10 +377,10 @@ Responde en el esquema JSON indicado.`;
     mode: "standard",
     idempotencyKey: options?.idempotencyKey,
     metadata: { model: GEMINI_FLASH_MODEL, source: "task", task_type: task.task_type },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const response = await runAiOperation({
         operationKey: "messages.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         temperature: 0.6,
         responseSchema: {
@@ -532,10 +532,10 @@ Responde en el esquema JSON indicado.`;
     mode: "standard",
     idempotencyKey: options?.idempotencyKey,
     metadata: { model: GEMINI_FLASH_MODEL, source: "alert", alert_type: alert.alert_type },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const response = await runAiOperation({
         operationKey: "messages.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         temperature: 0.6,
         responseSchema: {

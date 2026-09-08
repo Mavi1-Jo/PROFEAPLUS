@@ -58,6 +58,14 @@ export type AiModelStability =
   | "blocked"
   | "fallback_only";
 
+export type AiTrafficClass =
+  | "PRODUCT"
+  | "BENCHMARK"
+  | "SHADOW"
+  | "CANARY"
+  | "ADMIN_DIAGNOSTIC"
+  | "TEST";
+
 export type AiModelCapability =
   | "text"
   | "json"
@@ -131,12 +139,16 @@ export interface AiModelAliasDefinition {
 
 export interface AiOperationMetadata {
   readonly requestId?: string;
+  readonly correlationId?: string;
   readonly userIdHash?: string;
   readonly institutionIdHash?: string;
   readonly courseIdHash?: string;
   readonly sourceModule?: string;
   readonly uiMode?: "rapido" | "recomendado" | "avanzado";
+  readonly aiMode?: "ahorro" | "standard" | "completo";
+  readonly planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
   readonly locale?: "es-CL" | "es-LATAM" | "en-US";
+  readonly [key: string]: unknown;
 }
 
 export interface AiSafeContextContract {
@@ -150,9 +162,20 @@ export interface AiSafeContextContract {
   readonly blockedSensitiveDataTypes?: readonly string[];
 }
 
+declare const trustedAiUsageContextBrand: unique symbol;
+
+export interface AiUsageExecutionContext {
+  readonly [trustedAiUsageContextBrand]: true;
+  readonly reservationId: string;
+  readonly planKey: "free" | "profea_plus" | "admin";
+  readonly isAdminOverride: boolean;
+}
+
 export interface AiOperationRequest<TOutput = unknown> {
   readonly operationKey: string;
-  readonly userTier: AiUserTier;
+  readonly usageContext: AiUsageExecutionContext;
+  readonly userTier?: never;
+  readonly planAtExecution?: never;
   readonly safeContext: AiSafeContextContract;
   readonly requestedMode?: AiPipelineMode;
   readonly requestedModelAlias?: AiModelAlias;
@@ -196,6 +219,7 @@ export interface AiOperationTrace {
   readonly selectedModelKey?: string;
   readonly telemetryEvents?: readonly AiSafeTelemetryEvent[];
   readonly qualityScore?: number;
+  readonly planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
   readonly success: boolean;
 }
 
@@ -240,8 +264,21 @@ export interface AiPipelineStepResult {
   readonly errorCode?: string;
 }
 
+export interface AiPipelineInternalRequest<TOutput = unknown> {
+  readonly operationKey: string;
+  readonly userTier: AiUserTier;
+  readonly usageContext?: AiUsageExecutionContext;
+  readonly safeContext: AiSafeContextContract;
+  readonly requestedMode?: AiPipelineMode;
+  readonly requestedModelAlias?: AiModelAlias;
+  readonly outputSchemaName?: string;
+  readonly teacherReviewRequired: true;
+  readonly metadata?: AiOperationMetadata;
+  readonly dryRun?: boolean;
+}
+
 export interface AiPipelineRunnerInput<TOutput = unknown> {
-  readonly request: AiOperationRequest<TOutput>;
+  readonly request: AiPipelineInternalRequest<TOutput>;
   readonly forceMockOutputText?: string;
 }
 
@@ -516,11 +553,34 @@ export interface AiSafeTelemetryEvent {
   readonly modelKey?: string;
   readonly modelAlias?: AiModelAlias;
   readonly stepRole?: AiStepRole;
+  readonly stepIndex?: number;
+
+  readonly correlationId?: string;
+  readonly aiMode?: "ahorro" | "standard" | "completo";
+  readonly planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
 
   readonly inputTokens?: number;
+  readonly cachedInputTokens?: number;
   readonly outputTokens?: number;
+  readonly reasoningTokens?: number;
+  readonly totalTokens?: number;
+
+  readonly inputTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly cachedTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly outputTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly reasoningTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+
   readonly estimatedCostUsd?: number;
+  readonly costEstimateStatus?: "CONFIGURED_PRICE_ESTIMATE" | "PROVIDER_REPORTED" | "UNKNOWN";
+  readonly costBasisId?: string;
+  readonly costBasisSource?: string;
+  readonly costBasisVersion?: string;
+  readonly costBasisRateClass?: string;
+  readonly providerBilledCostUsd?: number | null;
+
   readonly latencyMs?: number;
+  readonly retryCount?: number;
+  readonly fallbackCount?: number;
 
   readonly success: boolean;
   readonly safetyBlocked: boolean;
@@ -547,10 +607,35 @@ export interface AiTelemetryBuildInput {
   readonly modelKey?: string;
   readonly modelAlias?: AiModelAlias;
   readonly stepRole?: AiStepRole;
+  readonly stepIndex?: number;
+
+  readonly correlationId?: string;
+  readonly aiMode?: "ahorro" | "standard" | "completo";
+  readonly planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
+
   readonly inputTokens?: number;
+  readonly cachedInputTokens?: number;
   readonly outputTokens?: number;
+  readonly reasoningTokens?: number;
+  readonly totalTokens?: number;
+
+  readonly inputTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly cachedTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly outputTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly reasoningTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+
   readonly estimatedCostUsd?: number;
+  readonly costEstimateStatus?: "CONFIGURED_PRICE_ESTIMATE" | "PROVIDER_REPORTED" | "UNKNOWN";
+  readonly costBasisId?: string;
+  readonly costBasisSource?: string;
+  readonly costBasisVersion?: string;
+  readonly costBasisRateClass?: string;
+  readonly providerBilledCostUsd?: number | null;
+
   readonly latencyMs?: number;
+  readonly retryCount?: number;
+  readonly fallbackCount?: number;
+
   readonly success: boolean;
   readonly safetyBlocked?: boolean;
   readonly qualityScore?: number;
@@ -562,6 +647,7 @@ export interface AiTelemetryBuildInput {
   readonly outputTextForHashOnly?: string;
   readonly metadata?: Record<string, unknown>;
 }
+
 
 export type AiBenchmarkDatasetId =
   | "core_monthly_benchmark_v1"

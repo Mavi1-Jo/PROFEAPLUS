@@ -467,10 +467,10 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
       section: "Apoyo a estudiantes",
       action: "reinforcement_suggestion",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const aiResult = await runAiOperation({
         operationKey: "reinforcement.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",

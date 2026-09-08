@@ -179,8 +179,45 @@ async function runTests() {
   const errs3 = validateAiSafeTelemetryEvent({ ...ev, metadata: { email: "fake" } });
   if (!errs3.some(e => e.includes("forbidden key"))) throw new Error("Should fail sensitive metadata");
 
-  // 27. recordAiTelemetryNoop no persiste.
-  // 28. recordAiTelemetryNoop no llama DB.
+  // 27. buildAiSafeTelemetryEvent supports P0 token sources and cost provenance.
+  const p0Event = buildAiSafeTelemetryEvent({
+    eventType: "ai_operation_completed",
+    operationKey: "monthly_planning.generate_materials",
+    userTier: "paid",
+    pipelineMode: "single",
+    provider: "google_gemini",
+    modelKey: "gemini-3.6-flash",
+    inputTokens: 120,
+    outputTokens: 80,
+    cachedInputTokens: 30,
+    reasoningTokens: 10,
+    totalTokens: 200,
+    inputTokenSource: "PROVIDER_MEASURED",
+    outputTokenSource: "PROVIDER_MEASURED",
+    cachedTokenSource: "PROVIDER_MEASURED",
+    reasoningTokenSource: "PROVIDER_MEASURED",
+    costEstimateStatus: "CONFIGURED_PRICE_ESTIMATE",
+    costBasisId: "rates:gemini-3.6-flash:standard_paid",
+    costBasisSource: "src/lib/ai/token-cost-estimator.ts",
+    costBasisVersion: "2026-08-20",
+    costBasisRateClass: "standard_paid",
+    providerBilledCostUsd: null,
+    latencyMs: 850,
+    success: true,
+  });
+
+  assertEqual(p0Event.inputTokenSource, "PROVIDER_MEASURED", "inputTokenSource should be PROVIDER_MEASURED");
+  assertEqual(p0Event.outputTokenSource, "PROVIDER_MEASURED", "outputTokenSource should be PROVIDER_MEASURED");
+  assertEqual(p0Event.cachedTokenSource, "PROVIDER_MEASURED", "cachedTokenSource should be PROVIDER_MEASURED");
+  assertEqual(p0Event.reasoningTokenSource, "PROVIDER_MEASURED", "reasoningTokenSource should be PROVIDER_MEASURED");
+  assertEqual(p0Event.providerBilledCostUsd, null, "providerBilledCostUsd must be null");
+  assertEqual(p0Event.costBasisId, "rates:gemini-3.6-flash:standard_paid", "costBasisId should match");
+  assertEqual(p0Event.costBasisRateClass, "standard_paid", "costBasisRateClass should match");
+
+  const p0ValidationErrs = validateAiSafeTelemetryEvent(p0Event);
+  assertEqual(p0ValidationErrs.length, 0, "p0Event should pass validation without errors");
+
+  // 28. recordAiTelemetryNoop no persiste.
   const recordRes = await recordAiTelemetryNoop(ev);
   assertEqual(recordRes.recorded, false, "Should not record");
 
@@ -192,3 +229,4 @@ describe("cost-telemetry", () => {
     await runTests();
   });
 });
+

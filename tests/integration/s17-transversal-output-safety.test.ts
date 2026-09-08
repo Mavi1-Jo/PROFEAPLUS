@@ -1,5 +1,12 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { runAiOperation } from "@/lib/ai-orchestration/run-ai-operation";
+import type { AiUsageExecutionContext } from "@/lib/ai-orchestration/types";
+
+const mockUsageContext = {
+  reservationId: "mock-s17-res",
+  planKey: "profea_plus",
+  isAdminOverride: false,
+} as unknown as AiUsageExecutionContext;
 import { filterAiOutputPedagogicalSafety, inspectOutputSafety } from "@/lib/ai-safety/output-safety-filter";
 import { AI_OPERATION_KEYS, AiOperationKey } from "@/lib/ai-orchestration/operation-keys";
 
@@ -91,7 +98,7 @@ describe("GATE 2 / S17: Central Transversal Output Safety Suite", () => {
       for (const opKey of uniqueKeys) {
         const result = await runAiOperation({
           operationKey: opKey as AiOperationKey,
-          userTier: "paid",
+          usageContext: mockUsageContext,
           prompt: "Prueba de evaluación pedagógica",
           requestedMode: "single",
         });
@@ -123,7 +130,7 @@ describe("GATE 2 / S17: Central Transversal Output Safety Suite", () => {
 
       const result = await runAiOperation({
         operationKey: "resources.generate",
-        userTier: "paid",
+        usageContext: mockUsageContext,
         prompt: "Generar guía de geografía",
         requestedMode: "single",
       });
@@ -438,7 +445,7 @@ describe("GATE 2 / S17: Central Transversal Output Safety Suite", () => {
       // Execute REAL runAiOperation -> executes REAL inspectOutputSafety -> throws -> REAL catch in runAiOperation executes
       const result = await runAiOperation({
         operationKey: "reports.generate",
-        userTier: "paid",
+        usageContext: mockUsageContext,
         prompt: "Generar reporte",
         requestedMode: "single",
       });

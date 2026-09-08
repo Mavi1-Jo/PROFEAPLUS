@@ -416,10 +416,10 @@ export async function generateWeeklySummaryNarrative(
       section: "Resumen semanal",
       action: "weekly_summary",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const aiResult = await runAiOperation({
         operationKey: "weekly_summary.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: safePromptContext,
         responseSchema: {
           type: "OBJECT",

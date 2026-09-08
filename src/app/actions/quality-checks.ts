@@ -169,11 +169,11 @@ Responde con JSON válido según el esquema exacto.`;
       section: "Revisor pedagógico",
       action: "quality_check",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       // Step 1: call AI
       const aiResult = await runAiOperation({
         operationKey: "quality_checks.run",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",

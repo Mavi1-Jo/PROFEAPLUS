@@ -16,7 +16,11 @@ describe("AI Orchestration Operation Contract", () => {
 
   const validRequest: AiOperationRequest = {
     operationKey: "monthly_planning.generate_materials",
-    userTier: "paid",
+    usageContext: {
+      reservationId: "mock-contract-res",
+      planKey: "profea_plus",
+      isAdminOverride: false,
+    } as unknown as import("./types").AiUsageExecutionContext,
     requestedMode: "reviewed",
     safeContext: validSafeContext,
     teacherReviewRequired: true,

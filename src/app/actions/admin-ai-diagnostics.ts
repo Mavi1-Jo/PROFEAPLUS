@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { runAiOperation } from "@/lib/ai-orchestration";
+import { requireAdminAiExecutionContext } from "@/lib/profea-usage";
 import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
 
 function getCleanGeminiApiKey(): string | undefined {
@@ -28,7 +29,6 @@ export async function runAdminAiDiagnostics(): Promise<AiDiagnosticsResult> {
     throw new Error("No autenticado");
   }
 
-  // Verificar admin usando el service role en BD
   const { data: adminData } = await supabase
     .from("admin_users")
     .select("is_active")
@@ -38,6 +38,9 @@ export async function runAdminAiDiagnostics(): Promise<AiDiagnosticsResult> {
   if (!adminData || !adminData.is_active) {
     throw new Error("No autorizado");
   }
+
+  // Verificar admin y obtener contexto de ejecución verificado
+  const adminUsageContext = await requireAdminAiExecutionContext(user.id);
 
   const apiKey = getCleanGeminiApiKey();
   const vercelEnv = process.env.VERCEL_ENV || "development";
@@ -61,7 +64,7 @@ export async function runAdminAiDiagnostics(): Promise<AiDiagnosticsResult> {
     // Prueba mínima de conectividad
     const aiResult = await runAiOperation({
       operationKey: "admin.ai_diagnostic",
-      userTier: "admin",
+      usageContext: adminUsageContext,
       prompt: "Responde solo: OK",
       model: model,
       metadata: {

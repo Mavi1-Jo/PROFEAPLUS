@@ -78,10 +78,10 @@ export async function generateStyleProfile(samples: string, options?: { idempote
       operationType: "style",
       legacyEventType: "generate_style",
       idempotencyKey: options?.idempotencyKey,
-      execute: async () => {
+      execute: async (usageCtx) => {
         return await _styleDeps.runAiOperation({
           operationKey: "style.generate",
-          userTier: "paid",
+          usageContext: usageCtx,
           prompt:
             SYSTEM_PROMPT +
             "\n\nTexto de muestra (saneado):\n" +

@@ -1,4 +1,4 @@
-import { AiSafeContextContract, AiOperationRequest, AiOperationMetadata } from "./types";
+import { AiSafeContextContract, AiOperationRequest } from "./types";
 import { isAiOperationKey } from "./operation-keys";
 
 export class AiOrchestrationError extends Error {
@@ -50,7 +50,7 @@ const PROHIBITED_KEYS = [
   "studentNotes",
 ];
 
-function checkProhibitedKeys(obj: unknown, prefix = ""): string | null {
+export function checkProhibitedKeys(obj: unknown, prefix = ""): string | null {
   if (!obj || typeof obj !== "object") return null;
   if (Array.isArray(obj)) {
     for (let i = 0; i < obj.length; i++) {

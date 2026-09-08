@@ -99,7 +99,11 @@ vi.mock("@/lib/ai-orchestration/aulaguard", () => ({
 }));
 
 const runWithAiCreditsMock = vi.fn(async (args: RunWithAiCreditsArgs) => {
-  const result = await args.execute();
+  const result = await args.execute({
+    reservationId: "mock-res",
+    planKey: "profea_plus",
+    isAdminOverride: false,
+  } as unknown as import("@/lib/profea-usage").AiUsageExecutionContext);
   return { result, usageInfo: null };
 });
 
@@ -347,11 +351,18 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
 
       expect(longPrompt.length).toBeGreaterThan(2000);
 
+      const mockCtx = {
+        reservationId: "mock-res",
+        planKey: "profea_plus",
+        isAdminOverride: false,
+      } as unknown as import("@/lib/profea-usage").AiUsageExecutionContext;
+
       const resultText = await generateGeminiTextForTestPrepBlueprint({
         model: "gemini-2.5-flash",
         prompt: longPrompt,
         documentId: "mock-doc-id",
-        creditMode: "standard"
+        creditMode: "standard",
+        usageCtx: mockCtx,
       });
 
       expect(resultText).toBeDefined();
@@ -376,11 +387,18 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
 
       expect(longPrompt.length).toBeGreaterThan(2000);
 
+      const mockCtx = {
+        reservationId: "mock-res",
+        planKey: "profea_plus",
+        isAdminOverride: false,
+      } as unknown as import("@/lib/profea-usage").AiUsageExecutionContext;
+
       const resultText = await generateGeminiTextForTestPrepQuestions({
         model: "gemini-2.5-flash",
         prompt: longPrompt,
         documentId: "mock-doc-id",
-        creditMode: "standard"
+        creditMode: "standard",
+        usageCtx: mockCtx,
       });
 
       expect(resultText).toBeDefined();
@@ -398,11 +416,18 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
 
       expect(payloadWithSensitiveTail.length).toBeGreaterThan(2000);
 
+      const mockCtx = {
+        reservationId: "mock-res",
+        planKey: "profea_plus",
+        isAdminOverride: false,
+      } as unknown as import("@/lib/profea-usage").AiUsageExecutionContext;
+
       await expect(generateGeminiTextForTestPrepBlueprint({
         model: "gemini-2.5-flash",
         prompt: payloadWithSensitiveTail,
         documentId: "mock-doc-id",
-        creditMode: "standard"
+        creditMode: "standard",
+        usageCtx: mockCtx,
       })).rejects.toThrow();
 
       expect(runAiGatewayMock).toHaveBeenCalledTimes(0);

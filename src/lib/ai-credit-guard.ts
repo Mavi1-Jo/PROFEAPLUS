@@ -1,8 +1,5 @@
-// Server-only helper for gradual AI Credits rollout.
-// Do not import from client components.
-
 import type { CreditMode } from "@/lib/credits";
-import { runWithProfeaUsage } from "@/lib/profea-usage";
+import { runWithProfeaUsage, type AiUsageExecutionContext } from "@/lib/profea-usage";
 import type { RunWithProfeaUsageResult } from "@/lib/profea-usage";
 
 export type RunWithAiCreditsResult<T> = RunWithProfeaUsageResult<T>;
@@ -17,7 +14,7 @@ export async function runWithAiCredits<T>(input: {
   idempotencyKey?: string;
   mode?: CreditMode;
   metadata?: Record<string, unknown>;
-  execute: () => Promise<T>;
+  execute: (ctx: AiUsageExecutionContext) => Promise<T>;
 }): Promise<RunWithAiCreditsResult<T>> {
   // Delegate entirely to the new transient bridge without consuming credits
   return runWithProfeaUsage(input);
