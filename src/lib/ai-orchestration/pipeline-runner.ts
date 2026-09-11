@@ -324,10 +324,20 @@ export async function runAiPipeline<TOutput = unknown>(
           stepPrompt = `Finaliza y valida con máxima calidad pedagógica el siguiente contenido revisado:\n\n${currentOutputText}\n\nContexto original: ${initialPrompt}`;
         }
 
-        const targetModel =
-          (meta?.model as string) ||
-          aliasRes.selectedModel.providerModelId ||
-          "gemini-3.6-flash";
+        // Invariant (MP10/MP11): AIORCH planner-selected / alias-selected model must not become
+        // the executed Product model under LEGACY_OR_SHADOW.
+        // - Preserve explicit caller legacy model if provided in metadata.model (e.g. messages, test_prep).
+        // - Otherwise leave model undefined so the authoritative legacy gateway default (gemini-3.6-flash) executes.
+        // - aliasRes.selectedModel is preserved for planner/shadow evidence and telemetry.
+        const legacyRequestedModel =
+          typeof meta?.model === "string" && meta.model.trim() !== ""
+            ? meta.model.trim()
+            : undefined;
+
+        // Fail-safe invariant: mock/test-only model IDs must never be dispatched to a real provider in live execution
+        if (legacyRequestedModel && (legacyRequestedModel.startsWith("mock-") || legacyRequestedModel.startsWith("mock."))) {
+          throw new Error(`[AI_PIPELINE_FIREWALL] Mock model '${legacyRequestedModel}' cannot be dispatched to live provider gateway in non-dryRun mode.`);
+        }
 
         const persistMetrics =
           meta?.persistMetrics !== undefined
@@ -340,7 +350,7 @@ export async function runAiPipeline<TOutput = unknown>(
           userId: (meta?.userId as string) || "11111111-1111-4111-a111-111111111111",
           operation: gatewayOp,
           prompt: stepPrompt,
-          model: targetModel,
+          model: legacyRequestedModel,
           systemInstruction: meta?.systemInstruction as string | undefined,
           responseSchema: meta?.responseSchema as AiGatewayJsonSchema | undefined,
           persistMetrics,

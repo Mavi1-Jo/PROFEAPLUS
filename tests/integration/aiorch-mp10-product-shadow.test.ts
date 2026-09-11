@@ -73,6 +73,7 @@ import {
   setCustomShadowTelemetrySink,
 } from "@/lib/ai-orchestration/runtime-router/shadow-telemetry";
 import type { AiModelPortfolio } from "@/lib/ai-orchestrator-economics/portfolio/types";
+import type { AiUsageExecutionContext } from "@/lib/ai-orchestration/types";
 
 describe("AIORCH MP10 — Product Ingress Decision-Shadow Integration Suite", () => {
   const canonicalPortfolioFixture: AiModelPortfolio = {
@@ -419,4 +420,109 @@ describe("AIORCH MP10 — Product Ingress Decision-Shadow Integration Suite", ()
       fetchSpy.mockRestore();
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Section 41: LEGACY-MODEL-PRESERVATION-REPAIR-01 Regression Tests
+  // ---------------------------------------------------------------------------
+  describe("12. LEGACY-MODEL-PRESERVATION-REPAIR-01 Regression Tests", () => {
+    it("A. style.generate safe-off executes gemini-3.6-flash and mock-budget-v1 never reaches provider", async () => {
+      const { runAiOperation } = await import("@/lib/ai-orchestration");
+
+      mockGenerateContent.mockClear();
+
+      const response = await runAiOperation({
+        operationKey: "style.generate",
+        usageContext: { planKey: "profea_plus", userId: "test-style-user" } as unknown as AiUsageExecutionContext,
+        prompt: "Estimados apoderados, durante esta semana hemos trabajado en el aula sobre el ciclo del agua, con gran entusiasmo.",
+        metadata: {
+          userId: "test-style-user",
+          persistMetrics: false,
+        },
+        dryRun: false,
+      });
+
+      // Exactly 1 provider call executed
+      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+
+      const callArg = mockGenerateContent.mock.calls[0][0];
+      // STYLE_SAFE_OFF_EXECUTED_MODEL must be gemini-3.6-flash
+      expect(callArg.model).toBe("gemini-3.6-flash");
+      expect(callArg.model).not.toContain("mock");
+
+      // Shadow planner resolved mock-budget-v1, but execution used gemini-3.6-flash
+      expect(response.trace.executedSteps[0]?.modelAlias).toBe("budget_text_current");
+    });
+
+    it("B. explicit caller legacy model (e.g. gemini-1.5-flash) is preserved and not forced to gemini-3.6-flash", async () => {
+      const { runAiOperation } = await import("@/lib/ai-orchestration");
+
+      mockGenerateContent.mockClear();
+
+      await runAiOperation({
+        operationKey: "messages.generate",
+        usageContext: { planKey: "profea_plus", userId: "test-explicit-user" } as unknown as AiUsageExecutionContext,
+        prompt: "Mensaje a la comunidad escolar sobre actividades de primavera",
+        model: "gemini-1.5-flash",
+        metadata: {
+          userId: "test-explicit-user",
+          model: "gemini-1.5-flash",
+          persistMetrics: false,
+        },
+        dryRun: false,
+      });
+
+      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+      const callArg = mockGenerateContent.mock.calls[0][0];
+      expect(callArg.model).toBe("gemini-1.5-flash");
+    });
+
+    it("C. mock model live firewall blocks mock model in non-dryRun mode", async () => {
+      const { runAiOperation } = await import("@/lib/ai-orchestration");
+
+      mockGenerateContent.mockClear();
+
+      const result = await runAiOperation({
+        operationKey: "style.generate",
+        usageContext: { planKey: "profea_plus", userId: "test-mock-user" } as unknown as AiUsageExecutionContext,
+        prompt: "Texto para análisis de estilo pedagógico",
+        model: "mock-budget-v1",
+        metadata: {
+          userId: "test-mock-user",
+          model: "mock-budget-v1",
+          persistMetrics: false,
+        },
+        dryRun: false,
+      });
+
+      expect(result.ok).toBe(false);
+      // Provider SDK was NEVER called
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+    });
+
+    it("D. shadow recommendation can differ from execution model without altering safe-off execution", async () => {
+      const { runAiOperation } = await import("@/lib/ai-orchestration");
+
+      mockGenerateContent.mockClear();
+
+      const result = await runAiOperation({
+        operationKey: "memory.generate",
+        usageContext: { planKey: "profea_plus", userId: "test-shadow-diff-user" } as unknown as AiUsageExecutionContext,
+        prompt: "Registro de memoria pedagógica para estudiante",
+        metadata: {
+          userId: "test-shadow-diff-user",
+          persistMetrics: false,
+        },
+        dryRun: false,
+      });
+
+      // Actual provider execution used legacy gateway default
+      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+      const callArg = mockGenerateContent.mock.calls[0][0];
+      expect(callArg.model).toBe("gemini-3.6-flash");
+
+      // But planner/shadow alias was budget_text_current (which resolved to mock.budget_text)
+      expect(result.trace.executedSteps[0]?.modelAlias).toBe("budget_text_current");
+    });
+  });
 });
+
