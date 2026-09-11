@@ -2,14 +2,21 @@
  * PROFE A+ — AI ORCHESTRATOR ECONOMICS (AIORCH-ECO)
  * Recommendation Persistence Repository
  *
- * Append-only repository for model recommendations produced by scorecards.
- * Supports DB-enforced idempotency, concurrency safety, and superseding prior recommendations.
+ * Append-only repository for model recommendations.
+ * SINGLE CANONICAL RECOMMENDATION AUTHORITY: public.ai_model_recommendations
+ *
+ * Supports:
+ * - Scorecard recommendations (pilot / benchmark)
+ * - Governed Promotion Guard recommendations (production / champion promotion)
+ * - DB-enforced idempotency, concurrency safety, and superseding prior recommendations.
+ * - Exact FK binding to Promotion Guard evaluation, champion portfolio, canary evidence, and MP05 price snapshot.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { RoutingKeyScorecard } from "../benchmark/scorecard-engine";
 import { CANONICAL_ACTIVE_OPTIMIZER_POLICY, type OptimizerPolicy } from "./policy";
+import type { PromotionGuardEvaluation } from "@/lib/ai-orchestration/promotion-guard/types";
 
 export interface PersistedRecommendation {
   readonly recommendationId: string;
@@ -18,8 +25,16 @@ export interface PersistedRecommendation {
   readonly recommendedRegistryVersionId: string | null;
   readonly sourceEvaluationGroupId?: string | null;
   readonly sourceBenchmarkRunId?: string | null;
+  readonly promotionGuardEvaluationId?: string | null;
+  readonly championPortfolioId?: string | null;
+  readonly championCandidateId?: string | null;
+  readonly challengerCandidateId?: string | null;
+  readonly canaryEvidenceId?: string | null;
+  readonly promotionPolicyId?: string | null;
+  readonly promotionPolicyVersion?: number | null;
+  readonly priceSnapshotId?: string | null;
   readonly optimizerPolicyVersion: number;
-  readonly optimizerPolicySnapshot: OptimizerPolicy;
+  readonly optimizerPolicySnapshot: OptimizerPolicy | Readonly<Record<string, unknown>>;
   readonly recommendationStatus: string;
   readonly hardGateResults: Readonly<Record<string, unknown>>;
   readonly qualityEvidence: Readonly<Record<string, unknown>>;
@@ -38,6 +53,66 @@ export class RecommendationRepository {
 
   constructor(client?: SupabaseClient) {
     this.client = client ?? createServiceClient();
+  }
+
+  /**
+   * Persists a canonical recommendation resulting from a Promotion Guard evaluation.
+   * Single Canonical Recommendation Authority: ai_model_recommendations
+   */
+  async persistPromotionRecommendation(input: {
+    readonly evaluation: PromotionGuardEvaluation;
+    readonly canaryEvidenceId?: string | null;
+    readonly priceSnapshotId?: string | null;
+    readonly supersedesRecommendationId?: string | null;
+  }): Promise<PersistedRecommendation> {
+    const { evaluation } = input;
+    const nowIso = new Date().toISOString();
+
+    const insertPayload: Record<string, unknown> = {
+      routing_decision_key: evaluation.routingDecisionKey,
+      recommended_candidate_id: evaluation.challenger.candidateId,
+      recommended_registry_version_id: evaluation.challenger.registryVersionId,
+      source_evaluation_group_id: evaluation.evaluationGroupId ?? null,
+      source_benchmark_run_id: null,
+      promotion_guard_evaluation_id: evaluation.evaluationId,
+      champion_portfolio_id: evaluation.champion.portfolioId,
+      champion_candidate_id: evaluation.champion.candidateId,
+      challenger_candidate_id: evaluation.challenger.candidateId,
+      canary_evidence_id: input.canaryEvidenceId ?? evaluation.canaryId ?? null,
+      promotion_policy_id: evaluation.promotionPolicyId ?? null,
+      promotion_policy_version: evaluation.policyVersion,
+      price_snapshot_id: input.priceSnapshotId ?? evaluation.priceSnapshotId ?? null,
+      optimizer_policy_version: evaluation.policyVersion,
+      optimizer_policy_snapshot: evaluation.promotionPolicySnapshot ?? {},
+      recommendation_status:
+        evaluation.decisionState === "PROMOTION_READY"
+          ? "RECOMMEND"
+          : evaluation.decisionState === "REJECTED"
+            ? "NO_RECOMMENDATION_FAILED_HARD_GATES"
+            : "NO_RECOMMENDATION_INSUFFICIENT_EVIDENCE",
+      hard_gate_results: evaluation.gateResults,
+      quality_evidence: evaluation.gateResults.QUALITY_PASS ? { gate: evaluation.gateResults.QUALITY_PASS } : {},
+      reliability_evidence: evaluation.gateResults.RELIABILITY_PASS ? { gate: evaluation.gateResults.RELIABILITY_PASS } : {},
+      cost_evidence: evaluation.gateResults.ECONOMICS_PASS ? { gate: evaluation.gateResults.ECONOMICS_PASS } : {},
+      latency_evidence: evaluation.gateResults.LATENCY_PASS ? { gate: evaluation.gateResults.LATENCY_PASS } : {},
+      evidence_scope: "PROMOTION_GUARD",
+      evidence_sufficiency_status: evaluation.decisionState === "PROMOTION_READY" ? "SUFFICIENT_FOR_PROMOTION" : "INSUFFICIENT",
+      recommendation_reason: evaluation.reasonCode,
+      supersedes_recommendation_id: input.supersedesRecommendationId ?? null,
+      created_at: nowIso,
+    };
+
+    const { data, error } = await this.client
+      .from("ai_model_recommendations")
+      .insert(insertPayload)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new Error(`Failed to persist promotion recommendation: ${error?.message ?? "unknown error"}`);
+    }
+
+    return this.mapRow(data);
   }
 
   /**
@@ -192,6 +267,20 @@ export class RecommendationRepository {
     return this.mapRow(data);
   }
 
+  /**
+   * Retrieves recommendation by exact Promotion Guard evaluation ID.
+   */
+  async getRecommendationByEvaluationId(evaluationId: string): Promise<PersistedRecommendation | null> {
+    const { data, error } = await this.client
+      .from("ai_model_recommendations")
+      .select()
+      .eq("promotion_guard_evaluation_id", evaluationId)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return this.mapRow(data);
+  }
+
   private mapRow(row: Record<string, unknown>): PersistedRecommendation {
     return Object.freeze({
       recommendationId: row.recommendation_id as string,
@@ -200,6 +289,14 @@ export class RecommendationRepository {
       recommendedRegistryVersionId: (row.recommended_registry_version_id as string) ?? null,
       sourceEvaluationGroupId: (row.source_evaluation_group_id as string) ?? null,
       sourceBenchmarkRunId: (row.source_benchmark_run_id as string) ?? null,
+      promotionGuardEvaluationId: (row.promotion_guard_evaluation_id as string) ?? null,
+      championPortfolioId: (row.champion_portfolio_id as string) ?? null,
+      championCandidateId: (row.champion_candidate_id as string) ?? null,
+      challengerCandidateId: (row.challenger_candidate_id as string) ?? null,
+      canaryEvidenceId: (row.canary_evidence_id as string) ?? null,
+      promotionPolicyId: (row.promotion_policy_id as string) ?? null,
+      promotionPolicyVersion: (row.promotion_policy_version as number) ?? null,
+      priceSnapshotId: (row.price_snapshot_id as string) ?? null,
       optimizerPolicyVersion: row.optimizer_policy_version as number,
       optimizerPolicySnapshot: Object.freeze(row.optimizer_policy_snapshot as OptimizerPolicy),
       recommendationStatus: row.recommendation_status as PersistedRecommendation["recommendationStatus"],

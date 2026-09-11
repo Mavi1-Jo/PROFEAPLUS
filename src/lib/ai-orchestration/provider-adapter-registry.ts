@@ -15,6 +15,24 @@ export function listAiProviderAdapters(): readonly AiProviderAdapterDefinition[]
   return definitions;
 }
 
+export function registerAiProviderAdapter(adapter: AiProviderAdapter): void {
+  if (!adapter || !adapter.definition || !adapter.definition.provider) {
+    throw new Error("Invalid adapter: provider definition with valid provider key is required");
+  }
+  ADAPTER_REGISTRY.set(adapter.definition.provider, adapter);
+}
+
+export function unregisterAiProviderAdapter(provider: AiProviderKey): boolean {
+  if (provider === "google_gemini") {
+    throw new Error("Cannot unregister primary google_gemini adapter");
+  }
+  return ADAPTER_REGISTRY.delete(provider);
+}
+
+export function hasAiProviderAdapter(provider: AiProviderKey): boolean {
+  return ADAPTER_REGISTRY.has(provider);
+}
+
 export function getAiProviderAdapterDefinition(
   provider: AiProviderKey
 ): AiProviderAdapterDefinition {
