@@ -20,6 +20,53 @@ import { createServiceClient } from "@/lib/supabase/service";
 
 export type RuntimeEnvironment = "local" | "staging" | "production";
 
+/**
+ * Resolves the canonical trusted RuntimeEnvironment ("local" | "staging" | "production")
+ * for AI orchestrator activation and cutover authority.
+ *
+ * Invariants:
+ * - TRUSTED_RUNTIME_ENVIRONMENT_SOURCE = resolveTrustedRuntimeEnvironment
+ * - Production: VERCEL_ENV="production" || APP_ENV="production" || NEXT_PUBLIC_APP_ENV="production" || (NODE_ENV="production" without staging/preview)
+ * - Staging: VERCEL_ENV="preview"|"staging" || APP_ENV="staging"|"preview" || NEXT_PUBLIC_APP_ENV="staging" || PROFE_ENV="staging" || (VERCEL_ENV="development" && NODE_ENV="production")
+ * - Local: all other environments (test, development, local)
+ */
+export function resolveTrustedRuntimeEnvironment(
+  envMap: Record<string, string | undefined> = process.env as Record<
+    string,
+    string | undefined
+  >
+): RuntimeEnvironment {
+  const nodeEnv = (envMap.NODE_ENV || "").toLowerCase();
+  const vercelEnv = (envMap.VERCEL_ENV || "").toLowerCase();
+  const appEnv = (envMap.NEXT_PUBLIC_APP_ENV || envMap.APP_ENV || "").toLowerCase();
+  const profeEnv = (envMap.PROFE_ENV || "").toLowerCase();
+
+  // 1. Explicit production indicators
+  if (vercelEnv === "production" || appEnv === "production") {
+    return "production";
+  }
+
+  // 2. Explicit staging / preview indicators
+  if (
+    vercelEnv === "preview" ||
+    vercelEnv === "staging" ||
+    appEnv === "staging" ||
+    appEnv === "preview" ||
+    profeEnv === "staging" ||
+    (vercelEnv === "development" && nodeEnv === "production")
+  ) {
+    return "staging";
+  }
+
+  // 3. NODE_ENV === "production" without preview/staging is production
+  if (nodeEnv === "production") {
+    return "production";
+  }
+
+  // 4. Default to local (covers test, development, local)
+  return "local";
+}
+
 export type RuntimeActivationMode =
   | "LEGACY_OR_SHADOW"
   | "AIORCH_AUTHORITY"

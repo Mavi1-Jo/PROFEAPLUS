@@ -32,7 +32,7 @@ import {
   classifyParity,
   emitShadowTelemetrySafe,
   getRuntimeExecutionAuthority,
-  isProductionOrStagingEnvironment,
+  resolveTrustedRuntimeEnvironment,
   validateRouteExecutability,
   assertRouteExecutionIdentity,
   getCustomAdapterHandler,
@@ -487,8 +487,8 @@ function convertGatewaySchemaToProviderSchema(schema: AiGatewayJsonSchema): Sche
 export async function runAiGateway(request: AiGatewayRequest): Promise<AiGatewayResponse> {
   validateAiGatewaySafetyMetadata(request);
 
+  const runtimeEnv = resolveTrustedRuntimeEnvironment();
   const localHarnessMode = getRuntimeExecutionAuthority();
-  const isProdOrStaging = isProductionOrStagingEnvironment();
 
   // Resolve runtime authority:
   // In production or staging, local process-local setter is completely ignored.
@@ -496,14 +496,11 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
   let effectiveAuthority: "LEGACY_OR_SHADOW" | "AIORCH_AUTHORITY_LOCAL_ONLY" | "AIORCH_AUTHORITY" = "LEGACY_OR_SHADOW";
   let activationPolicyVersion = 0;
 
-  if (!isProdOrStaging && localHarnessMode === "AIORCH_AUTHORITY_LOCAL_ONLY") {
+  if (runtimeEnv === "local" && localHarnessMode === "AIORCH_AUTHORITY_LOCAL_ONLY") {
     effectiveAuthority = "AIORCH_AUTHORITY_LOCAL_ONLY";
   } else {
-    const env = isProdOrStaging
-      ? (process.env.NODE_ENV === "production" ? "production" : "staging")
-      : "local";
     const resolved = await resolveRuntimeExecutionAuthority({
-      environment: env,
+      environment: runtimeEnv,
       cohortKey: request.userId || null,
     });
     effectiveAuthority = resolved.authority;
@@ -514,15 +511,23 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
   // Authoritative Execution Branch (MP11 Local / MP13 Governed Authority)
   // ---------------------------------------------------------------------------
   if (effectiveAuthority === "AIORCH_AUTHORITY_LOCAL_ONLY" || effectiveAuthority === "AIORCH_AUTHORITY") {
-    // Invariant: Absolute Production/Staging Firewall
-    // Invariant: AIORCH_AUTHORITY_PRODUCTION_ENABLED = False
-    // Invariant: AIORCH_AUTHORITY_STAGING_ENABLED = False
+    // Invariant: Absolute Production Firewall
+    // Invariant: PRODUCTION_AUTHORITATIVE_EXECUTION_ALLOWED = False
     // Invariant: PRODUCTION_CAN_ENABLE_AI_ORCH_AUTHORITY = False
-    // Invariant: STAGING_CAN_ENABLE_AI_ORCH_AUTHORITY = False
-    if (isProductionOrStagingEnvironment()) {
+    if (runtimeEnv === "production") {
       throw new AiorchCutoverError(
         "AIORCH_FIREWALL_VIOLATION",
-        "Authoritative AIORCH routing is strictly forbidden in production and staging."
+        "Authoritative AIORCH routing is strictly forbidden in production."
+      );
+    }
+
+    // Invariant: Local-Only Authority Semantics
+    // Invariant: LOCAL_ONLY_MODE_ALLOWED_IN_STAGING = False
+    // Invariant: LOCAL_ONLY_MODE_ALLOWED_IN_PRODUCTION = False
+    if (effectiveAuthority === "AIORCH_AUTHORITY_LOCAL_ONLY" && runtimeEnv !== "local") {
+      throw new AiorchCutoverError(
+        "AIORCH_FIREWALL_VIOLATION",
+        "Local-only authoritative AIORCH routing cannot execute outside local environment."
       );
     }
 
@@ -548,7 +553,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     let snapshot;
     try {
       snapshot = await getOrRefreshRuntimeRoutingSnapshot({
-        environment: "local",
+        environment: runtimeEnv,
         timeoutMs: 1500,
       });
     } catch (snapErr) {
@@ -571,7 +576,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     const hasImages = Array.isArray(request.content) && request.content.some((c) => c.type === "image");
     const envelope = buildProductRouteDecisionEnvelope({
       operation: request.operation,
-      environment: "local",
+      environment: runtimeEnv,
       execution_mode: request.aiMode || "standard",
       logical_role: request.stepRole || "generator",
       hasImages,
@@ -626,7 +631,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     // Invariant: STALE_ACTIVATION_GENERATION_CAN_DISPATCH = False
     if (activationPolicyVersion > 0) {
       const reval = await revalidateActivationForDispatch({
-        environment: "local",
+        environment: runtimeEnv,
         decisionPolicyVersion: activationPolicyVersion,
       });
       if (!reval.allowed) {
@@ -854,7 +859,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       emitShadowTelemetrySafe({
         operation_id: routeDecision.portfolio_routing_decision_key,
         routing_decision_key: routeDecision.portfolio_routing_decision_key,
-        environment: "local",
+        environment: runtimeEnv,
         configured_route_id: `${routeDecision.configured_champion.provider}::${routeDecision.configured_champion.model}::${routeDecision.configured_champion.transport}`,
         effective_route_id: executedRouteId,
         legacy_actual_route_id: executedRouteId,
@@ -868,7 +873,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         block_reason: routeDecision.block_reason,
         snapshot_generation: routeDecision.snapshot_generation ?? null,
         snapshot_loaded_at: routeDecision.snapshot_loaded_at ?? null,
-        runtime_authority_mode: "AIORCH_AUTHORITY_LOCAL_ONLY",
+        runtime_authority_mode: effectiveAuthority,
         selected_route_id: executedRouteId,
         executed_route_id: executedRouteId,
         execution_status: "SUCCESS",
@@ -925,7 +930,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     const hasImages = Array.isArray(request.content) && request.content.some((c) => c.type === "image");
     const envelope = buildProductRouteDecisionEnvelope({
       operation: request.operation,
-      environment: process.env.NODE_ENV === "production" ? "production" : "local",
+      environment: runtimeEnv,
       execution_mode: request.aiMode || "standard",
       logical_role: request.stepRole || "generator",
       hasImages,
@@ -934,7 +939,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     });
     // Hydrate bounded snapshot if cold or stale (at most 1 bounded DB query, single-flight, timeout-protected)
     await getOrRefreshRuntimeRoutingSnapshot({
-      environment: process.env.NODE_ENV === "production" ? "production" : "local",
+      environment: runtimeEnv,
       timeoutMs: 1500,
     });
 
@@ -1101,7 +1106,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         emitShadowTelemetrySafe({
           operation_id: shadowDecision.portfolio_routing_decision_key,
           routing_decision_key: shadowDecision.portfolio_routing_decision_key,
-          environment: process.env.NODE_ENV === "production" ? "production" : "local",
+          environment: runtimeEnv,
           configured_route_id: `${shadowDecision.configured_champion.provider}::${shadowDecision.configured_champion.model}::${shadowDecision.configured_champion.transport}`,
           effective_route_id: `${shadowDecision.effective_route.provider}::${shadowDecision.effective_route.model}::${shadowDecision.effective_route.transport}`,
           legacy_actual_route_id: `${legacyActualRoute.owner_provider}::${legacyActualRoute.canonical_model}::${legacyActualRoute.transport}`,
