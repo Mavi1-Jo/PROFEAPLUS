@@ -58,6 +58,8 @@ export const MANUAL_OVERRIDE_SELECTABLE_STATUS: readonly ModelUiStatus[] = [
   "LIVE_ELIGIBLE",
 ];
 
+export const ADMIN_MODEL_STATUS_DYNAMIC = true;
+
 // ---------------------------------------------------------------------------
 // 3. Human-Readable Reason Codes (Section 14)
 // ---------------------------------------------------------------------------
@@ -308,6 +310,46 @@ export const CANONICAL_MODEL_CATALOG: readonly AdminModelCatalogEntry[] = [
     notes: "Catálogo solamente. Transporte en vivo no certificado en este entorno.",
   },
 ];
+
+import {
+  loadDiscoveredGatewayModels,
+  evaluateModelEligibility,
+} from "./dynamic-model-universe";
+
+export function getDynamicDiscoveredAdminCatalog(): readonly AdminModelCatalogEntry[] {
+  const discovered = loadDiscoveredGatewayModels();
+  return discovered.map((m) => {
+    const evalResult = evaluateModelEligibility(m, { countryCode: "CL" });
+    const matchedOwner =
+      MODEL_OWNER_LABELS.find((l) =>
+        l.toLowerCase().includes(m.ownerKey.replace("_", " ")) ||
+        l.toLowerCase().includes(m.ownerKey.split("_")[0])
+      ) || "Google / Gemini";
+
+    return {
+      model_id: m.modelId,
+      display_name: m.displayName,
+      provider: m.ownerKey,
+      owner: matchedOwner as ModelOwnerLabel,
+      supported_transports: m.directConfigured
+        ? ["direct_provider", "vercel_ai_gateway"]
+        : ["vercel_ai_gateway"],
+      live_certified: m.canaryVerified && m.directConfigured,
+      ui_status: evalResult.uiStatus as ModelUiStatus,
+      is_selectable: evalResult.isSelectableInUi,
+      capabilities: m.isTextCapable ? ["text", ...m.tags] : m.tags,
+      privacy_classes:
+        m.zdr === "all"
+          ? ["public_curricular", "educational_context"]
+          : ["public_curricular"],
+      cost_input_usd_per_1m: m.inputCostUsdPer1M,
+      cost_output_usd_per_1m: m.outputCostUsdPer1M,
+      quality_score: 8.5,
+      health_status: "HEALTHY" as const,
+      notes: evalResult.explanation,
+    };
+  });
+}
 
 // ---------------------------------------------------------------------------
 // 5. 14 Canonical Modules Definitions
