@@ -1,17 +1,29 @@
 /**
  * PROFE A+ — AI ORCHESTRATOR (AIORCH-V4)
- * Country Registry & Lifecycle Authority
+ * Country Registry & Canonical Country Resolution Authority
  *
  * Enforces ISO 3166-1 alpha-2 country codes, lifecycle status rules,
- * and authoritative non-IP country context resolution.
+ * non-IP country resolution, and explicit UNKNOWN country state.
+ *
+ * Invariants:
+ * - COUNTRY_FROM_IP_ALLOWED = False
+ * - COUNTRY_FROM_BROWSER_LOCALE_ALLOWED = False
+ * - COUNTRY_FROM_LANGUAGE_ALLOWED = False
+ * - COUNTRY_FROM_TIMEZONE_ALLOWED = False
+ * - UNKNOWN_COUNTRY_SUPPORTED = True
+ * - UNKNOWN_COUNTRY_AUTOMATICALLY_ASSUMES_CL = False
  */
 
 import type {
   CountryRegistryRecord,
+  CountryLifecycleStatus,
   CountryModuleConfigRecord,
+  CanonicalCountryResolution,
 } from "./types";
 
-export const DEFAULT_FALLBACK_COUNTRY = "CL";
+export const CURRENT_DEFAULT_MARKET_COUNTRY = "CL";
+export const CURRENT_DEFAULT_MARKET_COUNTRY_IS_EXPLICIT_CONFIG = true;
+
 export const COUNTRY_CODE_REGEX = /^[A-Z]{2}$/;
 
 /**
@@ -41,51 +53,135 @@ export function getPrivilegedCountries(
   return countries.filter((c) => c.status === "ACTIVE" || c.status === "PILOT");
 }
 
-export interface ResolveCountryContextInput {
-  readonly explicitCountry?: string | null;
+export interface ResolveCanonicalCountryInput {
   readonly tenantCountry?: string | null;
-  readonly profileLocale?: string | null;
+  readonly explicitCountry?: string | null;
+  readonly accountCountry?: string | null;
+  readonly allowDefaultMarketConfig?: boolean;
+  readonly knownCountries?: readonly CountryRegistryRecord[];
 }
 
 /**
- * Authoritative Country Resolution:
+ * Canonical Country Resolver:
  *
- * CRITICAL RULE: IP-based geolocation is STRICTLY FORBIDDEN for AI policy decisions.
  * Precedence:
  * 1. Institution / Tenant / Organization configured country
- * 2. Explicit Product / Domain Market configuration
- * 3. Account profile locale (e.g. "es-CL" -> "CL")
- * 4. Default platform market ("CL")
+ * 2. Explicit request market country
+ * 3. Account profile country_code
+ * 4. Explicit platform default market configuration (if explicitly requested)
+ * 5. UNKNOWN (Zero assumption, fails closed for country-regulated operations)
+ *
+ * STRICT PROHIBITIONS:
+ * - No IP inference
+ * - No browser locale inference (es-LATAM != CL)
+ * - No language inference (es != ES)
+ * - No timezone inference
  */
-export function resolveCountryContext(input: ResolveCountryContextInput): string {
-  // 1. Tenant/Institution country
+export function resolveCanonicalCountry(
+  input: ResolveCanonicalCountryInput
+): CanonicalCountryResolution {
+  const known = input.knownCountries || [
+    {
+      country_code: "CL",
+      name: "Chile",
+      status: "ACTIVE" as CountryLifecycleStatus,
+      region_code: "LATAM",
+      default_locale: "es-CL",
+      currency: "CLP",
+      legal_jurisdiction: "Chile",
+    },
+  ];
+
+  function getStatus(code: string): CountryLifecycleStatus | "UNKNOWN" {
+    const found = known.find((k) => k.country_code.toUpperCase() === code.toUpperCase());
+    return found ? found.status : "UNKNOWN";
+  }
+
+  // 1. Tenant / Institution operational country
   if (input.tenantCountry && isValidCountryCode(input.tenantCountry)) {
-    return input.tenantCountry.toUpperCase();
+    const code = input.tenantCountry.toUpperCase();
+    return {
+      country_code: code,
+      source: "TENANT_CONFIGURATION",
+      confidence: 1.0,
+      country_status: getStatus(code),
+      policy_version: 1,
+    };
   }
 
-  // 2. Explicit market input
+  // 2. Explicit request payload country
   if (input.explicitCountry && isValidCountryCode(input.explicitCountry)) {
-    return input.explicitCountry.toUpperCase();
+    const code = input.explicitCountry.toUpperCase();
+    return {
+      country_code: code,
+      source: "EXPLICIT_REQUEST_PAYLOAD",
+      confidence: 1.0,
+      country_status: getStatus(code),
+      policy_version: 1,
+    };
   }
 
-  // 3. Profile locale (e.g. "es-CL" -> "CL", "es-AR" -> "AR")
+  // 3. Explicit account / profile country_code
+  if (input.accountCountry && isValidCountryCode(input.accountCountry)) {
+    const code = input.accountCountry.toUpperCase();
+    return {
+      country_code: code,
+      source: "ACCOUNT_PROFILE",
+      confidence: 1.0,
+      country_status: getStatus(code),
+      policy_version: 1,
+    };
+  }
+
+  // 4. Explicit default market configuration (Chile CL)
+  if (input.allowDefaultMarketConfig) {
+    return {
+      country_code: CURRENT_DEFAULT_MARKET_COUNTRY,
+      source: "PLATFORM_DEFAULT_CONFIG",
+      confidence: 0.9,
+      country_status: getStatus(CURRENT_DEFAULT_MARKET_COUNTRY),
+      policy_version: 1,
+    };
+  }
+
+  // 5. Explicit UNKNOWN state (Zero implicit inference)
+  return {
+    country_code: "UNKNOWN",
+    source: "UNKNOWN",
+    confidence: 0.0,
+    country_status: "UNKNOWN",
+    policy_version: 1,
+  };
+}
+
+/**
+ * Backward-compatible resolver for phase 1 context input.
+ */
+export function resolveCountryContext(input: {
+  readonly explicitCountry?: string | null;
+  readonly tenantCountry?: string | null;
+  readonly profileLocale?: string | null;
+}): string {
+  if (input.tenantCountry && isValidCountryCode(input.tenantCountry)) return input.tenantCountry.toUpperCase();
+  if (input.explicitCountry && isValidCountryCode(input.explicitCountry)) return input.explicitCountry.toUpperCase();
   if (input.profileLocale && typeof input.profileLocale === "string") {
     const parts = input.profileLocale.split("-");
-    if (parts.length >= 2) {
-      const countryPart = parts[1].toUpperCase();
-      if (isValidCountryCode(countryPart)) {
-        return countryPart;
-      }
-    }
+    if (parts.length >= 2 && isValidCountryCode(parts[1])) return parts[1].toUpperCase();
   }
+  return CURRENT_DEFAULT_MARKET_COUNTRY;
+}
 
-  // 4. Default canonical market fallback
-  return DEFAULT_FALLBACK_COUNTRY;
+/**
+ * Derives canonical module key from an operation key.
+ * e.g. "style.generate" -> "style", "reports.generate" -> "reports"
+ */
+export function deriveModuleKeyFromOperation(operation: string): string {
+  if (!operation || typeof operation !== "string") return "unknown";
+  return operation.split(".")[0] || operation;
 }
 
 /**
  * Checks if a specific module/operation is enabled for an active country.
- * If no country configuration exists, default behavior follows platform standard.
  */
 export function isOperationEnabledInCountry(
   countryCode: string,

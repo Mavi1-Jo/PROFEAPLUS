@@ -83,29 +83,66 @@ export interface CountryModelEligibilityRecord {
   readonly updated_at?: string;
 }
 
-// ---------------------------------------------------------------------------
-// 4. Decision Reason Codes (Machine-Readable)
-// ---------------------------------------------------------------------------
-
 export const DECISION_REASON_CODES = [
   "COUNTRY_NOT_ALLOWED",
   "COUNTRY_POLICY_INHERITED",
+  "COUNTRY_INACTIVE",
+  "COUNTRY_UNKNOWN",
+  "COUNTRY_DRAFT",
+  "COUNTRY_SUSPENDED",
+  "MODULE_DISABLED",
+  "MODULE_DISABLED_IN_COUNTRY",
+  "OPERATION_DISABLED_IN_COUNTRY",
+  "COUNTRY_MODEL_DENIED",
   "PRIVACY_NOT_ALLOWED",
+  "PRIVACY_DENIED",
   "CAPABILITY_MISSING",
   "MODEL_UNHEALTHY",
+  "HEALTH_DEGRADED",
   "PROVIDER_CIRCUIT_OPEN",
+  "CIRCUIT_OPEN",
   "TRANSPORT_NOT_ALLOWED",
+  "TRANSPORT_UNAVAILABLE",
   "MANUAL_OVERRIDE_APPLIED",
+  "MANUAL_OVERRIDE_EXPIRED",
+  "MANUAL_OVERRIDE_REJECTED",
   "MANUAL_OVERRIDE_REJECTED_HARD_POLICY",
   "LOWER_SCORE",
+  "LOWER_RANK",
+  "SELECTED",
   "SELECTED_BEST_ELIGIBLE",
   "SAFETY_VIOLATION",
   "TIER_RESTRICTED",
-  "OPERATION_DISABLED_IN_COUNTRY",
-  "MODULE_DISABLED_IN_COUNTRY",
+  "PREDISPATCH_VALIDATION_FAILED",
 ] as const;
 
 export type DecisionReasonCode = (typeof DECISION_REASON_CODES)[number];
+
+export const CANONICAL_COUNTRY_SOURCES = [
+  "TENANT_CONFIGURATION",
+  "EXPLICIT_REQUEST_PAYLOAD",
+  "ACCOUNT_PROFILE",
+  "PLATFORM_DEFAULT_CONFIG",
+  "UNKNOWN",
+] as const;
+
+export type CanonicalCountrySource = (typeof CANONICAL_COUNTRY_SOURCES)[number];
+
+export interface CanonicalCountryResolution {
+  readonly country_code: string; // ISO 3166-1 alpha-2, or "UNKNOWN"
+  readonly source: CanonicalCountrySource;
+  readonly confidence: number;
+  readonly country_status: CountryLifecycleStatus | "UNKNOWN";
+  readonly policy_version: number;
+}
+
+export interface InheritanceTraceStep {
+  readonly hierarchy_level: HierarchyLevel;
+  readonly scope_key: string;
+  readonly rule_found: boolean;
+  readonly allowed?: boolean;
+  readonly reason_code?: DecisionReasonCode | string;
+}
 
 // ---------------------------------------------------------------------------
 // 5. Dynamic Model Candidate Representation

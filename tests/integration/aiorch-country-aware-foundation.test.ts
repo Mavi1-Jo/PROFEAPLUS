@@ -292,9 +292,33 @@ describe("AIORCH V4 Phase 1 — Global Multi-Model & Country-Aware Foundation", 
     expect(ruleCL.allowed).toBe(false);
     expect(ruleCL.matched_hierarchy).toBe("REGION");
 
-    // Region rule overridden by more specific COUNTRY rule
-    const specificRules: CountryModelEligibilityRecord[] = [
-      ...rules,
+    // Region rule allows by default
+    const regionAllowRules: CountryModelEligibilityRecord[] = [
+      {
+        hierarchy_level: "REGION",
+        scope_key: "LATAM",
+        provider: "alibaba_qwen",
+        provider_model_id: "qwen-turbo",
+        allowed: true,
+        reason_code: "COUNTRY_POLICY_INHERITED",
+        allowed_privacy_classes: ["public_curricular"],
+        allowed_transports: ["direct_provider"],
+      },
+    ];
+
+    const inheritedCL = resolveModelCountryRule(
+      sampleCandidates[2],
+      "CL",
+      "LATAM",
+      "style.generate",
+      regionAllowRules
+    );
+    expect(inheritedCL.allowed).toBe(true);
+    expect(inheritedCL.matched_hierarchy).toBe("REGION");
+
+    // Parent hard deny CANNOT be overridden by child allow (Phase 2 invariant)
+    const denyParentAllowChildRules: CountryModelEligibilityRecord[] = [
+      ...rules, // REGION allowed: false
       {
         hierarchy_level: "COUNTRY",
         scope_key: "CL",
@@ -307,15 +331,15 @@ describe("AIORCH V4 Phase 1 — Global Multi-Model & Country-Aware Foundation", 
       },
     ];
 
-    const specificCL = resolveModelCountryRule(
+    const hardDenyPrevails = resolveModelCountryRule(
       sampleCandidates[2],
       "CL",
       "LATAM",
       "style.generate",
-      specificRules
+      denyParentAllowChildRules
     );
-    expect(specificCL.allowed).toBe(true);
-    expect(specificCL.matched_hierarchy).toBe("COUNTRY");
+    expect(hardDenyPrevails.allowed).toBe(false);
+    expect(hardDenyPrevails.matched_hierarchy).toBe("REGION");
   });
 
   // F. Country does not directly select model
