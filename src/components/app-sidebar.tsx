@@ -31,6 +31,7 @@ import {
   FileQuestion,
   LogIn,
   Brain,
+  Cpu,
   PanelLeftClose,
   PanelLeft,
 } from "lucide-react";
@@ -142,6 +143,7 @@ const adminGroup: NavGroup = {
   id: "administracion",
   title: "Administración",
   items: [
+    { name: "Orquestación IA", href: "/app/admin/aiorch", icon: Cpu },
     { name: "Diagnóstico IA", href: "/app/admin/ai-diagnostics", icon: Brain },
     { name: "Configuración interna", href: "/app/admin/configuracion", icon: Settings2 },
     { name: "Uso y métricas", href: "/app/admin/usage", icon: BarChart2 },
