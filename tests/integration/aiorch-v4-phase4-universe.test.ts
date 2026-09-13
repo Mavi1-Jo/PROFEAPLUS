@@ -67,6 +67,7 @@ import {
   ADMIN_MODEL_STATUS_DYNAMIC,
   AIORCH_OWNS_MODEL_SELECTION,
   VERCEL_GATEWAY_CROSS_MODEL_FALLBACK_ALLOWED,
+  AUTH_PRECEDENCE_ORDER,
 } from "@/lib/ai-orchestration/country-aware/dynamic-model-universe";
 import {
   getDynamicDiscoveredAdminCatalog,
@@ -331,29 +332,58 @@ describe("AIORCH V4 Phase 4: Dynamic Live Model Universe Test Matrix", () => {
   });
 
   it("20. Gateway unavailable fails closed or falls back to governed route only", async () => {
-    const preflight = checkGatewayAuthPreflight();
-    expect(preflight.authPresent).toBe(false);
-    expect(preflight.canAttemptLiveInference).toBe(false);
-    expect(preflight.statusMessage).toContain("AI_GATEWAY_API_KEY absent");
+    // 1. Neither key present: fails closed
+    const origKey = process.env.AI_GATEWAY_API_KEY;
+    const origOidc = process.env.VERCEL_OIDC_TOKEN;
+    delete process.env.AI_GATEWAY_API_KEY;
+    delete process.env.VERCEL_AI_GATEWAY_API_KEY;
+    delete process.env.VERCEL_OIDC_TOKEN;
 
-    // Transport execution without handler or credentials fails closed
-    await expect(
-      executeGovernedVercelGatewayTransport({
-        canonicalModelId: "gemini-3.6-flash",
-        gatewayModelSlug: "google/gemini-3.6-flash",
-        headers: {},
-        routingPolicy: {},
-        providerOptions: { gateway: { only: ["google"] } },
-        privacyEnforcement: { zdr: false, noTraining: false, dataClass: "public_curricular" },
-        metadataSafe: {
-          transportId: "vercel_ai_gateway",
-          selectedInferenceProvider: null,
-          attemptedInferenceProviders: "google",
-          zdrEnforced: false,
-          routingReason: "test",
-        },
-      })
-    ).rejects.toThrow();
+    try {
+      const preflight = checkGatewayAuthPreflight();
+      expect(preflight.authPresent).toBe(false);
+      expect(preflight.authType).toBe("NONE");
+      expect(preflight.canAttemptLiveInference).toBe(false);
+      expect(preflight.statusMessage).toContain("Neither AI_GATEWAY_API_KEY nor VERCEL_OIDC_TOKEN");
+
+      // Transport execution without handler or credentials fails closed
+      await expect(
+        executeGovernedVercelGatewayTransport({
+          canonicalModelId: "gemini-3.6-flash",
+          gatewayModelSlug: "google/gemini-3.6-flash",
+          headers: {},
+          routingPolicy: {},
+          providerOptions: { gateway: { only: ["google"] } },
+          privacyEnforcement: { zdr: false, noTraining: false, dataClass: "public_curricular" },
+          metadataSafe: {
+            transportId: "vercel_ai_gateway",
+            selectedInferenceProvider: null,
+            attemptedInferenceProviders: "google",
+            zdrEnforced: false,
+            routingReason: "test",
+          },
+        })
+      ).rejects.toThrow();
+
+      // 2. OIDC token supported when present
+      process.env.VERCEL_OIDC_TOKEN = "mock.oidc.token.for.test";
+      const oidcPreflight = checkGatewayAuthPreflight();
+      expect(oidcPreflight.authPresent).toBe(true);
+      expect(oidcPreflight.authType).toBe("OIDC_TOKEN");
+      expect(oidcPreflight.canAttemptLiveInference).toBe(true);
+
+      // 3. Precedence: API key overrides OIDC
+      process.env.AI_GATEWAY_API_KEY = "mock_api_key";
+      const apiKeyPreflight = checkGatewayAuthPreflight();
+      expect(apiKeyPreflight.authPresent).toBe(true);
+      expect(apiKeyPreflight.authType).toBe("API_KEY");
+      expect(AUTH_PRECEDENCE_ORDER).toBe("AI_GATEWAY_API_KEY -> VERCEL_OIDC_TOKEN -> FAIL_CLOSED");
+    } finally {
+      if (origKey !== undefined) process.env.AI_GATEWAY_API_KEY = origKey;
+      else delete process.env.AI_GATEWAY_API_KEY;
+      if (origOidc !== undefined) process.env.VERCEL_OIDC_TOKEN = origOidc;
+      else delete process.env.VERCEL_OIDC_TOKEN;
+    }
   });
 
   // ==========================================================================

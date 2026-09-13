@@ -705,6 +705,48 @@ export function validateGatewayRoutingInvariants(request: {
 // 10. AI Gateway Auth Preflight (Zero Secret Value Printed)
 // ============================================================================
 
+export const AUTH_PRECEDENCE_ORDER = "AI_GATEWAY_API_KEY -> VERCEL_OIDC_TOKEN -> FAIL_CLOSED" as const;
+
+export interface GatewayAuthResolution {
+  readonly authPresent: boolean;
+  readonly authType: "API_KEY" | "OIDC_TOKEN" | "NONE";
+  readonly canAttemptLiveInference: boolean;
+  readonly statusMessage: string;
+  readonly token: string | null;
+}
+
+export function resolveGatewayAuthToken(): GatewayAuthResolution {
+  const apiKey = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
+  if (apiKey && apiKey.trim().length > 0) {
+    return {
+      authPresent: true,
+      authType: "API_KEY",
+      canAttemptLiveInference: true,
+      statusMessage: "AI Gateway API key configured in environment.",
+      token: apiKey.trim(),
+    };
+  }
+
+  const oidcToken = process.env.VERCEL_OIDC_TOKEN;
+  if (oidcToken && oidcToken.trim().length > 0) {
+    return {
+      authPresent: true,
+      authType: "OIDC_TOKEN",
+      canAttemptLiveInference: true,
+      statusMessage: "Vercel platform OIDC token available in deployment runtime.",
+      token: oidcToken.trim(),
+    };
+  }
+
+  return {
+    authPresent: false,
+    authType: "NONE",
+    canAttemptLiveInference: false,
+    statusMessage: "Neither AI_GATEWAY_API_KEY nor VERCEL_OIDC_TOKEN configured. Real inference calls must halt.",
+    token: null,
+  };
+}
+
 export interface GatewayAuthPreflightResult {
   readonly authPresent: boolean;
   readonly authType: "API_KEY" | "OIDC_TOKEN" | "NONE";
@@ -713,20 +755,11 @@ export interface GatewayAuthPreflightResult {
 }
 
 export function checkGatewayAuthPreflight(): GatewayAuthPreflightResult {
-  const envKey = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
-  if (envKey && envKey.trim().length > 0) {
-    return {
-      authPresent: true,
-      authType: "API_KEY",
-      canAttemptLiveInference: true,
-      statusMessage: "AI Gateway API key configured in environment.",
-    };
-  }
-
+  const resolution = resolveGatewayAuthToken();
   return {
-    authPresent: false,
-    authType: "NONE",
-    canAttemptLiveInference: false,
-    statusMessage: "AI Gateway authentication is not configured in this environment (AI_GATEWAY_API_KEY absent). Real inference calls must halt.",
+    authPresent: resolution.authPresent,
+    authType: resolution.authType,
+    canAttemptLiveInference: resolution.canAttemptLiveInference,
+    statusMessage: resolution.statusMessage,
   };
 }

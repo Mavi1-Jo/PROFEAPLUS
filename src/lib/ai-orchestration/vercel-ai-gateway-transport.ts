@@ -9,6 +9,7 @@ import {
   RealAiProviderId,
   AiDataSensitivityClass,
 } from "./types";
+import { resolveGatewayAuthToken } from "./country-aware/dynamic-model-universe";
 
 // ============================================================================
 // Canonical Gateway Model Catalog & Inference Provider Authority
@@ -260,10 +261,15 @@ export function buildVercelGatewayRequest(
     }
   }
 
+  const authResolution = resolveGatewayAuthToken();
   const headers: Record<string, string> = {
     "x-vercel-ai-gateway-zdr": input.privacyPolicy.zeroDataRetentionRequired ? "true" : "false",
     "x-vercel-ai-gateway-no-train": input.privacyPolicy.disallowPromptTrainingRequired ? "true" : "false",
   };
+
+  if (authResolution.authPresent && authResolution.token) {
+    headers["Authorization"] = `Bearer ${authResolution.token}`;
+  }
 
   const allowedProviders =
     input.allowlistPolicy.type === "restricted"
@@ -278,7 +284,9 @@ export function buildVercelGatewayRequest(
         ? (input.allowlistPolicy.allowedProviders ?? []).join(",")
         : "unrestricted",
     zdrEnforced: input.privacyPolicy.zeroDataRetentionRequired,
-    routingReason: "gateway_request_prepared",
+    routingReason: authResolution.authPresent
+      ? `gateway_request_prepared_${authResolution.authType.toLowerCase()}`
+      : "gateway_request_prepared",
   });
 
   const providerOptions = Object.freeze({
