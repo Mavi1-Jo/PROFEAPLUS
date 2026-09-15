@@ -31,7 +31,7 @@
  * - 81: Development synthetic canary valid for local simulation only
  */
 
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   evaluatePromotionGuard,
   PROMOTION_GUARD_GATE_COUNT,
@@ -182,6 +182,17 @@ const VALID_CANARY_EVIDENCE: CanaryEvidenceRecord = Object.freeze({
 });
 
 describe("AIORCH-MP06: Promotion Guard Unit Tests", () => {
+  const DETERMINISTIC_TEST_NOW = new Date("2026-09-09T00:00:00.000Z");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(DETERMINISTIC_TEST_NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   // Test 58: All 9 gates PASS
   it("58: evaluates all 9 gates to PASS -> PROMOTION_READY (no portfolio or routing mutation)", () => {
     const result = evaluatePromotionGuard({
