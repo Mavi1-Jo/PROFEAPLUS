@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "lint:ratchet": "node -e \"const { execSync } = require('child_process'); let out = ''; try { out = execSync('npx eslint -f json', { encoding: 'utf-8', maxBuffer: 30*1024*1024 }); } catch (err) { out = err.stdout || ''; } const data = JSON.parse(out); const w = data.reduce((acc, f) => acc + f.warningCount, 0); const e = data.reduce((acc, f) => acc + f.errorCount, 0); console.log('Lint warnings: ' + w + ' (baseline: 825), errors: ' + e); if (e > 0 || w > 825) process.exit(1); console.log('Lint ratchet passed');\"",
     "test": "npm run test:types && npm run test:local",
     "test:types": "tsc --noEmit",
     "test:local": "vitest run",

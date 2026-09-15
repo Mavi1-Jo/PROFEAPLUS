@@ -2,15 +2,11 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { resolveCanonicalAppOrigin } from "@/lib/env";
 import { LEGAL_TERMS_VERSION, LEGAL_PRIVACY_VERSION, LEGAL_TEACHER_RESPONSIBILITY_VERSION } from "@/lib/legal/legal-versions";
 
-async function getOrigin(): Promise<string> {
-  const headersList = await headers();
-  const forwardedProto = headersList.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const host = headersList.get("host") ?? "localhost:3000";
-  const protocol = forwardedProto ?? (host.includes("localhost") ? "http" : "https");
-  return `${protocol}://${host}`;
+function getOrigin(): string {
+  return resolveCanonicalAppOrigin();
 }
 
 function safeAuthDebug(error: unknown) {
