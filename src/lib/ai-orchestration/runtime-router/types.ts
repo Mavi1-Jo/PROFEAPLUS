@@ -43,6 +43,7 @@ export interface RouteDecisionInputEnvelope {
   readonly context_size_class: ContextSizeClass;
   readonly latency_reliability_requirement?: string;
   readonly correlation_id?: string | null;
+  readonly account_country?: string;
 }
 
 export interface RouteEndpointSummary {

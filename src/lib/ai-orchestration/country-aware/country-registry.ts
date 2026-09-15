@@ -26,6 +26,28 @@ export const CURRENT_DEFAULT_MARKET_COUNTRY_IS_EXPLICIT_CONFIG = true;
 
 export const COUNTRY_CODE_REGEX = /^[A-Z]{2}$/;
 
+export const SUPPORTED_ROUTING_COUNTRIES = Object.freeze(["CL", "MX"] as const);
+export type SupportedRoutingCountry = (typeof SUPPORTED_ROUTING_COUNTRIES)[number];
+
+/**
+ * Normalizes input to explicit country domain: CL, MX, or UNKNOWN.
+ * Rules: trim, uppercase, exact supported ISO code validation.
+ * Missing, empty, null, and unsupported codes return "UNKNOWN".
+ */
+export function normalizeCountryCode(code?: string | null): string {
+  if (!code || typeof code !== "string") {
+    return "UNKNOWN";
+  }
+  const trimmed = code.trim().toUpperCase();
+  if (!COUNTRY_CODE_REGEX.test(trimmed)) {
+    return "UNKNOWN";
+  }
+  if (!SUPPORTED_ROUTING_COUNTRIES.includes(trimmed as SupportedRoutingCountry)) {
+    return "UNKNOWN";
+  }
+  return trimmed;
+}
+
 /**
  * Validates that a string is a valid ISO 3166-1 alpha-2 country code.
  */
@@ -89,6 +111,15 @@ export function resolveCanonicalCountry(
       default_locale: "es-CL",
       currency: "CLP",
       legal_jurisdiction: "Chile",
+    },
+    {
+      country_code: "MX",
+      name: "México",
+      status: "PILOT" as CountryLifecycleStatus,
+      region_code: "LATAM",
+      default_locale: "es-MX",
+      currency: "MXN",
+      legal_jurisdiction: "México",
     },
   ];
 

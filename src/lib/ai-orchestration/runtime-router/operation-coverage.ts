@@ -427,6 +427,7 @@ export function buildProductRouteDecisionEnvelope(input: {
   readonly responseSchemaPresent?: boolean;
   readonly correlation_id?: string | null;
   readonly overrideDataClass?: DataClassKey | "UNKNOWN";
+  readonly account_country?: string;
 }): RouteDecisionInputEnvelope {
   const definition = getOperationRoutingDefinition(input.operation);
 
@@ -460,5 +461,6 @@ export function buildProductRouteDecisionEnvelope(input: {
     structured_output_required,
     context_size_class: definition.defaultContextSizeClass,
     correlation_id: input.correlation_id || null,
+    account_country: input.account_country || "UNKNOWN",
   });
 }

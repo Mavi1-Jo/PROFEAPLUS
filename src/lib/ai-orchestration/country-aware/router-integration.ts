@@ -82,7 +82,7 @@ export function evaluateCountryAwareRouteDecision(
     explicitCountry: envelope.country_code || options.countryInput?.explicitCountry,
     accountCountry: envelope.account_country || options.countryInput?.accountCountry,
     tenantCountry: options.countryInput?.tenantCountry,
-    allowDefaultMarketConfig: options.countryInput?.allowDefaultMarketConfig ?? (envelope.country_code === undefined),
+    allowDefaultMarketConfig: options.countryInput?.allowDefaultMarketConfig ?? false,
   });
 
   // 2. Check module availability in country

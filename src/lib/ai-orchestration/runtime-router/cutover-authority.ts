@@ -51,7 +51,10 @@ export type AiorchCutoverErrorCode =
   | "AIORCH_DISPATCH_REVOKED"
   | "AIORCH_ECONOMIC_DENIAL"
   | "AIORCH_BUDGET_EXHAUSTED"
-  | "AIORCH_BUDGET_GUARD_ERROR";
+  | "AIORCH_BUDGET_GUARD_ERROR"
+  | "AIORCH_COUNTRY_BLOCKED"
+  | "AIORCH_COUNTRY_INACTIVE"
+  | "AIORCH_MODULE_DISABLED_IN_COUNTRY";
 
 export class AiorchCutoverError extends Error {
   readonly code: AiorchCutoverErrorCode;
