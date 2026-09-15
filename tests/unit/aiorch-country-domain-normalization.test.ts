@@ -133,4 +133,36 @@ describe("Phase 6 Unit: Country Domain Normalization & Fallback Containment", ()
     });
     expect(canonical.country_code).toBe("CL");
   });
+
+  it("11. NULL country => UNKNOWN", () => {
+    expect(normalizeCountryCode(null)).toBe("UNKNOWN");
+  });
+
+  it("12. unconfirmed country => UNKNOWN via provenance rule", async () => {
+    const { isAuthoritativeCountrySource } = await import("@/lib/ai-orchestration/country-aware/country-registry");
+    expect(isAuthoritativeCountrySource("unconfirmed")).toBe(false);
+  });
+
+  it("13. legacy_unverified CL => UNKNOWN via provenance rule", async () => {
+    const { isAuthoritativeCountrySource } = await import("@/lib/ai-orchestration/country-aware/country-registry");
+    expect(isAuthoritativeCountrySource("legacy_unverified")).toBe(false);
+  });
+
+  it("14. trusted user_confirmed CL => authoritative", async () => {
+    const { isAuthoritativeCountrySource } = await import("@/lib/ai-orchestration/country-aware/country-registry");
+    expect(isAuthoritativeCountrySource("user_confirmed")).toBe(true);
+  });
+
+  it("15. trusted signup_explicit CL => authoritative", async () => {
+    const { isAuthoritativeCountrySource } = await import("@/lib/ai-orchestration/country-aware/country-registry");
+    expect(isAuthoritativeCountrySource("signup_explicit")).toBe(true);
+  });
+
+  it("16. missing/invalid provenance => non-authoritative", async () => {
+    const { isAuthoritativeCountrySource } = await import("@/lib/ai-orchestration/country-aware/country-registry");
+    expect(isAuthoritativeCountrySource(undefined)).toBe(false);
+    expect(isAuthoritativeCountrySource("")).toBe(false);
+    expect(isAuthoritativeCountrySource("inferred_locale")).toBe(false);
+    expect(isAuthoritativeCountrySource("geo_ip")).toBe(false);
+  });
 });

@@ -29,6 +29,31 @@ export const COUNTRY_CODE_REGEX = /^[A-Z]{2}$/;
 export const SUPPORTED_ROUTING_COUNTRIES = Object.freeze(["CL", "MX"] as const);
 export type SupportedRoutingCountry = (typeof SUPPORTED_ROUTING_COUNTRIES)[number];
 
+export const COUNTRY_SOURCE_DOMAIN = Object.freeze([
+  "unconfirmed",
+  "signup_explicit",
+  "user_confirmed",
+  "admin_verified",
+  "legacy_unverified",
+] as const);
+export type CountrySource = (typeof COUNTRY_SOURCE_DOMAIN)[number];
+
+export const AUTHORITATIVE_COUNTRY_SOURCES = Object.freeze([
+  "signup_explicit",
+  "user_confirmed",
+  "admin_verified",
+] as const);
+
+export const NONAUTHORITATIVE_COUNTRY_SOURCES = Object.freeze([
+  "unconfirmed",
+  "legacy_unverified",
+] as const);
+
+export function isAuthoritativeCountrySource(source?: string | null): boolean {
+  if (!source || typeof source !== "string") return false;
+  return (AUTHORITATIVE_COUNTRY_SOURCES as readonly string[]).includes(source.trim().toLowerCase());
+}
+
 /**
  * Normalizes input to explicit country domain: CL, MX, or UNKNOWN.
  * Rules: trim, uppercase, exact supported ISO code validation.

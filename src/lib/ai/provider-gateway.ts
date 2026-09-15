@@ -50,6 +50,7 @@ import {
 } from "@/lib/ai-orchestration/country-aware/router-integration";
 import {
   normalizeCountryCode,
+  isAuthoritativeCountrySource,
   type DynamicModelCandidate,
 } from "@/lib/ai-orchestration/country-aware";
 import type { CandidateTargetRoute } from "@/lib/ai-orchestration/effective-routing/types";
@@ -120,11 +121,19 @@ export async function resolveCanonicalAccountCountry(
     const supabase = client || createServiceClient();
     const { data, error } = await supabase
       .from("profiles")
-      .select("country_code")
+      .select("country_code, country_source, country_confirmed_at")
       .eq("user_id", trimmed)
       .maybeSingle();
 
     if (error || !data || !data.country_code) {
+      return "UNKNOWN";
+    }
+
+    // Provenance requirement (Phase 6 / Attempt 3):
+    // Stored country_code is authoritative ONLY if provenance state is trusted:
+    // ('signup_explicit', 'user_confirmed', 'admin_verified').
+    // Legacy unverified or unconfirmed entries resolve strictly to UNKNOWN.
+    if (!isAuthoritativeCountrySource(data.country_source)) {
       return "UNKNOWN";
     }
 
