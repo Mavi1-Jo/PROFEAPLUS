@@ -3,10 +3,15 @@ import {
   estimateAiRequestCostUsd,
   estimateTokensFromText,
   getAiCostProvenance,
+  hasKnownPricingRate,
   type TokenMeasurementSource,
   type CostEstimateStatus,
   type AiCostProvenance,
 } from "./token-cost-estimator";
+import {
+  getControlPlaneBudgetGuard,
+  type BudgetReservationResult,
+} from "@/lib/ai-orchestration/control-plane/budget-guard";
 import { persistAiGatewayMetricsSafe } from "./ai-metrics-persistence";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import type {
@@ -642,6 +647,104 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       }
     }
 
+    // =========================================================================
+    // 5c. RUNTIME ECONOMIC FIREWALL PREFLIGHT (Mandatory Pre-Network Gate)
+    // Order:
+    // 1. route authorization (verified above)
+    // 2. model/provider authorization (verified above)
+    // 3. input token estimate validation (fails closed if <= 0 or invalid)
+    // 4. maximum output exposure validation (fails closed if unbounded)
+    // 5. worst-case bounded cost calculation (fails closed if rate unknown)
+    // 6. budget authorization/reservation (fails closed if denied/guard error)
+    // 7. Gateway network invocation
+    // =========================================================================
+
+    // 3. Input token estimate validation (unknown or zero fails closed)
+    if (typeof estimatedInputTokens !== "number" || estimatedInputTokens <= 0 || !Number.isFinite(estimatedInputTokens)) {
+      throw new AiorchCutoverError(
+        "AIORCH_ECONOMIC_DENIAL",
+        "Input token estimate is unknown or zero. Economic firewall fails closed."
+      );
+    }
+
+    // 4. Model price validation (fails closed if unknown)
+    if (!hasKnownPricingRate(dispatchModel)) {
+      throw new AiorchCutoverError(
+        "AIORCH_ECONOMIC_DENIAL",
+        `Model '${dispatchModel}' pricing rate is unknown. Economic firewall fails closed.`
+      );
+    }
+
+    // 5. Maximum output exposure validation (unbounded exposure fails closed)
+    if (
+      request.maxOutputTokens !== undefined &&
+      (typeof request.maxOutputTokens !== "number" ||
+        request.maxOutputTokens <= 0 ||
+        request.maxOutputTokens > 8192 ||
+        !Number.isFinite(request.maxOutputTokens))
+    ) {
+      throw new AiorchCutoverError(
+        "AIORCH_ECONOMIC_DENIAL",
+        "Unbounded or invalid maxOutputTokens fails closed under economic firewall. Max output exposure must be bounded <= 8192."
+      );
+    }
+    const effectiveMaxOutputTokens = request.maxOutputTokens ?? 2048;
+
+    // 6. Worst-case bounded cost calculation
+    const worstCaseCostUsd = estimateAiRequestCostUsd(
+      estimatedInputTokens,
+      effectiveMaxOutputTokens,
+      {
+        provider: dispatchProvider,
+        model: dispatchModel,
+        operation,
+      }
+    );
+
+    if (typeof worstCaseCostUsd !== "number" || worstCaseCostUsd <= 0 || !Number.isFinite(worstCaseCostUsd)) {
+      throw new AiorchCutoverError(
+        "AIORCH_ECONOMIC_DENIAL",
+        "Calculated worst-case cost exposure is invalid. Economic firewall fails closed."
+      );
+    }
+
+    // 7. Budget authorization & atomic reservation
+    const budgetGuard = getControlPlaneBudgetGuard();
+    const workerId = request.userId || "gateway-worker";
+    let budgetReservation: BudgetReservationResult;
+    try {
+      budgetReservation = await budgetGuard.reserveBudget(
+        runtimeEnv,
+        workerId,
+        request.correlationId || null,
+        worstCaseCostUsd
+      );
+    } catch (budgetErr) {
+      throw new AiorchCutoverError(
+        "AIORCH_BUDGET_GUARD_ERROR",
+        `Budget guard execution failed: ${budgetErr instanceof Error ? budgetErr.message : String(budgetErr)}`
+      );
+    }
+
+    if (!budgetReservation || !budgetReservation.reserved) {
+      throw new AiorchCutoverError(
+        "AIORCH_BUDGET_EXHAUSTED",
+        `Budget reservation denied: ${budgetReservation?.rejectionReason || "BUDGET_EXHAUSTED"}`
+      );
+    }
+
+    if (budgetReservation.reservationId) {
+      try {
+        await budgetGuard.dispatchReservation(budgetReservation.reservationId, workerId);
+      } catch (dispErr) {
+        await budgetGuard.releaseReservation(budgetReservation.reservationId, false);
+        throw new AiorchCutoverError(
+          "AIORCH_BUDGET_GUARD_ERROR",
+          `Budget reservation dispatch failed: ${dispErr instanceof Error ? dispErr.message : String(dispErr)}`
+        );
+      }
+    }
+
     // 6. Exactly ONE Provider Call via Authoritative Route
     // Invariant: AUTHORITATIVE_MODE_LEGACY_PROVIDER_CALL_COUNT = 0
     // Invariant: AUTHORITATIVE_MODE_AIORCH_PROVIDER_CALL_COUNT = 1
@@ -658,94 +761,127 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       totalTokenCount?: number;
     } | undefined = undefined;
 
-    if (dispatchTransport === "vercel_ai_gateway") {
-      // Governed Vercel AI Gateway execution
-      // 1. Resolve Gateway Model Slug from canonical registry (fails closed if unknown)
-      const gatewaySlug = getGatewayModelSlugForCanonicalModel(dispatchModel);
+    try {
+      if (dispatchTransport === "vercel_ai_gateway") {
+        // Governed Vercel AI Gateway execution
+        // 1. Resolve Gateway Model Slug from canonical registry (fails closed if unknown)
+        const gatewaySlug = getGatewayModelSlugForCanonicalModel(dispatchModel);
 
-      // 2. Resolve inference provider allowlist
-      // Provenance: canonical route policy & approved inference providers
-      // Invariant: CLIENT_CAN_OVERRIDE_GATEWAY_PROVIDER_ALLOWLIST = False
-      const approvedProviders = getApprovedInferenceProvidersForCanonicalModel(dispatchModel);
-      const targetInferenceProvider = targetRoute.inferenceProvider;
+        // 2. Resolve inference provider allowlist
+        // Provenance: canonical route policy & approved inference providers
+        // Invariant: CLIENT_CAN_OVERRIDE_GATEWAY_PROVIDER_ALLOWLIST = False
+        const approvedProviders = getApprovedInferenceProvidersForCanonicalModel(dispatchModel);
+        const targetInferenceProvider = targetRoute.inferenceProvider;
 
-      let allowedProviders: readonly string[];
-      if (
-        targetInferenceProvider &&
-        targetInferenceProvider !== "none" &&
-        targetInferenceProvider !== "direct_provider"
-      ) {
-        if (!approvedProviders.includes(targetInferenceProvider)) {
+        let allowedProviders: readonly string[];
+        if (
+          targetInferenceProvider &&
+          targetInferenceProvider !== "none" &&
+          targetInferenceProvider !== "direct_provider"
+        ) {
+          if (!approvedProviders.includes(targetInferenceProvider)) {
+            throw new AiorchCutoverError(
+              "AIORCH_ROUTE_NONEXECUTABLE",
+              `Inference provider '${targetInferenceProvider}' is not authorized to serve model '${dispatchModel}'.`
+            );
+          }
+          allowedProviders = [targetInferenceProvider];
+        } else {
+          allowedProviders = approvedProviders;
+        }
+
+        if (!allowedProviders || allowedProviders.length === 0) {
           throw new AiorchCutoverError(
             "AIORCH_ROUTE_NONEXECUTABLE",
-            `Inference provider '${targetInferenceProvider}' is not authorized to serve model '${dispatchModel}'.`
+            "Empty inference provider allowlist for Vercel AI Gateway fails closed."
           );
         }
-        allowedProviders = [targetInferenceProvider];
+
+        const allowlistPolicy: InferenceProviderAllowlistPolicy = {
+          type: "restricted",
+          allowedProviders,
+        };
+
+        const privacyPolicy: GatewayPrivacyPolicyContract = {
+          zeroDataRetentionRequired: true,
+          disallowPromptTrainingRequired: true,
+          allowedInferenceProviders: allowlistPolicy,
+          dataClass: "educational_context",
+        };
+
+        const gatewayReq = buildVercelGatewayRequest({
+          canonicalModelId: dispatchModel,
+          gatewayModelSlug: gatewaySlug,
+          allowlistPolicy,
+          providerOrder: allowedProviders,
+          privacyPolicy,
+          prompt: fullInputText,
+          systemInstruction: request.systemInstruction,
+          temperature: request.temperature,
+          maxOutputTokens: effectiveMaxOutputTokens,
+        });
+
+        const gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
+        responseText = gatewayRes.text;
+        usageMeta = gatewayRes.usageMetadata;
       } else {
-        allowedProviders = approvedProviders;
+        const customHandler = getCustomAdapterHandler(dispatchProvider, dispatchTransport);
+        if (customHandler) {
+          const customRes = await customHandler({
+            model: dispatchModel,
+            provider: dispatchProvider,
+            transport: dispatchTransport,
+            contents: [{ role: "user", parts }],
+            config: config as Record<string, unknown>,
+          });
+          responseText = customRes.text;
+          usageMeta = customRes.usageMetadata;
+        } else if (dispatchProvider === "google_gemini" && dispatchTransport === "direct_provider") {
+          const ai = getGeminiClient();
+          const aiResult = await ai.models.generateContent({
+            model: dispatchModel,
+            contents: [{ role: "user", parts }],
+            config,
+          });
+          responseText = aiResult.text || "";
+          usageMeta = (aiResult as { usageMetadata?: typeof usageMeta }).usageMetadata;
+        } else {
+          throw new AiorchCutoverError(
+            "AIORCH_ROUTE_NONEXECUTABLE",
+            `No physical runtime adapter available for ${dispatchProvider}/${dispatchTransport}`
+          );
+        }
       }
-
-      if (!allowedProviders || allowedProviders.length === 0) {
-        throw new AiorchCutoverError(
-          "AIORCH_ROUTE_NONEXECUTABLE",
-          "Empty inference provider allowlist for Vercel AI Gateway fails closed."
-        );
+    } catch (providerError) {
+      // Release uncommitted budget reservation capacity on provider/network failure
+      if (budgetReservation?.reservationId) {
+        try {
+          await budgetGuard.releaseReservation(budgetReservation.reservationId, false);
+        } catch {
+          // Swallow release error to preserve original provider error
+        }
       }
+      // Mandatory Invariant: Zero silent fallback to direct Gemini on Gateway failure
+      throw providerError;
+    }
 
-      const allowlistPolicy: InferenceProviderAllowlistPolicy = {
-        type: "restricted",
-        allowedProviders,
-      };
-
-      const privacyPolicy: GatewayPrivacyPolicyContract = {
-        zeroDataRetentionRequired: true,
-        disallowPromptTrainingRequired: true,
-        allowedInferenceProviders: allowlistPolicy,
-        dataClass: "educational_context",
-      };
-
-      const gatewayReq = buildVercelGatewayRequest({
-        canonicalModelId: dispatchModel,
-        gatewayModelSlug: gatewaySlug,
-        allowlistPolicy,
-        providerOrder: allowedProviders,
-        privacyPolicy,
-        prompt: fullInputText,
-        systemInstruction: request.systemInstruction,
-        temperature: request.temperature,
-        maxOutputTokens: request.maxOutputTokens,
-      });
-
-      const gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
-      responseText = gatewayRes.text;
-      usageMeta = gatewayRes.usageMetadata;
-    } else {
-      const customHandler = getCustomAdapterHandler(dispatchProvider, dispatchTransport);
-      if (customHandler) {
-        const customRes = await customHandler({
-          model: dispatchModel,
+    // Settle budget reservation with actual cost on successful completion
+    if (budgetReservation?.reservationId) {
+      try {
+        const measuredInput = typeof usageMeta?.promptTokenCount === "number" && usageMeta.promptTokenCount >= 0
+          ? usageMeta.promptTokenCount
+          : estimatedInputTokens;
+        const measuredOutput = typeof usageMeta?.candidatesTokenCount === "number" && usageMeta.candidatesTokenCount >= 0
+          ? usageMeta.candidatesTokenCount
+          : estimateTokensFromText(responseText);
+        const actualCostUsd = estimateAiRequestCostUsd(measuredInput, measuredOutput, {
           provider: dispatchProvider,
-          transport: dispatchTransport,
-          contents: [{ role: "user", parts }],
-          config: config as Record<string, unknown>,
-        });
-        responseText = customRes.text;
-        usageMeta = customRes.usageMetadata;
-      } else if (dispatchProvider === "google_gemini" && dispatchTransport === "direct_provider") {
-        const ai = getGeminiClient();
-        const aiResult = await ai.models.generateContent({
           model: dispatchModel,
-          contents: [{ role: "user", parts }],
-          config,
+          operation,
         });
-        responseText = aiResult.text || "";
-        usageMeta = (aiResult as { usageMetadata?: typeof usageMeta }).usageMetadata;
-      } else {
-        throw new AiorchCutoverError(
-          "AIORCH_ROUTE_NONEXECUTABLE",
-          `No physical runtime adapter available for ${dispatchProvider}/${dispatchTransport}`
-        );
+        await budgetGuard.releaseReservation(budgetReservation.reservationId, true, actualCostUsd);
+      } catch {
+        // Settlement commit error does not fail user-facing successful response
       }
     }
 

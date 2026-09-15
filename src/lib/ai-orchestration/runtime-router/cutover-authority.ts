@@ -48,7 +48,10 @@ export type AiorchCutoverErrorCode =
   | "AIORCH_ROUTE_EXECUTION_MISMATCH"
   | "AIORCH_FIREWALL_VIOLATION"
   | "AIORCH_KILL_SWITCH_ACTIVE"
-  | "AIORCH_DISPATCH_REVOKED";
+  | "AIORCH_DISPATCH_REVOKED"
+  | "AIORCH_ECONOMIC_DENIAL"
+  | "AIORCH_BUDGET_EXHAUSTED"
+  | "AIORCH_BUDGET_GUARD_ERROR";
 
 export class AiorchCutoverError extends Error {
   readonly code: AiorchCutoverErrorCode;

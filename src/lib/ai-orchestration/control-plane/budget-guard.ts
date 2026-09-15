@@ -170,3 +170,19 @@ export class ControlPlaneBudgetGuard {
     }
   }
 }
+
+let sharedBudgetGuard: ControlPlaneBudgetGuard | null = null;
+
+export function getControlPlaneBudgetGuard(client?: SupabaseClient): ControlPlaneBudgetGuard {
+  if (client) {
+    return new ControlPlaneBudgetGuard(client);
+  }
+  if (!sharedBudgetGuard) {
+    sharedBudgetGuard = new ControlPlaneBudgetGuard();
+  }
+  return sharedBudgetGuard;
+}
+
+export function resetSharedBudgetGuard(): void {
+  sharedBudgetGuard = null;
+}

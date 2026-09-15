@@ -89,7 +89,9 @@ export type VercelGatewayTransportErrorCode =
   | "PRIVACY_PROVIDER_INELIGIBLE"
   | "GATEWAY_FIREWALL_VIOLATION"
   | "GATEWAY_EXECUTION_DEFERRED"
-  | "GATEWAY_EXECUTION_FAILED";
+  | "GATEWAY_EXECUTION_FAILED"
+  | "MISSING_GATEWAY_AUTH"
+  | "GATEWAY_MODEL_MISMATCH";
 
 export class VercelGatewayTransportError extends Error {
   readonly code: VercelGatewayTransportErrorCode;
@@ -418,25 +420,204 @@ export async function executeGovernedVercelGatewayTransport(
     return result;
   }
 
-  // 5. Fail-closed: Real network calls are forbidden in MP12
-  throw new VercelGatewayTransportError(
-    "GATEWAY_EXECUTION_DEFERRED",
-    "Vercel AI Gateway real network execution is disabled. In local test environments, register a Gateway test handler."
-  );
+  // 4. Gateway Authentication Firewall (fails closed before any network execution)
+  const auth = resolveGatewayAuthToken();
+  const authHeader =
+    request.headers?.["Authorization"] ||
+    (auth.authPresent && auth.token ? `Bearer ${auth.token}` : null);
+  if (!authHeader) {
+    throw new VercelGatewayTransportError(
+      "MISSING_GATEWAY_AUTH",
+      "Missing required Gateway authentication fails closed before network."
+    );
+  }
+
+  // 5. Canonical Model & Provider Allowlist Verification before network
+  const catalogEntry = CANONICAL_GATEWAY_MODEL_CATALOG[request.canonicalModelId];
+  if (!catalogEntry) {
+    throw new VercelGatewayTransportError(
+      "UNKNOWN_GATEWAY_MODEL_SLUG",
+      `Canonical model '${request.canonicalModelId}' is not in canonical catalog. Fails closed before network.`
+    );
+  }
+  for (const provider of allowed) {
+    if (!catalogEntry.approvedInferenceProviders.includes(provider)) {
+      throw new VercelGatewayTransportError(
+        "CROSS_MODEL_FALLBACK_FORBIDDEN",
+        `Inference provider '${provider}' is not authorized to serve canonical model '${request.canonicalModelId}'.`
+      );
+    }
+  }
+
+  // 6. Network Invocation via fetch (with timeout / abort controller)
+  const controller = new AbortController();
+  const timeoutMs = 15000;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  const endpointUrl =
+    process.env.VERCEL_AI_GATEWAY_BASE_URL ||
+    "https://ai-gateway.vercel.sh/v1/chat/completions";
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: authHeader,
+    ...request.headers,
+  };
+
+  const messages: Array<{ role: string; content: string }> = [];
+  if (request.systemInstruction) {
+    messages.push({ role: "system", content: request.systemInstruction });
+  }
+  if (request.prompt) {
+    messages.push({ role: "user", content: request.prompt });
+  }
+
+  const payload: Record<string, unknown> = {
+    model: request.gatewayModelSlug,
+    messages,
+    provider: {
+      only: allowed,
+      ...(request.providerOptions.gateway.order
+        ? { order: request.providerOptions.gateway.order }
+        : {}),
+      ...(request.providerOptions.gateway.sort
+        ? { sort: request.providerOptions.gateway.sort }
+        : {}),
+    },
+  };
+
+  if (request.temperature !== undefined) payload.temperature = request.temperature;
+  if (request.maxOutputTokens !== undefined) payload.max_tokens = request.maxOutputTokens;
+
+  let response: Response;
+  try {
+    response = await fetch(endpointUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (networkErr) {
+    clearTimeout(timer);
+    throw new VercelGatewayTransportError(
+      "GATEWAY_EXECUTION_FAILED",
+      `Gateway transport network failure: ${networkErr instanceof Error ? networkErr.message : String(networkErr)}`
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!response.ok) {
+    let errorDetail = `HTTP ${response.status} ${response.statusText}`;
+    try {
+      const errJson = (await response.json()) as Record<string, unknown>;
+      if (errJson && typeof errJson === "object" && "error" in errJson) {
+        errorDetail += `: ${JSON.stringify(errJson.error)}`;
+      }
+    } catch {
+      // Ignore json parse error on error response
+    }
+    throw new VercelGatewayTransportError(
+      "GATEWAY_EXECUTION_FAILED",
+      `Gateway execution returned error status: ${errorDetail}`
+    );
+  }
+
+  let data: Record<string, unknown>;
+  try {
+    data = (await response.json()) as Record<string, unknown>;
+  } catch (parseErr) {
+    throw new VercelGatewayTransportError(
+      "GATEWAY_EXECUTION_FAILED",
+      `Failed to parse Gateway JSON response: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`
+    );
+  }
+
+  if (!data || typeof data !== "object") {
+    throw new VercelGatewayTransportError(
+      "GATEWAY_EXECUTION_FAILED",
+      "Gateway returned non-object response payload."
+    );
+  }
+
+  const choices = data.choices as Array<{ message?: { content?: string } }> | undefined;
+  if (
+    !Array.isArray(choices) ||
+    choices.length === 0 ||
+    typeof choices[0]?.message?.content !== "string"
+  ) {
+    throw new VercelGatewayTransportError(
+      "GATEWAY_EXECUTION_FAILED",
+      "Gateway returned malformed completion response: missing choices[0].message.content."
+    );
+  }
+
+  // 7. Same-model Response Invariant Validation
+  const returnedModel = typeof data.model === "string" ? data.model : undefined;
+  if (returnedModel) {
+    const isModelMatch =
+      returnedModel === request.canonicalModelId ||
+      returnedModel === request.gatewayModelSlug ||
+      returnedModel.endsWith(`/${request.canonicalModelId}`) ||
+      returnedModel.includes(request.canonicalModelId);
+    if (!isModelMatch) {
+      throw new VercelGatewayTransportError(
+        "GATEWAY_MODEL_MISMATCH",
+        `Gateway response model '${returnedModel}' does not match requested model '${request.canonicalModelId}'. Model mismatch fails closed.`
+      );
+    }
+  }
+
+  // 8. Provider Escape Protection on returned response
+  const rawReturnedProvider =
+    (data.provider as string | undefined) ||
+    response.headers.get("x-vercel-ai-gateway-provider") ||
+    null;
+  let selectedInferenceProvider: string = allowed[0];
+  if (rawReturnedProvider) {
+    if (!allowed.includes(rawReturnedProvider)) {
+      throw new VercelGatewayTransportError(
+        "GATEWAY_PROVIDER_ESCAPE_DETECTED",
+        `Gateway returned provider '${rawReturnedProvider}' which escapes authorized allowlist [${allowed.join(", ")}].`
+      );
+    }
+    selectedInferenceProvider = rawReturnedProvider;
+  }
+
+  // 9. Extract usage metadata
+  const rawUsage = data.usage as
+    | { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
+    | undefined;
+  const usageMetadata = rawUsage
+    ? {
+        promptTokenCount: rawUsage.prompt_tokens,
+        candidatesTokenCount: rawUsage.completion_tokens,
+        totalTokenCount: rawUsage.total_tokens,
+      }
+    : undefined;
+
+  return {
+    text: choices[0].message.content,
+    selectedInferenceProvider,
+    usageMetadata,
+  };
 }
 
 /**
- * In MP02G, Vercel AI Gateway execution was deferred.
- * Preserved for backward compatibility.
+ * Governed Vercel AI Gateway transport implementation.
+ * Enabled for authorized AIORCH runtime dispatch.
  */
-export const GATEWAY_EXECUTION_IMPLEMENTATION_DEFERRED = true;
+export const GATEWAY_EXECUTION_IMPLEMENTATION_DEFERRED = false;
 
 export async function executeVercelGatewayTransport(
-  _request?: VercelGatewayPreparedRequest
-): Promise<never> {
-  void _request;
-  throw new Error(
-    "Vercel AI Gateway transport execution is deferred and not enabled for live Product execution. Current live product transport is direct_provider with google_gemini."
-  );
+  request?: VercelGatewayPreparedRequest
+): Promise<GatewayTransportHandlerResult> {
+  if (!request) {
+    throw new VercelGatewayTransportError(
+      "GATEWAY_EXECUTION_FAILED",
+      "Vercel Gateway transport cannot execute without governed prepared request input."
+    );
+  }
+  return executeGovernedVercelGatewayTransport(request);
 }
 

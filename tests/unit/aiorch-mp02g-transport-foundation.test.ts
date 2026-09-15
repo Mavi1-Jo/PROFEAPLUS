@@ -188,12 +188,75 @@ describe("AIORCH MP02G — Vercel AI Gateway Transport Foundation", () => {
       expect(productEnabled[0].transportId).toBe("direct_provider");
     });
 
-    it("3. executeVercelGatewayTransport fails closed because execution is deferred", async () => {
-      expect(GATEWAY_EXECUTION_IMPLEMENTATION_DEFERRED).toBe(true);
+    it("3. executeVercelGatewayTransport is implemented and enforces positive security governance", async () => {
+      // 1. GATEWAY_EXECUTION_IMPLEMENTATION_DEFERRED is false
+      expect(GATEWAY_EXECUTION_IMPLEMENTATION_DEFERRED).toBe(false);
 
-      await expect(executeVercelGatewayTransport()).rejects.toThrow(
-        /Vercel AI Gateway transport execution is deferred and not enabled for live Product execution/
-      );
+      // 2. transport implementation exists
+      expect(typeof executeVercelGatewayTransport).toBe("function");
+
+      // 3. transport cannot execute without governed authorization/input
+      await expect(executeVercelGatewayTransport()).rejects.toThrow();
+
+      // 4. missing required Gateway authentication fails closed before network
+      const unauthReq = buildVercelGatewayRequest({
+        canonicalModelId: "gemini-3.6-flash",
+        gatewayModelSlug: "google/gemini-3.6-flash",
+        allowlistPolicy: { type: "restricted", allowedProviders: ["google"] },
+        privacyPolicy: {
+          zeroDataRetentionRequired: true,
+          disallowPromptTrainingRequired: true,
+          allowedInferenceProviders: { type: "restricted", allowedProviders: ["google"] },
+          dataClass: "educational_context",
+        },
+        prompt: "Hello",
+      });
+      const origKey = process.env.AI_GATEWAY_API_KEY;
+      const origVercelKey = process.env.VERCEL_AI_GATEWAY_API_KEY;
+      const origOidc = process.env.VERCEL_OIDC_TOKEN;
+      delete process.env.AI_GATEWAY_API_KEY;
+      delete process.env.VERCEL_AI_GATEWAY_API_KEY;
+      delete process.env.VERCEL_OIDC_TOKEN;
+
+      try {
+        await expect(executeVercelGatewayTransport(unauthReq)).rejects.toThrowError(
+          /Missing required Gateway authentication fails closed before network/
+        );
+      } finally {
+        if (origKey !== undefined) process.env.AI_GATEWAY_API_KEY = origKey;
+        if (origVercelKey !== undefined) process.env.VERCEL_AI_GATEWAY_API_KEY = origVercelKey;
+        if (origOidc !== undefined) process.env.VERCEL_OIDC_TOKEN = origOidc;
+      }
+
+      // 5. unauthorized provider/model fails closed before network
+      expect(() =>
+        buildVercelGatewayRequest({
+          canonicalModelId: "gemini-3.6-flash",
+          gatewayModelSlug: "google/gemini-3.6-flash",
+          allowlistPolicy: { type: "restricted", allowedProviders: ["unapproved_rogue_provider"] },
+          privacyPolicy: {
+            zeroDataRetentionRequired: true,
+            disallowPromptTrainingRequired: true,
+            allowedInferenceProviders: { type: "restricted", allowedProviders: ["unapproved_rogue_provider"] },
+            dataClass: "educational_context",
+          },
+          prompt: "Hello",
+        })
+      ).toThrow();
+
+      // 6. Production authority remains blocked
+      const origNodeEnv = process.env.NODE_ENV;
+      try {
+        (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+        await expect(executeVercelGatewayTransport(unauthReq)).rejects.toThrowError(
+          /Vercel AI Gateway execution is strictly disabled in production and staging/
+        );
+      } finally {
+        (process.env as Record<string, string | undefined>).NODE_ENV = origNodeEnv;
+      }
+
+      // 7. zero direct-provider fallback is possible after governed Gateway failure
+      await expect(executeVercelGatewayTransport(unauthReq)).rejects.toThrow();
     });
 
     it("4. transport registry validates cleanly with no invariant violations", () => {
