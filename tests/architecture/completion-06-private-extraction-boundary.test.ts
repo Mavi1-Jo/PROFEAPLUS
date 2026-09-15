@@ -166,7 +166,7 @@ describe("C06 Private Extraction Architecture Boundary Suite", () => {
       const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), "package.json"), "utf-8"));
       expect(pkg.dependencies["tesseract.js"]).toBe("6.0.0");
       expect(pkg.dependencies["@tesseract.js-data/spa"]).toBe("1.0.0");
-      expect(pkg.dependencies["sharp"]).toBe("0.35.3");
+      expect(pkg.dependencies["sharp"]).toBe("0.35.4");
 
       const gradingAction = fs.readFileSync(path.join(process.cwd(), "src/app/actions/grading.ts"), "utf-8");
       expect(gradingAction).not.toMatch(/image-ocr-extractor/);

@@ -9,6 +9,7 @@ const SIDEBAR_PATH = path.join(PROJECT_ROOT, "src/components/app-sidebar.tsx");
 
 const OPERATIONAL_ROUTES = [
   "ai-diagnostics",
+  "aiorch",
   "configuracion",
   "usage",
 ];

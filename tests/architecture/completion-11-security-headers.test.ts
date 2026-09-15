@@ -61,14 +61,24 @@ describe("PA08 — Completion 11 Security Headers Architecture", () => {
     expect(frameOpt!.value).toBe("DENY");
   });
 
-  it("6. Minimal anti-framing CSP 'frame-ancestors \\'none\\'' is configured", async () => {
+  it("6. Hardened Content-Security-Policy (CSP) is configured with required security directives", async () => {
     const headerConfigs = await nextConfig.headers!();
     const globalConfig = headerConfigs.find((h) => h.source === "/:path*");
     const csp = globalConfig!.headers.find(
       (h) => h.key.toLowerCase() === "content-security-policy"
     );
     expect(csp).toBeDefined();
-    expect(csp!.value).toBe("frame-ancestors 'none'");
+    expect(csp!.value).toContain("default-src 'self'");
+    expect(csp!.value).toContain("base-uri 'self'");
+    expect(csp!.value).toContain("object-src 'none'");
+    expect(csp!.value).toContain("frame-ancestors 'none'");
+    expect(csp!.value).toContain("form-action 'self'");
+    expect(csp!.value).toContain("script-src");
+    expect(csp!.value).toContain("style-src");
+    expect(csp!.value).toContain("img-src");
+    expect(csp!.value).toContain("font-src");
+    expect(csp!.value).toContain("connect-src");
+    expect(csp!.value).not.toMatch(/(^|\s)\*(;|\s|$)/);
   });
 
   it("7. Production configuration includes Strict-Transport-Security (HSTS)", async () => {
@@ -93,18 +103,17 @@ describe("PA08 — Completion 11 Security Headers Architecture", () => {
     expect(hsts).toBeUndefined();
   });
 
-  it("9. No broad script-src / style-src / default-src CSP is introduced", async () => {
+  it("9. Hardened CSP policy avoids broad wildcard sources and disables unsafe-eval in production", async () => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
     const headerConfigs = await nextConfig.headers!();
     const globalConfig = headerConfigs.find((h) => h.source === "/:path*");
     const csp = globalConfig!.headers.find(
       (h) => h.key.toLowerCase() === "content-security-policy"
     );
-    if (csp) {
-      expect(csp.value).not.toContain("default-src");
-      expect(csp.value).not.toContain("script-src");
-      expect(csp.value).not.toContain("style-src");
-      expect(csp.value).not.toContain("connect-src");
-    }
+    expect(csp).toBeDefined();
+    expect(csp!.value).not.toContain("'unsafe-eval'");
+    expect(csp!.value).toContain("upgrade-insecure-requests");
+    expect(csp!.value).not.toMatch(/(^|\s)\*(;|\s|$)/);
   });
 
   it("10. Existing Next.js configuration is preserved intact", () => {
