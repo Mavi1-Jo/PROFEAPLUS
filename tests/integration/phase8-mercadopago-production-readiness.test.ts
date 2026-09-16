@@ -36,6 +36,8 @@ vi.mock("@/lib/supabase/service", () => ({
 const mockPreApprovalCreate = vi.fn();
 const mockPreApprovalUpdate = vi.fn();
 const mockPreApprovalGet = vi.fn();
+const mockPaymentGet = vi.fn();
+const mockInvoiceGet = vi.fn();
 const mockConfigConstructor = vi.fn();
 
 vi.mock("mercadopago", () => ({
@@ -48,6 +50,12 @@ vi.mock("mercadopago", () => ({
     create = mockPreApprovalCreate;
     update = mockPreApprovalUpdate;
     get = mockPreApprovalGet;
+  },
+  Payment: class MockPayment {
+    get = mockPaymentGet;
+  },
+  Invoice: class MockInvoice {
+    get = mockInvoiceGet;
   },
 }));
 
@@ -370,13 +378,16 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
   });
 
   describe("3. Webhook Authentication, Reconciliation & Financial Safety", () => {
-    it("invalid webhook signature is rejected with 401 and zero DB mutation", async () => {
+    it("invalid webhook signature (tampered v1) is rejected with 401 and zero DB mutation", async () => {
       vi.stubEnv("NODE_ENV", "test");
       vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
 
       const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=123", {
         method: "POST",
-        headers: { "x-signature": "ts=123,v1=deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef" },
+        headers: {
+          "x-signature": "ts=1700000000,v1=deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+          "x-request-id": "req-123",
+        },
       });
 
       const res = await webhookRoute(req);
@@ -390,25 +401,127 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       vi.unstubAllEnvs();
     });
 
-    it("missing webhook signature is rejected with 401 and zero DB mutation", async () => {
+    it("missing x-signature is rejected with 401 and zero DB mutation", async () => {
       vi.stubEnv("NODE_ENV", "test");
       vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
 
       const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=123", {
         method: "POST",
-        // No x-signature header
+        headers: {
+          "x-request-id": "req-123",
+        },
       });
 
       const res = await webhookRoute(req);
       expect(res.status).toBe(401);
-
       expect(mockPreApprovalGet).not.toHaveBeenCalled();
       expect(mockServiceRpc).not.toHaveBeenCalled();
 
       vi.unstubAllEnvs();
     });
 
-    it("approved verified payment matching canon grants Profe A+ via atomic RPC", async () => {
+    it("missing x-request-id is rejected with 401 and zero DB mutation", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+
+      const headers = createValidWebhookHeaders("123");
+      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=123", {
+        method: "POST",
+        headers: {
+          "x-signature": headers["x-signature"],
+          // Omit x-request-id
+        },
+      });
+
+      const res = await webhookRoute(req);
+      expect(res.status).toBe(401);
+      expect(mockPreApprovalGet).not.toHaveBeenCalled();
+      expect(mockServiceRpc).not.toHaveBeenCalled();
+
+      vi.unstubAllEnvs();
+    });
+
+    it("missing data.id is rejected with 401 and zero DB mutation", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+
+      const headers = createValidWebhookHeaders("123");
+      const req = new Request("http://localhost/api/payments/webhook?type=preapproval", {
+        method: "POST",
+        headers,
+      });
+
+      const res = await webhookRoute(req);
+      expect(res.status).toBe(401);
+      expect(mockPreApprovalGet).not.toHaveBeenCalled();
+      expect(mockServiceRpc).not.toHaveBeenCalled();
+
+      vi.unstubAllEnvs();
+    });
+
+    it("tampered data.id after signature is rejected with 401 and zero DB mutation", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+
+      // Signature computed for "123", but URL sends "999"
+      const headers = createValidWebhookHeaders("123");
+      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=999", {
+        method: "POST",
+        headers,
+      });
+
+      const res = await webhookRoute(req);
+      expect(res.status).toBe(401);
+      expect(mockPreApprovalGet).not.toHaveBeenCalled();
+      expect(mockServiceRpc).not.toHaveBeenCalled();
+
+      vi.unstubAllEnvs();
+    });
+
+    it("tampered x-request-id is rejected with 401 and zero DB mutation", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+
+      const headers = createValidWebhookHeaders("123", TEST_WEBHOOK_SECRET, "req-original");
+      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=123", {
+        method: "POST",
+        headers: {
+          "x-signature": headers["x-signature"],
+          "x-request-id": "req-tampered",
+        },
+      });
+
+      const res = await webhookRoute(req);
+      expect(res.status).toBe(401);
+      expect(mockPreApprovalGet).not.toHaveBeenCalled();
+      expect(mockServiceRpc).not.toHaveBeenCalled();
+
+      vi.unstubAllEnvs();
+    });
+
+    it("tampered ts is rejected with 401 and zero DB mutation", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+
+      const headers = createValidWebhookHeaders("123", TEST_WEBHOOK_SECRET, "req-123", "1700000000");
+      const v1 = headers["x-signature"].split("v1=")[1];
+      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=123", {
+        method: "POST",
+        headers: {
+          "x-signature": `ts=9999999999,v1=${v1}`,
+          "x-request-id": "req-123",
+        },
+      });
+
+      const res = await webhookRoute(req);
+      expect(res.status).toBe(401);
+      expect(mockPreApprovalGet).not.toHaveBeenCalled();
+      expect(mockServiceRpc).not.toHaveBeenCalled();
+
+      vi.unstubAllEnvs();
+    });
+
+    it("preapproval authorized updates lifecycle without granting paid entitlement", async () => {
       vi.stubEnv("NODE_ENV", "test");
       vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
       vi.stubEnv("MP_ACCESS_TOKEN", "TEST-SYNTHETIC-TOKEN");
@@ -419,14 +532,9 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       vi.stubEnv("GEMINI_API_KEY", "gemini-key");
 
       mockPreApprovalGet.mockResolvedValueOnce({
-        id: "preapp_approved_1",
+        id: "preapp_auth_only_1",
         external_reference: "user_p8__profeaplus__staging",
         status: "authorized",
-        auto_recurring: {
-          transaction_amount: 22000,
-          currency_id: "CLP",
-        },
-        payer_email: "teacher@profea.cl",
         date_created: "2026-09-16T00:00:00.000Z",
         last_modified: "2026-09-16T01:00:00.000Z",
       });
@@ -434,6 +542,76 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       const mockSelect = vi.fn().mockReturnValue({
         single: vi.fn().mockResolvedValue({
           data: {
+            id: "sub_1",
+            user_id: "user_p8",
+            mp_external_reference: "user_p8__profeaplus__staging",
+            mp_plan: "profeaplus",
+          },
+          error: null,
+        }),
+      });
+      const mockUpdate = vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ error: null }),
+      });
+      mockServiceFrom.mockReturnValueOnce({
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: mockSelect,
+          }),
+        }),
+      });
+      mockServiceFrom.mockReturnValueOnce({
+        update: mockUpdate,
+      });
+
+      const headers = createValidWebhookHeaders("preapp_auth_only_1");
+      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=preapp_auth_only_1", {
+        method: "POST",
+        headers,
+      });
+
+      const res = await webhookRoute(req);
+      expect(res.status).toBe(200);
+
+      // Preapproval authorized alone MUST NOT call entitlement RPC
+      expect(mockServiceRpc).not.toHaveBeenCalled();
+      // Lifecycle updated on subscriptions table
+      expect(mockUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mp_status: "authorized",
+        })
+      );
+
+      vi.unstubAllEnvs();
+    });
+
+    it("approved verified recurring payment (subscription_authorized_payment) grants Profe A+ via apply_verified_mp_payment_entitlement", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+      vi.stubEnv("MP_ACCESS_TOKEN", "TEST-SYNTHETIC-TOKEN");
+      vi.stubEnv("NEXT_PUBLIC_ENABLE_MP_STAGING_CHECKOUT", "true");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+      vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
+      vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+
+      mockInvoiceGet.mockResolvedValueOnce({
+        id: "inv_approved_1",
+        preapproval_id: "preapp_p8_1",
+        transaction_amount: 22000,
+        currency_id: "CLP",
+        debit_date: "2026-09-16T01:00:00.000Z",
+        payment: {
+          id: "pay_nested_1",
+          status: "approved",
+          status_detail: "accredited",
+        },
+      });
+
+      const mockSelect = vi.fn().mockReturnValue({
+        single: vi.fn().mockResolvedValue({
+          data: {
+            id: "sub_1",
             user_id: "user_p8",
             mp_external_reference: "user_p8__profeaplus__staging",
             mp_plan: "profeaplus",
@@ -450,12 +628,12 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       });
 
       mockServiceRpc.mockResolvedValueOnce({
-        data: { applied: true, final_status: "authorized" },
+        data: { applied: true, duplicate: false, reason: "payment_applied_successfully" },
         error: null,
       });
 
-      const headers = createValidWebhookHeaders("preapp_approved_1");
-      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=preapp_approved_1", {
+      const headers = createValidWebhookHeaders("inv_approved_1");
+      const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_approved_1", {
         method: "POST",
         headers,
       });
@@ -463,23 +641,25 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       const res = await webhookRoute(req);
       expect(res.status).toBe(200);
 
-      expect(mockServiceRpc).toHaveBeenCalledWith("sync_mp_subscription_to_entitlements", {
-        p_user_id: "user_p8",
-        p_mp_preapproval_id: "preapp_approved_1",
-        p_mp_external_reference: "user_p8__profeaplus__staging",
-        p_mp_status: "authorized",
-        p_mp_plan: "profeaplus",
-        p_provider_updated_at: "2026-09-16T01:00:00.000Z",
+      expect(mockServiceRpc).toHaveBeenCalledWith("apply_verified_mp_payment_entitlement", {
+        p_mp_preapproval_id: "preapp_p8_1",
+        p_provider_payment_id: "pay_nested_1",
+        p_provider_authorized_payment_id: "inv_approved_1",
+        p_transaction_amount: 22000,
+        p_currency_id: "CLP",
+        p_provider_status: "approved",
+        p_provider_paid_at: "2026-09-16T01:00:00.000Z",
         p_current_period_end: null,
         p_metadata: expect.objectContaining({
-          payer_email: "teacher@profea.cl",
+          authorized_payment_id: "inv_approved_1",
+          payment_id: "pay_nested_1",
         }),
       });
 
       vi.unstubAllEnvs();
     });
 
-    it("pending payment does NOT grant entitlement and does not invoke atomic RPC", async () => {
+    it("authorized-payment with pending nested payment does NOT grant entitlement", async () => {
       vi.stubEnv("NODE_ENV", "test");
       vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
       vi.stubEnv("MP_ACCESS_TOKEN", "TEST-SYNTHETIC-TOKEN");
@@ -489,36 +669,20 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
       vi.stubEnv("GEMINI_API_KEY", "gemini-key");
 
-      mockPreApprovalGet.mockResolvedValueOnce({
-        id: "preapp_pending_1",
-        external_reference: "user_p8__profeaplus__staging",
-        status: "pending",
-        auto_recurring: {
-          transaction_amount: 22000,
-          currency_id: "CLP",
+      mockInvoiceGet.mockResolvedValueOnce({
+        id: "inv_pending_1",
+        preapproval_id: "preapp_p8_1",
+        transaction_amount: 22000,
+        currency_id: "CLP",
+        payment: {
+          id: "pay_pending_1",
+          status: "pending",
+          status_detail: "pending_contingency",
         },
       });
 
-      const mockSelect = vi.fn().mockReturnValue({
-        single: vi.fn().mockResolvedValue({
-          data: {
-            user_id: "user_p8",
-            mp_external_reference: "user_p8__profeaplus__staging",
-            mp_plan: "profeaplus",
-          },
-          error: null,
-        }),
-      });
-      mockServiceFrom.mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            eq: mockSelect,
-          }),
-        }),
-      });
-
-      const headers = createValidWebhookHeaders("preapp_pending_1");
-      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=preapp_pending_1", {
+      const headers = createValidWebhookHeaders("inv_pending_1");
+      const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_pending_1", {
         method: "POST",
         headers,
       });
@@ -526,7 +690,43 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       const res = await webhookRoute(req);
       expect(res.status).toBe(200);
 
-      // RPC not called, so no entitlement granted!
+      // RPC not called, zero entitlement mutation
+      expect(mockServiceRpc).not.toHaveBeenCalled();
+
+      vi.unstubAllEnvs();
+    });
+
+    it("authorized-payment with rejected nested payment does NOT grant entitlement", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+      vi.stubEnv("MP_ACCESS_TOKEN", "TEST-SYNTHETIC-TOKEN");
+      vi.stubEnv("NEXT_PUBLIC_ENABLE_MP_STAGING_CHECKOUT", "true");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+      vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
+      vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+
+      mockInvoiceGet.mockResolvedValueOnce({
+        id: "inv_rejected_1",
+        preapproval_id: "preapp_p8_1",
+        transaction_amount: 22000,
+        currency_id: "CLP",
+        payment: {
+          id: "pay_rejected_1",
+          status: "rejected",
+          status_detail: "cc_rejected_insufficient_amount",
+        },
+      });
+
+      const headers = createValidWebhookHeaders("inv_rejected_1");
+      const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_rejected_1", {
+        method: "POST",
+        headers,
+      });
+
+      const res = await webhookRoute(req);
+      expect(res.status).toBe(200);
+
       expect(mockServiceRpc).not.toHaveBeenCalled();
 
       vi.unstubAllEnvs();
@@ -542,36 +742,19 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
       vi.stubEnv("GEMINI_API_KEY", "gemini-key");
 
-      mockPreApprovalGet.mockResolvedValueOnce({
-        id: "preapp_tampered_amount",
-        external_reference: "user_p8__profeaplus__staging",
-        status: "authorized",
-        auto_recurring: {
-          transaction_amount: 1000, // Tampered! Not 22000!
-          currency_id: "CLP",
+      mockInvoiceGet.mockResolvedValueOnce({
+        id: "inv_tampered_amount",
+        preapproval_id: "preapp_p8_1",
+        transaction_amount: 1000, // Tampered! Not 22000!
+        currency_id: "CLP",
+        payment: {
+          id: "pay_tampered_amount",
+          status: "approved",
         },
       });
 
-      const mockSelect = vi.fn().mockReturnValue({
-        single: vi.fn().mockResolvedValue({
-          data: {
-            user_id: "user_p8",
-            mp_external_reference: "user_p8__profeaplus__staging",
-            mp_plan: "profeaplus",
-          },
-          error: null,
-        }),
-      });
-      mockServiceFrom.mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            eq: mockSelect,
-          }),
-        }),
-      });
-
-      const headers = createValidWebhookHeaders("preapp_tampered_amount");
-      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=preapp_tampered_amount", {
+      const headers = createValidWebhookHeaders("inv_tampered_amount");
+      const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_tampered_amount", {
         method: "POST",
         headers,
       });
@@ -596,20 +779,58 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
       vi.stubEnv("GEMINI_API_KEY", "gemini-key");
 
-      mockPreApprovalGet.mockResolvedValueOnce({
-        id: "preapp_tampered_curr",
-        external_reference: "user_p8__profeaplus__staging",
-        status: "authorized",
-        auto_recurring: {
-          transaction_amount: 22000,
-          currency_id: "USD", // Tampered! Not CLP!
+      mockInvoiceGet.mockResolvedValueOnce({
+        id: "inv_tampered_curr",
+        preapproval_id: "preapp_p8_1",
+        transaction_amount: 22000,
+        currency_id: "USD", // Tampered! Not CLP!
+        payment: {
+          id: "pay_tampered_curr",
+          status: "approved",
         },
+      });
+
+      const headers = createValidWebhookHeaders("inv_tampered_curr");
+      const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_tampered_curr", {
+        method: "POST",
+        headers,
+      });
+
+      const res = await webhookRoute(req);
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.error).toBe("Moneda inválida");
+
+      expect(mockServiceRpc).not.toHaveBeenCalled();
+
+      vi.unstubAllEnvs();
+    });
+
+    it("approved payment topic matching local subscription grants Profe A+ via apply_verified_mp_payment_entitlement", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+      vi.stubEnv("MP_ACCESS_TOKEN", "TEST-SYNTHETIC-TOKEN");
+      vi.stubEnv("NEXT_PUBLIC_ENABLE_MP_STAGING_CHECKOUT", "true");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+      vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
+      vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+
+      mockPaymentGet.mockResolvedValueOnce({
+        id: "pay_direct_1",
+        status: "approved",
+        transaction_amount: 22000,
+        currency_id: "CLP",
+        external_reference: "user_p8__profeaplus__staging",
+        date_approved: "2026-09-16T02:00:00.000Z",
       });
 
       const mockSelect = vi.fn().mockReturnValue({
         single: vi.fn().mockResolvedValue({
           data: {
+            id: "sub_1",
             user_id: "user_p8",
+            mp_preapproval_id: "preapp_p8_1",
             mp_external_reference: "user_p8__profeaplus__staging",
             mp_plan: "profeaplus",
           },
@@ -624,18 +845,34 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
         }),
       });
 
-      const headers = createValidWebhookHeaders("preapp_tampered_curr");
-      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=preapp_tampered_curr", {
+      mockServiceRpc.mockResolvedValueOnce({
+        data: { applied: true, duplicate: false },
+        error: null,
+      });
+
+      const headers = createValidWebhookHeaders("pay_direct_1");
+      const req = new Request("http://localhost/api/payments/webhook?type=payment&data.id=pay_direct_1", {
         method: "POST",
         headers,
       });
 
       const res = await webhookRoute(req);
-      expect(res.status).toBe(400);
-      const json = await res.json();
-      expect(json.error).toBe("Moneda inválida");
+      expect(res.status).toBe(200);
 
-      expect(mockServiceRpc).not.toHaveBeenCalled();
+      expect(mockServiceRpc).toHaveBeenCalledWith("apply_verified_mp_payment_entitlement", {
+        p_mp_preapproval_id: "preapp_p8_1",
+        p_provider_payment_id: "pay_direct_1",
+        p_provider_authorized_payment_id: null,
+        p_transaction_amount: 22000,
+        p_currency_id: "CLP",
+        p_provider_status: "approved",
+        p_provider_paid_at: "2026-09-16T02:00:00.000Z",
+        p_current_period_end: null,
+        p_metadata: expect.objectContaining({
+          topic: "payment",
+          payment_id: "pay_direct_1",
+        }),
+      });
 
       vi.unstubAllEnvs();
     });
@@ -655,10 +892,7 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
         id: "preapp_victim",
         external_reference: "attacker_user__profeaplus__staging",
         status: "authorized",
-        auto_recurring: {
-          transaction_amount: 22000,
-          currency_id: "CLP",
-        },
+        date_created: "2026-09-16T00:00:00.000Z",
       });
 
       // But local subscription belongs to victim_user
@@ -696,7 +930,7 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       vi.unstubAllEnvs();
     });
 
-    it("duplicate approved webhook delegates to RPC idempotency with single write count", async () => {
+    it("duplicate approved payment delegates to RPC idempotency with duplicate=true", async () => {
       vi.stubEnv("NODE_ENV", "test");
       vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
       vi.stubEnv("MP_ACCESS_TOKEN", "TEST-SYNTHETIC-TOKEN");
@@ -706,20 +940,21 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
       vi.stubEnv("GEMINI_API_KEY", "gemini-key");
 
-      mockPreApprovalGet.mockResolvedValue({
-        id: "preapp_dup",
-        external_reference: "user_dup__profeaplus__staging",
-        status: "authorized",
-        auto_recurring: {
-          transaction_amount: 22000,
-          currency_id: "CLP",
+      mockInvoiceGet.mockResolvedValue({
+        id: "inv_dup",
+        preapproval_id: "preapp_dup",
+        transaction_amount: 22000,
+        currency_id: "CLP",
+        payment: {
+          id: "pay_dup_1",
+          status: "approved",
         },
-        last_modified: "2026-09-16T01:00:00.000Z",
       });
 
       const mockSelect = vi.fn().mockReturnValue({
         single: vi.fn().mockResolvedValue({
           data: {
+            id: "sub_dup",
             user_id: "user_dup",
             mp_external_reference: "user_dup__profeaplus__staging",
             mp_plan: "profeaplus",
@@ -735,34 +970,107 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
         }),
       });
 
-      // First run: applied = true, idempotent = false
+      // First run: applied = true, duplicate = false
       mockServiceRpc.mockResolvedValueOnce({
-        data: { applied: true, idempotent: false, final_status: "authorized" },
+        data: { applied: true, duplicate: false, reason: "payment_applied_successfully" },
         error: null,
       });
 
-      const headers = createValidWebhookHeaders("preapp_dup");
-      const req1 = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=preapp_dup", {
+      const headers = createValidWebhookHeaders("inv_dup");
+      const req1 = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_dup", {
         method: "POST",
         headers,
       });
       const res1 = await webhookRoute(req1);
       expect(res1.status).toBe(200);
 
-      // Duplicate run: applied = true, idempotent = true (no state change)
+      // Duplicate run: applied = false, duplicate = true (idempotent no-op)
       mockServiceRpc.mockResolvedValueOnce({
-        data: { applied: true, idempotent: true, final_status: "authorized" },
+        data: { applied: false, duplicate: true, reason: "payment_already_processed" },
         error: null,
       });
 
-      const req2 = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=preapp_dup", {
+      const req2 = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_dup", {
         method: "POST",
         headers,
       });
       const res2 = await webhookRoute(req2);
       expect(res2.status).toBe(200);
 
-      // Handled idempotently
+      expect(mockServiceRpc).toHaveBeenCalledTimes(2);
+
+      vi.unstubAllEnvs();
+    });
+
+    it("two distinct monthly payments for same subscription both invoke apply_verified_mp_payment_entitlement", async () => {
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("MP_WEBHOOK_SECRET", TEST_WEBHOOK_SECRET);
+      vi.stubEnv("MP_ACCESS_TOKEN", "TEST-SYNTHETIC-TOKEN");
+      vi.stubEnv("NEXT_PUBLIC_ENABLE_MP_STAGING_CHECKOUT", "true");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
+      vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
+      vi.stubEnv("GEMINI_API_KEY", "gemini-key");
+
+      const mockSelect = vi.fn().mockReturnValue({
+        single: vi.fn().mockResolvedValue({
+          data: {
+            id: "sub_recurring",
+            user_id: "user_recurring",
+            mp_external_reference: "user_recurring__profeaplus",
+            mp_plan: "profeaplus",
+          },
+          error: null,
+        }),
+      });
+      mockServiceFrom.mockReturnValue({
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: mockSelect,
+          }),
+        }),
+      });
+
+      // Payment 1: Month 1
+      mockInvoiceGet.mockResolvedValueOnce({
+        id: "inv_month_1",
+        preapproval_id: "preapp_recurring",
+        transaction_amount: 22000,
+        currency_id: "CLP",
+        payment: { id: "pay_month_1", status: "approved" },
+      });
+      mockServiceRpc.mockResolvedValueOnce({ data: { applied: true, duplicate: false }, error: null });
+
+      const req1 = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_month_1", {
+        method: "POST",
+        headers: createValidWebhookHeaders("inv_month_1"),
+      });
+      const res1 = await webhookRoute(req1);
+      expect(res1.status).toBe(200);
+      expect(mockServiceRpc).toHaveBeenLastCalledWith("apply_verified_mp_payment_entitlement", expect.objectContaining({
+        p_provider_payment_id: "pay_month_1",
+      }));
+
+      // Payment 2: Month 2 (Distinct payment ID for same subscription)
+      mockInvoiceGet.mockResolvedValueOnce({
+        id: "inv_month_2",
+        preapproval_id: "preapp_recurring",
+        transaction_amount: 22000,
+        currency_id: "CLP",
+        payment: { id: "pay_month_2", status: "approved" },
+      });
+      mockServiceRpc.mockResolvedValueOnce({ data: { applied: true, duplicate: false }, error: null });
+
+      const req2 = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_month_2", {
+        method: "POST",
+        headers: createValidWebhookHeaders("inv_month_2"),
+      });
+      const res2 = await webhookRoute(req2);
+      expect(res2.status).toBe(200);
+      expect(mockServiceRpc).toHaveBeenLastCalledWith("apply_verified_mp_payment_entitlement", expect.objectContaining({
+        p_provider_payment_id: "pay_month_2",
+      }));
+
       expect(mockServiceRpc).toHaveBeenCalledTimes(2);
 
       vi.unstubAllEnvs();
@@ -778,10 +1086,10 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
       vi.stubEnv("GEMINI_API_KEY", "gemini-key");
 
-      mockPreApprovalGet.mockRejectedValueOnce(new Error("MercadoPago 503 Service Unavailable"));
+      mockInvoiceGet.mockRejectedValueOnce(new Error("MercadoPago 503 Service Unavailable"));
 
-      const headers = createValidWebhookHeaders("preapp_fail");
-      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=preapp_fail", {
+      const headers = createValidWebhookHeaders("inv_fail");
+      const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_fail", {
         method: "POST",
         headers,
       });
@@ -804,13 +1112,14 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
       vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
       vi.stubEnv("GEMINI_API_KEY", "gemini-key");
 
-      mockPreApprovalGet.mockResolvedValueOnce({
-        id: "preapp_db_err",
-        external_reference: "user_p8__profeaplus__staging",
-        status: "authorized",
-        auto_recurring: {
-          transaction_amount: 22000,
-          currency_id: "CLP",
+      mockInvoiceGet.mockResolvedValueOnce({
+        id: "inv_db_err",
+        preapproval_id: "preapp_db_err",
+        transaction_amount: 22000,
+        currency_id: "CLP",
+        payment: {
+          id: "pay_db_err",
+          status: "approved",
         },
       });
 
@@ -838,8 +1147,8 @@ describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
         error: { message: "Database connection terminated unexpectedly" },
       });
 
-      const headers = createValidWebhookHeaders("preapp_db_err");
-      const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=preapp_db_err", {
+      const headers = createValidWebhookHeaders("inv_db_err");
+      const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv_db_err", {
         method: "POST",
         headers,
       });

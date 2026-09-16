@@ -33,21 +33,15 @@ export function buildMercadoPagoSignatureTemplate(input: {
   requestId?: string | null;
   ts?: string | null;
 }): string {
-  const parts: string[] = [];
+  const dataId = input.dataId ? String(input.dataId).trim().toLowerCase() : "";
+  const requestId = input.requestId ? String(input.requestId).trim() : "";
+  const ts = input.ts ? String(input.ts).trim() : "";
 
-  if (input.dataId) {
-    parts.push(`id:${String(input.dataId).toLowerCase()};`);
+  if (!dataId || !requestId || !ts) {
+    return "";
   }
 
-  if (input.requestId) {
-    parts.push(`request-id:${input.requestId};`);
-  }
-
-  if (input.ts) {
-    parts.push(`ts:${input.ts};`);
-  }
-
-  return parts.join("");
+  return `id:${dataId};request-id:${requestId};ts:${ts};`;
 }
 
 /**
@@ -61,6 +55,18 @@ export function verifyMercadoPagoWebhookSignature(input: {
 }): { ok: boolean; reason?: string } {
   if (!input.secret?.trim()) {
     return { ok: false, reason: "missing_secret" };
+  }
+
+  if (!input.signatureHeader?.trim()) {
+    return { ok: false, reason: "missing_x_signature" };
+  }
+
+  if (!input.requestId?.trim()) {
+    return { ok: false, reason: "missing_x_request_id" };
+  }
+
+  if (!input.dataId?.trim()) {
+    return { ok: false, reason: "missing_data_id" };
   }
 
   const { ts, v1 } = parseMercadoPagoSignature(input.signatureHeader);
