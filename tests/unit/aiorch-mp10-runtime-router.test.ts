@@ -20,7 +20,7 @@
  * - Refresh Failure Isolation
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   TOTAL_REGISTERED_OPERATIONS,
   PRODUCT_REACHABLE_OPERATIONS,
@@ -74,6 +74,11 @@ describe("AIORCH MP10 — Runtime Router Decision-Shadow Unit Suite", () => {
       explicitFallbackCandidates: [CERTIFIED_HOT_BACKUP_1_CANDIDATE],
       generation: 1,
     });
+  });
+
+  afterEach(() => {
+    runtimeRoutingSnapshotStore.setMaxStaleMs(60_000);
+    runtimeRoutingSnapshotStore.clearSnapshot();
   });
 
   // ---------------------------------------------------------------------------
@@ -1412,6 +1417,8 @@ describe("AIORCH MP10 — Runtime Router Decision-Shadow Unit Suite", () => {
       const snap2 = await getOrRefreshRuntimeRoutingSnapshot({ client: mockClient, generation: 2 });
       expect(snap2?.generation).toBe(2);
       expect(snap2?.primaryCandidate.modelId).toBe("gemini-2.5-flash");
+
+      runtimeRoutingSnapshotStore.setMaxStaleMs(60_000);
 
       const envelope = buildProductRouteDecisionEnvelope({
         operation: "monthly_planning.analyze_document",

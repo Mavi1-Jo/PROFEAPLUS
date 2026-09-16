@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { prepareFreeTextPayloadForAi, checkFreeTextDataSafety, sanitizeFreeTextForAi } from "@/lib/ai-safety/data-safety-check";
 import type { runGuardedAiGateway } from "@/lib/ai-orchestration/aulaguard";
 import type { runWithAiCredits } from "@/lib/ai-credit-guard";
@@ -111,13 +111,26 @@ vi.mock("@/lib/ai-credit-guard", () => ({
   runWithAiCredits: (args: RunWithAiCreditsArgs) => runWithAiCreditsMock(args),
 }));
 
+// Pre-load heavy action modules during test module evaluation outside timed test/hooks
+await Promise.all([
+  import("./question-bank"),
+  import("./resources"),
+  import("./quality-checks"),
+  import("./test-prep"),
+]);
+
 describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    runAiGatewayMock.mockClear();
+    runAiGatewayMock.mockReset();
     runAiGatewayMock.mockResolvedValue({
       text: JSON.stringify({ ok: true, result: "mocked" }),
     });
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+    runAiGatewayMock.mockReset();
   });
 
   describe("1. Focal Tests for Repaired Actions", () => {
