@@ -1,4 +1,5 @@
-import { assertEnvironmentValid } from "@/lib/env";
+import { assertEnvironmentValid, resolveCanonicalAppOrigin } from "@/lib/env";
+import { PLANS, CANONICAL_PRICING_POLICY } from "@/lib/plans";
 
 /**
  * Authoritative Canonical Governance Policy Constants for MercadoPago
@@ -15,6 +16,18 @@ export interface MercadoPagoRuntimeSafeResult {
   environment: MercadoPagoEnvironment;
   tokenClass: MercadoPagoTokenClass;
   accessToken: string;
+}
+
+export interface MercadoPagoProductionReadiness {
+  ok: boolean;
+  reason?: string;
+  checks: {
+    trustedRuntimeIsProduction: boolean;
+    credentialsValid: boolean;
+    canonicalOriginValid: boolean;
+    billingActivationAuthorityEnabled: boolean;
+    planConfigValid: boolean;
+  };
 }
 
 /**
@@ -72,6 +85,72 @@ export function classifyMercadoPagoToken(token?: string | null): MercadoPagoToke
 }
 
 /**
+ * Evaluates whether MercadoPago is technically and operationally ready for production charging.
+ * Fail-closed: missing credentials, test token, invalid origin, missing activation flag,
+ * or non-production runtime return ok: false with explicit reason.
+ */
+export function checkMercadoPagoProductionReadiness(
+  envMap: Record<string, string | undefined> = process.env as Record<string, string | undefined>
+): MercadoPagoProductionReadiness {
+  const env = getMercadoPagoEnvironment(envMap);
+  const token = envMap.MP_ACCESS_TOKEN;
+  const tokenClass = classifyMercadoPagoToken(token);
+  const isProd = env === "production";
+  const credentialsValid = isProd && tokenClass === "live";
+
+  let canonicalOriginValid = false;
+  try {
+    const origin = resolveCanonicalAppOrigin(envMap);
+    canonicalOriginValid = origin.startsWith("https://");
+  } catch {
+    canonicalOriginValid = false;
+  }
+
+  // Explicit server-side billing activation authority (defaults to false for SAFE-OFF)
+  const billingActivationAuthorityEnabled =
+    envMap.MP_ENABLE_PRODUCTION_BILLING === "true" ||
+    envMap.ENABLE_REAL_PRODUCTION_BILLING === "true";
+
+  const chilePlan = CANONICAL_PRICING_POLICY.checkoutByMarket.CL;
+  const planConfigValid =
+    chilePlan.monthlyAmount === 22000 &&
+    chilePlan.currency === "CLP" &&
+    Boolean(PLANS["profeaplus"]);
+
+  const allPassed =
+    isProd &&
+    credentialsValid &&
+    canonicalOriginValid &&
+    billingActivationAuthorityEnabled &&
+    planConfigValid;
+
+  let reason: string | undefined;
+  if (!isProd) {
+    reason = "Trusted runtime is not production";
+  } else if (!credentialsValid) {
+    reason = "Production credentials missing or invalid token class (APP_USR-* required)";
+  } else if (!canonicalOriginValid) {
+    reason = "Canonical application origin invalid or insecure (HTTPS required)";
+  } else if (!billingActivationAuthorityEnabled) {
+    reason = "Production billing activation authority not enabled (operational safe-off)";
+  } else if (!planConfigValid) {
+    reason = "Product plan configuration invalid";
+  }
+
+  return {
+    ok: allPassed,
+    reason,
+    checks: {
+      trustedRuntimeIsProduction: isProd,
+      credentialsValid,
+      canonicalOriginValid,
+      billingActivationAuthorityEnabled,
+      planConfigValid,
+    },
+  };
+}
+
+/**
  * Central fail-closed runtime safety guard for MercadoPago.
  * Enforces:
  * 1. Global environment validity via assertEnvironmentValid().
@@ -118,10 +197,11 @@ export function assertMercadoPagoRuntimeSafe(
       );
     }
 
-    // Canonical governance invariants
-    if (MERCADOPAGO_PRODUCTION_CONFIGURATION_PENDING || !READY_FOR_REAL_PRODUCTION_CHARGING) {
+    // Canonical governance invariants & production readiness
+    const readiness = checkMercadoPagoProductionReadiness(envMap);
+    if (!readiness.ok) {
       throw new Error(
-        "MERCADOPAGO_SAFETY_VIOLATION: Production charging is pending owner configuration and disabled."
+        `MERCADOPAGO_SAFETY_VIOLATION: Production charging is pending owner configuration and disabled. (${readiness.reason})`
       );
     }
   }

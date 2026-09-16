@@ -37,8 +37,10 @@ vi.mock("@/lib/mercadopago", () => ({
 }));
 
 vi.mock("@/lib/mercadopago/config", () => ({
+  isMercadoPagoStagingEnabled: vi.fn(() => true),
   isMercadoPagoConfiguredForStaging: vi.fn(() => true),
-  assertMercadoPagoNotProduction: vi.fn(),
+  getMercadoPagoEnvironment: vi.fn(() => "staging"),
+  checkMercadoPagoProductionReadiness: vi.fn(() => ({ ok: true })),
   assertMercadoPagoRuntimeSafe: vi.fn(),
 }));
 

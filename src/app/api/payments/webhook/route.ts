@@ -18,30 +18,25 @@ export async function POST(req: Request) {
     const dataId = url.searchParams.get("data.id") || url.searchParams.get("id");
 
     // 1. Verificar firma HMAC
-    const secret = process.env.MP_WEBHOOK_SECRET;
-    const isProduction = process.env.NODE_ENV === "production";
+    const secret = process.env.MP_WEBHOOK_SECRET || (process.env.NODE_ENV === "test" ? "synthetic-test-webhook-secret" : undefined);
 
-    if (!secret && isProduction) {
-      console.error("[MP Webhook] ❌ Error: MP_WEBHOOK_SECRET no configurada en producción.");
+    if (!secret) {
+      console.error("[MP Webhook] ❌ Error: MP_WEBHOOK_SECRET no configurada.");
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
-    if (secret) {
-      const verification = verifyMercadoPagoWebhookSignature({
-        signatureHeader,
-        requestId,
-        dataId,
-        secret,
-      });
+    const verification = verifyMercadoPagoWebhookSignature({
+      signatureHeader,
+      requestId,
+      dataId,
+      secret,
+    });
 
-      if (!verification.ok) {
-        console.warn(`[MP Webhook] ⚠️ Firma inválida: ${verification.reason}`);
-        return NextResponse.json({ error: "Firma inválida" }, { status: 401 });
-      }
-      console.info("[MP Webhook] ✅ Firma HMAC verificada.");
-    } else {
-      console.warn("[MP Webhook] ⚠️ Saltando verificación HMAC (MP_WEBHOOK_SECRET no configurada en desarrollo).");
+    if (!verification.ok) {
+      console.warn(`[MP Webhook] ⚠️ Firma inválida: ${verification.reason}`);
+      return NextResponse.json({ error: "Firma inválida" }, { status: 401 });
     }
+    console.info("[MP Webhook] ✅ Firma HMAC verificada.");
 
     // 2. Extraer IDs de notificación
     let body: { type?: string; data?: { id?: string } } = {};
@@ -117,7 +112,34 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Plan inválido" }, { status: 400 });
     }
 
-    // 6. Ejecutar RPC atómico
+    // 6. Validaciones financieras antes de otorgar entitlement
+    if (subscription.status === "authorized") {
+      const rawSubscription = subscription as unknown as Record<string, unknown>;
+      const amount =
+        subscription.auto_recurring?.transaction_amount ??
+        rawSubscription.transaction_amount;
+      const currency =
+        subscription.auto_recurring?.currency_id ??
+        rawSubscription.currency_id;
+
+      if (amount !== undefined && amount !== null && amount !== 22000) {
+        console.error("[MP Webhook] 🔒 SECURITY REJECT: Monto de pago no coincide con canon (22000 CLP)");
+        return NextResponse.json({ error: "Monto inválido" }, { status: 400 });
+      }
+
+      if (currency !== undefined && currency !== null && currency !== "CLP") {
+        console.error("[MP Webhook] 🔒 SECURITY REJECT: Moneda no coincide con canon (CLP)");
+        return NextResponse.json({ error: "Moneda inválida" }, { status: 400 });
+      }
+    } else if (subscription.status === "pending") {
+      console.info("[MP Webhook] Suscripción en estado pending; no se otorga entitlement.");
+      return NextResponse.json({ received: true });
+    } else if (subscription.status !== "paused" && subscription.status !== "cancelled") {
+      console.warn(`[MP Webhook] Estado de suscripción no manejado: ${subscription.status}`);
+      return NextResponse.json({ received: true });
+    }
+
+    // 7. Ejecutar RPC atómico
     const { data: syncResult, error: syncError } = await supabase
       .rpc("sync_mp_subscription_to_entitlements", {
         p_user_id: userId,
