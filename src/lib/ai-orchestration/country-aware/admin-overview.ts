@@ -512,6 +512,119 @@ export interface AdminAiorchOverview {
   };
 }
 
+function formatModelDisplayName(modelId: string): string {
+  if (modelId === "gemini-3.6-flash") return "Gemini 3.6 Flash";
+  if (modelId === "gpt-4o") return "GPT-4o";
+  if (modelId === "claude-3-5-sonnet-20241022") return "Claude 3.5 Sonnet";
+  if (modelId === "mistral-large-latest") return "Mistral Large";
+  if (modelId === "qwen-turbo") return "Qwen Turbo";
+  if (modelId === "deepseek-chat") return "DeepSeek Chat";
+  return modelId
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function mapProviderToOwner(provider: string): ModelOwnerLabel {
+  const p = provider.toLowerCase();
+  if (p.includes("google") || p.includes("gemini")) return "Google / Gemini";
+  if (p.includes("openai")) return "OpenAI";
+  if (p.includes("anthropic")) return "Anthropic";
+  if (p.includes("mistral")) return "Mistral";
+  if (p.includes("alibaba") || p.includes("qwen")) return "Alibaba / Qwen";
+  if (p.includes("deepseek")) return "DeepSeek";
+  if (p.includes("minimax")) return "MiniMax";
+  if (p.includes("moonshot") || p.includes("kimi")) return "Moonshot / Kimi";
+  if (p.includes("zai") || p.includes("glm")) return "Z.AI / GLM";
+  if (p.includes("xai")) return "xAI";
+  if (p.includes("cohere")) return "Cohere";
+  return "Custom OpenAI-compatible";
+}
+
+/**
+ * Loads model catalog dynamically from persisted database state (ai_country_model_eligibility).
+ * Invariants:
+ * - DYNAMIC_MODEL_CATALOG_FROM_PERSISTED_STATE = True
+ * - STATIC_CATALOG_AS_PRODUCT_TRUTH_ALLOWED = False
+ * - DYNAMIC_CATALOG_READ_FAILURE_BEHAVIOR = FAIL_CLOSED (throws on DB error)
+ * - STATIC_FALLBACK_CATALOG_ON_DB_FAILURE = False
+ */
+export async function loadDynamicPersistedModelCatalog(
+  countryCode: string = "CL"
+): Promise<readonly AdminModelCatalogEntry[]> {
+  const serviceClient = createServiceClient();
+  const normalizedCountry = countryCode.toUpperCase();
+
+  const { data, error } = await serviceClient
+    .from("ai_country_model_eligibility")
+    .select("*")
+    .in("scope_key", ["GLOBAL", normalizedCountry]);
+
+  if (error) {
+    throw new Error(`DYNAMIC_CATALOG_DB_ERROR: ${error.message}`);
+  }
+
+  if (!data || data.length === 0) {
+    return [];
+  }
+
+  // Precedence: COUNTRY scope overwrites GLOBAL scope for same provider_model_id
+  const modelMap = new Map<string, (typeof data)[0]>();
+  for (const row of data) {
+    if (row.scope_key === "GLOBAL") {
+      modelMap.set(row.provider_model_id, row);
+    }
+  }
+  for (const row of data) {
+    if (row.scope_key === normalizedCountry) {
+      modelMap.set(row.provider_model_id, row);
+    }
+  }
+
+  return Array.from(modelMap.values()).map((row): AdminModelCatalogEntry => {
+    const transports = (row.allowed_transports as string[]) || [];
+    const isAllowed = Boolean(row.allowed);
+    const hasTransports = transports.length > 0;
+    const liveCertified = isAllowed && hasTransports;
+
+    let uiStatus: ModelUiStatus;
+    if (!isAllowed) {
+      if (row.reason_code?.includes("COUNTRY")) {
+        uiStatus = "BLOCKED_COUNTRY";
+      } else if (row.reason_code?.includes("PRIVACY")) {
+        uiStatus = "BLOCKED_PRIVACY";
+      } else {
+        uiStatus = "LIVE_INELIGIBLE_POLICY";
+      }
+    } else if (!hasTransports) {
+      uiStatus = "TRANSPORT_UNVERIFIED";
+    } else {
+      uiStatus = "LIVE_ELIGIBLE";
+    }
+
+    return {
+      model_id: row.provider_model_id,
+      display_name: formatModelDisplayName(row.provider_model_id),
+      provider: row.provider,
+      owner: mapProviderToOwner(row.provider),
+      supported_transports: transports,
+      live_certified: liveCertified,
+      ui_status: uiStatus,
+      is_selectable: liveCertified,
+      capabilities: ["text", "json", "spanish_latam"],
+      privacy_classes: (row.allowed_privacy_classes as string[]) || [
+        "public_curricular",
+        "educational_context",
+      ],
+      cost_input_usd_per_1m: 0,
+      cost_output_usd_per_1m: 0,
+      quality_score: liveCertified ? 8.5 : 5.0,
+      health_status: "HEALTHY",
+      notes: row.reason_detail || row.reason_code || "Persisted model eligibility",
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 7. Aggregated Service Implementation
 // ---------------------------------------------------------------------------
@@ -589,7 +702,10 @@ export async function getAdminAiorchOverviewService(
 
   const recentOverridesAudit: ManualOverrideRecord[] = auditData || [];
 
-  // 6. Build the 14 module views
+  // 6. Fetch dynamic model catalog from persisted state (fail-closed, no static fallback)
+  const dynamicModels = await loadDynamicPersistedModelCatalog(currentCountry.country_code);
+
+  // 7. Build the 14 module views
   const now = new Date();
   let hasManualOverrideInCountry = false;
 
@@ -624,7 +740,7 @@ export async function getAdminAiorchOverviewService(
       routingMode = activeOverride.mode;
       hasManualOverrideInCountry = true;
       if (activeOverride.forced_model_id) {
-        const catalogEntry = CANONICAL_MODEL_CATALOG.find(
+        const catalogEntry = dynamicModels.find(
           (m) => m.model_id === activeOverride.forced_model_id
         );
         if (catalogEntry) {
@@ -685,9 +801,9 @@ export async function getAdminAiorchOverviewService(
     };
   });
 
-  // Operative models count (LIVE_ELIGIBLE with live transports certified: 1)
-  const operativeCount = CANONICAL_MODEL_CATALOG.filter((m) => m.live_certified).length;
-  const catalogOnlyCount = CANONICAL_MODEL_CATALOG.filter((m) => !m.live_certified).length;
+  // Operative models count from dynamic persisted models
+  const operativeCount = dynamicModels.filter((m) => m.live_certified).length;
+  const catalogOnlyCount = dynamicModels.filter((m) => !m.live_certified).length;
 
   const countryCard: AdminCountryCardView = {
     country_code: currentCountry.country_code,
@@ -703,13 +819,13 @@ export async function getAdminAiorchOverviewService(
     last_change_at: recentOverridesAudit[0]?.created_at || currentCountry.created_at || new Date().toISOString(),
   };
 
-  const selectableModels = CANONICAL_MODEL_CATALOG.filter((m) => m.is_selectable);
+  const selectableModels = dynamicModels.filter((m) => m.is_selectable);
 
   return {
     visible_countries: [countryCard],
     selected_country: countryCard,
     modules: moduleViews,
-    catalog_models: CANONICAL_MODEL_CATALOG,
+    catalog_models: dynamicModels,
     selectable_models: selectableModels,
     recent_explanations: recentExplanations,
     recent_overrides_audit: recentOverridesAudit,

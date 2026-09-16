@@ -11,11 +11,12 @@
  * - Zero raw prompt, zero raw output, zero student PII, zero secrets
  */
 
-import { requireAdmin, getCurrentAdminAccess } from "@/lib/admin-access";
+import { requireAdmin } from "@/lib/admin-access";
 import { createServiceClient } from "@/lib/supabase/service";
+import { resolveTrustedRuntimeEnvironment } from "@/lib/ai-orchestration/runtime-router/activation-policy";
 import {
   getAdminAiorchOverviewService,
-  CANONICAL_MODEL_CATALOG,
+  loadDynamicPersistedModelCatalog,
   CANONICAL_MODULE_DEFINITIONS,
   type AdminAiorchOverview,
 } from "@/lib/ai-orchestration/country-aware/admin-overview";
@@ -52,7 +53,15 @@ export async function getAiorchOverviewAction(
   countryCode = "CL"
 ): Promise<AdminAiorchActionResponse<AdminAiorchOverview>> {
   try {
-    await requireAdmin();
+    try {
+      await requireAdmin();
+    } catch {
+      return {
+        success: false,
+        error: "Acceso denegado. Se requieren permisos de administrador.",
+        reasonCode: "UNAUTHORIZED",
+      };
+    }
     const overview = await getAdminAiorchOverviewService(countryCode);
     return { success: true, data: overview };
   } catch (err: unknown) {
@@ -72,19 +81,24 @@ export async function getAiorchOverviewAction(
  * - MANUAL_OVERRIDE_CAN_BYPASS_UNAVAILABLE_TRANSPORT = False
  * - MANUAL_OVERRIDE_CAN_BYPASS_CIRCUIT_OPEN = False
  * - OVERRIDE_WRITE_AND_AUDIT_ATOMIC = True
+ * - RPC_ONLY_WRITE_PATH = True
+ * - DIRECT_DML_FALLBACK_ALLOWED = False
  */
 export async function setManualOverrideAction(
   input: SetManualOverrideInput
 ): Promise<AdminAiorchActionResponse<{ overrideId: string }>> {
   try {
-    const admin = await getCurrentAdminAccess();
-    if (!admin.isAdmin) {
+    let admin;
+    try {
+      admin = await requireAdmin();
+    } catch {
       return {
         success: false,
         error: "Acceso denegado. Se requieren permisos de administrador.",
         reasonCode: "UNAUTHORIZED",
       };
     }
+    const actorId = admin.email || "admin";
 
     const { countryCode, moduleKey, operation, modelId, mode, reason, expiresAt } = input;
 
@@ -143,8 +157,9 @@ export async function setManualOverrideAction(
       };
     }
 
-    // 3. Model candidate eligibility check
-    const candidate = CANONICAL_MODEL_CATALOG.find((m) => m.model_id === modelId);
+    // 3. Model candidate eligibility check from persisted dynamic catalog (fail-closed)
+    const dynamicCatalog = await loadDynamicPersistedModelCatalog(normalizedCountry);
+    const candidate = dynamicCatalog.find((m) => m.model_id === modelId);
     if (!candidate) {
       return {
         success: false,
@@ -170,15 +185,15 @@ export async function setManualOverrideAction(
       };
     }
 
-    // 4. Persistence via service_role and apply_routing_manual_override_rpc
+    // 4. Persistence via service_role and apply_routing_manual_override_rpc ONLY (no direct DML fallback)
+    const env = resolveTrustedRuntimeEnvironment();
     const serviceClient = createServiceClient();
-    const actorId = admin.email || "admin";
     const forcedTransport: AiTransportId = (candidate.supported_transports[0] as AiTransportId) || "direct_provider";
 
     const { data: rpcOverrideId, error: rpcError } = await serviceClient.rpc(
       "apply_routing_manual_override_rpc",
       {
-        p_environment: "staging", // or process.env.NEXT_PUBLIC_APP_ENV || 'staging'
+        p_environment: env,
         p_mode: mode,
         p_country_code: normalizedCountry,
         p_module_key: moduleKey,
@@ -194,47 +209,11 @@ export async function setManualOverrideAction(
     );
 
     if (rpcError) {
-      // Fallback direct atomic write via serviceClient if RPC not yet deployed in mock/local
-      const env = "staging";
-      await serviceClient
-        .from("ai_routing_manual_overrides")
-        .update({ status: "REVOKED", updated_at: new Date().toISOString() })
-        .eq("environment", env)
-        .eq("country_code", normalizedCountry)
-        .eq("module_key", moduleKey)
-        .eq("operation", operation)
-        .eq("status", "ACTIVE");
-
-      const { data: insertData, error: insertError } = await serviceClient
-        .from("ai_routing_manual_overrides")
-        .insert({
-          environment: env,
-          mode,
-          country_code: normalizedCountry,
-          module_key: moduleKey,
-          operation,
-          forced_provider: candidate.provider,
-          forced_model_id: candidate.model_id,
-          forced_transport: forcedTransport,
-          reason_code: "MANUAL_OVERRIDE_APPLIED",
-          reason_detail: reason.trim(),
-          actor_id: actorId,
-          starts_at: new Date().toISOString(),
-          expires_at: mode === "MANUAL_TEMPORARY" && expiresAt ? new Date(expiresAt).toISOString() : null,
-          status: "ACTIVE",
-        })
-        .select("override_id")
-        .single();
-
-      if (insertError) {
-        return {
-          success: false,
-          error: "Error de persistencia al registrar la anulación manual.",
-          reasonCode: "DB_ERROR",
-        };
-      }
-
-      return { success: true, data: { overrideId: insertData.override_id } };
+      return {
+        success: false,
+        error: `Error al persistir la anulación manual: ${rpcError.message}`,
+        reasonCode: "RPC_ERROR",
+      };
     }
 
     return { success: true, data: { overrideId: rpcOverrideId as string } };
@@ -249,27 +228,32 @@ export async function setManualOverrideAction(
  * Invariants:
  * - RETURN_TO_AUTO_SUPPORTED = True
  * - OVERRIDE_HISTORY_IMMUTABLE = True
+ * - RPC_ONLY_WRITE_PATH = True
+ * - DIRECT_DML_FALLBACK_ALLOWED = False
  */
 export async function returnToAutoAction(
   input: ReturnToAutoInput
 ): Promise<AdminAiorchActionResponse<{ restored: boolean }>> {
   try {
-    const admin = await getCurrentAdminAccess();
-    if (!admin.isAdmin) {
+    let admin;
+    try {
+      admin = await requireAdmin();
+    } catch {
       return {
         success: false,
         error: "Acceso denegado. Se requieren permisos de administrador.",
         reasonCode: "UNAUTHORIZED",
       };
     }
+    const actorId = admin.email || "admin";
 
     const { countryCode, moduleKey, operation, reason } = input;
     const normalizedCountry = countryCode.toUpperCase();
+    const env = resolveTrustedRuntimeEnvironment();
     const serviceClient = createServiceClient();
-    const actorId = admin.email || "admin";
 
     const { error: rpcError } = await serviceClient.rpc("apply_routing_manual_override_rpc", {
-      p_environment: "staging",
+      p_environment: env,
       p_mode: "AUTO",
       p_country_code: normalizedCountry,
       p_module_key: moduleKey,
@@ -284,33 +268,11 @@ export async function returnToAutoAction(
     });
 
     if (rpcError) {
-      // Fallback direct write to preserve immutable history
-      const env = "staging";
-      await serviceClient
-        .from("ai_routing_manual_overrides")
-        .update({ status: "REVOKED", updated_at: new Date().toISOString() })
-        .eq("environment", env)
-        .eq("country_code", normalizedCountry)
-        .eq("module_key", moduleKey)
-        .eq("operation", operation)
-        .eq("status", "ACTIVE");
-
-      await serviceClient.from("ai_routing_manual_overrides").insert({
-        environment: env,
-        mode: "AUTO",
-        country_code: normalizedCountry,
-        module_key: moduleKey,
-        operation,
-        forced_provider: null,
-        forced_model_id: null,
-        forced_transport: null,
-        reason_code: "RETURN_TO_AUTO",
-        reason_detail: reason || "Restauración a optimización automática por administrador.",
-        actor_id: actorId,
-        starts_at: new Date().toISOString(),
-        expires_at: null,
-        status: "REVOKED",
-      });
+      return {
+        success: false,
+        error: `Error al restaurar el modo automático: ${rpcError.message}`,
+        reasonCode: "RPC_ERROR",
+      };
     }
 
     return { success: true, data: { restored: true } };

@@ -29,15 +29,17 @@
  * 24. Safe-off remains unchanged
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { getActiveCountriesForAdmin } from "@/lib/ai-orchestration/country-aware/country-registry";
 import {
   getAdminAiorchOverviewService,
+  loadDynamicPersistedModelCatalog,
   CANONICAL_MODEL_CATALOG,
   CANONICAL_MODULE_DEFINITIONS,
   translateReasonCode,
 } from "@/lib/ai-orchestration/country-aware/admin-overview";
 import {
+  getAiorchOverviewAction,
   setManualOverrideAction,
   returnToAutoAction,
 } from "@/app/actions/admin-aiorch";
@@ -96,6 +98,61 @@ const mockDb = {
   })),
   overrides: [] as ManualOverrideRecord[],
   explanations: [] as DecisionExplanationRecord[],
+  modelEligibility: [
+    {
+      provider: "google_gemini",
+      provider_model_id: "gemini-3.6-flash",
+      allowed: true,
+      reason_code: "LIVE_CERTIFIED",
+      reason_detail: "Modelo operativo certificado en Chile.",
+      allowed_transports: ["direct_provider", "vercel_ai_gateway"],
+      allowed_privacy_classes: [
+        "public_curricular",
+        "educational_context",
+        "student_safe_alias",
+        "institutional_document",
+      ],
+      hierarchy_level: "COUNTRY",
+      scope_key: "CL",
+    },
+    {
+      provider: "alibaba_qwen",
+      provider_model_id: "qwen-turbo",
+      allowed: true,
+      reason_code: "CATALOG_ONLY",
+      reason_detail: "Catálogo solamente. Transporte en vivo no certificado en este entorno.",
+      allowed_transports: [],
+      allowed_privacy_classes: ["public_curricular"],
+      hierarchy_level: "COUNTRY",
+      scope_key: "CL",
+    },
+    {
+      provider: "deepseek",
+      provider_model_id: "deepseek-chat",
+      allowed: true,
+      reason_code: "CATALOG_ONLY",
+      reason_detail: "Catálogo solamente. Transporte en vivo no certificado en este entorno.",
+      allowed_transports: [],
+      allowed_privacy_classes: ["public_curricular"],
+      hierarchy_level: "COUNTRY",
+      scope_key: "CL",
+    },
+    {
+      provider: "openai",
+      provider_model_id: "gpt-4o",
+      allowed: true,
+      reason_code: "CATALOG_ONLY",
+      reason_detail: "Catálogo solamente. Transporte en vivo no certificado en este entorno.",
+      allowed_transports: [],
+      allowed_privacy_classes: ["public_curricular"],
+      hierarchy_level: "COUNTRY",
+      scope_key: "CL",
+    },
+  ],
+  modelEligibilityError: null as { message: string } | null,
+  rpcError: null as { message: string } | null,
+  lastRpcParams: null as Record<string, unknown> | null,
+  directDmlMutations: [] as Array<{ table: string; operation: string; payload?: unknown }>,
 };
 
 // Mock admin access
@@ -134,7 +191,7 @@ interface MockQueryBuilder {
   order: () => MockQueryBuilder;
   limit: () => MockQueryBuilder;
   maybeSingle: () => Promise<{ data: unknown; error: null }>;
-  then: (resolve: (val: { data: unknown; error: null }) => void) => void;
+  then: (resolve: (val: { data: unknown; error: unknown }) => void) => void;
 }
 
 vi.mock("@/lib/supabase/service", () => ({
@@ -147,6 +204,10 @@ vi.mock("@/lib/supabase/service", () => ({
         });
       }
       if (fnName === "apply_routing_manual_override_rpc" && params) {
+        mockDb.lastRpcParams = params;
+        if (mockDb.rpcError) {
+          return Promise.resolve({ data: null, error: mockDb.rpcError });
+        }
         const newId = `override-${Date.now()}`;
         // Revoke active
         (mockDb.overrides as MockOverrideItem[]).forEach((o) => {
@@ -191,7 +252,7 @@ vi.mock("@/lib/supabase/service", () => ({
           order: vi.fn(() => builder),
           limit: vi.fn(() => builder),
           maybeSingle: vi.fn(() => Promise.resolve({ data: null, error: null })),
-          then: (resolve: (val: { data: unknown; error: null }) => void) => {
+          then: (resolve: (val: { data: unknown; error: unknown }) => void) => {
             if (table === "ai_country_registry") {
               return resolve({ data: mockDb.countries.filter((c) => c.status === "ACTIVE"), error: null });
             }
@@ -204,6 +265,12 @@ vi.mock("@/lib/supabase/service", () => ({
             if (table === "ai_decision_explanations") {
               return resolve({ data: mockDb.explanations, error: null });
             }
+            if (table === "ai_country_model_eligibility") {
+              if (mockDb.modelEligibilityError) {
+                return resolve({ data: null, error: mockDb.modelEligibilityError });
+              }
+              return resolve({ data: mockDb.modelEligibility, error: null });
+            }
             return resolve({ data: [], error: null });
           },
         };
@@ -212,25 +279,31 @@ vi.mock("@/lib/supabase/service", () => ({
 
       return {
         select: vi.fn(() => createQueryBuilder()),
-        update: vi.fn(() => ({
-          eq: vi.fn(() => ({
+        update: vi.fn((payload?: unknown) => {
+          mockDb.directDmlMutations.push({ table, operation: "UPDATE", payload });
+          return {
             eq: vi.fn(() => ({
               eq: vi.fn(() => ({
                 eq: vi.fn(() => ({
-                  eq: vi.fn(() => Promise.resolve({ error: null })),
+                  eq: vi.fn(() => ({
+                    eq: vi.fn(() => Promise.resolve({ error: null })),
+                  })),
                 })),
               })),
             })),
-          })),
-        })),
-        insert: vi.fn((row: ManualOverrideRecord) => ({
-          select: vi.fn(() => ({
-            single: vi.fn(() => {
-              mockDb.overrides.unshift(row);
-              return Promise.resolve({ data: { override_id: "override-123" }, error: null });
-            }),
-          })),
-        })),
+          };
+        }),
+        insert: vi.fn((row: ManualOverrideRecord) => {
+          mockDb.directDmlMutations.push({ table, operation: "INSERT", payload: row });
+          return {
+            select: vi.fn(() => ({
+              single: vi.fn(() => {
+                mockDb.overrides.unshift(row);
+                return Promise.resolve({ data: { override_id: "override-123" }, error: null });
+              }),
+            })),
+          };
+        }),
       };
     }),
   })),
@@ -243,6 +316,10 @@ describe("AIORCH-V4 Phase 3 — Admin Control Plane & Governance Test Suite", ()
     mockAdminEmail = "admin@profea.cl";
     mockDb.overrides = [];
     mockDb.explanations = [];
+    mockDb.modelEligibilityError = null;
+    mockDb.rpcError = null;
+    mockDb.lastRpcParams = null;
+    mockDb.directDmlMutations = [];
   });
 
   // 1. CL appears because ACTIVE
@@ -605,5 +682,258 @@ describe("AIORCH-V4 Phase 3 — Admin Control Plane & Governance Test Suite", ()
     expect(overview.policy_info.champion_route).toBe(
       "google_gemini::gemini-3.6-flash::direct_provider"
     );
+  });
+});
+
+describe("Phase 7 P0-08: AIORCH Admin Control Plane Hardening & Certification", () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+    mockIsAdmin = true;
+    mockAdminRole = "superadmin";
+    mockAdminEmail = "admin@profea.cl";
+    mockDb.overrides = [];
+    mockDb.explanations = [];
+    mockDb.modelEligibilityError = null;
+    mockDb.rpcError = null;
+    mockDb.lastRpcParams = null;
+    mockDb.directDmlMutations = [];
+  });
+
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  // Section 21: Authorization Test Matrix
+  describe("Section 21: Authorization Test Matrix", () => {
+    it("rejects getAiorchOverviewAction when non-admin", async () => {
+      mockIsAdmin = false;
+      mockAdminRole = null;
+      const res = await getAiorchOverviewAction("CL");
+      expect(res.success).toBe(false);
+      expect(res.reasonCode).toBe("UNAUTHORIZED");
+      expect(res.error).toContain("permisos de administrador");
+    });
+
+    it("rejects setManualOverrideAction when non-admin", async () => {
+      mockIsAdmin = false;
+      mockAdminRole = null;
+      const res = await setManualOverrideAction({
+        countryCode: "CL",
+        moduleKey: "style",
+        operation: "style.generate",
+        modelId: "gemini-3.6-flash",
+        mode: "MANUAL_PERMANENT",
+        reason: "Unauthorized attempt",
+      });
+      expect(res.success).toBe(false);
+      expect(res.reasonCode).toBe("UNAUTHORIZED");
+      expect(res.error).toContain("permisos de administrador");
+    });
+
+    it("rejects returnToAutoAction when non-admin", async () => {
+      mockIsAdmin = false;
+      mockAdminRole = null;
+      const res = await returnToAutoAction({
+        countryCode: "CL",
+        moduleKey: "style",
+        operation: "style.generate",
+        reason: "Unauthorized attempt",
+      });
+      expect(res.success).toBe(false);
+      expect(res.reasonCode).toBe("UNAUTHORIZED");
+      expect(res.error).toContain("permisos de administrador");
+    });
+
+    it("allows admin to execute control plane operations", async () => {
+      mockIsAdmin = true;
+      const overviewRes = await getAiorchOverviewAction("CL");
+      expect(overviewRes.success).toBe(true);
+      expect(overviewRes.data).toBeDefined();
+
+      const overrideRes = await setManualOverrideAction({
+        countryCode: "CL",
+        moduleKey: "style",
+        operation: "style.generate",
+        modelId: "gemini-3.6-flash",
+        mode: "MANUAL_PERMANENT",
+        reason: "Admin verified change",
+      });
+      expect(overrideRes.success).toBe(true);
+    });
+  });
+
+  // Section 12 & 22: Trusted Runtime Environment Boundary
+  describe("Section 12 & 22: Trusted Runtime Environment Boundary", () => {
+    it("derives environment 'local' when running in local/test runtime context", async () => {
+      delete process.env.VERCEL_ENV;
+      delete process.env.APP_ENV;
+      delete process.env.NEXT_PUBLIC_APP_ENV;
+      delete process.env.PROFE_ENV;
+
+      await setManualOverrideAction({
+        countryCode: "CL",
+        moduleKey: "style",
+        operation: "style.generate",
+        modelId: "gemini-3.6-flash",
+        mode: "MANUAL_PERMANENT",
+        reason: "Local environment test",
+      });
+
+      expect(mockDb.lastRpcParams).toBeDefined();
+      expect(mockDb.lastRpcParams?.p_environment).toBe("local");
+    });
+
+    it("derives environment 'staging' when running in staging runtime context", async () => {
+      process.env.APP_ENV = "staging";
+
+      await setManualOverrideAction({
+        countryCode: "CL",
+        moduleKey: "style",
+        operation: "style.generate",
+        modelId: "gemini-3.6-flash",
+        mode: "MANUAL_PERMANENT",
+        reason: "Staging environment test",
+      });
+
+      expect(mockDb.lastRpcParams?.p_environment).toBe("staging");
+    });
+
+    it("derives environment 'production' when running in production runtime context", async () => {
+      process.env.APP_ENV = "production";
+
+      await setManualOverrideAction({
+        countryCode: "CL",
+        moduleKey: "style",
+        operation: "style.generate",
+        modelId: "gemini-3.6-flash",
+        mode: "MANUAL_PERMANENT",
+        reason: "Production environment test",
+      });
+
+      expect(mockDb.lastRpcParams?.p_environment).toBe("production");
+    });
+
+    it("blocks caller-supplied environment overrides (caller cannot dictate environment)", async () => {
+      process.env.APP_ENV = "staging";
+
+      // Attempt attack by passing extra or spoofed environment in input
+      const spoofedInput = {
+        countryCode: "CL",
+        moduleKey: "style",
+        operation: "style.generate",
+        modelId: "gemini-3.6-flash",
+        mode: "MANUAL_PERMANENT" as const,
+        reason: "Caller spoofing attempt",
+        p_environment: "production",
+        environment: "production",
+      } as unknown as Parameters<typeof setManualOverrideAction>[0];
+
+      await setManualOverrideAction(spoofedInput);
+
+      // Must be trusted server runtime ("staging"), never caller's "production"
+      expect(mockDb.lastRpcParams?.p_environment).toBe("staging");
+    });
+  });
+
+  // Section 13 & 14: Canonical RPC-Only Writes & Zero Direct DML Fallback
+  describe("Section 13 & 14: Canonical RPC-Only Writes & Fail-Closed Semantics", () => {
+    it("fails closed on RPC error without falling back to direct DML table mutation", async () => {
+      mockDb.rpcError = { message: "RPC connection timeout or policy rejection" };
+
+      const res = await setManualOverrideAction({
+        countryCode: "CL",
+        moduleKey: "style",
+        operation: "style.generate",
+        modelId: "gemini-3.6-flash",
+        mode: "MANUAL_PERMANENT",
+        reason: "Test RPC error fail closed",
+      });
+
+      expect(res.success).toBe(false);
+      expect(res.reasonCode).toBe("RPC_ERROR");
+      expect(res.error).toContain("RPC connection timeout");
+
+      // Verify ZERO direct DML mutations were executed on table
+      expect(mockDb.directDmlMutations.length).toBe(0);
+      expect(mockDb.overrides.length).toBe(0);
+    });
+
+    it("returnToAuto fails closed on RPC error without falling back to direct DML table mutation", async () => {
+      mockDb.rpcError = { message: "RPC execution failed" };
+
+      const res = await returnToAutoAction({
+        countryCode: "CL",
+        moduleKey: "style",
+        operation: "style.generate",
+        reason: "Test return to auto fail closed",
+      });
+
+      expect(res.success).toBe(false);
+      expect(res.reasonCode).toBe("RPC_ERROR");
+      expect(res.error).toContain("RPC execution failed");
+
+      // Verify ZERO direct DML mutations were executed on table
+      expect(mockDb.directDmlMutations.length).toBe(0);
+    });
+  });
+
+  // Section 15, 16, 20: Dynamic Persisted Model Catalog Certification
+  describe("Section 15, 16, 20: Dynamic Persisted Model Catalog Certification", () => {
+    it("loads model catalog dynamically from persisted state without static fallback", async () => {
+      const catalog = await loadDynamicPersistedModelCatalog("CL");
+      expect(catalog.length).toBe(4);
+      expect(catalog.map((m) => m.model_id)).toEqual(
+        expect.arrayContaining(["gemini-3.6-flash", "qwen-turbo", "deepseek-chat", "gpt-4o"])
+      );
+    });
+
+    it("reflects persisted state changes dynamically without source-code edit", async () => {
+      // Modify persisted state by adding a new model dynamically
+      mockDb.modelEligibility.push({
+        provider: "anthropic",
+        provider_model_id: "claude-3-5-sonnet-20241022",
+        allowed: true,
+        reason_code: "DYNAMIC_DISCOVERED",
+        reason_detail: "Modelo dynamically provisioned via database row",
+        allowed_transports: ["direct_provider"],
+        allowed_privacy_classes: ["public_curricular"],
+        hierarchy_level: "COUNTRY",
+        scope_key: "CL",
+      });
+
+      const overview = await getAdminAiorchOverviewService("CL");
+      const claude = overview.catalog_models.find((m) => m.model_id === "claude-3-5-sonnet-20241022");
+      expect(claude).toBeDefined();
+      expect(claude?.provider).toBe("anthropic");
+      expect(claude?.live_certified).toBe(true);
+      expect(claude?.is_selectable).toBe(true);
+    });
+
+    it("fails closed when database query fails (zero static fallback catalog)", async () => {
+      mockDb.modelEligibilityError = { message: "Database connection lost" };
+
+      await expect(loadDynamicPersistedModelCatalog("CL")).rejects.toThrow(
+        /DYNAMIC_CATALOG_DB_ERROR/
+      );
+    });
+
+    it("returns empty list when persisted catalog is empty (explicit empty, not static catalog)", async () => {
+      mockDb.modelEligibility = [];
+
+      const catalog = await loadDynamicPersistedModelCatalog("CL");
+      expect(catalog).toEqual([]);
+      expect(catalog.length).toBe(0);
+    });
+  });
+
+  // Section 18: Production Safe-Off Boundary
+  describe("Section 18: Production Safe-Off Boundary", () => {
+    it("preserves policy safe-off even when simulated in production runtime", async () => {
+      process.env.APP_ENV = "production";
+      const overview = await getAdminAiorchOverviewService("CL");
+      expect(overview.policy_info.safe_off).toBe(true);
+    });
   });
 });
