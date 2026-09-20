@@ -3,7 +3,7 @@
   "checkpoint_type": "MASTER_V18_RUNTIME_CAPABILITIES_COMPLETE",
   "timestamp": "2026-09-20T18:40:00Z",
   "branch": "test/profea-master-v18",
-  "head": "3ae7f6e",
+  "head": "0cbfabb",
   "baseline_commit": "29b4ca9",
   "master_phase": 5,
   "master_phase_name": "Runtime Capability Implementation — Domain Services & Action Adapters",
