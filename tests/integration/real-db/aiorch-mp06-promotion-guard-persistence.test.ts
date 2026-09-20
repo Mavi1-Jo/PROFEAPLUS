@@ -220,7 +220,7 @@ describe("AIORCH-ECO-MP06 Real-DB: Promotion Guard, Canary & Point-in-Time Persi
       status: "PASSED",
       startedAt: "2026-09-08T00:00:00.000Z",
       completedAt: "2026-09-08T01:00:00.000Z",
-      expiresAt: "2026-09-15T01:00:00.000Z",
+      expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
       environment: "local",
     });
 
@@ -645,7 +645,7 @@ describe("AIORCH-ECO-MP06 Real-DB: Promotion Guard, Canary & Point-in-Time Persi
       status: "PASSED",
       startedAt: "2026-09-08T00:00:00.000Z",
       completedAt: "2026-09-08T01:00:00.000Z",
-      expiresAt: "2026-09-15T01:00:00.000Z",
+      expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
       environment: "local",
     });
 

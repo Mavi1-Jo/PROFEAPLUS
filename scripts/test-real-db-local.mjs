@@ -186,6 +186,7 @@ export default {
     environment: 'node',
     testTimeout: 30000,
     hookTimeout: 30000,
+    fileParallelism: false,
     include: [
       'tests/integration/real-db/**/*.test.{ts,tsx}',
     ],

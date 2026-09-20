@@ -53,7 +53,12 @@ vi.mock("@/lib/ai/ai-metrics-persistence", () => ({
   persistAiGatewayMetricsSafe: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
-import { runAiGateway, type AiGatewayRequest } from "@/lib/ai/provider-gateway";
+import {
+  runAiGateway,
+  type AiGatewayRequest,
+  setTestAccountCountry,
+  clearTestAccountCountries,
+} from "@/lib/ai/provider-gateway";
 import {
   setRuntimeActivationPolicy,
   RuntimeActivationPolicyStore,
@@ -557,6 +562,8 @@ describe("AIORCH MP13 — Real-DB Runtime Activation Persistence & Security", ()
     // Invariant: DURABLE_KILL_SWITCH_TOCTOU_PROVIDER_CALL_COUNT = 0
     // Invariant: DURABLE_KILL_SWITCH_TOCTOU_RESULT = PASS
 
+    setTestAccountCountry("teacher-stable-toctou-subject", "CL");
+
     // Register a mock custom adapter to detect if dispatch is ever reached
     let adapterCallCount = 0;
     registerCustomAdapterHandler("google_gemini", async () => {
@@ -651,5 +658,6 @@ describe("AIORCH MP13 — Real-DB Runtime Activation Persistence & Security", ()
     expect(newVersion).toBeGreaterThan(initialVersion);
     expect(adapterCallCount).toBe(0);
     expect(mockGenerateContent).toHaveBeenCalledTimes(0);
+    clearTestAccountCountries();
   });
 });
