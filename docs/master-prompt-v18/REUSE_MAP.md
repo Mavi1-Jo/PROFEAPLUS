@@ -165,27 +165,29 @@
 
 ---
 
-## Items Requiring CREATE (New)
+## Items Requiring CREATE (New) — Implementation Status
 
-| # | Component | §Reference | Priority |
-|---|---|---|---|
-| 1 | Flow Template Registry (MF01-12, RF01-14, HERO01-03) | §129, §93, §25 | P0 |
-| 2 | Capability Registry (self-describing) | §136 | P0 |
-| 3 | STATE_CHANGE trigger type | §128 | P0 |
-| 4 | Flow Hub types/contracts | §126 | P0 |
-| 5 | Flow Builder language types (CUANDO/SI/ENTONCES/DESPUÉS/PEDIR APROBACIÓN) | §128 | P0 |
-| 6 | Communication Hub governance types | §185-187 | P1 |
-| 7 | Curriculum Engine types | §171-172 | P1 |
-| 8 | Evidence Center types | §182 | P1 |
-| 9 | Impact Engine types | §184 | P1 |
-| 10 | Control Tower types | §201-202 | P1 |
-| 11 | Early Warning multi-factor types | §180 | P1 |
-| 12 | Threat model formalization | §156 | P1 |
-| 13 | Data lifecycle types | §165 | P1 |
-| 14 | Chile Law 21.719 readiness types | §168 | P2 |
-| 15 | Country Pack types | §169 | P2 |
-| 16 | Student Mode types | §194 | FUTURE_READY |
-| 17 | Family Mode types | §195 | FUTURE_READY |
-| 18 | Marketplace types | §196 | FUTURE_READY |
-| 19 | Partner/API types | §197 | FUTURE_READY |
-| 20 | Enterprise Identity types | §199 | FUTURE_READY |
+| # | Component | §Reference | Priority | Status | Physical Evidence File |
+|---|---|---|---|---|---|
+| 1 | Flow Template Registry (MF01-12, RF01-14, HERO01-03) | §129, §93, §25 | P0 | ✅ COMPLETED | `src/lib/automation/registries/flow-template-registry.ts` |
+| 2 | Capability Registry (self-describing) | §136 | P0 | ✅ COMPLETED | `src/lib/automation/registries/capability-registry.ts` |
+| 3 | STATE_CHANGE trigger type | §128 | P0 | ✅ COMPLETED | `src/lib/automation/types.ts` |
+| 4 | Flow Hub types/contracts | §126 | P0 | ✅ COMPLETED | `src/lib/automation/types.ts` |
+| 5 | Flow Builder language types | §128 | P0 | ✅ COMPLETED | `src/lib/automation/types.ts` |
+| 6 | Communication Hub governance types | §185-187 | P1 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/communications/communication-hub-types.ts` |
+| 7 | Curriculum Engine types | §171-172 | P1 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/curriculum/curriculum-engine-types.ts` |
+| 8 | Evidence Center types | §182 | P1 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/evidence/evidence-center-types.ts` |
+| 9 | Impact Engine types | §184 | P1 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/impact/impact-engine-types.ts` |
+| 10 | Control Tower types | §201-202 | P1 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/control-tower/control-tower-types.ts` |
+| 11 | Early Warning multi-factor types | §180 | P1 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/early-warning/early-warning-types.ts` |
+| 12 | Threat model formalization | §156 | P1 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/security/threat-model-types.ts` |
+| 13 | Data lifecycle types | §165 | P1 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/data-lifecycle/data-lifecycle-types.ts` |
+| 14 | Chile Law 21.719 readiness types | §168 | P2 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/data-lifecycle/chile-law-21719-types.ts` |
+| 15 | Country Pack types | §169 | P2 | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/country-pack/country-pack-types.ts` |
+| 16 | Student Mode types | §194 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/student-mode/student-mode-types.ts` |
+| 17 | Family Mode types | §195 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/family-mode/family-mode-types.ts` |
+| 18 | Marketplace types | §196 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/marketplace/marketplace-types.ts` |
+| 19 | Partner/API types | §197 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/partner-api/partner-api-types.ts` |
+| 20 | Enterprise Identity types | §199 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/enterprise-identity/enterprise-identity-types.ts` |
+
+*Note: `TYPE_CONTRACT_COMPLETE != RUNTIME_CAPABILITY_COMPLETE`. Type contracts define the canonical domain boundaries, data structures, and invariants for future service implementations.*
