@@ -163,7 +163,7 @@ describe('Chile Law 21.719 Compliance Service (§168, REUSE_MAP #14)', () => {
         pii_redaction_verified: true,
         prompt_storage_policy: 'EPHEMERAL',
         human_in_the_loop_mandatory: true,
-        automated_grading_stand_alone: true as any,
+        automated_grading_stand_alone: true as unknown as false,
         residual_risk_level: 'LOW',
         dpo_approved: true,
       })

@@ -17,7 +17,6 @@ import {
 } from '../../src/lib/curriculum/curriculum-engine-service';
 import type {
   CurriculumMap,
-  LearningObjective,
 } from '../../src/lib/curriculum/curriculum-engine-types';
 
 describe('Curriculum Engine Service', () => {

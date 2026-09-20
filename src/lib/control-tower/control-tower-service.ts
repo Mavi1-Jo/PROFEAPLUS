@@ -21,10 +21,8 @@ import type {
   ControlTowerRole,
   ControlTowerPanel,
   ControlTowerMetric,
-  MetricCategory,
   BudgetRecord,
   ControlTowerAuditEntry,
-  ControlTowerAuditAction,
   SchoolMetrics,
 } from './control-tower-types';
 

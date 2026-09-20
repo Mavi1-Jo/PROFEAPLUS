@@ -134,17 +134,20 @@ export interface ConditionLeafNode {
 
 export type ConditionNode = ConditionGroupNode | ConditionLeafNode;
 
-export type ActionType =
+export type ActionTypeV1 =
   | 'reinforcement.draft_exercises'
   | 'communication.draft_guardian_message'
+  | 'test_prep.generate_formative_quiz'
+  | 'alert.create_teacher_alert'
+  | 'task.create_teacher_task'
+  | 'export.generate_signed_pdf_download';
+
+export type ActionTypeV2 =
   | 'communication.draft_course_message'     // MF01/MF02/MF07 course communication
   | 'communication.draft_family_notification' // MF05/RF05 family notification
   | 'communication.send_reminder'             // MF04 reminders
-  | 'test_prep.generate_formative_quiz'
   | 'test_prep.generate_preparation_material'  // MF01 preparation material
-  | 'alert.create_teacher_alert'
   | 'alert.create_risk_alert'                  // MF09 risk alert
-  | 'task.create_teacher_task'
   | 'report.generate_unit_report'              // MF08 unit report
   | 'report.generate_evidence_report'          // RF08 evidence/portfolio report
   | 'resource.publish_to_library'              // MF11 resource publication
@@ -154,8 +157,9 @@ export type ActionType =
   | 'assessment.generate_feedback'              // MF03/RF06 feedback
   | 'wellbeing.create_referral'                 // MF10 derivación
   | 'adaptation.generate_differentiated'        // RF10 NEE adaptation
-  | 'export.generate_signed_pdf_download'
   | 'export.generate_secure_link';              // MF01 secure link
+
+export type ActionType = ActionTypeV1 | ActionTypeV2;
 
 export type ActionLifecycleStatus = 'ACTIVE_V1' | 'ACTIVE_V2' | 'DEFERRED_V1' | 'DEFERRED_V2';
 

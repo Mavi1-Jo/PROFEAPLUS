@@ -15,7 +15,11 @@ import {
   getHeroFlowTemplates,
 } from '../../src/lib/automation/registries/flow-template-registry';
 import { CAPABILITY_REGISTRY } from '../../src/lib/automation/registries/capability-registry';
-import { ACTION_REGISTRY } from '../../src/lib/automation/registries/action-registry';
+import {
+  ACTION_REGISTRY,
+  ACTION_REGISTRY_V2,
+  FULL_ACTION_REGISTRY,
+} from '../../src/lib/automation/registries/action-registry';
 
 describe('Prompt Maestro v18 — Registries & Domain Contracts', () => {
   describe('REUSE_MAP #1: Flow Template Registry', () => {
@@ -105,16 +109,31 @@ describe('Prompt Maestro v18 — Registries & Domain Contracts', () => {
   });
 
   describe('Action Registry V2 Extension', () => {
-    it('should define ACTION_REGISTRY with registered action entries', () => {
+    it('should define ACTION_REGISTRY (V1 certified) and ACTION_REGISTRY_V2 (V2 extension)', () => {
       expect(ACTION_REGISTRY).toBeDefined();
-      const keys = Object.keys(ACTION_REGISTRY);
-      expect(keys.length).toBeGreaterThan(0);
+      expect(ACTION_REGISTRY_V2).toBeDefined();
+      expect(FULL_ACTION_REGISTRY).toBeDefined();
+      expect(Object.keys(ACTION_REGISTRY)).toHaveLength(6);
+      expect(Object.keys(ACTION_REGISTRY_V2)).toHaveLength(15);
+      expect(Object.keys(FULL_ACTION_REGISTRY)).toHaveLength(21);
     });
 
-    it('should have DEFERRED_V2 or ACTIVE entries with explicit schemas', () => {
-      const actions = Object.values(ACTION_REGISTRY);
-      expect(actions.length).toBeGreaterThanOrEqual(16);
+    it('should have DEFERRED_V2 entries with explicit schemas in V2 registry', () => {
+      const actions = Object.values(ACTION_REGISTRY_V2);
+      expect(actions.length).toBeGreaterThanOrEqual(15);
       for (const act of actions) {
+        expect(act.action_type).toBeDefined();
+        expect(act.action_version).toBeDefined();
+        expect(act.input_schema).toBeDefined();
+        expect(act.commit_schema).toBeDefined();
+        expect(act.V1_status).toBe('DEFERRED_V2');
+      }
+    });
+
+    it('should have all 21 actions accessible through FULL_ACTION_REGISTRY', () => {
+      const allActions = Object.values(FULL_ACTION_REGISTRY);
+      expect(allActions.length).toBe(21);
+      for (const act of allActions) {
         expect(act.action_type).toBeDefined();
         expect(act.action_version).toBeDefined();
         expect(act.input_schema).toBeDefined();

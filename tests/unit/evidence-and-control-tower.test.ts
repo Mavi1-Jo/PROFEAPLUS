@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   createEvidenceItem,
   filterEvidenceForAudience,
-  computePortfolioSummary,
   compileStudentPortfolio,
   evaluateProgressAlerts,
   createEvidenceExportRequest,

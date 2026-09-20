@@ -4,7 +4,13 @@
  * Canonical Inventory: INVENTORIES/automation_action_catalog.json
  */
 
-import { ActionType, ActionLifecycleStatus, ApprovalPreference } from '../types';
+import {
+  ActionType,
+  ActionTypeV1,
+  ActionTypeV2,
+  ActionLifecycleStatus,
+  ApprovalPreference,
+} from '../types';
 
 export interface SourceEvidenceRecord {
   source_path: string;
@@ -67,7 +73,7 @@ export const APPROVAL_POLICY_ORDER: Record<ApprovalPreference, number> = {
   ALWAYS_HUMAN_APPROVAL: 3,
 };
 
-export const ACTION_REGISTRY: Record<ActionType, ActionMetadataRecord> = {
+export const ACTION_REGISTRY: Record<ActionType, ActionMetadataRecord> = ({
   "reinforcement.draft_exercises": {
     "action_type": "reinforcement.draft_exercises",
     "action_version": "1.0.0",
@@ -546,10 +552,12 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMetadataRecord> = {
       }
     ],
     "description": "Deferred: Signed download URLs are short-lived expiring tokens best generated on-demand by user interaction rather than persisted by background automations."
-  },
+  }
+}) as unknown as Record<ActionType, ActionMetadataRecord>;
 
-  // ── V2 Action Types (Prompt Maestro v18 §129) ──────────────
+// ── V2 Action Types (Prompt Maestro v18 §129) ──────────────
 
+export const ACTION_REGISTRY_V2: Record<ActionTypeV2, ActionMetadataRecord> = {
   "communication.draft_course_message": {
     "action_type": "communication.draft_course_message",
     "action_version": "2.0.0",
@@ -987,8 +995,15 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMetadataRecord> = {
   }
 };
 
-export function getActionMetadata(actionType: ActionType): ActionMetadataRecord | null {
-  return ACTION_REGISTRY[actionType] || null;
+export const FULL_ACTION_REGISTRY: Record<ActionType, ActionMetadataRecord> = {
+  ...ACTION_REGISTRY,
+  ...ACTION_REGISTRY_V2,
+};
+
+export function getActionMetadata(actionType: ActionType | string): ActionMetadataRecord | null {
+  return (ACTION_REGISTRY as Record<string, ActionMetadataRecord | undefined>)[actionType]
+    || (ACTION_REGISTRY_V2 as Record<string, ActionMetadataRecord | undefined>)[actionType]
+    || null;
 }
 
 export function resolveMonotonicApprovalPolicy(
@@ -1089,7 +1104,7 @@ export function validateActionInputPayload(
   actionType: ActionType,
   payload: Record<string, unknown>
 ): { valid: boolean; errors: string[] } {
-  const metadata = ACTION_REGISTRY[actionType];
+  const metadata = getActionMetadata(actionType);
   if (!metadata) {
     return { valid: false, errors: ['Unknown action type: ' + actionType] };
   }
@@ -1108,7 +1123,7 @@ export function validateProposalOutput(
   actionType: ActionType,
   proposal: unknown
 ): { valid: boolean; errors: string[] } {
-  const metadata = ACTION_REGISTRY[actionType];
+  const metadata = getActionMetadata(actionType);
   if (!metadata) {
     return { valid: false, errors: ['Unknown action type: ' + actionType] };
   }
@@ -1120,7 +1135,7 @@ export function validateCommitResult(
   actionType: ActionType,
   commitResult: unknown
 ): { valid: boolean; errors: string[] } {
-  const metadata = ACTION_REGISTRY[actionType];
+  const metadata = getActionMetadata(actionType);
   if (!metadata) {
     return { valid: false, errors: ['Unknown action type: ' + actionType] };
   }

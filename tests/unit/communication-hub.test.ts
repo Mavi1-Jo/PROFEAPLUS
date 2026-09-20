@@ -196,7 +196,7 @@ describe('Communication Hub Governance Service', () => {
       authorization_policy_version: '1.0.0',
     };
 
-    const mockSupabase = {} as any;
+    const mockSupabase = {} as unknown as Parameters<typeof executeCommunicationActionCommit>[0];
 
     it('should execute draft_course_message commit successfully', async () => {
       const rawInput = {

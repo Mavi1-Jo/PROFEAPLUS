@@ -16,7 +16,7 @@ import {
 import type { RiskSignal } from '../../src/lib/early-warning/early-warning-types';
 
 describe('Early Warning Multi-Factor Service', () => {
-  const baseSignal = (source: any, risk_value: number): RiskSignal => ({
+  const baseSignal = (source: RiskSignal['source'], risk_value: number): RiskSignal => ({
     signal_id: `sig_${source}_${Date.now()}`,
     student_id: 'std_test_001',
     course_id: 'course_101',
