@@ -3,6 +3,15 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync, execSync } from 'node:child_process';
 import { getProductPlaneHash, getControlPlaneHash, getClosureEngineHash } from '../../tools/profea-closure/trust-hash.mjs';
+import {
+  initMasterRun,
+  approveMasterRun,
+  recordMasterCheckpoint,
+  advanceMasterPhase,
+  resumeMasterRun,
+  checkpointSafeCommit,
+  loadMasterRun
+} from './profea-master-run.mjs';
 
 const REPO_ROOT = process.cwd();
 const CONTRACT_PATH = path.join(REPO_ROOT, ".agents", "config", "control_plane_contract.json");
@@ -2066,6 +2075,7 @@ export function executeOperationalAction(state, callerRole, action, params = {},
   }
   if (action === "status") {
     const allowedActions = getMachineDerivedAllowedActions(state, callerRole);
+    const mRun = loadMasterRun(options.repoRoot || getRepoRoot());
     const statusObj = {
       controller_version: LOOP_VERSION,
       schema_version: state.schemaVersion || 5,
@@ -2078,9 +2088,69 @@ export function executeOperationalAction(state, callerRole, action, params = {},
       allowed_actions_for_role: { role: callerRole, actions: allowedActions },
       terminal: CONTRACT.terminal_states.includes(state.loopState),
       product_plane_hash: options.currentProductPlaneHash || getScopedProductPlaneHash(options.repoRoot),
-      closure_engine_hash: options.currentClosureEngineHash || getScopedClosureEngineHash(options.repoRoot)
+      closure_engine_hash: options.currentClosureEngineHash || getScopedClosureEngineHash(options.repoRoot),
+      master_run: mRun ? {
+        masterRunId: mRun.masterRunId,
+        masterRunActive: mRun.masterRunActive,
+        masterRunStatus: mRun.masterRunStatus,
+        currentPhase: mRun.currentPhase,
+        totalPhases: mRun.totalPhases,
+        currentTask: mRun.currentTask,
+        nextAction: mRun.nextAction,
+        ownerApproved: mRun.ownerApproved,
+        lastCheckpoint: mRun.lastCheckpoint?.checkpointId || null
+      } : null
     };
     return { success: true, status: statusObj, state };
+  }
+
+  if (action === "init-master") {
+    const m = initMasterRun({
+      masterPrompt: params.prompt || params["master-prompt"] || "",
+      masterContractPath: params.plan || params.contract || params["master-contract"] || null,
+      baseDir: options.repoRoot || getRepoRoot()
+    });
+    return { success: true, masterRun: m, state };
+  }
+
+  if (action === "approve-master") {
+    const m = approveMasterRun({
+      approvalNonce: params["approval-nonce"] || params.approvalNonce,
+      approver: params.approver || "OWNER",
+      baseDir: options.repoRoot || getRepoRoot()
+    });
+    return { success: true, masterRun: m, state };
+  }
+
+  if (action === "checkpoint-master") {
+    const m = loadMasterRun(options.repoRoot || getRepoRoot());
+    if (!m) throw new Error("No active Master Run found.");
+    const chk = recordMasterCheckpoint(m, options.repoRoot || getRepoRoot(), params.trigger || "MANUAL", params);
+    return { success: true, checkpoint: chk, state };
+  }
+
+  if (action === "advance-phase") {
+    const m = loadMasterRun(options.repoRoot || getRepoRoot());
+    if (!m) throw new Error("No active Master Run found.");
+    const res = advanceMasterPhase(m, options.repoRoot || getRepoRoot());
+    return { success: true, ...res, state };
+  }
+
+  if (action === "resume-master") {
+    const res = resumeMasterRun({ baseDir: options.repoRoot || getRepoRoot() });
+    return { success: true, ...res, state };
+  }
+
+  if (action === "checkpoint-safe-commit") {
+    const res = checkpointSafeCommit({
+      message: params.message || params.m || "Safe checkpoint commit",
+      baseDir: options.repoRoot || getRepoRoot()
+    });
+    return { success: true, ...res, state };
+  }
+
+  if (action === "record-stop") {
+    return { success: true, recorded: true, action: params.action || "stop", state };
   }
 
   if (action === "init") {

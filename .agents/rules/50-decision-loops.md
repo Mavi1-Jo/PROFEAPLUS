@@ -33,5 +33,15 @@ Primer fallo: repair permitido. Segundo fallo idéntico: `ROOT_CAUSE_REQUIRED`. 
 
 No commits automáticos, merge, deploy, red, Production, cambio automático de cuenta ni instalación de dependencias dentro de loop.
 
+## Master Run y Ejecución Continua
+Cuando exista `masterRunActive=true` en `.profea-loop/master-run.json`:
+- **Una única aprobación humana inicial**: El Master Goal Contract se aprueba una sola vez al inicio (`ONE INITIAL APPROVAL`).
+- **Auto-aprobación de sub-planes**: Los sub-planes generados para cada fase se auto-aprueban automáticamente siempre que `subplan.allowedFiles ⊆ masterContract.scope`. Si se detecta expansión de alcance no autorizada (`SUBPLAN_OUTSIDE_MASTER_SCOPE`), el Guard fuerza aprobación humana (`force_ask`).
+- **Auto-avance de fases**: Al finalizar una fase (`PHASE_COMPLETE`), se genera un checkpoint persistido y el Stop Hook avanza automáticamente a la siguiente fase sin detener la ejecución. `LOOP_COMPLETE` de una fase no es el estado terminal del Master Run.
+- **Watchdog de progreso**: Sustituye el timeout de 60 minutos y los topes arbitrarios de continuaciones. Solo se detiene si se registran 3 iteraciones consecutivas sin progreso medible o 3 fallos idénticos consecutivos (`PROGRESS_WATCHDOG_TRIPPED`).
+- **Auto-Handoff por cuota (429)**: Al detectar agotamiento de cuota o rate limit, el sistema captura automáticamente el estado Git y de trabajo, escribe `CURRENT_TASK.md`, marca `SAFE_TO_SWITCH=true` y detiene limpiamente. El reingreso tras cambio de cuenta/modelo reanuda desde el cursor exacto sin re-aprobación del contrato.
+- **Safe Commits**: Los commits locales de checkpoint dentro del Master Run se ejecutan exclusivamente mediante el wrapper seguro `checkpoint-safe-commit`, verificando ausencia de secretos y de cambios a Production.
+
 ## Stage binding
-Goal Contract schema 4 debe incluir stageContract y testMutationPolicy. El Controller liga la misión a la Stage física, requisitos target y policy de regresión.
+Goal Contract schema 4 o 5 debe incluir stageContract y testMutationPolicy. El Controller liga la misión a la Stage física, requisitos target y policy de regresión.
+

@@ -15,5 +15,13 @@ Después de cambiar:
 3. Ejecuta `node .agents/scripts/profea-handoff-state.mjs verify`.
 4. Continúa solo si branch, HEAD y hashes coinciden; si no, detente.
 
-## Integración con Closure Engine
-`/profea-resume` está reservado a `.profea-closure`. Tras verificar el handoff de cuenta con `/profea-account-resume`, delega al controlador correcto: `/profea-loop-resume` o `/profea-resume`.
+## Master Run Auto-Handoff
+Durante un Master Run activo:
+1. Ante agotamiento de cuota o rate-limit (429), el Stop Hook ejecuta automáticamente la captura de estado (`autoCaptureHandoff`), persiste el checkpoint y actualiza `CURRENT_TASK.md` con `SAFE_TO_SWITCH: true`.
+2. El docente/owner cambia la cuenta en Antigravity manualmente.
+3. Al reanudar en una nueva conversación, invocar `/profea-account-resume` o `node .agents/scripts/profea-loop-controller.mjs resume-master`.
+4. El sistema valida la integridad de los hashes y reanuda inmediatamente el trabajo desde el cursor exacto sin requerir re-aprobación del Master Contract.
+
+## Integración con Closure Engine y Master Run
+`/profea-resume` está reservado a `.profea-closure`. Tras verificar el handoff de cuenta con `/profea-account-resume`, delega al controlador correcto: si existe Master Run activo delega a `resume-master`; de lo contrario delega a `/profea-loop-resume` o `/profea-resume`.
+

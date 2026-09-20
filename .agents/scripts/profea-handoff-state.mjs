@@ -12,8 +12,29 @@ const filteredStatus = () => run(["status", "--porcelain=v1", "--untracked-files
   .split("\n")
   .filter((line) => line && !line.endsWith(".agents/state/profea-handoff-state.json"))
   .join("\n");
+
+function getMasterRunSnapshot() {
+  const p = path.join(cwd, ".profea-loop", "master-run.json");
+  if (!fs.existsSync(p)) return null;
+  try {
+    const m = JSON.parse(fs.readFileSync(p, "utf8"));
+    return {
+      masterRunId: m.masterRunId,
+      masterRunStatus: m.masterRunStatus,
+      currentPhase: m.currentPhase,
+      currentTask: m.currentTask,
+      currentCursor: m.currentCursor,
+      nextAction: m.nextAction,
+      masterContractHash: m.masterContractHash,
+      masterPromptHash: m.masterPromptHash
+    };
+  } catch {
+    return null;
+  }
+}
+
 const snapshot = () => ({
-  schema: 1,
+  schema: 2,
   capturedAt: new Date().toISOString(),
   branch: run(["branch", "--show-current"]).trim(),
   head: run(["rev-parse", "HEAD"]).trim(),
@@ -21,6 +42,7 @@ const snapshot = () => ({
   statusHash: hash(filteredStatus()),
   diffHash: hash(run(["diff", "--binary"])),
   stagedDiffHash: hash(run(["diff", "--cached", "--binary"])),
+  masterRun: getMasterRunSnapshot()
 });
 
 if (mode === "capture") {
@@ -37,6 +59,16 @@ if (mode === "capture") {
   const actual = snapshot();
   const fields = ["branch", "head", "statusHash", "diffHash", "stagedDiffHash"];
   const mismatches = fields.filter((k) => expected[k] !== actual[k]).map((k) => ({ field: k, expected: expected[k], actual: actual[k] }));
+  
+  // Verify masterRun hashes if present
+  if (expected.masterRun && actual.masterRun) {
+    for (const mk of ["masterRunId", "masterContractHash", "masterPromptHash"]) {
+      if (expected.masterRun[mk] !== actual.masterRun[mk]) {
+        mismatches.push({ field: `masterRun.${mk}`, expected: expected.masterRun[mk], actual: actual.masterRun[mk] });
+      }
+    }
+  }
+
   console.log(JSON.stringify({ result: mismatches.length ? "MISMATCH" : "MATCH", mismatches, expected, actual }, null, 2));
   if (mismatches.length) process.exit(3);
 } else {
