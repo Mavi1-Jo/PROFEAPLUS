@@ -1,12 +1,12 @@
 {
-  "checkpoint_id": "CP-001",
-  "checkpoint_type": "MASTER_RUN_INIT",
-  "timestamp": "2026-09-20T07:38:14Z",
+  "checkpoint_id": "CP-002",
+  "checkpoint_type": "P0_COMPLETE",
+  "timestamp": "2026-09-20T16:25:54Z",
   "branch": "test/profea-master-v18",
-  "head": "6a4c53e",
+  "head": "f5b5dad",
   "baseline_commit": "29b4ca9",
-  "master_phase": 1,
-  "master_phase_name": "P0 CREATE Items — Automation Contracts & Registries",
+  "master_phase": 2,
+  "master_phase_name": "P1 CREATE Items — Domain Governance Types",
   "status": "IN_PROGRESS",
   "prompt_version": "v18",
   "master_run_id": "master-v18-20260920-0438",
@@ -32,22 +32,29 @@
   },
   "push_prohibited": true,
   "completed": [
-    "CP-000 (baseline establishment)",
-    "Physical preflight",
-    "SOURCE_ATOM_LEDGER.md (SRC01–SRC20, §253-254)",
-    "CONTRADICTION_REGISTER.md (24 conflicts, 0 unresolved)",
-    "REUSE_MAP.md (20 CREATE items identified)",
-    "types.ts V2 extensions (STATE_CHANGE, RiskTier, FlowTemplate, FlowHub, Builder)",
-    "capability-registry.ts (self-describing capabilities per §136)"
+    "PHASE 0: Foundation Documents & Ledger",
+    "  - CP-000 baseline establishment",
+    "  - Physical preflight",
+    "  - SOURCE_ATOM_LEDGER.md (SRC01–SRC20, 633 lines)",
+    "  - CONTRADICTION_REGISTER.md (24 conflicts, 0 unresolved)",
+    "  - REUSE_MAP.md (20 CREATE items, priority-ranked)",
+    "PHASE 1: P0 CREATE Items (5/5 COMPLETE)",
+    "  - REUSE_MAP#1: flow-template-registry.ts (29 templates, 1614 lines)",
+    "  - REUSE_MAP#2: capability-registry.ts (851 lines)",
+    "  - REUSE_MAP#3: STATE_CHANGE trigger type (types.ts)",
+    "  - REUSE_MAP#4: Flow Hub types/contracts (types.ts FlowHubSection)",
+    "  - REUSE_MAP#5: Flow Builder language types (types.ts BuilderPrimitive)",
+    "  - action-registry.ts V2 extension (16 DEFERRED_V2 entries)"
   ],
-  "in_progress": [
-    "Flow Template Registry (REUSE_MAP#1: MF01-12, RF01-14, HERO01-03)"
-  ],
+  "in_progress": [],
   "failures": [],
-  "next_action": "Create flow-template-registry.ts with template definitions for MF01–MF12, RF01–RF14, HERO01–HERO03 per §129",
+  "next_action": "REUSE_MAP#6: Communication Hub governance types (§185-187)",
   "source_coverage": {
     "specification_percent": 100,
-    "implementation_percent": 5,
+    "implementation_percent_note": "Physical evidence: 5/20 REUSE_MAP CREATE items completed. All are type contracts/registries, not domain service implementations. Existing REUSE code (modules marked REUSE in REUSE_MAP) is pre-existing and not counted as new implementation.",
+    "create_items_completed": 5,
+    "create_items_total": 20,
+    "create_items_percent": 25,
     "verification_percent": 0
   }
 }
