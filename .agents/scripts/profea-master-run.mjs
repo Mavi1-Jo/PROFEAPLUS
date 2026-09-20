@@ -28,17 +28,39 @@ export function sha256File(fp) {
   return crypto.createHash("sha256").update(fs.readFileSync(fp)).digest("hex");
 }
 
+export function resolveMasterPhase(state) {
+  if (!state || typeof state !== "object") return 0;
+  const raw = state.masterPhase ?? state.currentPhase ?? state.master_phase;
+  if (typeof raw === "number" && !Number.isNaN(raw)) return raw;
+  if (typeof raw === "string" && raw.trim() !== "" && !Number.isNaN(Number(raw))) {
+    return Number(raw);
+  }
+  return 0;
+}
+
+export function normalizeMasterRunState(state) {
+  if (!state || typeof state !== "object") return state;
+  const canonicalPhase = resolveMasterPhase(state);
+  state.masterPhase = canonicalPhase;
+  state.currentPhase = canonicalPhase;
+  return state;
+}
+
 export function loadMasterRun(baseDir = process.cwd()) {
   const p = getMasterRunPath(baseDir);
   if (!fs.existsSync(p)) return null;
   try {
-    return JSON.parse(fs.readFileSync(p, "utf8"));
+    const raw = JSON.parse(fs.readFileSync(p, "utf8"));
+    return normalizeMasterRunState(raw);
   } catch {
     return null;
   }
 }
 
 export function saveMasterRun(masterRun, baseDir = process.cwd()) {
+  if (masterRun && typeof masterRun === "object") {
+    normalizeMasterRunState(masterRun);
+  }
   const p = getMasterRunPath(baseDir);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, JSON.stringify(masterRun, null, 2) + "\n", "utf8");
@@ -94,6 +116,7 @@ export function initMasterRun({
     ownerApproved: false,
     approvedAt: null,
     approvedBy: null,
+    masterPhase: 0,
     currentPhase: 0,
     totalPhases: configuredPhases.length,
     currentTask: configuredPhases[0]?.tasks?.[0] || "TASK-00",
@@ -174,11 +197,13 @@ export function recordMasterCheckpoint(state, baseDir = process.cwd(), trigger =
     };
   } catch {}
 
+  const activePhase = resolveMasterPhase(state);
   const checkpointId = `chk-${state.masterRunId}-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
   const chk = {
     checkpointId,
     trigger,
-    phase: state.currentPhase,
+    phase: activePhase,
+    masterPhase: activePhase,
     task: state.currentTask,
     cursor: state.currentCursor,
     nextAction: state.nextAction,
@@ -189,8 +214,14 @@ export function recordMasterCheckpoint(state, baseDir = process.cwd(), trigger =
     metadata
   };
 
+  if (!Array.isArray(state.checkpoints)) {
+    state.checkpoints = [];
+  }
   state.checkpoints.push(chk);
   state.lastCheckpoint = chk;
+  if (gitSnapshot.head && gitSnapshot.head !== "unknown") {
+    state.currentHead = gitSnapshot.head;
+  }
   saveMasterRun(state, baseDir);
   return chk;
 }
@@ -211,7 +242,8 @@ export function evaluateProgressWatchdog(state, baseDir = process.cwd(), current
     currentGitDiff = execFileSync("git", ["diff", "--stat"], { cwd: baseDir, encoding: "utf8" });
   } catch {}
   
-  const progressSignature = sha256(`${state.currentPhase}:${state.currentTask}:${state.currentCursor}:${currentGitDiff}`);
+  const activePhase = resolveMasterPhase(state);
+  const progressSignature = sha256(`${activePhase}:${state.currentTask}:${state.currentCursor}:${currentGitDiff}`);
 
   if (currentError) {
     const errSig = sha256(String(currentError).slice(0, 300));
@@ -225,7 +257,7 @@ export function evaluateProgressWatchdog(state, baseDir = process.cwd(), current
     if (watchdog.identicalFailureCount >= watchdog.maxIdenticalFailures) {
       return {
         proceed: false,
-        reason: `PROGRESS_WATCHDOG_TRIPPED: Identical failure signature observed ${watchdog.identicalFailureCount} times in phase ${state.currentPhase} task ${state.currentTask}.`
+        reason: `PROGRESS_WATCHDOG_TRIPPED: Identical failure signature observed ${watchdog.identicalFailureCount} times in phase ${activePhase} task ${state.currentTask}.`
       };
     }
   } else {
@@ -239,7 +271,7 @@ export function evaluateProgressWatchdog(state, baseDir = process.cwd(), current
     if (watchdog.consecutiveNoProgressCount >= watchdog.maxConsecutiveNoProgress) {
       return {
         proceed: false,
-        reason: `PROGRESS_WATCHDOG_TRIPPED: No verifiable progress across ${watchdog.consecutiveNoProgressCount} iterations in phase ${state.currentPhase}.`
+        reason: `PROGRESS_WATCHDOG_TRIPPED: No verifiable progress across ${watchdog.consecutiveNoProgressCount} iterations in phase ${activePhase}.`
       };
     }
   } else {
@@ -259,7 +291,8 @@ export function evaluateProgressWatchdog(state, baseDir = process.cwd(), current
 
 export function isCurrentPhaseComplete(state, baseDir = process.cwd()) {
   // Check if the current phase decision loop is marked complete or all tasks of the phase are verified
-  const currentPhaseObj = state.phases[state.currentPhase];
+  const activePhase = resolveMasterPhase(state);
+  const currentPhaseObj = state.phases ? state.phases[activePhase] : null;
   if (!currentPhaseObj) return true;
   if (currentPhaseObj.status === "COMPLETED") return true;
 
@@ -277,8 +310,8 @@ export function isCurrentPhaseComplete(state, baseDir = process.cwd()) {
 }
 
 export function advanceMasterPhase(state, baseDir = process.cwd()) {
-  const completedPhase = state.currentPhase;
-  if (state.phases[completedPhase]) {
+  const completedPhase = resolveMasterPhase(state);
+  if (state.phases && state.phases[completedPhase]) {
     state.phases[completedPhase].status = "COMPLETED";
     state.phases[completedPhase].completedAt = new Date().toISOString();
   }
@@ -288,6 +321,8 @@ export function advanceMasterPhase(state, baseDir = process.cwd()) {
   const nextPhaseIdx = completedPhase + 1;
   if (nextPhaseIdx >= state.totalPhases) {
     // All phases complete! Transition to FINALIZING / COMPLETE
+    state.masterPhase = nextPhaseIdx;
+    state.currentPhase = nextPhaseIdx;
     state.masterRunStatus = "COMPLETE";
     state.nextAction = "MASTER_COMPLETE";
     recordMasterCheckpoint(state, baseDir, "MASTER_COMPLETE");
@@ -296,13 +331,18 @@ export function advanceMasterPhase(state, baseDir = process.cwd()) {
   }
 
   // Advance to next phase
+  state.masterPhase = nextPhaseIdx;
   state.currentPhase = nextPhaseIdx;
-  state.phases[nextPhaseIdx].status = "RUNNING";
-  state.currentTask = state.phases[nextPhaseIdx].tasks?.[0] || `TASK-${nextPhaseIdx}-01`;
+  if (state.phases && state.phases[nextPhaseIdx]) {
+    state.phases[nextPhaseIdx].status = "RUNNING";
+    state.currentTask = state.phases[nextPhaseIdx].tasks?.[0] || `TASK-${nextPhaseIdx}-01`;
+  }
   state.currentCursor = `phase-${nextPhaseIdx}-task-0`;
   state.nextAction = `EXECUTE_PHASE_${nextPhaseIdx}`;
-  state.watchdog.consecutiveNoProgressCount = 0;
-  state.watchdog.identicalFailureCount = 0;
+  if (state.watchdog) {
+    state.watchdog.consecutiveNoProgressCount = 0;
+    state.watchdog.identicalFailureCount = 0;
+  }
   state.lastProgressAt = new Date().toISOString();
 
   // Reset single decision loop state file so next phase starts clean without residual terminalState
@@ -337,13 +377,15 @@ export function executeAutoHandoff(state, baseDir = process.cwd(), reason = "QUO
     } catch {}
   }
 
+  const activePhase = resolveMasterPhase(state);
   // Write docs/agent-handoffs/CURRENT_TASK.md
   const currentTaskPath = path.join(baseDir, "docs", "agent-handoffs", "CURRENT_TASK.md");
   fs.mkdirSync(path.dirname(currentTaskPath), { recursive: true });
   const taskContent = `# PROFE A+ MASTER RUN HANDOFF
 - **MasterRunId**: ${state.masterRunId}
 - **Status**: PAUSED_QUOTA
-- **CurrentPhase**: ${state.currentPhase} / ${state.totalPhases}
+- **MasterPhase**: ${activePhase}
+- **CurrentPhase**: ${activePhase} / ${state.totalPhases}
 - **CurrentTask**: ${state.currentTask}
 - **CurrentCursor**: ${state.currentCursor}
 - **NextAction**: ${state.nextAction}
@@ -387,7 +429,8 @@ export function resumeMasterRun({ baseDir = process.cwd() } = {}) {
   // Clear CURRENT_TASK.md notice
   const currentTaskPath = path.join(baseDir, "docs", "agent-handoffs", "CURRENT_TASK.md");
   if (fs.existsSync(currentTaskPath)) {
-    fs.writeFileSync(currentTaskPath, `# CURRENT TASK\n\nMaster Run ${state.masterRunId} activo (Phase ${state.currentPhase}). Sin handoff pendiente.\n`, "utf8");
+    const activePhase = resolveMasterPhase(state);
+    fs.writeFileSync(currentTaskPath, `# CURRENT TASK\n\nMaster Run ${state.masterRunId} activo (Phase ${activePhase}). Sin handoff pendiente.\n`, "utf8");
   }
 
   recordMasterCheckpoint(state, baseDir, "RESUME_AFTER_HANDOFF");
@@ -435,10 +478,12 @@ export function checkpointSafeCommit({
   }
 
   // 3. Commit locally (NEVER PUSH)
-  const commitMsg = `[Master Checkpoint Phase ${state.currentPhase}] ${message}`;
+  const activePhase = resolveMasterPhase(state);
+  const commitMsg = `[Master Checkpoint Phase ${activePhase}] ${message}`;
   execFileSync("git", ["commit", "-m", commitMsg], { cwd: baseDir, encoding: "utf8" });
 
   const newHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: baseDir, encoding: "utf8" }).trim();
+  state.currentHead = newHead;
   recordMasterCheckpoint(state, baseDir, "SAFE_COMMIT", { commitMsg, newHead, stagedFiles });
   return { success: true, committed: true, commitHead: newHead, stagedFiles };
 }
