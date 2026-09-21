@@ -12,6 +12,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
 import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
+import { WhatsAppDeepLinkButton } from "@/components/messages/whatsapp-deeplink-button";
 
 interface Course {
   id: string;
@@ -23,6 +24,10 @@ interface Student {
   id: string;
   first_name: string;
   last_name: string;
+  guardian_name?: string | null;
+  guardian_phone?: string | null;
+  guardian_relationship?: string | null;
+  guardian_consent_status?: string | null;
 }
 
 interface MessageWizardProps {
@@ -57,6 +62,7 @@ export function MessageWizard({ courses }: MessageWizardProps) {
   const [generatedMessage, setGeneratedMessage] = useState("");
   const [editedMessage, setEditedMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [savedMessageId, setSavedMessageId] = useState<string | null>(null);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const { isAuthenticated, isLoading } = useAuth();
   const idempotencyKeyRef = useRef<string | null>(null);
@@ -150,7 +156,7 @@ export function MessageWizard({ courses }: MessageWizardProps) {
     if (!requireAuth()) return;
     setSaving(true);
     try {
-      await saveMessage({
+      const res = await saveMessage({
         courseId: courseId || null,
         studentId: studentId || null,
         messageType,
@@ -158,6 +164,9 @@ export function MessageWizard({ courses }: MessageWizardProps) {
         inputContext: context || null,
         outputText: editedMessage,
       });
+      if (res?.messageId) {
+        setSavedMessageId(res.messageId);
+      }
       toast.success("Mensaje guardado en tu historial.");
     } catch (e) {
       if (isAuthError(e)) {
@@ -180,6 +189,7 @@ export function MessageWizard({ courses }: MessageWizardProps) {
     setGeneratedMessage("");
     setEditedMessage("");
     setContext("");
+    setSavedMessageId(null);
   }
 
   // AuthRequiredDialog se renderiza en TODOS los pasos para que siempre esté montado
@@ -190,6 +200,12 @@ export function MessageWizard({ courses }: MessageWizardProps) {
       featureName="redacción de comunicaciones con IA"
     />
   );
+
+  // Helper to get active student
+  const activeStudent = students.find((s) => s.id === studentId);
+  const activeStudentDisplayName = activeStudent
+    ? `${activeStudent.first_name}${activeStudent.last_name ? ` ${activeStudent.last_name}` : ""}`.trim()
+    : null;
 
   // --- STEP 1: Select type, tone, course, student ---
   if (step === 1) {
@@ -395,7 +411,16 @@ export function MessageWizard({ courses }: MessageWizardProps) {
               Restaurar Original
             </Button>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 items-center">
+            <WhatsAppDeepLinkButton
+              messageText={editedMessage}
+              studentId={studentId || null}
+              studentName={activeStudentDisplayName}
+              initialPhone={activeStudent?.guardian_phone || null}
+              initialGuardianName={activeStudent?.guardian_name || null}
+              initialConsentStatus={activeStudent?.guardian_consent_status || "GRANTED"}
+              messageId={savedMessageId}
+            />
             <Button type="button" variant="outline" onClick={handleCopy} className="gap-2">
               <Copy className="w-4 h-4" /> Copiar
             </Button>

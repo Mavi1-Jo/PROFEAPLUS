@@ -21,8 +21,12 @@ export async function createStudent(courseId: string, formData: FormData) {
   const first_name = formData.get("first_name") as string;
   const last_name = formData.get("last_name") as string;
   const notes = formData.get("notes") as string;
+  const guardian_name = (formData.get("guardian_name") as string)?.trim() || null;
+  const raw_guardian_phone = (formData.get("guardian_phone") as string)?.trim() || null;
+  const guardian_relationship = (formData.get("guardian_relationship") as string)?.trim() || "apoderado";
+  const guardian_consent_status = (formData.get("guardian_consent_status") as string)?.trim() || "GRANTED";
 
-    try {
+  try {
     await requireCurrentLegalAcceptance();
   } catch (error) {
     if (isLegalAcceptanceRequiredError(error)) {
@@ -47,6 +51,10 @@ export async function createStudent(courseId: string, formData: FormData) {
     first_name,
     last_name: last_name || null,
     notes: notes || null,
+    guardian_name,
+    guardian_phone: raw_guardian_phone,
+    guardian_relationship,
+    guardian_consent_status,
   });
 
   if (error) {
@@ -64,10 +72,14 @@ export async function updateStudent(
   const first_name = (formData.get("first_name") as string)?.trim();
   const last_name = (formData.get("last_name") as string)?.trim() || null;
   const notes = (formData.get("notes") as string)?.trim() || null;
+  const guardian_name = formData.has("guardian_name") ? ((formData.get("guardian_name") as string)?.trim() || null) : undefined;
+  const guardian_phone = formData.has("guardian_phone") ? ((formData.get("guardian_phone") as string)?.trim() || null) : undefined;
+  const guardian_relationship = formData.has("guardian_relationship") ? ((formData.get("guardian_relationship") as string)?.trim() || null) : undefined;
+  const guardian_consent_status = formData.has("guardian_consent_status") ? ((formData.get("guardian_consent_status") as string)?.trim() || null) : undefined;
 
   if (!first_name) return { error: "El nombre del estudiante es obligatorio." };
 
-    try {
+  try {
     await requireCurrentLegalAcceptance();
   } catch (error) {
     if (isLegalAcceptanceRequiredError(error)) {
@@ -88,9 +100,15 @@ export async function updateStudent(
 
   if (fetchError || !student) return { error: "Estudiante no encontrado." };
 
+  const updatePayload: Record<string, unknown> = { first_name, last_name, notes };
+  if (guardian_name !== undefined) updatePayload.guardian_name = guardian_name;
+  if (guardian_phone !== undefined) updatePayload.guardian_phone = guardian_phone;
+  if (guardian_relationship !== undefined) updatePayload.guardian_relationship = guardian_relationship;
+  if (guardian_consent_status !== undefined) updatePayload.guardian_consent_status = guardian_consent_status;
+
   const { error } = await supabase
     .from("students")
-    .update({ first_name, last_name, notes })
+    .update(updatePayload)
     .eq("id", studentId)
     .eq("user_id", user.id);
 
@@ -100,6 +118,56 @@ export async function updateStudent(
   revalidatePath(`/app/cursos/${student.course_id}/alumno/${studentId}`);
   revalidatePath("/app/estudiantes");
   revalidatePath("/app");
+  return { success: true };
+}
+
+export async function updateStudentGuardianContact(
+  studentId: string,
+  contact: {
+    guardian_name?: string | null;
+    guardian_phone: string;
+    guardian_relationship?: string | null;
+    consent_status?: 'GRANTED' | 'PENDING' | 'REVOKED';
+  }
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { success: false, error: (error as Error).message };
+    }
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "No autenticado." };
+
+  const { data: student, error: fetchError } = await supabase
+    .from("students")
+    .select("course_id")
+    .eq("id", studentId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (fetchError || !student) {
+    return { success: false, error: "Estudiante no encontrado o no pertenece al usuario." };
+  }
+
+  const { error } = await supabase
+    .from("students")
+    .update({
+      guardian_name: contact.guardian_name ?? null,
+      guardian_phone: contact.guardian_phone,
+      guardian_relationship: contact.guardian_relationship ?? "apoderado",
+      guardian_consent_status: contact.consent_status ?? "GRANTED",
+    })
+    .eq("id", studentId)
+    .eq("user_id", user.id);
+
+  if (error) return { success: false, error: error.message };
+
+  revalidatePath(`/app/cursos/${student.course_id}`);
+  revalidatePath("/app/comunicaciones");
   return { success: true };
 }
 
