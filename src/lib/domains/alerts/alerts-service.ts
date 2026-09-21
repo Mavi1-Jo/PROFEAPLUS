@@ -123,7 +123,7 @@ export async function getAlertsService(
   let query = supabase
     .from('alerts')
     .select(
-      'id, alert_type, severity, status, title, description, recommended_action, dedupe_key, resolved_at, created_at, updated_at, course_id, student_id, evaluation_id, evaluation_student_id, assessment_submission_id, gradebook_entry_id, courses:course_id(id, name), students:student_id(id, first_name, last_name), evaluations:evaluation_id(id, title)'
+      'id, alert_type, severity, status, title, description, recommended_action, dedupe_key, metadata, resolved_at, created_at, updated_at, course_id, student_id, evaluation_id, evaluation_student_id, assessment_submission_id, gradebook_entry_id, courses:course_id(id, name), students:student_id(id, first_name, last_name), evaluations:evaluation_id(id, title)'
     )
     .eq('user_id', userId)
     .order('created_at', { ascending: false });

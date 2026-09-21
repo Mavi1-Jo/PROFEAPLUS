@@ -2,6 +2,7 @@ import { getAlerts, getAlertSummary } from "@/app/actions/alerts";
 import { AlertsList } from "@/components/alerts/alerts-list";
 import type { AlertRow } from "@/components/alerts/alerts-list";
 import { RunTaskEngineButton } from "@/components/tasks/run-task-engine-button";
+import { RunEarlyWarningButton } from "@/components/alerts/run-early-warning-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle, Bell, CheckCircle, Info } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -29,11 +30,19 @@ export default async function AlertasPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <Bell className="w-8 h-8" />
-          Alertas
-        </h1>
-        <RunTaskEngineButton label="Generar pendientes desde alertas" />
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            <Bell className="w-8 h-8" />
+            Alertas y Acompañamiento
+          </h1>
+          <p className="text-xs text-muted-foreground mt-1">
+            Detección temprana basada en factores observables de rendimiento, asistencia y entregas.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <RunEarlyWarningButton label="Evaluar señales de acompañamiento" />
+          <RunTaskEngineButton label="Generar pendientes desde alertas" />
+        </div>
       </div>
 
       {!user && (

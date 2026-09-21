@@ -67,7 +67,14 @@ type MessageRow = {
   students: { first_name: string; last_name: string } | null;
 };
 
-export default async function ComunicacionesPage() {
+export default async function ComunicacionesPage(props: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>> | Record<string, string | string[] | undefined>;
+}) {
+  const searchParams = props.searchParams ? await Promise.resolve(props.searchParams) : {};
+  const initialCourseId = typeof searchParams.course_id === "string" ? searchParams.course_id : undefined;
+  const initialStudentId = typeof searchParams.student_id === "string" ? searchParams.student_id : undefined;
+  const initialMotive = typeof searchParams.motive === "string" ? searchParams.motive : undefined;
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -115,7 +122,12 @@ export default async function ComunicacionesPage() {
           </CardContent>
         </Card>
       ) : (
-        <MessageWizard courses={courses} />
+        <MessageWizard
+          courses={courses}
+          initialCourseId={initialCourseId}
+          initialStudentId={initialStudentId}
+          initialMotive={initialMotive}
+        />
       )}
 
       {/* Message History */}

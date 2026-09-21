@@ -519,3 +519,22 @@ export async function getAlertSummary(): Promise<AlertSummary> {
   return getAlertSummaryService(supabase, user.id);
 }
 
+// ─── runEarlyWarningEvaluation ──────────────────────────────────────────────
+
+export async function runEarlyWarningEvaluation(courseId?: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("No autenticado");
+
+  const { evaluateEarlyWarningSignalsForTeacher } = await import(
+    "@/lib/early-warning/early-warning-evaluator"
+  );
+  const result = await evaluateEarlyWarningSignalsForTeacher(supabase, user.id, {
+    courseId,
+  });
+
+  revalidatePath("/app/alertas");
+  return result;
+}
+
+

@@ -283,6 +283,7 @@ const ALERT_TYPE_DESCRIPTIONS: Record<string, string> = {
   pending_grade: "calificación pendiente de registro",
   pending_review: "corrección pendiente de revisión",
   evaluation_incomplete: "evaluación con situaciones pendientes",
+  multi_factor_risk: "señales combinadas de rendimiento y asistencia que sugieren acompañamiento pedagógico",
 };
 
 const VALID_DRAFT_STATUSES = ["draft", "edited", "approved", "copied", "discarded"] as const;

@@ -32,6 +32,9 @@ interface Student {
 
 interface MessageWizardProps {
   courses: Course[];
+  initialCourseId?: string;
+  initialStudentId?: string;
+  initialMotive?: string;
 }
 
 const MESSAGE_TYPES = [
@@ -49,11 +52,11 @@ const TONES = [
   { value: "cercano", label: "Cercano", description: "Cálido y empático" },
 ];
 
-export function MessageWizard({ courses }: MessageWizardProps) {
+export function MessageWizard({ courses, initialCourseId, initialStudentId, initialMotive }: MessageWizardProps) {
   const [step, setStep] = useState(1);
-  const [courseId, setCourseId] = useState("");
-  const [studentId, setStudentId] = useState("");
-  const [messageType, setMessageType] = useState("aviso");
+  const [courseId, setCourseId] = useState(initialCourseId ?? "");
+  const [studentId, setStudentId] = useState(initialStudentId ?? "");
+  const [messageType, setMessageType] = useState(initialMotive ?? "aviso");
   const [tone, setTone] = useState("neutral");
   const [context, setContext] = useState("");
   const [students, setStudents] = useState<Student[]>([]);
@@ -80,6 +83,9 @@ export function MessageWizard({ courses }: MessageWizardProps) {
         const res = await fetch(`/api/students?courseId=${courseId}`);
         const data = await res.json();
         setStudents(data || []);
+        if (initialStudentId && Array.isArray(data) && data.some((s: Student) => s.id === initialStudentId)) {
+          setStudentId(initialStudentId);
+        }
       } catch {
         setStudents([]);
       } finally {
@@ -87,7 +93,7 @@ export function MessageWizard({ courses }: MessageWizardProps) {
       }
     }
     fetchStudents();
-  }, [courseId]);
+  }, [courseId, initialStudentId]);
 
   function requireAuth(): boolean {
     if (isLoading) {
