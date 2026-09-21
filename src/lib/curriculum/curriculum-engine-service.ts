@@ -144,6 +144,89 @@ export function lookupLearningObjectives(
 }
 
 // ─────────────────────────────────────────────────────────────
+// Normalization and Search Helpers (P0-01)
+// ─────────────────────────────────────────────────────────────
+
+export function normalizeSubject(rawSubject?: string): SubjectArea | undefined {
+  if (!rawSubject) return undefined;
+  const s = rawSubject.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/lengua|castellano|comunicacion|literatura/.test(s)) return 'LENGUAJE';
+  if (/matematica|calculo|algebra|geometria/.test(s)) return 'MATEMATICAS';
+  if (/historia|sociales|geografia|ciudadania/.test(s)) return 'HISTORIA_GEOGRAFIA_CS';
+  if (/biologia|quimica|fisica|naturales|ciencia/.test(s)) return 'CIENCIAS_NATURALES';
+  if (/ingles|english/.test(s)) return 'INGLES';
+  if (/educacion fisica|deporte|motricidad/.test(s)) return 'EDUCACION_FISICA';
+  if (/arte|visual/.test(s)) return 'ARTES_VISUALES';
+  if (/musica/.test(s)) return 'MUSICA';
+  if (/tecnologia|computacion|informatica/.test(s)) return 'TECNOLOGIA';
+  if (/orientacion/.test(s)) return 'ORIENTACION';
+  if (/religion|teologia/.test(s)) return 'RELIGION';
+  if (/filosofia/.test(s)) return 'FILOSOFIA';
+  return undefined;
+}
+
+export function normalizeEducationLevel(rawLevel?: string): EducationLevel | undefined {
+  if (!rawLevel) return undefined;
+  const l = rawLevel.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/kinder|prekinder|preescolar|parvular/.test(l)) return 'PREESCOLAR';
+  if (/(?:1|2|3|4)(?:°|ro|do|to|ero)?\s*(?:basico|basica|b\b)/.test(l) || /basica_1_4/.test(l)) return 'BASICA_1_4';
+  if (/(?:5|6)(?:°|to)?\s*(?:basico|basica|b\b)/.test(l) || /basica_5_6/.test(l)) return 'BASICA_5_6';
+  if (/(?:7|8)(?:°|mo|vo)?\s*(?:basico|basica|b\b)/.test(l) || /basica_7_8/.test(l)) return 'BASICA_7_8';
+  if (/(?:1|2)(?:°|ro|do|ero)?\s*(?:medio|media|m\b)/.test(l) || /media_1_2/.test(l)) return 'MEDIA_1_2';
+  if (/(?:3|4)(?:°|ro|to)?\s*(?:medio|media|m\b)/.test(l) || /media_3_4/.test(l)) return 'MEDIA_3_4';
+  if (/tecnico|tp|vocacional/.test(l)) return 'TECNICO';
+  if (/especial|diferencial/.test(l)) return 'ESPECIAL';
+  return undefined;
+}
+
+export function formatObjectiveWithProvenance(oa: LearningObjective): string {
+  return `[${oa.code} | MINEDUC ${oa.country} ${oa.curriculum_version}] ${oa.description}`;
+}
+
+export function formatMultipleObjectives(oas: readonly LearningObjective[]): string {
+  if (oas.length === 0) return '';
+  if (oas.length === 1) return formatObjectiveWithProvenance(oas[0]);
+  return oas.map((oa) => `- ${formatObjectiveWithProvenance(oa)}`).join('\n');
+}
+
+export function parseObjectiveProvenance(text: string): {
+  code?: string;
+  country?: string;
+  version?: string;
+  isCatalog: boolean;
+} {
+  if (!text) return { isCatalog: false };
+  const match = text.match(/\[(OA\s*\d+)\s*\|\s*MINEDUC\s*([A-Z]{2})\s*(\d{4})\]/i);
+  if (match) {
+    return {
+      code: match[1].toUpperCase(),
+      country: match[2].toUpperCase(),
+      version: match[3],
+      isCatalog: true,
+    };
+  }
+  return { isCatalog: false };
+}
+
+export function searchLearningObjectives(
+  query: string,
+  filters?: OaLookupFilters,
+  customCatalogue: readonly LearningObjective[] = CANONICAL_BASELINE_OAS,
+): readonly LearningObjective[] {
+  const base = lookupLearningObjectives(filters, customCatalogue);
+  if (!query || !query.trim()) return base;
+  const q = query.trim().toLowerCase();
+  return base.filter((oa) => {
+    return (
+      oa.code.toLowerCase().includes(q) ||
+      oa.description.toLowerCase().includes(q) ||
+      oa.axis.toLowerCase().includes(q) ||
+      oa.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
 // Coverage Analysis (§172, SRC10.FAIL.07)
 // ─────────────────────────────────────────────────────────────
 

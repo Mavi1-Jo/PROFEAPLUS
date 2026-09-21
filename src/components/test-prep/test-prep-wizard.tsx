@@ -26,6 +26,7 @@ import type {
 } from "@/app/actions/test-prep";
 import { QUESTION_TYPE_LABELS, DIFFICULTY_LABELS } from "./test-prep-status-badge";
 import { AI_MODES_UI } from "@/lib/ai-modes";
+import { CurriculumOaPicker } from "@/components/curriculum/curriculum-oa-picker";
 
 
 
@@ -624,16 +625,12 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="wiz-objective" className="text-xs font-medium">
-                  Objetivo de aprendizaje
-                  <span className="font-normal text-muted-foreground ml-1">(opcional)</span>
-                </Label>
-                <Textarea
+                <CurriculumOaPicker
                   id="wiz-objective"
+                  subject={subject}
+                  level={level}
                   value={objectiveText}
-                  onChange={(e) => setObjectiveText(e.target.value)}
-                  placeholder="Ej: Que el estudiante pueda resolver ecuaciones de primer grado…"
-                  className="text-sm min-h-[70px] resize-y"
+                  onChange={(val) => setObjectiveText(val)}
                   disabled={isPending}
                   maxLength={2000}
                 />
@@ -828,6 +825,12 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                     <div className="flex gap-2">
                       <span className="text-muted-foreground w-28 shrink-0">Puntaje total</span>
                       <span>{totalPoints} pts</span>
+                    </div>
+                  )}
+                  {objectiveText && (
+                    <div className="flex gap-2">
+                      <span className="text-muted-foreground w-28 shrink-0">Objetivo</span>
+                      <span className="line-clamp-2 text-foreground font-medium">{objectiveText}</span>
                     </div>
                   )}
                   <div className="flex gap-2">
