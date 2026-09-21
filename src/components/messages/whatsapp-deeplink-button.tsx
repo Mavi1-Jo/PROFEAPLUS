@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,6 +55,15 @@ export function WhatsAppDeepLinkButton({
   const [copied, setCopied] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
 
+  // Sync state when props change
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPhoneInput(initialPhone || "");
+    setGuardianNameInput(initialGuardianName || "");
+    setConsentConfirmed(initialConsentStatus === "GRANTED");
+    setPhoneError(null);
+  }, [studentId, initialPhone, initialGuardianName, initialConsentStatus]);
+
   // Active contact values
   const currentPhone = initialPhone || phoneInput;
   const currentGuardian = initialGuardianName || guardianNameInput;
@@ -62,6 +71,17 @@ export function WhatsAppDeepLinkButton({
   function handleClick() {
     if (!messageText || !messageText.trim()) {
       toast.error("El mensaje no puede estar vacío.");
+      return;
+    }
+
+    if (initialConsentStatus === "REVOKED") {
+      toast.error("Canal no autorizado: el apoderado ha revocado el consentimiento para comunicaciones por WhatsApp.");
+      return;
+    }
+
+    if (initialConsentStatus === "PENDING" && !consentConfirmed) {
+      setPhoneError(null);
+      setMissingPhoneOpen(true);
       return;
     }
 
@@ -82,6 +102,11 @@ export function WhatsAppDeepLinkButton({
   }
 
   async function handleConfirmAndOpen() {
+    if (initialConsentStatus === "REVOKED" || !consentConfirmed) {
+      toast.error("Canal no autorizado: falta consentimiento válido del apoderado.");
+      return;
+    }
+
     const norm = normalizePhoneNumber(currentPhone, "CL");
     if (!norm.valid) {
       toast.error(norm.error || "Número de teléfono inválido.");
@@ -210,10 +235,17 @@ export function WhatsAppDeepLinkButton({
                   {phoneRes?.valid ? phoneRes.formatted : maskPhoneNumber(currentPhone)}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 pt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Canal autorizado y consentimiento registrado</span>
-              </div>
+              {consentConfirmed ? (
+                <div className="flex items-center gap-1.5 pt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Canal autorizado y consentimiento registrado</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 pt-1 text-xs text-amber-600 dark:text-amber-400 font-medium">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  <span>Canal pendiente de confirmación de consentimiento</span>
+                </div>
+              )}
             </div>
 
             {/* Warnings if RUT is detected */}
@@ -260,7 +292,8 @@ export function WhatsAppDeepLinkButton({
                 type="button"
                 size="sm"
                 onClick={handleConfirmAndOpen}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-medium"
+                disabled={!consentConfirmed}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 text-xs font-medium disabled:opacity-50"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Continuar a WhatsApp

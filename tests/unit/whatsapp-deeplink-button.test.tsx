@@ -152,4 +152,61 @@ describe("WhatsAppDeepLinkButton Component", () => {
     // Should now show confirmation modal
     expect(screen.getByText(/Confirmar Envío por WhatsApp/i)).toBeDefined();
   });
+
+  it("fails closed when guardian_consent_status is REVOKED", () => {
+    const windowOpenSpy = vi.spyOn(window, "open");
+
+    render(
+      <WhatsAppDeepLinkButton
+        messageText="Aviso"
+        studentId="student-revoked"
+        studentName="Alumno Consent Revoked"
+        initialPhone="+56 9 1234 5678"
+        initialConsentStatus="REVOKED"
+      />
+    );
+
+    const mainBtn = screen.getByRole("button", { name: /Abrir en WhatsApp/i });
+    fireEvent.click(mainBtn);
+
+    expect(mocks.toast.error).toHaveBeenCalledWith(
+      expect.stringContaining("el apoderado ha revocado el consentimiento")
+    );
+    expect(windowOpenSpy).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Confirmar Envío por WhatsApp/i)).toBeNull();
+  });
+
+  it("requires explicit consent when guardian_consent_status is PENDING", () => {
+    render(
+      <WhatsAppDeepLinkButton
+        messageText="Aviso"
+        studentId="student-pending"
+        studentName="Alumno Consent Pending"
+        initialPhone="+56 9 1234 5678"
+        initialConsentStatus="PENDING"
+      />
+    );
+
+    const mainBtn = screen.getByRole("button", { name: /Abrir en WhatsApp/i });
+    fireEvent.click(mainBtn);
+
+    // Should open the missing/consent dialog rather than directly opening confirmation
+    expect(screen.getByText(/Teléfono de Contacto del Apoderado/i)).toBeDefined();
+  });
+
+  it("fails closed on invalid phone number format", () => {
+    render(
+      <WhatsAppDeepLinkButton
+        messageText="Aviso"
+        initialPhone="12345"
+      />
+    );
+
+    const mainBtn = screen.getByRole("button", { name: /Abrir en WhatsApp/i });
+    fireEvent.click(mainBtn);
+
+    // Opens capture dialog with error
+    expect(screen.getByText(/Teléfono de Contacto del Apoderado/i)).toBeDefined();
+    expect(screen.getByText(/El número es demasiado corto/i)).toBeDefined();
+  });
 });

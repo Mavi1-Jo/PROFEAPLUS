@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
     .from("students")
     .select("id, first_name, last_name, guardian_name, guardian_phone, guardian_relationship, guardian_consent_status")
     .eq("course_id", courseId)
+    .eq("user_id", user.id)
     .order("last_name", { ascending: true });
 
   if (error) {
