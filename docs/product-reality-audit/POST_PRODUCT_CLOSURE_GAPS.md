@@ -13,10 +13,13 @@ Estas brechas representan el siguiente salto de producto para consolidar la rete
 
 | GAP_ID | CAPABILITY | ESTADO ACTUAL | IMPACTO DOCENTE | COMPLEJIDAD |
 | :--- | :--- | :--- | :--- | :---: |
-| **GAP-P1-01** | **Importación Masiva vía Excel/CSV** | Carga manual alumno por alumno en `/app/estudiantes`. | **CRÍTICO**: Un docente con 5 cursos de 40 alumnos debe digitar 200 registros a mano al comenzar el año. | Media |
+| **GAP-P1-01** | **Importación Masiva (General)** | **PARTIAL** (Desglosado en A, B, C a continuación). | **CRÍTICO**: Nómina y notas automatizadas. | Media |
+| ↳ **GAP-P1-01A** | **Bulk Student CSV Import** | **E2E_USER_READY** (Cerrado y certificado en navegador real; importación CSV RFC 4180 con autodetección, preview, selección, cuota fail-closed y commit atómico). | Elimina digitación manual de alumnos en cursos. | Media |
+| ↳ **GAP-P1-01B** | **Bulk Grade CSV Import** | **OPEN** (Pendiente; no implementado en P1-01A para aislar riesgo de modelo de notas). | Permite cargar planillas de notas a evaluaciones. | Media |
+| ↳ **GAP-P1-01C** | **Soporte Nativo .xlsx (Excel)** | **OPEN** (Sin dependencia xlsx por minimización de riesgo; soporte actual vía exportación CSV de Excel/Sheets). | Conveniencia de carga directa de archivos binarios Excel. | Media |
 | **GAP-P1-02** | **Visualización de Cobertura Curricular** | Algoritmo `calculateCurriculumCoverage` existe en backend sin widget en UI. | Docente y UTP no tienen barra de progreso anual de los OAs cubiertos. | Media |
 | **GAP-P1-03** | **Portafolios de Alumnos (Evidence Center)** | `evidence-center-service.ts` compila evidencias en tests pero no existe ruta `/app/portafolios`. | La historia pedagógica del alumno queda fragmentada entre evaluaciones separadas. | Media |
-| **GAP-P1-04** | **Despacho Proactivo del Resumen Semanal** | El docente debe entrar manualmente a `/app/resumen-semanal` y pulsar "Generar". | Docentes olvidan consultar el resumen; un recordatorio o generación de fin de semana crearía hábito de uso. | Baja |
+| **GAP-P1-04** | **Despacho Proactivo del Resumen Semanal** | El docente debe entrar manualmente a `/app/resumen-semanal` y pulsar "Generar". No se considera E2E solo por existir on-demand. | Docentes olvidan consultar el resumen; un recordatorio programado crearía hábito de uso. | Baja |
 | **GAP-P1-05** | **Panel Institucional Básico (Control Tower)** | Métricas institucionales existen en código pero solo se expone `/app/admin` técnico. | Impide presentar la plataforma a directores de colegios o jefes de UTP para venta B2B. | Alta |
 | **GAP-P1-06** | **Captura Web de Consentimiento Familiar** | Consentimiento se valida y persiste en base de datos, pero el docente debe registrarlo manualmente. | Un enlace público tokenizado `/consentimiento/[token]` permitiría al apoderado autorizar de forma directa. | Media |
 
