@@ -26,10 +26,11 @@
 
 ## 2. Métricas Clave de Variación
 
-- **`E2E_USER_READY_CHANGE`**: **+12** (de 18 a 30 requisitos). El producto pasó de tener el 17.14% de sus capacidades completamente operables para el usuario al **28.57%**.
+- **`E2E_USER_READY_CHANGE`**: **+11 promovidos por P0** (+12 si se compara contra la estimación textual original de 18 que excluía la ruta admin de Control Tower). El producto pasó de 19 requisitos físicos E2E a **30 requisitos** (28.57% del total de 105).
 - **`UI_PARTIAL_CHANGE`**: **-8** (de 12 a 4 requisitos). La fricción de pantallas truncadas o botones desconectados se redujo en dos tercios (-66.67%).
-- **`BACKEND_RUNTIME_READY_CHANGE`**: **+6** (de 15 a 21 requisitos). Recalculado físicamente; tras promover 9 requisitos a UI, la reclasificación honesta de servicios con tests aislados deja 21 capacidades backend vivas.
-- **`NOT_IMPLEMENTED_CHANGE`**: **-6** (de 14 a 8 requisitos). Promoción directa de WhatsApp (REQ-049) y conciliación estricta de promesas de integraciones vs contratos.
+- **`BACKEND_RUNTIME_READY_CHANGE`**: **+6** (de 15 a 21 requisitos). Recalculado físicamente; tras promover 8 requisitos backend a UI (REQ-033, 042, 046, 047, 051, 054, 058, 100), la cuantificación honesta de servicios con tests aislados deja exactamente 21 capacidades backend vivas sin UI docente.
+- **`NOT_IMPLEMENTED_CHANGE`**: **-6** (de 14 a 8 requisitos). Promoción directa de WhatsApp (REQ-049) y conciliación formal de 5 contratos arquitectónicos que estaban doblemente contados.
+- **`MARKET_VALIDATION_REQUIRED`**: **6 requisitos invariantes** (REQ-094 a REQ-099). Ninguna condición comercial o de mercado fue promovida a clase técnica. La reducción aparente de 12 a 6 se debe a la separación estricta entre las 18 falencias estratégicas cualitativas y las 6 filas formales de la matriz.
 
 ---
 
@@ -49,7 +50,7 @@
 3. **REQ-054 — Curriculum Engine: Bases Curriculares MINEDUC**:
    - *Antes*: `BACKEND_RUNTIME_READY` (Catálogo canónico en código pero docente ingresaba texto libre en wizards).
    - *Después*: `E2E_USER_READY`.
-   - *Evidencia Física*: Componente `curriculum-oa-picker.tsx` integrado en `/app/planificacion-mensual` y `/app/preparacion-pruebas`, catálogo de 6 OAs canónicos referenciales con procedencia visible `[OA XX | MINEDUC CL 2018]`, filtros de asignatura y nivel, búsqueda rápida, chips de selección y fallback manual transparente para combinaciones fuera de catálogo. Persistencia íntegra comprobada tras reload en base de datos. Test E2E: `tests/e2e/p0-01-curriculum-engine.spec.ts` (4/4 pass).
+   - *Evidencia Física*: Componente `curriculum-oa-picker.tsx` integrado en `/app/planificacion-mensual` y `/app/preparacion-pruebas`, catálogo de 6 OAs canónicos referenciales con procedencia visible `[OA XX | MINEDUC CL 2018]`, filtros de asignatura y nivel, búsqueda rápida, chips de selección y fallback manual transparente para combinaciones fuera de catálogo (`CANONICAL_BASELINE_OAS=6`). Persistencia íntegra comprobada tras reload en base de datos. Test E2E: `tests/e2e/p0-01-curriculum-engine.spec.ts` (4/4 pass).
 
 ### P0-02 — Early Warning Multi-Factor → `/app/alertas`
 4. **REQ-013 — Centro de Alertas**:
@@ -86,10 +87,12 @@
     - *Antes*: `BACKEND_RUNTIME_READY`.
     - *Después*: `E2E_USER_READY`.
     - *Evidencia Física*: Galería interactiva en `/app/automatizaciones` (`automation-hub-client.tsx`, `automation-template-card.tsx`), buscador por texto, filtro por categoría, diferenciación honesta de 6 templates ejecutables (`MF04`, `MF06`, `MF07`, `RF05`, `RF12`, `RF14`) y 23 templates protegidas con fail-closed server-side.
-12. **REQ-065 — §202 Control Tower: Monitoreo de Presupuesto y Salud IA**:
-    - *Antes*: `BACKEND_RUNTIME_READY`.
-    - *Después*: `E2E_USER_READY`.
-    - *Evidencia Física*: Panel `/app/admin/usage` con telemetría de inferencia, control presupuestario y gráficos operativos bajo RLS.
+
+---
+
+### Aclaración de Requisito E2E Preexistente (No atribuido a P0)
+- **REQ-065 — §202 Control Tower: Monitoreo de Presupuesto y Salud IA**:
+  - *Estado*: `E2E_USER_READY` preexistente desde el inicio de la auditoría física (`6cf6150`), implementado en `/app/admin/usage` con telemetría de inferencia y control presupuestario bajo RLS. No fue alterado ni promovido por P0-04. Su contabilización formal en el inventario físico explica la conciliación entre la estimación textual previa (18) y el baseline físico (19). Total promovido por P0: exactamente **11 requisitos**.
 
 ---
 

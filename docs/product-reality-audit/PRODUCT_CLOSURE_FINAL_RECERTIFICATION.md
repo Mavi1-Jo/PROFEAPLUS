@@ -15,7 +15,7 @@
 ### 1. ¿Qué puede hacer un docente hoy end-to-end?
 Un docente puede registrarse, ingresar a la plataforma y ejecutar en un navegador real las siguientes operaciones de punta a punta, con persistencia real bajo RLS en PostgreSQL, sin errores y con validación de tests oficiales:
 - **Gestión Escolar Completa**: Crear cursos, administrar nóminas de alumnos, perfiles y datos de contacto de apoderados (`/app/cursos`, `/app/estudiantes`).
-- **Planificación Curricular con OAs Oficiales**: Diseñar un plan mensual seleccionando Objetivos de Aprendizaje canónicos del MINEDUC con procedencia traceable `[OA XX | MINEDUC CL 2018]` o ingresando OAs libres; generar el mapa mensual de 4 a 5 semanas con IA, revisar y aprobar los materiales semanales generados (`/app/planificacion-mensual`).
+- **Planificación Curricular con OAs de Referencia MINEDUC**: Diseñar un plan mensual seleccionando Objetivos de Aprendizaje canónicos a partir de un catálogo base de 6 OAs de referencia (`CANONICAL_BASELINE_OAS=6`, MINEDUC CL 2018) con procedencia visible `[OA XX | MINEDUC CL 2018]` o ingresando OAs libres mediante fallback manual transparente; generar el mapa mensual de 4 a 5 semanas con IA, revisar y aprobar los materiales semanales generados (`/app/planificacion-mensual`). Se aclara expresamente que el sistema contiene una muestra representativa de 6 OAs y no cobertura ministerial exhaustiva.
 - **Preparación y Exportación de Pruebas**: Crear evaluaciones a partir de OAs o unidades curriculares, generar reactivos balanceados con pauta de corrección, exportar en formatos oficiales DOCX y PDF listos para imprimir, o generar enlaces web públicos seguros para lectura estudiantil (`/app/preparacion-pruebas`, `/compartir/material/[token]`).
 - **Rúbricas Analíticas y Banco de Preguntas**: Diseñar y persistir rúbricas analíticas estructuradas por niveles de desempeño y reutilizar reactivos categorizados (`/app/evaluaciones/rubricas`, `/app/banco-preguntas`).
 - **Corrección Asistida y Libro de Notas**: Ingresar respuestas de evaluaciones, generar borradores de retroalimentación pedagógica, revisar y aprobar obligatoriamente la retroalimentación cualitativa (HITL) y registrar calificaciones automáticamente en el Libro de Notas (`/app/evaluar`, `/app/evaluaciones/resultados`).
@@ -82,16 +82,36 @@ Módulos con especificaciones de tipos e interfaces completas en TypeScript, pro
 
 ---
 
-### 7. ¿Qué falencias estratégicas mejoraron?
-De las 18 falencias originales, se lograron avances estructurales significativos:
-- **Fricción de Contacto Familiar**: Mitigada mediante el WhatsApp Deep-Link seguro y sin costo de intermediación.
-- **Alineación Pedagógica Oficial**: Mitigada con la integración transparente del catálogo de OAs MINEDUC en el wizard de planificación.
-- **Estigmatización y Falsas Alarmas**: Mitigada con la evaluación multi-factor conservadora que exige al menos 2 fuentes coincidentes.
-- **Automatización Inaccesible**: Mitigada con la entrega del Automation Hub con catálogo de 29 templates y ejecución controlada de los 6 flujos soportados.
-- **Soberanía y Costos de IA**: Mitigada técnicamente con el desacoplamiento multi-modelo de AIOrch y el control estricto de presupuesto server-side.
-- **Privacidad y RLS**: Resuelta de forma inmutable; 97 de 97 tablas públicas cuentan con Row-Level Security activado y 174 políticas verificadas en PostgreSQL.
+### 7. Reevaluación Estricta de las 18 Falencias Estratégicas (Sin Optimismo Documental)
 
----
+Criterios de clasificación rigurosa:
+- **`MITIGATED_TECHNICALLY`**: Existe una mitigación técnica sustancial y demostrable en código y tests.
+- **`PARTIALLY_MITIGATED`**: Existe mitigación/guardrail, pero permanece una parte material o riesgo no resuelto. No se confunde guardrail implementado con riesgo resuelto.
+- **`UNMITIGATED`**: No existe mitigación material construida en el producto.
+- **`MARKET_VALIDATION_REQUIRED`**: La mitigación o conclusión depende intrínsecamente de usuarios, comportamiento en producción o dinámica de mercado.
+
+| # | FALENCIA ESTRATÉGICA | MITIGACIÓN IMPLEMENTADA | RIESGO RESIDUAL REAL | CLASIFICACIÓN ESTRICTA | JUSTIFICACIÓN DE AJUSTE |
+|---|---|---|---|:---:|---|
+| 1 | **Dependencia de Proveedores IA** | AIOrch desacoplado multi-modelo con borradores locales | Caída de API degrada a templates locales | `MITIGATED_TECHNICALLY` | Arquitectura demostrada en tests de integración |
+| 2 | **Costos de Inferencia y Presupuesto** | Límites server-side por plan, rate limiting y modelos Flash | Picos de contexto o tarifas imprevistas afectan margen de $22/mes | `PARTIALLY_MITIGATED` | *Corregido*: El guardrail existe pero la viabilidad del margen depende de producción |
+| 3 | **Diferenciación frente a IA General** | Flujos integrados con cursos, estudiantes, notas y OAs | Docente habituado a ChatGPT generalista | `PARTIALLY_MITIGATED` | Estructura construida; adopción en aula pendiente |
+| 4 | **Complejidad Funcional y Fatiga** | Wizards modulares de 2 pasos con validaciones | Múltiples pantallas para tareas avanzadas | `PARTIALLY_MITIGATED` | UI simplificada pero aún requiere navegación docente |
+| 5 | **Adopción Docente Inicial** | Vistas públicas previas y navegación guiada | Resistencia al cambio y falta de tiempo | `MARKET_VALIDATION_REQUIRED` | Depende puramente de comportamiento de usuarios |
+| 6 | **Calidad Variable y Alucinación** | Revisión y aprobación humana obligatoria (HITL) | Docentes que aprueben por fatiga sin leer | `PARTIALLY_MITIGATED` | *Corregido*: El guardrail HITL no elimina la alucinación del modelo base |
+| 7 | **Privacidad de Menores** | RLS en 97/97 tablas, minimización PII, adjuntos efímeros | Entrada voluntaria de PII en texto libre | `MITIGATED_TECHNICALLY` | Aislamiento técnico de datos rigurosamente demostrado |
+| 8 | **Cumplimiento Normativo (Ley 21.719)** | Servicio ARCOP interno y SLA de brechas de 72h | Falta formulario web público para apoderados | `PARTIALLY_MITIGATED` | Backend completo; falta portal público de ejercicio de derechos |
+| 9 | **Escalabilidad Técnica** | Server Actions stateless, connection pool, build exitoso | Cierres de semestre con miles de docentes simultáneos | `PARTIALLY_MITIGATED` | Arquitectura lista; pruebas de carga masiva pendientes |
+| 10 | **Integraciones con Ecosistemas** | Especificación formal de tipos en `partner-api-types.ts` | Sin conectores reales a Classroom, Teams, Drive, SIGE | `UNMITIGATED` | Cero desarrollo de conectores de sincronización externa |
+| 11 | **Soporte Docente y Acompañamiento** | Tooltips informativos, preguntas frecuentes y validaciones | Ausencia de chat de soporte en vivo o mesa pedagógica | `PARTIALLY_MITIGATED` | Ayuda contextual lista; soporte operativo en vivo pendiente |
+| 12 | **Competencia de Big Tech** | Enfoque hiperlocal en bases MINEDUC y evaluación chilena | Google/Microsoft incorporando IA gratuita al ecosistema escolar | `MARKET_VALIDATION_REQUIRED` | Depende de posicionamiento y lealtad en el mercado |
+| 13 | **Sostenibilidad Financiera** | Suscripción plana de $22 USD/mes sin microcobros | Churn docente elevado en meses de vacaciones | `MARKET_VALIDATION_REQUIRED` | Depende del comportamiento de cobro en meses no lectivos |
+| 14 | **Riesgo Regulatorio MINEDUC** | Alineación pedagógica explícita (Dec. 67, 6 OAs base) | Cambios intempestivos en directrices ministeriales de IA | `PARTIALLY_MITIGATED` | Cumple normativa actual; requiere comité pedagógico continuo |
+| 15 | **Riesgo Reputacional por Errores** | Deslindes legales en términos y responsabilidad docente | Docente que envíe reporte con errores culpando a la plataforma | `PARTIALLY_MITIGATED` | *Corregido*: El deslinde legal no previene el daño de imagen pública |
+| 16 | **Obsolescencia Tecnológica** | Registro formal de versiones y modelos en AIOrch | Nuevas arquitecturas y modelos multimodales incompatibles | `PARTIALLY_MITIGATED` | *Corregido*: El registro exige mantenimiento continuo de APIs |
+| 17 | **Cobertura Curricular Completa** | Catálogo canónico base de 6 OAs MINEDUC 2018 y fallback | Asignaturas y niveles restantes no indexados | `PARTIALLY_MITIGATED` | Muestra referencial operativa; cobertura integral en roadmap |
+| 18 | **Percepción Precio / Valor** | Plan Gratis permanente y Profe A+ a $22 USD/mes | Docentes que consideran que el colegio debe pagar la cuenta | `MARKET_VALIDATION_REQUIRED` | Depende de la tasa de conversión en lanzamiento real |
+
+*Resumen de Correcciones*: Se corrigieron **4 clasificaciones** que presentaban optimismo documental (`#2 Costos IA`, `#6 Calidad`, `#15 Reputación`, `#16 Obsolescencia`), reconociendo que la existencia de un guardrail no equivale al riesgo completamente resuelto.
 
 ### 8. ¿Qué sigue dependiendo del mercado y validación de campo?
 Factores de negocio que no pueden ser resueltos con tests de código y requieren lanzamiento real:
