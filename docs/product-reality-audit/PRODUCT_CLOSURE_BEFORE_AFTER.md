@@ -56,19 +56,19 @@
 4. **REQ-013 — Centro de Alertas**:
    - *Antes*: `UI_PARTIAL` (Alertas aisladas de base de datos sin motor multi-factor ponderado).
    - *Después*: `E2E_USER_READY`.
-   - *Evidencia Física*: Motor multi-factor `early-warning-evaluator.ts` conectado directamente a `/app/alertas`. Evalúa notas y asistencia reales de Postgres, exige mínimo 2 factores adversos coincidentes, degradación conservadora para 1 solo factor (no alerta grave), badges explicativos no estigmatizantes y workflow docente completo (crear tarea, resolver/descartar con persistencia tras reload). Test E2E: `tests/e2e/p0-02-early-warning.spec.ts` (6/6 pass).
+   - *Evidencia Física*: Motor multi-factor `early-warning-evaluator.ts` conectado directamente a `/app/alertas`. Evalúa concurrentemente calificaciones (`gradebook_entries`), inasistencias a evaluaciones (`evaluation_students.attendance_status`) y tareas pendientes (`teacher_tasks` y `evaluation_students.submission_status`), exige mínimo 2 factores adversos coincidentes, degradación conservadora para 1 solo factor (no alerta grave), badges explicativos no estigmatizantes y workflow docente completo (crear tarea, resolver/descartar con persistencia tras reload). Test E2E: `tests/e2e/p0-02-early-warning.spec.ts` (6/6 pass).
 5. **REQ-033 — SRC02 MF09: Flujo Rezago Escolar Multi-Factor**:
    - *Antes*: `BACKEND_RUNTIME_READY`.
    - *Después*: `E2E_USER_READY`.
-   - *Evidencia Física*: Flujo conectado de extremo a extremo desde la detección de factores en notas/asistencia hasta la alerta visual, creación de tarea y borrador de citación familiar.
+   - *Evidencia Física*: Flujo conectado de extremo a extremo desde la detección de factores en calificaciones, inasistencias a evaluaciones y tareas pendientes hasta la alerta visual, creación de tarea y borrador de citación familiar.
 6. **REQ-041 — §124 HERO03: Hero Flow 3: Escudo de Acompañamiento y Alerta**:
    - *Antes*: `E2E_SAFE_OFF_READY` / `UI_PARTIAL`.
    - *Después*: `E2E_USER_READY`.
-   - *Evidencia Física*: Eslabón completo validado: Alerta temprana compuesta → Tarea docente accionable → Message Wizard con estudiante preseleccionado → WhatsApp Deep-Link seguro.
+   - *Evidencia Física*: Eslabón completo validado: Alerta temprana compuesta multi-factor (calificaciones + inasistencias a evaluaciones + tareas pendientes) → Tarea docente accionable → Message Wizard con estudiante preseleccionado → WhatsApp Deep-Link seguro.
 7. **REQ-058 — §180 Early Warning: Scoring Compuesto Multi-Factor**:
    - *Antes*: `BACKEND_RUNTIME_READY`.
    - *Después*: `E2E_USER_READY`.
-   - *Evidencia Física*: Ejecución física contra PostgreSQL local (`tests/integration/p0-early-warning-integration.test.ts`), validando algoritmo multi-fuente y aislamiento multi-tenant.
+   - *Evidencia Física*: Ejecución física contra PostgreSQL local (`tests/integration/p0-early-warning-integration.test.ts`), validando algoritmo multi-fuente (`gradebook_entries`, `evaluation_students`, `teacher_tasks`; conducta/disciplina no conectada en runtime) y aislamiento multi-tenant.
 
 ### P0-04 — Minimal Automation Hub
 8. **REQ-042 — §128 Flow Builder: Disparadores (Triggers)**:
