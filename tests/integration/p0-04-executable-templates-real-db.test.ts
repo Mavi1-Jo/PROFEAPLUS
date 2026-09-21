@@ -40,8 +40,8 @@ const API_URL = "http://127.0.0.1:54321";
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";
 const DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 
-const TEACHER_A = "00000000-0000-4000-a000-000000000041";
-const TEACHER_B = "00000000-0000-4000-a000-000000000042";
+const TEACHER_A = "00000000-0000-4000-a004-000000000041";
+const TEACHER_B = "00000000-0000-4000-a004-000000000042";
 
 const EXECUTABLE_TEMPLATES = ["MF04", "MF06", "MF07", "RF05", "RF12", "RF14"] as const;
 
@@ -66,8 +66,8 @@ describe("P0-04 — Hard Certification of 6 Executable Flow Templates", () => {
 
     // Provision test teachers
     for (const [id, email] of [
-      [TEACHER_A, "teacher_auto_a@example.test"],
-      [TEACHER_B, "teacher_auto_b@example.test"],
+      [TEACHER_A, "teacher_p004_a@example.test"],
+      [TEACHER_B, "teacher_p004_b@example.test"],
     ]) {
       await adminClient.auth.admin.deleteUser(id).catch(() => null);
       await adminClient.auth.admin.createUser({
