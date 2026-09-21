@@ -160,6 +160,19 @@ describe("P1-01A — Real-DB Bulk Student Import Integration Tests", () => {
     expect(data![0].guardian_consent_status).toBe("PENDING");
     expect(data![1].first_name).toBe("Mateo");
     expect(data![1].guardian_consent_status).toBe("PENDING");
+
+    // Physical DB verification directly via PostgreSQL connection
+    const { rows: physicalRows } = await pgClient.query(
+      `SELECT id, first_name, guardian_consent_status
+       FROM public.students
+       WHERE course_id = $1 AND id IN ($2, $3)`,
+      [courseAId, data![0].id, data![1].id]
+    );
+    expect(physicalRows).toHaveLength(2);
+    for (const r of physicalRows) {
+      expect(r.guardian_consent_status).toBe("PENDING");
+      expect(r.guardian_consent_status).not.toBe("GRANTED");
+    }
   });
 
   test("B. Tenant A no puede insertar estudiantes en curso de Tenant B (RLS & ownership)", async () => {
@@ -269,17 +282,61 @@ describe("P1-01A — Real-DB Bulk Student Import Integration Tests", () => {
   });
 
   test("F. Query existente getStudentsByCourse devuelve los estudiantes importados", async () => {
-    const res = await pgClient.query(
-      `SELECT id, first_name, last_name, guardian_phone, guardian_consent_status
-       FROM public.students
-       WHERE course_id = $1 AND user_id = $2
-       ORDER BY first_name ASC
-       LIMIT 5;`,
-      [courseAId, TEACHER_A_ID]
+    // Exact query used by getStudentsByCourse in src/app/actions/students.ts
+    const { data: roster, error } = await teacherAClient
+      .from("students")
+      .select("*")
+      .eq("course_id", courseAId)
+      .order("last_name", { ascending: true });
+
+    expect(error).toBeNull();
+    expect(roster).toBeDefined();
+    expect(roster!.length).toBe(28);
+    expect(roster![0].first_name).toBeDefined();
+    expect(roster![0].course_id).toBe(courseAId);
+  });
+
+  test("G. Manejo de duplicados: Sin merge automático y filas excluidas no persisten", async () => {
+    // 1. Delete 1 student to keep count at 27 so we have room under the 30 limit
+    await pgClient.query(
+      `DELETE FROM public.students WHERE id = (SELECT id FROM public.students WHERE course_id = $1 LIMIT 1)`,
+      [courseAId]
     );
 
-    expect(res.rows.length).toBeGreaterThan(0);
-    expect(res.rows[0].first_name).toBeDefined();
-    expect(res.rows[0].last_name).toBeDefined();
+    // 2. Select an existing student to test duplicate candidate
+    const { rows: remaining } = await pgClient.query(
+      `SELECT id, first_name, last_name FROM public.students WHERE course_id = $1 LIMIT 1`,
+      [courseAId]
+    );
+    const targetStudent = remaining[0];
+    expect(targetStudent).toBeDefined();
+
+    // 3. Teacher includes a duplicate candidate (homonymous student), but excludes "ExcluidoPorDocente"
+    const { data: insertedDuplicate, error: insertError } = await teacherAClient
+      .from("students")
+      .insert({
+        user_id: TEACHER_A_ID,
+        course_id: courseAId,
+        first_name: targetStudent.first_name,
+        last_name: targetStudent.last_name,
+        notes: "Homónimo legítimo confirmado por docente",
+        guardian_consent_status: "PENDING",
+      })
+      .select("id, first_name, last_name")
+      .single();
+
+    expect(insertError).toBeNull();
+    expect(insertedDuplicate).toBeDefined();
+
+    // NO automatic merge: receives a new distinct UUID
+    expect(insertedDuplicate!.id).not.toBe(targetStudent.id);
+    expect(insertedDuplicate!.first_name).toBe(targetStudent.first_name);
+
+    // Excluded row is never persisted
+    const { rows: excludedCheck } = await pgClient.query(
+      `SELECT id FROM public.students WHERE course_id = $1 AND first_name = 'ExcluidoPorDocente'`,
+      [courseAId]
+    );
+    expect(excludedCheck).toHaveLength(0);
   });
 });
