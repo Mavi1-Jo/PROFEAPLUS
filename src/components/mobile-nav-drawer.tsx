@@ -34,6 +34,7 @@ import {
   X,
   FileQuestion,
   LogIn,
+  Zap,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -82,6 +83,7 @@ const mainGroups: NavGroup[] = [
     title: "Seguimiento",
     items: [
       { name: "Alertas", href: "/app/alertas", icon: Bell },
+      { name: "Automatizaciones", href: "/app/automatizaciones", icon: Zap },
       { name: "Tareas pendientes", href: "/app/pendientes", icon: ListTodo },
       { name: "Apoyo a estudiantes", href: "/app/reforzamiento", icon: HeartHandshake },
       { name: "Resumen semanal", href: "/app/resumen-semanal", icon: CalendarCheck },

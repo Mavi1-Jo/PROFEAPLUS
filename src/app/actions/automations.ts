@@ -1,0 +1,128 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+import {
+  requireCurrentLegalAcceptance,
+  isLegalAcceptanceRequiredError,
+} from "@/lib/legal/server-legal-guard";
+import {
+  getAutomationCatalog,
+  getTeacherAutomationDefinitions,
+  getTeacherAutomationExecutions,
+  getTeacherPendingApprovals,
+  createOrActivateAutomationDefinition,
+  updateAutomationDefinitionStatus,
+  resolveAutomationApproval,
+  simulateAutomationDryRun,
+  AutomationCatalogItem,
+  AutomationDefinitionRecord,
+  AutomationExecutionRecord,
+  AutomationApprovalRecord,
+  DryRunSimulationResult,
+} from "@/lib/domains/automation/automation-service";
+import { ApprovalPreference } from "@/lib/automation/types";
+
+async function getAuthenticatedUser() {
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      throw new Error((error as Error).message);
+    }
+    throw error;
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error("No autenticado. Por favor inicia sesión.");
+  }
+
+  return { supabase, user };
+}
+
+/**
+ * Returns the catalog of 29 templates formatted for the teacher.
+ */
+export async function getAutomationCatalogAction(): Promise<AutomationCatalogItem[]> {
+  return getAutomationCatalog();
+}
+
+/**
+ * Returns the logged-in teacher's configured automations.
+ */
+export async function getTeacherAutomationsAction(): Promise<AutomationDefinitionRecord[]> {
+  const { supabase, user } = await getAuthenticatedUser();
+  return getTeacherAutomationDefinitions(supabase, user.id);
+}
+
+/**
+ * Returns recent execution history for the teacher.
+ */
+export async function getAutomationHistoryAction(limit = 20): Promise<AutomationExecutionRecord[]> {
+  const { supabase, user } = await getAuthenticatedUser();
+  return getTeacherAutomationExecutions(supabase, user.id, limit);
+}
+
+/**
+ * Returns pending human approvals for the teacher.
+ */
+export async function getPendingApprovalsAction(): Promise<AutomationApprovalRecord[]> {
+  const { supabase, user } = await getAuthenticatedUser();
+  return getTeacherPendingApprovals(supabase, user.id);
+}
+
+/**
+ * Creates or activates an automation from a catalog template.
+ */
+export async function createOrActivateAutomationAction(params: {
+  templateId: string;
+  courseId?: string;
+  approvalPreference?: ApprovalPreference;
+  status?: "ENABLED" | "PAUSED" | "DRAFT";
+}): Promise<{ definitionId: string; versionId: string; status: string }> {
+  const { supabase, user } = await getAuthenticatedUser();
+  const res = await createOrActivateAutomationDefinition(supabase, user.id, params);
+  revalidatePath("/app/automatizaciones");
+  return res;
+}
+
+/**
+ * Updates status of an automation definition (ENABLED, PAUSED, ARCHIVED).
+ */
+export async function updateAutomationStatusAction(
+  definitionId: string,
+  status: "ENABLED" | "PAUSED" | "ARCHIVED"
+): Promise<{ success: true }> {
+  const { supabase, user } = await getAuthenticatedUser();
+  await updateAutomationDefinitionStatus(supabase, user.id, definitionId, status);
+  revalidatePath("/app/automatizaciones");
+  return { success: true };
+}
+
+/**
+ * Resolves a pending approval (APPROVED or REJECTED).
+ */
+export async function resolveApprovalAction(
+  approvalId: string,
+  decision: "APPROVED" | "REJECTED"
+): Promise<{ success: true }> {
+  const { supabase, user } = await getAuthenticatedUser();
+  await resolveAutomationApproval(supabase, user.id, approvalId, decision);
+  revalidatePath("/app/automatizaciones");
+  return { success: true };
+}
+
+/**
+ * Deterministic dry-run simulation of an automation flow without side-effects.
+ */
+export async function simulateDryRunAction(
+  templateId: string,
+  courseName?: string
+): Promise<DryRunSimulationResult> {
+  return simulateAutomationDryRun(templateId, { courseName });
+}
