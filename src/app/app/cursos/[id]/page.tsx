@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NewStudentModal } from "@/components/courses/new-student-modal";
+import { BulkStudentImportModal } from "@/components/courses/bulk-student-import-modal";
 import { EditStudentModal } from "@/components/courses/edit-student-modal";
 import { DeleteStudentButton } from "@/components/courses/delete-student-button";
 import { ArrowLeft, Users } from "lucide-react";
@@ -34,14 +35,17 @@ export default async function CourseDetailPage({
         <ArrowLeft className="w-4 h-4 mr-1" /> Volver a cursos
       </Link>
 
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{course.name}</h1>
           <p className="text-muted-foreground mt-1">
             {course.level} {course.school_name ? `• ${course.school_name}` : ""}
           </p>
         </div>
-        <NewStudentModal courseId={id} />
+        <div className="flex items-center gap-2">
+          <BulkStudentImportModal courseId={id} courseName={course.name} existingStudents={students} />
+          <NewStudentModal courseId={id} />
+        </div>
       </div>
 
       <Card>
@@ -50,7 +54,11 @@ export default async function CourseDetailPage({
             <div className="p-12 text-center flex flex-col items-center justify-center text-muted-foreground">
               <Users className="w-12 h-12 text-muted-foreground/30 mb-4" />
               <h3 className="text-lg font-medium text-foreground mb-1">Sin alumnos registrados</h3>
-              <p>Añade tu primer estudiante para comenzar a gestionar el curso.</p>
+              <p className="mb-4">Añade estudiantes individualmente o importa tu nómina completa desde Excel/CSV.</p>
+              <div className="flex items-center gap-2">
+                <BulkStudentImportModal courseId={id} courseName={course.name} existingStudents={students} />
+                <NewStudentModal courseId={id} />
+              </div>
             </div>
           ) : (
             <Table>
