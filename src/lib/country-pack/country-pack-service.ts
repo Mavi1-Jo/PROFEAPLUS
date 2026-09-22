@@ -448,6 +448,16 @@ export function getCountryPack(countryCode: CountryCode = 'CL'): FullCountryPack
 }
 
 /**
+ * Resolves full country pack configuration with safe fallback to Chile (CL).
+ */
+export function resolveCountryPack(countryCode?: string): FullCountryPack {
+  if (!countryCode || !(countryCode in COUNTRY_PACKS)) {
+    return COUNTRY_PACKS.CL;
+  }
+  return COUNTRY_PACKS[countryCode as CountryCode];
+}
+
+/**
  * Validates Chilean RUT with verification digit modulo 11 algorithm.
  */
 export function validateChileanRUT(rutString: string): boolean {

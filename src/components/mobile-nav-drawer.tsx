@@ -35,6 +35,7 @@ import {
   FileQuestion,
   LogIn,
   Zap,
+  Globe,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -119,6 +120,7 @@ const mainGroups: NavGroup[] = [
     title: "Configuración",
     items: [
       { name: "Mi estilo de redacción", href: "/app/estilo", icon: PenTool },
+      { name: "País y localización", href: "/app/configuracion/pais", icon: Globe },
       { name: "Plan y facturación", href: "/app/billing", icon: CreditCard },
     ],
   },
