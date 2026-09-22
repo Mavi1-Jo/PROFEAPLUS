@@ -274,8 +274,8 @@
 | SRC06 | C08 | SRC06.C08.VALUE | EXPECTED_OUTCOME | Evidencia lista para decisiones | §27 | EXPECTED_OUTCOME | — | MAPPED |
 | SRC06 | C09 | SRC06.C09.DETAIL | CURRENT_REQUIREMENT | Integration Hub: Classroom, Drive, Meet, Teams, LMS, SIS, email, WhatsApp, import/export, webhooks, scalable connectors | §27 | CURRENT_REQUIREMENT | — | MAPPED |
 | SRC06 | C09 | SRC06.C09.VALUE | EXPECTED_OUTCOME | Adopción más fácil | §27 | EXPECTED_OUTCOME | — | MAPPED |
-| SRC06 | C10 | SRC06.C10.DETAIL | CURRENT_REQUIREMENT | Control Tower: adoption, usage, time saved, risk, costs, roles, permissions, audit, budgets, school/network metrics | §27 | CURRENT_REQUIREMENT | — | MAPPED |
-| SRC06 | C10 | SRC06.C10.VALUE | EXPECTED_OUTCOME | Compra institucional justificable | §27 | EXPECTED_OUTCOME | — | MAPPED |
+| SRC06 | C10 | SRC06.C10.DETAIL | DEFERRED_REQUIREMENT | Control Tower: adoption, usage, time saved, risk, costs, roles, permissions, audit, budgets, school/network metrics | §27, §294.7 | DEFERRED_REQUIREMENT | — | RESOLVED_BY_LATER_OWNER_SCOPE_DECISION |
+| SRC06 | C10 | SRC06.C10.VALUE | DEFERRED_OUTCOME | Compra institucional justificable | §27, §294.7 | DEFERRED_OUTCOME | — | RESOLVED_BY_LATER_OWNER_SCOPE_DECISION |
 | SRC06 | Do not | SRC06.DN.01 | CURRENT_REQUIREMENT | Do not depend on long prompts | §28 | CURRENT_REQUIREMENT | — | MAPPED |
 | SRC06 | Do not | SRC06.DN.02 | CURRENT_REQUIREMENT | Do not hide costs/consumption from authorized governance | §28 | CURRENT_REQUIREMENT | §238.11 | MAPPED |
 | SRC06 | Do not | SRC06.DN.03 | UX_REQUIREMENT | Do not expose confusing token economics to ordinary teachers | §28 | UX_REQUIREMENT | — | MAPPED |

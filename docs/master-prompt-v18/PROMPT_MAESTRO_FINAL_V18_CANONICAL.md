@@ -7656,8 +7656,31 @@ Se mantiene la separación operativa entre:
 * `MARKET_VALIDATION`: Hipótesis comerciales y de adopción (disposición a pagar $22 USD/mes, ahorro medido de 10 horas, NPS, retención estacional).  
 Las métricas de validación de mercado no impiden declarar `TECHNICALLY_COMPLETE=true`.
 
-## 294.7 Independencia de Control Tower / Institucional
-La exclusión de Enterprise Identity no elimina las herramientas de supervisión institucional para jefes de UTP, coordinadores pedagógicos y directores (Control Tower / P1-05). Dichos roles pertenecen al ámbito docente/institucional y no requieren SAML corporativo como condición previa.
+## 294.7 Deferral Canónico de Control Tower / Supervisión Institucional (Decisión Explícita del Owner)
+Por instrucción explícita del owner, Control Tower (P1-05) queda diferido:
+`P1_05_CONTROL_TOWER=DEFERRED_UNTIL_INSTITUTIONAL_B2B_DEMAND`
+`P1_05_BLOCKS_TEACHER_PRODUCT_COMPLETENESS=false`
+
+Definición canónica:
+No implementar actualmente arquitectura institucional multi-docente para UTP, directores, coordinadores o sostenedores. Reabrir únicamente cuando exista demanda B2B institucional real.
+Esto incluye diferir, salvo necesidad independiente demostrada:
+* schools / institutions;
+* institutional memberships;
+* hierarchical roles;
+* director/UTP dashboards;
+* cross-teacher institutional analytics;
+* institutional tenant aggregation.
+
+Esta decisión:
+* NO elimina Control Tower del historial;
+* NO borra átomos de la especificación;
+* NO modifica v18 a v19;
+* NO impide una futura reapertura;
+* NO constituye deuda técnica actual;
+* NO bloquea la completitud del producto docente individual (`P1_TEACHER_PRODUCT_COMPLETENESS=COMPLETE`).
+
+Los átomos históricos vinculados a Control Tower (`SRC06.C10.DETAIL`, `SRC06.C10.VALUE`) se conservan íntegros y se resuelven como:
+`RESOLVED_BY_LATER_OWNER_SCOPE_DECISION`.
 
 ## 294.8 Roadmap Post-P1/P2
 Al concluir las brechas docentes actuales (P1 y P2 seleccionados), el roadmap oficial no recomendará automáticamente construir portales de alumnos, familias o marketplaces, sino:

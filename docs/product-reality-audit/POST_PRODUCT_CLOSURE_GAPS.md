@@ -13,15 +13,17 @@ Estas brechas representan el siguiente salto de producto para consolidar la rete
 
 | GAP_ID | CAPABILITY | ESTADO ACTUAL | IMPACTO DOCENTE | COMPLEJIDAD |
 | :--- | :--- | :--- | :--- | :---: |
-| **GAP-P1-01** | **Importación Masiva (General)** | **PARTIAL** (P1-01A y P1-01B completados; P1-01C pendiente). | **CRÍTICO**: Nómina y notas automatizadas. | Media |
+| **GAP-P1-01** | **Importación Masiva (General)** | **COMPLETE_TEACHER** (P1-01A y P1-01B `E2E_USER_READY`; P1-01C `OPTIONAL_NOT_BLOCKING`). | **CRÍTICO**: Nómina y notas automatizadas. | Media |
 | ↳ **GAP-P1-01A** | **Bulk Student CSV Import** | **E2E_USER_READY** (Cerrado y certificado en navegador real; importación CSV RFC 4180 con autodetección, preview, selección, cuota fail-closed y commit atómico). | Elimina digitación manual de alumnos en cursos. | Media |
 | ↳ **GAP-P1-01B** | **Bulk Grade CSV Import** | **E2E_USER_READY** (Cerrado y certificado en DB real y navegador Playwright; RPC atómica PostgreSQL `import_evaluation_grades_bulk` en `SECURITY INVOKER`, escala 1.0–7.0 con normalización de comas/decimales, conceptos MB/B/S/I/Aprobado/Reprobado, Ausente, matching híbrido ID/nombre fail-closed, bloqueo de duplicados y advertencia de sobrescritura con rastreo `metadata.previous_import`). | Permite cargar planillas de notas a evaluaciones. | Media |
-| ↳ **GAP-P1-01C** | **Soporte Nativo .xlsx (Excel)** | **NOT_IMPLEMENTED** (Sin dependencia xlsx por política de superficie de ataque; conveniencia soportada vía exportación CSV desde Excel/Google Sheets). | Conveniencia de carga directa de archivos binarios Excel. | Media |
-| **GAP-P1-02** | **Visualización de Cobertura Curricular** | Algoritmo `calculateCurriculumCoverage` existe en backend sin widget en UI. | Docente y UTP no tienen barra de progreso anual de los OAs cubiertos. | Media |
-| **GAP-P1-03** | **Portafolios de Alumnos (Evidence Center)** | `evidence-center-service.ts` compila evidencias en tests pero no existe ruta `/app/portafolios`. | La historia pedagógica del alumno queda fragmentada entre evaluaciones separadas. | Media |
-| **GAP-P1-04** | **Despacho Proactivo del Resumen Semanal** | El docente debe entrar manualmente a `/app/resumen-semanal` y pulsar "Generar". No se considera E2E solo por existir on-demand. | Docentes olvidan consultar el resumen; un recordatorio programado crearía hábito de uso. | Baja |
-| **GAP-P1-05** | **Panel Institucional Básico (Control Tower)** | Métricas institucionales existen en código pero solo se expone `/app/admin` técnico. | Impide presentar la plataforma a directores de colegios o jefes de UTP para venta B2B. | Alta |
-| **GAP-P1-06** | **Captura Web de Consentimiento Familiar** | Consentimiento se valida y persiste en base de datos, pero el docente debe registrarlo manualmente. | Un enlace público tokenizado `/consentimiento/[token]` permitiría al apoderado autorizar de forma directa. | Media |
+| ↳ **GAP-P1-01C** | **Soporte Nativo .xlsx (Excel)** | **OPTIONAL_NOT_BLOCKING** (Sin dependencia xlsx por política de superficie de ataque; conveniencia soportada vía exportación CSV desde Excel/Google Sheets). | Conveniencia de carga directa de archivos binarios Excel. | Media |
+| **GAP-P1-02** | **Visualización de Cobertura Curricular** | **E2E_USER_READY** (Cerrado y certificado: widget interactivo de cobertura curricular en dashboard docente con barra de progreso, desglose de OAs cubiertos/pendientes y desglose por unidad). | Docente tiene barra de progreso anual de los OAs cubiertos. | Media |
+| **GAP-P1-03** | **Portafolios de Alumnos (Evidence Center)** | **E2E_USER_READY** (Cerrado y certificado: ruta `/app/portafolios` completa con filtros por curso/alumno, métricas de rendimiento, portafolio consolidado y exportación segura). | La historia pedagógica del alumno consolidada. | Media |
+| **GAP-P1-04** | **Despacho Proactivo del Resumen Semanal** | **E2E_USER_READY** (Cerrado y certificado: motor de despacho proactivo, preview y envío según preferencias docentes con trazabilidad). | Recordatorio proactivo y resumen semanal disponible. | Baja |
+| **GAP-P1-05** | **Panel Institucional Básico (Control Tower)** | **DEFERRED_UNTIL_INSTITUTIONAL_B2B_DEMAND** (Decisión explícita del owner: arquitectura multi-docente UTP/Directores diferida hasta demanda B2B real; `P1_05_BLOCKS_TEACHER_PRODUCT_COMPLETENESS=false`). | Supervisión institucional para directores / UTP. | Alta |
+| **GAP-P1-06** | **Captura Web de Consentimiento Familiar** | **E2E_USER_READY** (Cerrado y certificado: ruta tokenizada `/consentimiento/[token]`, auditoría RLS, registro de IP/User-Agent bajo Ley 21.719). | Enlace público tokenizado para autorización directa. | Media |
+
+> **Estado Canónico P1**: `P1_TEACHER_PRODUCT_COMPLETENESS=COMPLETE` (Todos los requisitos P1 in-scope del producto docente individual están 100% cerrados y certificados; P1-05 diferido formalmente por decisión del owner).
 
 ---
 

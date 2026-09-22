@@ -19,18 +19,19 @@
 | **P1.03: Curriculum Engine Alignment & Taxonomies** | §171–172, SRC06.C04 | `curriculum-engine-types.ts` | `curriculum-engine-service.ts` | `question_bank`, `reinforcement` | Curriculum query API | Read-only curricular authority | `curriculum-engine.test.ts` (7/7 PASS) | ✅ RUNTIME_COMPLETE | `curriculum-engine-service.ts` |
 | **P1.04: Evidence Center & Student Portfolios** | §182, SRC06.C08 | `evidence-center-types.ts` | `evidence-center-service.ts` | `evaluations`, `grading` | Evidence showcase API | Minors PII masked views | `evidence-and-control-tower.test.ts` (9/9 PASS) | ✅ RUNTIME_COMPLETE | `evidence-center-service.ts` |
 | **P1.05: Impact Engine & Verified KPI Analytics** | §184, SRC09.KPI01-12 | `impact-engine-types.ts` | `impact-engine-service.ts` | `usage_events`, telemetry | Impact dashboard API | No-invented-hours constraint | `impact-engine.test.ts` (7/7 PASS) | ✅ RUNTIME_COMPLETE | `impact-engine-service.ts` |
-| **P1.06: Control Tower Institutional Oversight** | §201–202 | `control-tower-types.ts` | `control-tower-service.ts` | `schools`, `courses` | Control Tower API | Admin / Role-based tenancy | `evidence-and-control-tower.test.ts` | ✅ RUNTIME_COMPLETE | `control-tower-service.ts` |
+| **P1.06: Control Tower Institutional Oversight** | §201–202, §294.7 | `control-tower-types.ts` | `control-tower-service.ts` | `schools`, `courses` | Control Tower API | Admin / Role-based tenancy | `evidence-and-control-tower.test.ts` | ⏸️ DEFERRED_UNTIL_INSTITUTIONAL_B2B_DEMAND | `control-tower-service.ts` |
 | **P1.07: Early Warning Multi-Factor Composite Engine** | §180, SRC06.C03 | `early-warning-types.ts` | `early-warning-service.ts` | `alerts`, `evaluations` | Early Warning dashboard API | Non-stigmatizing formative guard | `early-warning.test.ts` (5/5 PASS) | ✅ RUNTIME_COMPLETE | `early-warning-service.ts` |
 | **P1.08: Threat Model & Security Controls** | §156, SRC15/SRC16 | `threat-model-types.ts` | `threat-model-validator.ts` | Audit logging | Security gatekeeper | Zero Trust boundary | `data-lifecycle-and-compliance.test.ts` (14/14 PASS) | ✅ RUNTIME_COMPLETE | `threat-model-validator.ts` |
 | **P1.09: Data Lifecycle & Chile Law 21.719 ARCOP Engine** | §165, §168 | `data-lifecycle-types.ts`, `chile-law-21719-types.ts` | `chile-law-21719-service.ts` | `data_subject_requests` | Privacy rights API | 72h breach & 15-day statutory SLA | `data-lifecycle-and-compliance.test.ts` | ✅ RUNTIME_COMPLETE | `chile-law-21719-service.ts` |
 | **P2.01: Country Pack Localization Engine** | §169 | `country-pack-types.ts` | `country-pack-service.ts` | Country registry | Localization resolver | Country-aware routing guard | `data-lifecycle-and-compliance.test.ts` | ✅ RUNTIME_COMPLETE | `country-pack-service.ts` |
 | **Extensions: Historical Modular Contracts** | §194–§197, §199 | #16–#20 type contracts | OUT_OF_SCOPE (4) / DEFERRED (1) | Historical boundaries | Architecture boundary | Strict isolation | `master-v18-domain-contracts.test.ts` (11/11 PASS) | ⚠️ SCOPE_ARBITRATED | 5 types files in `src/lib/` |
 
-> **Actualización Canónica de Alcance (Decisión del Owner 2026-09-21)**:  
-> De acuerdo con la definición oficial de que PROFE A+ es, por ahora, un producto 100% orientado a DOCENTES:  
+> **Actualización Canónica de Alcance (Decisión del Owner 2026-09-21 y 2026-09-22)**:  
+> De acuerdo con la definición oficial de que PROFE A+ es, por ahora, un producto 100% orientado a DOCENTES (`PRODUCT_ORIENTATION=TEACHER_ONLY`):  
 > - **Student Mode** (§194), **Family Mode** (§195), **Marketplace** (§196) y **Partner API** (§197) están clasificados como `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` (`OUT_OF_SCOPE_FEATURES=4`).  
 > - **Enterprise Identity** (§199) está clasificado como `DEFERRED_UNTIL_ENTERPRISE_DEMAND` (`DEFERRED_ENTERPRISE_FEATURES=1`).  
-> - Ninguna de estas cinco características constituye deuda técnica ni bloquea `PRODUCT_COMPLETE=true` o `MASTER_COMPLETE=true`. Los contratos de tipos en `src/lib/` se mantienen como interfaces modulares históricas sin ejecutabilidad obligatoria en runtime.
+> - **Control Tower** (§201–202, §294.7, P1-05) está clasificado como `DEFERRED_UNTIL_INSTITUTIONAL_B2B_DEMAND` (`P1_05_BLOCKS_TEACHER_PRODUCT_COMPLETENESS=false`).  
+> - Ninguna de estas características constituye deuda técnica ni bloquea `PRODUCT_COMPLETE=true`, `P1_TEACHER_PRODUCT_COMPLETENESS=COMPLETE` o `MASTER_COMPLETE=true`. Los contratos e implementaciones existentes se preservan íntegros.
 
 ---
 

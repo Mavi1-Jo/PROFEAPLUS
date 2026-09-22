@@ -2,9 +2,10 @@
 
 **Authority**: PROFE A+ — PROMPT MAESTRO FINAL DEFINITIVO v18 (Primary Specification)  
 **Prompt File**: `docs/master-prompt-v18/PROMPT_MAESTRO_FINAL_V18_CANONICAL.md`  
-**Prompt SHA-256**: `c6447ae08ddca09a4a7d8eeeca67b3fbdea7471810099767d123631f470ed092`  
+**Prompt SHA-256**: `246e2636c99386036a0376253c78fbdc4a6499534a136638d6184305c187fd47`  
+**PRE_CONTROL_TOWER_SCOPE_SHA256**: `c6447ae08ddca09a4a7d8eeeca67b3fbdea7471810099767d123631f470ed092`  
 **Historical Pre-Amendment SHA-256**: `fb40d192e5129c88ea842cf4465a762fa9cd9c76433b125dc20d3113f77135af`  
-**Total Sections**: 295 (§0 to §294, incluyendo Enmienda Canónica de Alcance 2026-09-21)  
+**Total Sections**: 295 (§0 to §294, incluyendo Enmienda Canónica de Alcance 2026-09-21 y Deferral de Control Tower 2026-09-22)  
 **Total Source Sheets**: 20 (SRC01 to SRC20)  
 **Total Material Atoms in Ledger**: 419  
 **Reconciliation Status**: `DERIVED_ARTIFACTS_RECONCILED = true`  
@@ -89,10 +90,10 @@ Every entry specifies: `Source A`, `Source B`, `Authority`, `Resolution`, `Resid
 
 ### 3.3 REUSE_MAP CREATE Items (#1–#20)
 - #1–#5 (P0): Flow Templates (29), Capability Registry (851 lines), STATE_CHANGE trigger, Flow Hub & Builder primitives, Action Registry V2.
-- #6–#13 (P1): Communication Hub, Curriculum Engine, Evidence Center, Impact Engine, Control Tower, Early Warning, Threat Model, Data Lifecycle.
+- #6–#13 (P1): Communication Hub, Curriculum Engine, Evidence Center, Impact Engine, Control Tower (diferido 2026-09-22), Early Warning, Threat Model, Data Lifecycle.
 - #14–#15 (P2): Chile Law 21.719, Country Pack Localization.
 - #16–#20 (Extension Contracts): Student Mode, Family Mode, Marketplace, Partner API, Enterprise Identity.
-All 15 operational components are certified `RUNTIME_COMPLETE` with unit test suites. Por decisión canónica del owner (2026-09-21), PROFE A+ se define como un producto 100% orientado a docentes: los ítems #16–#19 quedan formalmente `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`, y el ítem #20 queda `DEFERRED_UNTIL_ENTERPRISE_DEMAND`. Sus contratos de tipos limpios se preservan como fronteras modulares históricas sin ejecutabilidad obligatoria en runtime y no bloquean la completitud del producto docente.
+All operational teacher components are certified `RUNTIME_COMPLETE` with unit test suites. Por decisiones canónicas del owner (2026-09-21 y 2026-09-22), PROFE A+ se define como un producto 100% orientado a docentes: los ítems #16–#19 quedan formalmente `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`, el ítem #20 queda `DEFERRED_UNTIL_ENTERPRISE_DEMAND`, y Control Tower (#10 / P1-05) queda `DEFERRED_UNTIL_INSTITUTIONAL_B2B_DEMAND`. Sus contratos y módulos existentes se preservan íntegros sin ejecutabilidad institucional obligatoria en runtime y no bloquean la completitud del producto docente (`P1_TEACHER_PRODUCT_COMPLETENESS=COMPLETE`).
 
 ### 3.4 Invariant & Boundary Verification
 - `ACTION_REGISTRY` canonical separation preserves V1 certified contract (6 actions, 5 ACTIVE_V1 + 1 DEFERRED_V1) while `ACTION_REGISTRY_V2` provides the 15 V2 actions for the templates.
