@@ -6,6 +6,7 @@ import { NewStudentModal } from "@/components/courses/new-student-modal";
 import { BulkStudentImportModal } from "@/components/courses/bulk-student-import-modal";
 import { EditStudentModal } from "@/components/courses/edit-student-modal";
 import { DeleteStudentButton } from "@/components/courses/delete-student-button";
+import { GuardianConsentModal } from "@/components/students/guardian-consent-modal";
 import { ArrowLeft, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -82,6 +83,13 @@ export default async function CourseDetailPage({
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <GuardianConsentModal
+                            studentId={student.id}
+                            studentName={student.first_name}
+                            guardianName={student.guardian_name}
+                            guardianPhone={student.guardian_phone}
+                            initialConsentStatus={student.guardian_consent_status}
+                          />
                           <EditStudentModal student={student} />
                           <DeleteStudentButton studentId={student.id} studentName={studentName} />
                           <Link
