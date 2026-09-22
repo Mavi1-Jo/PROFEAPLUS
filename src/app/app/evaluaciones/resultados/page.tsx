@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
+import { SigeExportButton } from "@/components/evaluaciones/sige-export-button";
 import Link from "next/link";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -231,12 +232,18 @@ export default async function ResultadosPage() {
                           </span>
                         )}
                       </div>
-                      <Link
-                        href={`/app/evaluaciones/${ev.id}`}
-                        className="text-xs text-primary hover:underline font-medium shrink-0"
-                      >
-                        Ver gradebook →
-                      </Link>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <SigeExportButton
+                          evaluationId={ev.id}
+                          evaluationTitle={ev.title}
+                        />
+                        <Link
+                          href={`/app/evaluaciones/${ev.id}`}
+                          className="text-xs text-primary hover:underline font-medium"
+                        >
+                          Ver gradebook →
+                        </Link>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
