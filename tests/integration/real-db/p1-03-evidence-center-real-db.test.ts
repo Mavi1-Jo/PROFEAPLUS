@@ -185,7 +185,82 @@ describe("P1-03 Real-DB: Evidence Center & Longitudinal Portfolio Certification"
     }
   });
 
-  it("6. Teacher A can delete their own evidence item", async () => {
+  it("6. Cross-Tenant RLS: Teacher B cannot update Teacher A's evidence item", async () => {
+    const clientB = new PgClient({ connectionString: DB_URL });
+    await clientB.connect();
+
+    try {
+      await clientB.query("BEGIN;");
+      await clientB.query(`SET LOCAL role = 'authenticated';`);
+      await clientB.query(`SET LOCAL "request.jwt.claim.sub" = '${TEACHER_B_ID}';`);
+
+      const updateRes = await clientB.query(`
+        UPDATE public.evidence_items
+        SET title = 'Hacked by Teacher B'
+        WHERE id = '${EVIDENCE_1_ID}';
+      `);
+      // RLS filters out rows not matching auth.uid() = user_id
+      expect(updateRes.rowCount).toBe(0);
+
+      await clientB.query("ROLLBACK;");
+    } finally {
+      await clientB.end();
+    }
+  });
+
+  it("7. Cross-Tenant RLS: Teacher B cannot delete Teacher A's evidence item", async () => {
+    const clientB = new PgClient({ connectionString: DB_URL });
+    await clientB.connect();
+
+    try {
+      await clientB.query("BEGIN;");
+      await clientB.query(`SET LOCAL role = 'authenticated';`);
+      await clientB.query(`SET LOCAL "request.jwt.claim.sub" = '${TEACHER_B_ID}';`);
+
+      const delRes = await clientB.query(`
+        DELETE FROM public.evidence_items
+        WHERE id = '${EVIDENCE_1_ID}';
+      `);
+      // RLS filters out rows not matching auth.uid() = user_id
+      expect(delRes.rowCount).toBe(0);
+
+      await clientB.query("ROLLBACK;");
+    } finally {
+      await clientB.end();
+    }
+  });
+
+  it("8. Foreign Student Binding Attack: RLS rejects inserting evidence when course does not match student's enrolled course", async () => {
+    const clientA = new PgClient({ connectionString: DB_URL });
+    await clientA.connect();
+
+    try {
+      await clientA.query("BEGIN;");
+      await clientA.query(`SET LOCAL role = 'authenticated';`);
+      await clientA.query(`SET LOCAL "request.jwt.claim.sub" = '${TEACHER_A_ID}';`);
+
+      // Attempt to bind student A to Course B (which belongs to Teacher B)
+      await expect(
+        clientA.query(`
+          INSERT INTO public.evidence_items (
+            user_id, course_id, student_id, title, evidence_type
+          ) VALUES (
+            '${TEACHER_A_ID}',
+            '${COURSE_B_ID}',
+            '${STUDENT_A_ID}',
+            'Mismatched Course Binding',
+            'FORMATIVE_OBSERVATION'
+          );
+        `)
+      ).rejects.toThrow(/violates row-level security policy/);
+
+      await clientA.query("ROLLBACK;");
+    } finally {
+      await clientA.end();
+    }
+  });
+
+  it("9. Teacher A can delete their own evidence item", async () => {
     await pg.query(`DELETE FROM public.evidence_items WHERE id = '${EVIDENCE_1_ID}' AND user_id = '${TEACHER_A_ID}';`);
     const res = await pg.query(`SELECT count(*) FROM public.evidence_items WHERE id = '${EVIDENCE_1_ID}';`);
     expect(Number(res.rows[0].count)).toBe(0);
