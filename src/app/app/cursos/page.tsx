@@ -3,7 +3,9 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { NewCourseModal } from "@/components/courses/new-course-modal";
 import { EditCourseModal } from "@/components/courses/edit-course-modal";
 import { DeleteCourseButton } from "@/components/courses/delete-course-button";
-import { FileText, Users, ArrowRight, Info } from "lucide-react";
+import { FileText, Users, ArrowRight, Info, Share2 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 import Link from "next/link";
@@ -23,7 +25,18 @@ export default async function CursosPage() {
             Gestiona tus cursos y añade a tus alumnos para interactuar con IA.
           </p>
         </div>
-        <NewCourseModal />
+        <div className="flex items-center gap-2">
+          {user && (
+            <Link
+              href="/app/configuracion/integraciones"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
+              data-testid="btn-classroom-sync-shortcut"
+            >
+              <Share2 className="w-4 h-4 text-primary" /> Importar de Classroom
+            </Link>
+          )}
+          <NewCourseModal />
+        </div>
       </div>
 
       {!user && (

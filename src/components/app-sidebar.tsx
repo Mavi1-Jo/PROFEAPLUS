@@ -37,6 +37,7 @@ import {
   Zap,
   Globe,
   Calendar,
+  Share2,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -140,6 +141,7 @@ const mainGroups: NavGroup[] = [
     items: [
       { name: "Mi estilo de redacción", href: "/app/estilo", icon: PenTool },
       { name: "País y localización", href: "/app/configuracion/pais", icon: Globe },
+      { name: "Integraciones (LMS)", href: "/app/configuracion/integraciones", icon: Share2 },
       { name: "Plan y facturación", href: "/app/billing", icon: CreditCard },
     ],
   },
