@@ -19,6 +19,7 @@
   "pre_owner_scope_amendment_sha256": "fb40d192e5129c88ea842cf4465a762fa9cd9c76433b125dc20d3113f77135af",
   "p1_05_control_tower": "DEFERRED_UNTIL_INSTITUTIONAL_B2B_DEMAND",
   "p1_teacher_product_completeness": "COMPLETE",
+  "p2_technical_in_scope_completeness": "COMPLETE",
   "derived_artifacts_reconciled": true,
   "master_run_id": "master-v18-20260920-0438",
   "certification_stage": 12,

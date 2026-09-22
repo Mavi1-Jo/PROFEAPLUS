@@ -33,11 +33,13 @@ Mejoras de integración secundaria y adaptación geográfica para fases posterio
 
 | GAP_ID | CAPABILITY | ESTADO ACTUAL | DESCRIPCIÓN |
 | :--- | :--- | :--- | :--- |
-| **GAP-P2-01** | **Integración Google Classroom** | Tipada en contratos sin cliente OAuth. | Sincronización bidireccional de nóminas y tareas con Google for Education. |
-| **GAP-P2-02** | **Exportador Oficial SIGE (Chile)** | Formatos internos propios sin plantilla ministerial. | Descarga directa de calificaciones en el formato de carga oficial del MINEDUC. |
-| **GAP-P2-03** | **Selector Dinámico de Country Pack** | `country-pack-service.ts` listo para PE, MX, CO; UI fija en CL. | Selector de país en perfil que adapte terminología, ciclos y escalas (0-20 vs 1-7). |
-| **GAP-P2-04** | **Calendario Escolar Unificado** | Fechas viven en tablas relacionales sin vista de calendario. | Componente mensual interactivo con fechas de pruebas, planificaciones y entregas. |
-| **GAP-P2-05** | **Autoservicio de Derechos ARCOP Web** | Manejador legal listo; falta formulario público en footer. | Página `/privacidad/solicitud-arcop` para cumplimiento de Ley 21.719. |
+| **GAP-P2-01** | **Integración Google Classroom** | **E2E_SAFE_OFF_READY** (Backend Runtime Ready; panel UI en `/app/configuracion/integraciones` con sandbox simulator de cursos y nóminas de alumnos; `LIVE_GOOGLE_OAUTH_VALIDATED=false`, requiere credenciales de Google Console para live). | Sincronización e importación de cursos y tareas con Google Classroom. |
+| **GAP-P2-02** | **Exportador Oficial SIGE (Chile)** | **E2E_USER_READY** (Cerrado y certificado en DB real y Playwright; exportación CSV oficial con RUN, DV separado, escala 1.0–7.0, delimitador punto y coma y UTF-8 BOM; `SIGE_EXTERNAL_VALIDATION_REQUIRED=true`). | Descarga directa de calificaciones y asistencia en formato compatible con carga masiva MINEDUC. |
+| **GAP-P2-03** | **Selector Dinámico de Country Pack** | **E2E_USER_READY** (Cerrado y certificado en DB real y Playwright; selector interactivo `/app/configuracion/pais`; Chile en `GA`, México en `BETA`, Colombia/Perú/Argentina en `ALPHA`; `CROSS_COUNTRY_OVERCLAIM=false`). | Selector de país docente que adapta dinámicamente terminología, escalas y ciclos educativos. |
+| **GAP-P2-04** | **Calendario Escolar Unificado** | **E2E_USER_READY** (Cerrado y certificado en DB real y Playwright; vista mensual `/app/calendario` con consolidación multi-dominio de pruebas, tareas y planificaciones, y exportación estándar `.ics` RFC 5545). | Componente mensual interactivo con fechas de pruebas, planificaciones y exportación universal iCalendar. |
+| **GAP-P2-05** | **Autoservicio de Derechos ARCOP Web** | **E2E_USER_READY** (Cerrado y certificado en DB real y Playwright; página `/privacidad/solicitud-arcop` con token SHA-256 de 256 bits, cálculo de SLA 15 días hábiles y consulta PII-safe; `FULL_LEGAL_COMPLIANCE_CLAIM=false`). | Portal público tokenizado para recepción y seguimiento de derechos ARCOP bajo Ley 21.719. |
+
+> **Estado Canónico P2**: `P2_TECHNICAL_IN_SCOPE_COMPLETENESS=COMPLETE` (Las 5 capacidades docentes P2 in-scope del producto docente individual están físicamente implementadas, integradas y certificadas con gates de DB real y Playwright).
 
 ---
 
