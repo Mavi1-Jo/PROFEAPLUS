@@ -20,13 +20,13 @@ vi.mock("@/lib/supabase/server", () => ({
 
 describe("P2-05 Teacher Calendar Real DB & Multi-Domain Integration Tests", () => {
   let client: Client;
-  const teacherA = "00000000-0000-0000-0000-0000000000a1";
-  const teacherB = "00000000-0000-0000-0000-0000000000a2";
-  const courseA = "00000000-0000-0000-0000-0000000000c1";
-  const evalA = "00000000-0000-0000-0000-0000000000e1";
-  const planA = "00000000-0000-0000-0000-0000000000b1";
-  const planWeekA = "00000000-0000-0000-0000-0000000000b2";
-  const taskA = "00000000-0000-0000-0000-0000000000f1";
+  const teacherA = "00000000-0000-0000-0005-0000000000a1";
+  const teacherB = "00000000-0000-0000-0005-0000000000a2";
+  const courseA = "00000000-0000-0000-0005-0000000000c1";
+  const evalA = "00000000-0000-0000-0005-0000000000e1";
+  const planA = "00000000-0000-0000-0005-0000000000b1";
+  const planWeekA = "00000000-0000-0000-0005-0000000000b2";
+  const taskA = "00000000-0000-0000-0005-0000000000f1";
 
   beforeAll(async () => {
     client = new Client({ connectionString: DB_URL });

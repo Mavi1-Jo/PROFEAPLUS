@@ -7,8 +7,8 @@ const DB_URL =
 
 describe("P2-03 Country Pack Registry Real DB & Security Tests", () => {
   let client: Client;
-  const testTeacherId = "00000000-0000-0000-0000-0000000000c1";
-  const otherTeacherId = "00000000-0000-0000-0000-0000000000c2";
+  const testTeacherId = "00000000-0000-0000-0003-0000000000c1";
+  const otherTeacherId = "00000000-0000-0000-0003-0000000000c2";
 
   beforeAll(async () => {
     client = new Client({ connectionString: DB_URL });

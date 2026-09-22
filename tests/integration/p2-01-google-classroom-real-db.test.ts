@@ -26,8 +26,8 @@ vi.mock("next/cache", () => ({
 
 describe("P2-01 Google Classroom Real DB Integration & Security Tests", () => {
   let pgClient: Client;
-  const teacherA = "00000000-0000-0000-0000-0000000000c1";
-  const teacherB = "00000000-0000-0000-0000-0000000000c2";
+  const teacherA = "00000000-0000-0000-0001-0000000000c1";
+  const teacherB = "00000000-0000-0000-0001-0000000000c2";
 
   beforeAll(async () => {
     pgClient = new Client({ connectionString: DB_URL });

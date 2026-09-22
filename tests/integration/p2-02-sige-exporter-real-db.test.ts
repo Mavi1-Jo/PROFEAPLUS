@@ -21,14 +21,14 @@ vi.mock("@/lib/supabase/server", () => ({
 
 describe("P2-02 SIGE Exporter Real DB & Integration Tests", () => {
   let client: Client;
-  const teacherId = "00000000-0000-0000-0000-0000000000f1";
-  const otherTeacherId = "00000000-0000-0000-0000-0000000000f2";
-  const courseId = "00000000-0000-0000-0000-0000000000c1";
-  const evaluationId = "00000000-0000-0000-0000-0000000000e1";
-  const student1Id = "00000000-0000-0000-0000-0000000000a1";
-  const student2Id = "00000000-0000-0000-0000-0000000000a2";
-  const evalStudent1Id = "00000000-0000-0000-0000-0000000000b1";
-  const evalStudent2Id = "00000000-0000-0000-0000-0000000000b2";
+  const teacherId = "00000000-0000-0000-0002-0000000000f1";
+  const otherTeacherId = "00000000-0000-0000-0002-0000000000f2";
+  const courseId = "00000000-0000-0000-0002-0000000000c1";
+  const evaluationId = "00000000-0000-0000-0002-0000000000e1";
+  const student1Id = "00000000-0000-0000-0002-0000000000a1";
+  const student2Id = "00000000-0000-0000-0002-0000000000a2";
+  const evalStudent1Id = "00000000-0000-0000-0002-0000000000b1";
+  const evalStudent2Id = "00000000-0000-0000-0002-0000000000b2";
 
   beforeAll(async () => {
     client = new Client({ connectionString: DB_URL });
