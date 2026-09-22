@@ -73,6 +73,17 @@ PROFE A+ no debe competir principalmente por “tener el mejor modelo IA”.
 
 Debe competir por **resolver trabajo docente completo con contexto real y menor fricción**.
 
+### Definición Oficial de Producto (Enmienda Canónica 2026-09-21):
+> **PROFE A+ es, por ahora, un producto 100% orientado a DOCENTES.**
+
+El producto NO pretende actualmente convertirse en:
+* plataforma para estudiantes;
+* portal para familias;
+* marketplace;
+* plataforma pública para desarrolladores externos.
+
+Las comunicaciones con familias que ya existen o se implementen siguen siendo **herramientas utilizadas y controladas por el docente** (redacción de mensajes, WhatsApp deep-link, consentimiento familiar, comunicaciones pedagógicas y contacto con apoderados). Esto NO convierte PROFE A+ en `Family Mode`.
+
 ---
 
 # 2. AUTORIDAD
@@ -5162,72 +5173,83 @@ Offline only where justified.
 
 # 194. STUDENT MODE
 
-`FUTURE_READY`
+`OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` (Anteriormente catalogado como `FUTURE_READY` / `CONTRACT_ONLY`)
 
-Own:
+> **Decisión Canónica del Owner (2026-09-21)**: PROFE A+ no desarrollará Student Mode dentro del alcance actual del producto.
 
-* activity;
-* practice;
-* resources;
-* feedback;
-* progress.
+Esto significa:
+* no portal para alumnos;
+* no login alumno;
+* no dashboard alumno;
+* no tareas/autogestión desde cuenta alumno;
+* no experiencia independiente dirigida al estudiante.
 
-Never:
-
-* other students;
-* private teacher notes;
-* hidden risk scores.
+El alumno continúa existiendo como entidad de datos pedagógicos administrada por el docente dentro de cursos y evaluaciones.
+Los contratos de tipos históricos (`src/lib/student-mode/student-mode-types.ts`) se preservan como artefactos modulares históricos/no ejecutables y no constituyen deuda de producto.
 
 ---
 
 # 195. FAMILY MODE
 
-`FUTURE_READY`
+`OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` (Anteriormente catalogado como `FUTURE_READY` / `CONTRACT_ONLY`)
 
-Requires guardian/student authorization.
+> **Decisión Canónica del Owner (2026-09-21)**: PROFE A+ no desarrollará Family Mode dentro del alcance actual.
 
-Never expose:
+Esto significa:
+* no login de apoderados;
+* no portal familiar;
+* no dashboard de notas para familias;
+* no mensajería bidireccional tipo plataforma familiar;
+* no cuenta independiente de apoderado.
 
-* private teacher notes;
-* other students;
-* hidden reasoning;
-* unapproved sensitive alerts.
+**IMPORTANTE — NO confundir Family Mode con herramientas docentes de comunicación a familias.**  
+Continúan estrictamente EN SCOPE:
+* WhatsApp asistido y deep-links;
+* generación y redacción de mensajes para apoderados;
+* consentimiento de contacto familiar;
+* enlaces atómicos de consentimiento;
+* comunicaciones pedagógicas iniciadas y controladas por el docente.
+
+Los contratos de tipos históricos (`src/lib/family-mode/family-mode-types.ts`) se preservan como artefactos modulares históricos/no ejecutables.
 
 ---
 
 # 196. MARKETPLACE
 
-`FUTURE_READY`
+`OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` (Anteriormente catalogado como `FUTURE_READY` / `CONTRACT_ONLY`)
 
-* templates;
-* flows;
-* rubrics;
-* assessments;
-* resources.
+> **Decisión Canónica del Owner (2026-09-21)**: PROFE A+ no desarrollará un marketplace de materiales, recursos, extensiones o productos de terceros dentro del alcance actual.
 
-Require:
+Quedan formalmente excluidos como obligación de completitud:
+* compra/venta de recursos;
+* marketplace docente;
+* catálogo comercial entre usuarios;
+* monetización de contenidos de terceros;
+* comisiones;
+* sellers/vendors.
 
-* ownership;
-* license;
-* version;
-* visibility;
-* moderation;
-* provenance.
+Los contratos de tipos históricos (`src/lib/marketplace/marketplace-types.ts`) se preservan como evidencia histórica modular sin ejecutabilidad en runtime.
 
 ---
 
 # 197. PARTNER/API
 
-`FUTURE_READY`
+`OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` para el producto actual (Anteriormente catalogado como `FUTURE_READY` / `CONTRACT_ONLY`)
 
-* versioning;
-* scopes;
-* identities;
-* keys;
-* limits;
-* webhooks;
-* audit;
-* revocation.
+> **Decisión Canónica del Owner (2026-09-21)**: PROFE A+ no necesita convertirse actualmente en una plataforma pública para desarrolladores o partners externos.
+
+Quedan formalmente fuera del requisito de completitud:
+* API pública general `/api/v1/...`;
+* API keys para partners externos;
+* OAuth para terceros;
+* scopes públicos;
+* portal de desarrolladores;
+* SDK público;
+* rate limits comerciales de partner;
+* versionado público de API;
+* ecosistema de extensiones de terceros.
+
+**IMPORTANTE**: Esto NO prohíbe desarrollar integraciones específicas directas y necesarias para docentes (ej. Google Classroom, Google Drive, Microsoft Teams, Canvas, Moodle, SIGE, Google/Outlook Calendar). Una integración específica directa ≠ Partner API pública.
 
 ---
 
@@ -5249,18 +5271,21 @@ No punitive rankings.
 
 # 199. ENTERPRISE IDENTITY
 
-Future-compatible:
+`DEFERRED_UNTIL_ENTERPRISE_DEMAND` (Anteriormente catalogado como `FUTURE_READY` / `CONTRACT_ONLY`)
 
-* OIDC;
-* SAML;
-* SSO;
+> **Decisión Canónica del Owner (2026-09-21)**: Enterprise Identity no es requisito para considerar PROFE A+ completo como producto docente.
+
+Incluye conceptos como:
+* SAML 2.0;
+* enterprise OIDC;
 * SCIM;
-* provisioning;
-* deprovisioning;
-* role mapping;
-* domain claiming when appropriate.
+* provisioning corporativo;
+* domain claim institucional;
+* SSO administrado por colegios o sostenedores.
 
-Future enterprise identity must integrate with, not silently bypass, the canonical authentication/membership model.
+La plataforma puede vender licencias a docentes individuales o a instituciones/colegios utilizando autenticación estándar sin implementar Enterprise Identity.  
+Sólo debe reabrirse si existe una necesidad comercial explícita (colegio grande exige SSO corporativo, sostenedor exige Microsoft Entra / Google Workspace institucional, o cliente enterprise exige SCIM).  
+Hasta entonces, `DEFERRED_UNTIL_ENTERPRISE_DEMAND` NO cuenta como gap, deuda técnica, requisito incumplido ni blocker para el 100% de completitud del producto docente.
 
 ---
 
@@ -7579,7 +7604,66 @@ It does NOT assert:
 
 `PHYSICAL_REPOSITORY_COMPLIANCE=100%`
 
-Those require execution evidence.
+---
+
+# 294. OWNER SCOPE AMENDMENT — 2026-09-21 (TEACHER-ONLY PRODUCT DEFINITION & SCOPE RECONCILIATION)
+
+## 294.1 Naturaleza y Jerarquía de la Enmienda
+Esta sección formaliza la decisión explícita más reciente del owner emitida el 21-09-2026.  
+Por la regla canónica de gobernanza del proyecto (§2: *la instrucción explícita más reciente del owner prevalece sobre cualquier documentación histórica o clasificación previa*), esta enmienda prevalece sobre cualquier clasificación previa de módulos "Future-Ready", "Contract-Only" o "Pending".
+
+> **DECLARACIÓN OFICIAL**: Esta modificación no representa una omisión del Prompt Maestro original, sino una decisión deliberada y posterior del owner que reduce formalmente el alcance futuro del producto para consolidar a PROFE A+ como una herramienta de excelencia enfocada 100% en docentes.
+
+## 294.2 Nueva Definición Oficial de Producto
+> **PROFE A+ es, por ahora, un producto 100% orientado a DOCENTES.**
+
+El producto no pretende actualmente convertirse en plataforma para estudiantes, portal para familias, marketplace de recursos ni plataforma pública de APIs para desarrolladores externos.  
+Todas las capacidades de interacción con apoderados (generación de mensajes, deep-links de WhatsApp, captura de consentimiento familiar, comunicaciones pedagógicas) son herramientas del docente bajo su control directo y no constituyen un portal familiar independiente.
+
+## 294.3 Reconciliación Canónica de los 5 Módulos Históricos
+| Módulo | Clasificación Anterior | Nueva Clasificación Canónica | Impacto en Completitud |
+| :--- | :--- | :--- | :--- |
+| **Student Mode** (§194) | `FUTURE_READY` / `CONTRACT_ONLY` | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | No computa como deuda ni gap. Cero bloqueo. |
+| **Family Mode** (§195) | `FUTURE_READY` / `CONTRACT_ONLY` | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | No computa como deuda ni gap. Cero bloqueo. |
+| **Marketplace** (§196) | `FUTURE_READY` / `CONTRACT_ONLY` | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | No computa como deuda ni gap. Cero bloqueo. |
+| **Partner API** (§197) | `FUTURE_READY` / `CONTRACT_ONLY` | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | No computa como deuda ni gap. Cero bloqueo. |
+| **Enterprise Identity** (§199) | `FUTURE_READY` / `CONTRACT_ONLY` | `DEFERRED_UNTIL_ENTERPRISE_DEMAND` | Diferido hasta demanda real. Cero bloqueo. |
+
+Definición operativa:
+* `OUT_OF_SCOPE_FEATURES=4`: Student Mode, Family Mode, Marketplace, Partner API.
+* `DEFERRED_ENTERPRISE_FEATURES=1`: Enterprise Identity (mientras permanezca diferido).
+
+## 294.4 Regla Canónica de Completitud del Producto Docente
+> **La completitud técnica y funcional de PROFE A+ como producto docente se mide única y exclusivamente contra las capacidades actualmente IN SCOPE.**
+
+Por tanto, ninguna de las capacidades clasificadas como `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` ni `DEFERRED_UNTIL_ENTERPRISE_DEMAND` impide declarar:
+```text
+PRODUCT_COMPLETE=true
+MASTER_COMPLETE=true
+```
+o certificaciones equivalentes.  
+`THESE_FEATURES_BLOCK_TEACHER_PRODUCT_COMPLETENESS=false`.  
+`TEACHER_PRODUCT_SCOPE`: Incluye únicamente las funcionalidades vigentes del producto orientado a docentes.
+
+## 294.5 Trazabilidad Inmutable de los 419 Átomos Fuente
+Los 419 átomos del `SOURCE_ATOM_LEDGER.md` (§253-254) se preservan íntegros (`SOURCE_ATOMS_TOTAL=419`).  
+Los átomos históricos asociados a estos conceptos no se eliminan del inventario: su resolución queda registrada bajo la regla de gobernanza como:
+`RESOLVED_BY_LATER_OWNER_SCOPE_DECISION`.
+
+## 294.6 Separación Estricta: Completitud Técnica vs Validación de Mercado
+Se mantiene la separación operativa entre:
+* `TECHNICAL_COMPLETENESS`: Cumplimiento verificable en código, tests, bases de datos, seguridad y experiencia de usuario.
+* `MARKET_VALIDATION`: Hipótesis comerciales y de adopción (disposición a pagar $22 USD/mes, ahorro medido de 10 horas, NPS, retención estacional).  
+Las métricas de validación de mercado no impiden declarar `TECHNICALLY_COMPLETE=true`.
+
+## 294.7 Independencia de Control Tower / Institucional
+La exclusión de Enterprise Identity no elimina las herramientas de supervisión institucional para jefes de UTP, coordinadores pedagógicos y directores (Control Tower / P1-05). Dichos roles pertenecen al ámbito docente/institucional y no requieren SAML corporativo como condición previa.
+
+## 294.8 Roadmap Post-P1/P2
+Al concluir las brechas docentes actuales (P1 y P2 seleccionados), el roadmap oficial no recomendará automáticamente construir portales de alumnos, familias o marketplaces, sino:
+1. Recertificación técnica integral del producto docente;
+2. Validación de campo y adopción con profesores reales;
+3. Optimizaciones y mejoras de usabilidad derivadas del uso pedagógico real en aula.
 
 ---
 

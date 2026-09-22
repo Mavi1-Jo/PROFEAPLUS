@@ -72,13 +72,15 @@ Promesas conceptuales o elementos descritos en fuentes iniciales que no existen 
 
 ---
 
-### 6. ¿Qué sigue Future-Ready?
-Módulos con especificaciones de tipos e interfaces completas en TypeScript, protegidos por contratos pero sin base de datos ni lógica runtime construida:
-- **Student Mode**: Portal y aplicación de alumnos para responder pruebas y visualizar retroalimentación (`student-mode-types.ts`).
-- **Family Mode**: Portal para que los apoderados firmen comunicaciones y monitoreen calificaciones en tiempo real (`family-mode-types.ts`).
-- **Marketplace Docente**: Red transaccional para comercializar e intercambiar unidades didácticas entre profesores (`marketplace-types.ts`).
-- **Partner API**: Endpoints y webhooks para que sistemas EdTech de terceros consuman servicios de Profe A+ (`partner-api-types.ts`).
-- **Enterprise Identity**: Módulo de autenticación federada SAML 2.0 / SSO institucional para redes escolares (`enterprise-identity-types.ts`).
+### 6. ¿Qué ocurre con los módulos previamente catalogados como Future-Ready?
+Por decisión explícita y formal del owner (2026-09-21), **PROFE A+ es, por ahora, un producto 100% orientado a DOCENTES**. Los 5 módulos anteriormente clasificados como Future-Ready han sido formalmente reconciliados por gobernanza de nivel 1:
+- **Student Mode**: `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`. Excluido formalmente del alcance; no habrá portal ni login para alumnos.
+- **Family Mode**: `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`. Excluido formalmente del alcance; las herramientas docentes de comunicación familiar (WhatsApp, consentimiento, mensajería) continúan activas bajo control del profesor.
+- **Marketplace Docente**: `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`. Excluido formalmente del alcance; sin comercio entre usuarios.
+- **Partner API**: `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`. Excluido formalmente del alcance para el producto actual; sin API pública para partners (integraciones directas docentes permitidas).
+- **Enterprise Identity**: `DEFERRED_UNTIL_ENTERPRISE_DEMAND`. Diferido hasta requerimiento comercial corporativo explícito.
+
+> **Regla de Completitud**: Ninguno de estos 5 módulos cuenta como deuda técnica ni impide declarar `PRODUCT_COMPLETE=true` o `MASTER_COMPLETE=true`.
 
 ---
 

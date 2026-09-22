@@ -12,7 +12,8 @@
 **MATERIAL_GAPS**: `0`  
 **CANONICAL_PROMPT_VERSION**: `v18`  
 **CANONICAL_PROMPT_PHYSICALLY_VERIFIED**: `true`  
-**CANONICAL_PROMPT_SHA256**: `fb40d192e5129c88ea842cf4465a762fa9cd9c76433b125dc20d3113f77135af`  
+**CANONICAL_PROMPT_SHA256**: `c6447ae08ddca09a4a7d8eeeca67b3fbdea7471810099767d123631f470ed092`  
+**PRE_OWNER_SCOPE_AMENDMENT_SHA256**: `fb40d192e5129c88ea842cf4465a762fa9cd9c76433b125dc20d3113f77135af`  
 **DERIVED_ARTIFACTS_RECONCILED**: `true`  
 **CERTIFICATION_STAGE**: 12 (PASSED, immutable historical record preserved)
 
@@ -72,7 +73,7 @@
 9. **419 Material Atoms Audit & Prompt v18 Reconciliation**:
    - 419/419 atoms verified across 20 source sheets in `docs/master-prompt-v18/SOURCE_ATOM_LEDGER.md`
    - 24/24 contradictions resolved in `docs/master-prompt-v18/CONTRADICTION_REGISTER.md`
-   - 20/20 REUSE_MAP CREATE items completed (15 runtime services + 5 future-ready type contracts)
+   - 20/20 REUSE_MAP CREATE items completed (15 runtime services + 5 scope-reconciled contracts [4 OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION, 1 DEFERRED_UNTIL_ENTERPRISE_DEMAND])
    - Canonical reconciliation confirmed in `docs/master-prompt-v18/CANONICAL_PROMPT_V18_RECONCILIATION_AUDIT.md`
 
 10. **Strict Invariant Governance**:

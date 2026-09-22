@@ -184,11 +184,11 @@
 | 13 | Data lifecycle management | §165 | P1 | ✅ RUNTIME_COMPLETE | `src/lib/data-lifecycle/data-lifecycle-types.ts`<br>`src/lib/data-lifecycle/chile-law-21719-service.ts` |
 | 14 | Chile Law 21.719 readiness | §168 | P2 | ✅ RUNTIME_COMPLETE | `src/lib/data-lifecycle/chile-law-21719-types.ts`<br>`src/lib/data-lifecycle/chile-law-21719-service.ts` |
 | 15 | Country Pack localization | §169 | P2 | ✅ RUNTIME_COMPLETE | `src/lib/country-pack/country-pack-types.ts`<br>`src/lib/country-pack/country-pack-service.ts` |
-| 16 | Student Mode types | §194 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/student-mode/student-mode-types.ts` |
-| 17 | Family Mode types | §195 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/family-mode/family-mode-types.ts` |
-| 18 | Marketplace types | §196 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/marketplace/marketplace-types.ts` |
-| 19 | Partner/API types | §197 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/partner-api/partner-api-types.ts` |
-| 20 | Enterprise Identity types | §199 | FUTURE_READY | ✅ TYPE_CONTRACT_COMPLETE | `src/lib/enterprise-identity/enterprise-identity-types.ts` |
+| 16 | Student Mode types | §194 | SCOPE_EXCLUDED | 🚫 OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION | `src/lib/student-mode/student-mode-types.ts` (Historical boundary) |
+| 17 | Family Mode types | §195 | SCOPE_EXCLUDED | 🚫 OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION | `src/lib/family-mode/family-mode-types.ts` (Historical boundary) |
+| 18 | Marketplace types | §196 | SCOPE_EXCLUDED | 🚫 OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION | `src/lib/marketplace/marketplace-types.ts` (Historical boundary) |
+| 19 | Partner/API types | §197 | SCOPE_EXCLUDED | 🚫 OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION | `src/lib/partner-api/partner-api-types.ts` (Historical boundary) |
+| 20 | Enterprise Identity types | §199 | DEFERRED | ⏳ DEFERRED_UNTIL_ENTERPRISE_DEMAND | `src/lib/enterprise-identity/enterprise-identity-types.ts` (Historical boundary) |
 
-*Verification*: All 15 core operational domains have runtime implementations, type contracts, and unit test suites passing (69/69 vitest unit tests across 7 suites). 5 future-ready extension domains have canonical type contracts established.
+*Verification*: All 15 core operational domains have runtime implementations, type contracts, and unit test suites passing (69/69 vitest unit tests across 7 suites). Por decisión canónica del owner (2026-09-21), PROFE A+ se define 100% orientado a docentes: 4 módulos de extensión (#16–#19) quedan `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` y 1 (#20) `DEFERRED_UNTIL_ENTERPRISE_DEMAND`. Sus tipos se preservan como fronteras modulares históricas sin ejecutabilidad obligatoria en runtime y no bloquean la completitud del producto docente.
 

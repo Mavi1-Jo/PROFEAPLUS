@@ -49,13 +49,15 @@ Capacidades implementadas con código TypeScript completo, arquitectura sólida 
 
 ---
 
-### 4. ¿Qué es SÓLO contrato Future-Ready?
-Módulos especificados en las fuentes y tipados formalmente en `src/lib/` que cuentan con interfaces de TypeScript completas pero **cero líneas de lógica runtime, cero tablas dedicadas y cero vistas en la interfaz**:
-1. **Student Mode** (`src/lib/student-mode/student-mode-types.ts`): Tipos para el portal y aplicación de alumnos.
-2. **Family Mode** (`src/lib/family-mode/family-mode-types.ts`): Tipos para el portal de apoderados.
-3. **Marketplace** (`src/lib/marketplace/marketplace-types.ts`): Tipos para la compra/venta de unidades didácticas entre docentes.
-4. **Partner API** (`src/lib/partner-api/partner-api-types.ts`): Contratos REST/Webhook para empresas EdTech externas.
-5. **Enterprise Identity / SSO** (`src/lib/enterprise-identity/enterprise-identity-types.ts`): Tipos para login SAML 2.0 y federación institucional.
+### 4. ¿Qué ocurre con los módulos previamente catalogados como Future-Ready?
+Por decisión explícita y vinculante del owner (2026-09-21), **PROFE A+ es, por ahora, un producto 100% orientado a DOCENTES**. Los 5 contratos modulares tipados en `src/lib/` han sido formalmente reconciliados:
+1. **Student Mode** (`src/lib/student-mode/student-mode-types.ts`): `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`. Excluido formalmente del alcance (no habrá portal ni login para alumnos).
+2. **Family Mode** (`src/lib/family-mode/family-mode-types.ts`): `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`. Excluido formalmente del alcance (las herramientas docentes de comunicación familiar siguen in scope bajo control del profesor).
+3. **Marketplace** (`src/lib/marketplace/marketplace-types.ts`): `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`. Excluido formalmente del alcance (sin transacciones comerciales entre usuarios).
+4. **Partner API** (`src/lib/partner-api/partner-api-types.ts`): `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`. Excluido formalmente del alcance para el producto actual; sin API pública para partners (integraciones directas docentes permitidas).
+5. **Enterprise Identity / SSO** (`src/lib/enterprise-identity/enterprise-identity-types.ts`): `DEFERRED_UNTIL_ENTERPRISE_DEMAND`. Diferido hasta requerimiento comercial corporativo explícito.
+
+> **Regla de Completitud**: Ninguno de estos 5 módulos cuenta como deuda técnica ni impide declarar la completitud del producto docente (`PRODUCT_COMPLETE=true`).
 
 ---
 

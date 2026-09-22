@@ -29,4 +29,14 @@
 | 23 | "Planes escalables" vs current two-plan commercial contract | SRC11 §63 scalable plans | §5 Gratis + Profe A+ only | Product contract §5 | SOURCE_ARCHITECTURAL_RECOMMENDATION for cost sustainability; does NOT authorize new visible tiers | Internal architecture vs visible plans disconnect |
 | 24 | Future enterprise SSO/OIDC/SAML vs current Supabase Auth authority | §199 future SSO | SRC20 §106 Supabase Auth | SRC20 Supabase Auth = current | FUTURE_READY; must integrate with, not bypass, canonical auth model | Migration complexity when implemented |
 
-**UNRESOLVED_SOURCE_BASELINE_CONFLICTS = []** (all 24 resolved above)
+**UNRESOLVED_SOURCE_BASELINE_CONFLICTS = []** (all 24 baseline source conflicts resolved above)
+
+---
+
+## Canonical Scope Override Register (Owner Decision 2026-09-21)
+
+| Scope Conflict Family | Prior Baseline (§194–§199 / REUSE #16–#20) | Latest Explicit Owner Instruction | Authority | Canonical Resolution | Residual Risk |
+|---|---|---|---|---|---|
+| **Future-Ready Extension Scope vs Teacher-Only Product** | 5 Future-Ready modules contemplated as future roadmap expansion (Student Mode, Family Mode, Marketplace, Partner API, Enterprise Identity) | Official product definition: "PROFE A+ es, por ahora, un producto 100% orientado a DOCENTES". No portals for students, families, marketplace, or public partner API. Enterprise Identity deferred. | Hierarchy Rule 1: Latest explicit owner instruction prevails over prior documentation | `LATEST_OWNER_SCOPE_DECISION_OVERRIDES_PRIOR_FUTURE_READY_CONTRACT`: Reclassified as `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` (Student Mode, Family Mode, Marketplace, Partner API) and `DEFERRED_UNTIL_ENTERPRISE_DEMAND` (Enterprise Identity). These do NOT block `PRODUCT_COMPLETE=true` or `MASTER_COMPLETE=true`. | None for teacher product completeness. Interfaces remain typed in `src/lib/` as historical boundaries without runtime obligation. |
+
+> **Metodología y Trazabilidad de Contradicciones**: El inventario histórico de contradicciones entre las 20 láminas originales (SRC01–SRC20) y el contrato canónico se mantiene exactamente en **24/24 resueltas**. La resolución canónica superior de gobernanza (`LATEST_OWNER_SCOPE_DECISION_OVERRIDES_PRIOR_FUTURE_READY_CONTRACT`) formaliza la decisión del owner que prevalece sobre el contrato previo de extensiones futuras sin alterar el cómputo histórico de las 24 contradicciones de origen.

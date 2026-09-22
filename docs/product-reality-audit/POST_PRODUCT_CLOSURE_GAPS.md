@@ -39,17 +39,20 @@ Mejoras de integración secundaria y adaptación geográfica para fases posterio
 
 ---
 
-## 3. FUTURE — Portales de Terceros y Ecosistema Extendido
+## 3. EXTENSIONES — Reconciliación de Alcance Canónico (Decisión del Owner 2026-09-21)
 
-Módulos Future-Ready con interfaces y contratos de tipos protegidos (`CONTRACT_ONLY`), diseñados para escalar cuando la base docente esté consolidada:
+Por decisión explícita y formal del owner (2026-09-21), **PROFE A+ es, por ahora, un producto 100% orientado a DOCENTES**.  
+Los módulos previamente catalogados como Future-Ready han sido reconciliados bajo la jerarquía canónica de gobernanza:
 
-| GAP_ID | DOMINIO | CONTRATO VIGENTE | ALCANCE FUTURO |
+| GAP_ID | DOMINIO | CLASIFICACIÓN CANÓNICA VIGENTE | ALCANCE Y RESOLUCIÓN OFICIAL |
 | :--- | :--- | :--- | :--- |
-| **GAP-FUT-01** | **Student Mode** | `student-mode-types.ts` | Portal para que los alumnos rindan pruebas en línea, vean rúbricas y reciban refuerzo. |
-| **GAP-FUT-02** | **Family Mode** | `family-mode-types.ts` | Portal para que apoderados firmen comunicaciones y consulten notas en tiempo real. |
-| **GAP-FUT-03** | **Marketplace Docente** | `marketplace-types.ts` | Catálogo de intercambio y monetización de unidades didácticas entre profesores. |
-| **GAP-FUT-04** | **Partner API** | `partner-api-types.ts` | API pública tokenizada para integración con plataformas EdTech de colegios. |
-| **GAP-FUT-05** | **Enterprise SSO / SAML** | `enterprise-identity-types.ts` | Inicio de sesión único federado para redes de colegios vía Google Workspace y Azure AD. |
+| **GAP-FUT-01** | **Student Mode** | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | Excluido formalmente del alcance. No habrá portal, login ni autogestión de alumnos. El estudiante permanece como entidad de datos pedagógicos administrada por el docente. |
+| **GAP-FUT-02** | **Family Mode** | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | Excluido formalmente del alcance. No habrá portal ni login de apoderados. Las herramientas docentes de comunicación familiar (WhatsApp deep-link, redacción asistida, consentimiento) permanecen in scope bajo control docente. |
+| **GAP-FUT-03** | **Marketplace Docente** | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | Excluido formalmente del alcance. No habrá compra/venta, comisiones ni catálogo comercial entre usuarios. |
+| **GAP-FUT-04** | **Partner API** | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | Excluido formalmente del alcance para el producto actual. No habrá API pública general `/api/v1/...` ni API keys comerciales. Integraciones directas docentes (Classroom, Drive, Teams, Moodle) continúan permitidas. |
+| **GAP-FUT-05** | **Enterprise Identity** | `DEFERRED_UNTIL_ENTERPRISE_DEMAND` | Diferido hasta demanda comercial real (colegio grande o sostenedor que exija SAML/Entra ID). No es requisito para considerar PROFE A+ completo como producto docente. |
+
+> **Regla de Completitud**: Ninguna de estas 5 extensiones constituye gap, deuda técnica ni impedimento para `PRODUCT_COMPLETE=true` o `MASTER_COMPLETE=true`. El denominador de completitud se limita estrictamente a las capacidades del producto docente.
 
 ---
 

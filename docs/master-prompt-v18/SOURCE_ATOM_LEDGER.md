@@ -191,7 +191,7 @@
 | SRC04 | Guardrails | SRC04.GR.08 | CURRENT_REQUIREMENT | Delivery traceability | §22 | CURRENT_REQUIREMENT | — | MAPPED |
 | SRC04 | Roadmap | SRC04.RM.P1 | HISTORICAL_ROADMAP | Phase 1: six academic flows + communications + initial templates → valor inmediato + adopción temprana | §23 | HISTORICAL_ROADMAP | — | MAPPED |
 | SRC04 | Roadmap | SRC04.RM.P2 | HISTORICAL_ROADMAP | Phase 2: segmentation + risk + reports + WhatsApp + reusable library → más alcance + eficiencia operativa | §23 | HISTORICAL_ROADMAP | — | MAPPED |
-| SRC04 | Roadmap | SRC04.RM.P3 | HISTORICAL_ROADMAP | Phase 3: visual builder + cross-module flows + institutional automation + template marketplace → máximo potencial + ventaja competitiva | §23 | HISTORICAL_ROADMAP | — | MAPPED |
+| SRC04 | Roadmap | SRC04.RM.P3 | HISTORICAL_ROADMAP | Phase 3: visual builder + cross-module flows + institutional automation + template marketplace → máximo potencial + ventaja competitiva | §23 | HISTORICAL_ROADMAP | — | RESOLVED_BY_LATER_OWNER_SCOPE_DECISION |
 | SRC04 | Principle | SRC04.RM.PRINCIPLE | STRATEGIC_RECOMMENDATION | Immediate utility → safe automation → advanced flexibility | §23 | STRATEGIC_RECOMMENDATION | — | MAPPED |
 
 ---
@@ -305,8 +305,8 @@
 | SRC07 | Add | SRC07.ADD.03 | STRATEGIC_RECOMMENDATION | No-code automation builder | §31 | STRATEGIC_RECOMMENDATION | — | MAPPED |
 | SRC07 | Add | SRC07.ADD.04 | STRATEGIC_RECOMMENDATION | Family/course communication hub | §31 | STRATEGIC_RECOMMENDATION | — | MAPPED |
 | SRC07 | Add | SRC07.ADD.05 | STRATEGIC_RECOMMENDATION | Actionable analytics | §31 | STRATEGIC_RECOMMENDATION | — | MAPPED |
-| SRC07 | Add | SRC07.ADD.06 | STRATEGIC_RECOMMENDATION | Resource marketplace | §31 | STRATEGIC_RECOMMENDATION | — | MAPPED |
-| SRC07 | Add | SRC07.ADD.07 | STRATEGIC_RECOMMENDATION | Student + Family modes | §31 | STRATEGIC_RECOMMENDATION | — | MAPPED |
+| SRC07 | Add | SRC07.ADD.06 | STRATEGIC_RECOMMENDATION | Resource marketplace | §31 | STRATEGIC_RECOMMENDATION | — | RESOLVED_BY_LATER_OWNER_SCOPE_DECISION |
+| SRC07 | Add | SRC07.ADD.07 | STRATEGIC_RECOMMENDATION | Student + Family modes | §31 | STRATEGIC_RECOMMENDATION | — | RESOLVED_BY_LATER_OWNER_SCOPE_DECISION |
 | SRC07 | Add | SRC07.ADD.08 | STRATEGIC_RECOMMENDATION | Evidence Center | §31 | STRATEGIC_RECOMMENDATION | — | MAPPED |
 | SRC07 | Conclusion | SRC07.CONCLUSION | STRATEGIC_HYPOTHESIS | WORKFLOW + CURRICULUM_CONTEXT + SECURITY + SCHOOL_ADOPTION → DIFFERENTIATION_OPPORTUNITY | §32 | STRATEGIC_HYPOTHESIS | — | MAPPED |
 
@@ -350,7 +350,7 @@
 |---|---|---|---|---|---|---|---|---|
 | SRC09 | 0-90 days | SRC09.RM.P1 | HISTORICAL_ROADMAP | Basic Flow Builder + 10 ready flows, course/family Hub, template library, contextual copilot, guided onboarding, baseline metrics | §39 | HISTORICAL_ROADMAP | — | MAPPED |
 | SRC09 | 3-6 months | SRC09.RM.P2 | HISTORICAL_ROADMAP | Analytics/early alerts, curriculum engine, Evidence Center, integrations, marketplace, institutional panel | §40 | HISTORICAL_ROADMAP | — | MAPPED |
-| SRC09 | 6-12 months | SRC09.RM.P3 | HISTORICAL_ROADMAP | Student Mode, Family Mode, advanced automation, pedagogical recommendations, benchmarking, LATAM | §41 | HISTORICAL_ROADMAP | — | MAPPED |
+| SRC09 | 6-12 months | SRC09.RM.P3 | HISTORICAL_ROADMAP | Student Mode, Family Mode, advanced automation, pedagogical recommendations, benchmarking, LATAM | §41 | HISTORICAL_ROADMAP | — | RESOLVED_BY_LATER_OWNER_SCOPE_DECISION |
 | SRC09 | Non-negotiable 1 | SRC09.NN.01 | STRATEGIC_NON_NEGOTIABLE | Simple UX | §42 | STRATEGIC_NON_NEGOTIABLE | — | MAPPED |
 | SRC09 | Non-negotiable 2 | SRC09.NN.02 | STRATEGIC_NON_NEGOTIABLE | Trust/human control | §42 | STRATEGIC_NON_NEGOTIABLE | — | MAPPED |
 | SRC09 | Non-negotiable 3 | SRC09.NN.03 | STRATEGIC_NON_NEGOTIABLE | Acceptable latency | §42 | STRATEGIC_NON_NEGOTIABLE | — | MAPPED |
@@ -629,4 +629,11 @@ AULAGUARD_ACTIVE_RULESET_OR_SIMULATION = CONDITIONAL_BY_OPERATION_AND_POLICY
 WERE_REPEATED_CONCEPT_DELTAS_AUDITED = YES
 WERE_SOURCE_OVERCLAIMS_PRESERVED_BUT_CLASSIFIED = YES
 WERE_IMPLEMENTATION_AND_SOURCE_SPECIFICATION_PERCENTAGES_SEPARATED = YES
+
+OWNER_SCOPE_DECISION_DATE = 2026-09-21
+TEACHER_ONLY_PRODUCT_ORIENTATION = True
+OUT_OF_SCOPE_FEATURES_RESOLVED = 4 (Student Mode, Family Mode, Marketplace, Partner API)
+DEFERRED_ENTERPRISE_FEATURES_RESOLVED = 1 (Enterprise Identity)
+ALL_419_ATOMS_RETAINED_AND_TRACEABLE = True
+TOTAL_MATERIAL_SOURCE_ATOMS = 419
 ```

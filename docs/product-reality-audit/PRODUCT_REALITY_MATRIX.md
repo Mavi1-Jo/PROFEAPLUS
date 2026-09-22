@@ -92,11 +92,11 @@
 | **REQ-067** | §165 | Data Lifecycle — Ley Chile 21.719 (Derechos ARCOP) | Ejercicio de Acceso, Rectificación, Cancelación, Oposición | Código | `chile-law-21719-service.ts` | Gestor de solicitudes ARCOP con SLA 15 días | `data_subject_requests` | Statutory compliance | `tests/unit/data-lifecycle-and-compliance.test.ts` | Ninguna | `ARCHITECTURAL_MITIGATION` | Sin formulario de autoservicio de derechos en el footer | Cumplimiento regulatorio CL | P1 |
 | **REQ-068** | §168 | Data Lifecycle — Notificación de Brechas 72h | Clasificación de severidad de incidentes de datos | Código | `classifyBreachSeverity` en `chile-law-21719-service.ts` | Notificador formal a autoridad y afectados | Auditoría | Fail-fast | `tests/unit/data-lifecycle-and-compliance.test.ts` | Ninguna | `ARCHITECTURAL_MITIGATION` | Disparador de correo a la Agencia de Protección de Datos manual | Mitigación legal estricta | P1 |
 | **REQ-069** | §169 | Country Pack — Motor de Localización Curricular | Adaptación a terminología de cada país (CL, PE, MX, CO) | Código | `country-pack-service.ts` | Resuelve escalas de notas (1-7 vs 0-20), términos | Country registry | Localization boundary | `tests/unit/data-lifecycle-and-compliance.test.ts` | Ninguna | `BACKEND_RUNTIME_READY` | En UI está fijado a Chile ("CL") de forma predeterminada | Expansión regional LATAM | P2 |
-| **REQ-070** | §194 | Student Mode — Portal del Estudiante | Acceso para que alumnos respondan evaluaciones y guías | No existe | `student-mode-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `CONTRACT_ONLY` | **ROADMAP FUTURO**: No hay login ni vistas para alumnos | Cierre de ciclo evaluativo | FUTURE |
-| **REQ-071** | §195 | Family Mode — Portal de la Familia / Apoderados | Acceso para apoderados a notas, reportes y tareas | No existe | `family-mode-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `CONTRACT_ONLY` | **ROADMAP FUTURO**: No hay login ni vistas para apoderados | Comunicación sin intermediarios | FUTURE |
-| **REQ-072** | §196 | Marketplace — Mercado de Recursos Docentes | Compra/venta o intercambio de unidades didácticas | No existe | `marketplace-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `CONTRACT_ONLY` | **ROADMAP FUTURO**: Sin pasarela ni catálogo público | Red de creadores educativos | FUTURE |
-| **REQ-073** | §197 | Partner API — Interoperabilidad con Terceros | API para que plataformas educativas sincronicen datos | No existe | `partner-api-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `CONTRACT_ONLY` | **ROADMAP FUTURO**: Sin endpoints públicos `/api/v1/partners` | Ecosistema B2B | FUTURE |
-| **REQ-074** | §199 | Enterprise Identity — SSO Institucional | Autenticación SAML / Google Workspace institucional | No existe | `enterprise-identity-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `CONTRACT_ONLY` | **ROADMAP FUTURO**: Auth actual es Supabase email/password | Venta a redes de colegios | FUTURE |
+| **REQ-070** | §194 | Student Mode — Portal del Estudiante | Acceso para que alumnos respondan evaluaciones y guías | No existe | `student-mode-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | **EXCLUIDO POR DECISIÓN DEL OWNER (2026-09-21)**: PROFE A+ es 100% producto docente; no hay portal ni login para alumnos | Cierre de ciclo evaluativo | OUT_OF_SCOPE |
+| **REQ-071** | §195 | Family Mode — Portal de la Familia / Apoderados | Acceso para apoderados a notas, reportes y tareas | No existe | `family-mode-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | **EXCLUIDO POR DECISIÓN DEL OWNER (2026-09-21)**: No hay portal apoderados; herramientas docentes de comunicación familiar permanecen in scope | Comunicación sin intermediarios | OUT_OF_SCOPE |
+| **REQ-072** | §196 | Marketplace — Mercado de Recursos Docentes | Compra/venta o intercambio de unidades didácticas | No existe | `marketplace-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | **EXCLUIDO POR DECISIÓN DEL OWNER (2026-09-21)**: No se desarrollará marketplace comercial entre usuarios | Red de creadores educativos | OUT_OF_SCOPE |
+| **REQ-073** | §197 | Partner API — Interoperabilidad con Terceros | API para que plataformas educativas sincronicen datos | No existe | `partner-api-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` | **EXCLUIDO POR DECISIÓN DEL OWNER (2026-09-21)**: No se expondrá API pública para partners; integraciones directas para docentes siguen in scope | Ecosistema B2B | OUT_OF_SCOPE |
+| **REQ-074** | §199 | Enterprise Identity — SSO Institucional | Autenticación SAML / Google Workspace institucional | No existe | `enterprise-identity-types.ts` | No existe | No existe | No aplica | `tests/unit/master-v18-domain-contracts.test.ts` | No aplica | `DEFERRED_UNTIL_ENTERPRISE_DEMAND` | **DIFERIDO HASTA DEMANDA ENTERPRISE REAL (2026-09-21)**: No requerido para producto docente; auth estándar vigente | Venta a redes de colegios | DEFERRED |
 | **REQ-075** | SRC06.C01 | Integración Google Classroom | Sincronización de cursos, tareas y alumnos | No existe | Mencionado en contratos de tipos | No existe | No existe | No aplica | No existe | Google Classroom API | `NOT_IMPLEMENTED` | Sin OAuth, sin sincronización ni clientes de Google API | Fricción en adopción | P0 |
 | **REQ-076** | SRC06.C01 | Integración Google Drive | Guardar o importar documentos desde Drive | No existe | Mencionado en contratos de tipos | No existe | No existe | No aplica | No existe | Google Drive API | `NOT_IMPLEMENTED` | Carga de archivos es local | Almacenamiento docente | P1 |
 | **REQ-077** | SRC06.C01 | Integración Microsoft Teams | Tareas y notificaciones por Teams | No existe | Mencionado en contratos de tipos | No existe | No existe | No aplica | No existe | Microsoft Graph API | `NOT_IMPLEMENTED` | Colegios con ecosistema Microsoft no pueden enlazar | Adopción institucional | P1 |
@@ -138,17 +138,20 @@
 - **`E2E_SAFE_OFF_READY`**: `15` (14.29%)
 - **`BACKEND_RUNTIME_READY`**: `21` (20.00%)
 - **`UI_PARTIAL`**: `4` (3.81%)
-- **`CONTRACT_ONLY`**: `5` (4.76%)
+- **`OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`**: `4` (3.81%) *(Student Mode, Family Mode, Marketplace, Partner API)*
+- **`DEFERRED_UNTIL_ENTERPRISE_DEMAND`**: `1` (0.95%) *(Enterprise Identity)*
+- **`CONTRACT_ONLY` (Histórico reconciliado)**: `0` (reemplazado por decisión de alcance del owner)
 - **`ARCHITECTURAL_MITIGATION`**: `16` (15.24%)
 - **`NOT_IMPLEMENTED`**: `8` (7.62%)
 - **`MARKET_VALIDATION_REQUIRED`**: `6` (5.71%)
 
-### Validación Matemática de Cobertura:
-- **`SUM(categories)`**: `30 + 15 + 21 + 4 + 5 + 16 + 8 + 6 = 105` (100.00%)
+### Validación Matemática y Regla de Completitud Docente (Decisión del Owner 2026-09-21):
+- **`SUM(categories)`**: `30 + 15 + 21 + 4 + 4 + 1 + 16 + 8 + 6 = 105` (100.00%)
 - **Capacidades Operativas Directas (`E2E_USER_READY` + `E2E_SAFE_OFF_READY`)**: `45` (42.86% del total auditado)
 - **Infraestructura y Mitigaciones Arquitectónicas (`ARCHITECTURAL_MITIGATION` + `BACKEND_RUNTIME_READY`)**: `37` (35.24%)
 - **Brechas Remanentes de Interfaz (`UI_PARTIAL`)**: `4` (3.81%)
-- **Contratos y Futuro (`CONTRACT_ONLY` + `NOT_IMPLEMENTED`)**: `13` (12.38%)
-- **Supuestos de Mercado (`MARKET_VALIDATION_REQUIRED`)**: `6` (5.71%)
+- **Requisitos Fuera de Alcance / Diferidos (`OUT_OF_SCOPE_FEATURES=4`, `DEFERRED_ENTERPRISE_FEATURES=1`)**: `5` (4.76%) — No constituyen deuda técnica, no son gaps del producto docente y no bloquean `PRODUCT_COMPLETE=true` ni `MASTER_COMPLETE=true`.
+- **Integraciones No Implementadas (`NOT_IMPLEMENTED`)**: `8` (7.62%)
+- **Supuestos de Mercado (`MARKET_VALIDATION_REQUIRED`)**: `6` (5.71%) — No bloquean `TECHNICALLY_COMPLETE=true`.
 
 

@@ -101,4 +101,4 @@
 1. **Flow Builder Visual Drag-and-Drop (REQ-045)**: Permanece `NOT_IMPLEMENTED` por decisión arquitectónica deliberada; se priorizó un Automation Hub robusto de catálogo y ciclo de vida en lugar de un lienzo visual inestable.
 2. **Integraciones Externas Masivas (REQ-075 a REQ-080)**: Permanecen `NOT_IMPLEMENTED` (Google Classroom, Google Drive, Microsoft Teams, LMS Canvas/Moodle, SIGE MINEDUC, Calendarios externos).
 3. **Canal Email Masivo (REQ-050)**: Permanece `NOT_IMPLEMENTED` para envíos directos de apoderados (se mantiene modo borrador).
-4. **Portales de Terceros (REQ-070 a REQ-074)**: Permanecen `CONTRACT_ONLY` (Student Mode, Family Mode, Marketplace, Partner API, SSO SAML).
+4. **Portales de Terceros y Extensiones (REQ-070 a REQ-074)**: Reconciliados por decisión del owner (2026-09-21) como `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` (REQ-070 a REQ-073: Student Mode, Family Mode, Marketplace, Partner API) y `DEFERRED_UNTIL_ENTERPRISE_DEMAND` (REQ-074: Enterprise Identity); no computan como deuda del producto docente.

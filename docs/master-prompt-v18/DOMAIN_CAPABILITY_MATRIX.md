@@ -24,7 +24,13 @@
 | **P1.08: Threat Model & Security Controls** | §156, SRC15/SRC16 | `threat-model-types.ts` | `threat-model-validator.ts` | Audit logging | Security gatekeeper | Zero Trust boundary | `data-lifecycle-and-compliance.test.ts` (14/14 PASS) | ✅ RUNTIME_COMPLETE | `threat-model-validator.ts` |
 | **P1.09: Data Lifecycle & Chile Law 21.719 ARCOP Engine** | §165, §168 | `data-lifecycle-types.ts`, `chile-law-21719-types.ts` | `chile-law-21719-service.ts` | `data_subject_requests` | Privacy rights API | 72h breach & 15-day statutory SLA | `data-lifecycle-and-compliance.test.ts` | ✅ RUNTIME_COMPLETE | `chile-law-21719-service.ts` |
 | **P2.01: Country Pack Localization Engine** | §169 | `country-pack-types.ts` | `country-pack-service.ts` | Country registry | Localization resolver | Country-aware routing guard | `data-lifecycle-and-compliance.test.ts` | ✅ RUNTIME_COMPLETE | `country-pack-service.ts` |
-| **Future-Ready: Extension Contracts** | §194, §195, §196, §197, §199 | #16–#20 type contracts | Future-ready specifications | Modular extensions | Architecture boundary | Strict isolation | `master-v18-domain-contracts.test.ts` (11/11 PASS) | ✅ CONTRACT_COMPLETE | 5 types files in `src/lib/` |
+| **Extensions: Historical Modular Contracts** | §194–§197, §199 | #16–#20 type contracts | OUT_OF_SCOPE (4) / DEFERRED (1) | Historical boundaries | Architecture boundary | Strict isolation | `master-v18-domain-contracts.test.ts` (11/11 PASS) | ⚠️ SCOPE_ARBITRATED | 5 types files in `src/lib/` |
+
+> **Actualización Canónica de Alcance (Decisión del Owner 2026-09-21)**:  
+> De acuerdo con la definición oficial de que PROFE A+ es, por ahora, un producto 100% orientado a DOCENTES:  
+> - **Student Mode** (§194), **Family Mode** (§195), **Marketplace** (§196) y **Partner API** (§197) están clasificados como `OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION` (`OUT_OF_SCOPE_FEATURES=4`).  
+> - **Enterprise Identity** (§199) está clasificado como `DEFERRED_UNTIL_ENTERPRISE_DEMAND` (`DEFERRED_ENTERPRISE_FEATURES=1`).  
+> - Ninguna de estas cinco características constituye deuda técnica ni bloquea `PRODUCT_COMPLETE=true` o `MASTER_COMPLETE=true`. Los contratos de tipos en `src/lib/` se mantienen como interfaces modulares históricas sin ejecutabilidad obligatoria en runtime.
 
 ---
 
