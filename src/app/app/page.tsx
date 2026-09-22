@@ -6,6 +6,8 @@ import { getPlanLimits, PlanType } from "@/lib/plans";
 import Link from "next/link";
 import { FileText, CheckSquare, MessageSquare, Users, PenTool, Sparkles, Info, PlayCircle, ArrowRight, CheckCircle2 } from "lucide-react";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
+import { getProactiveWeeklySummaryPrompt, type ProactiveWeeklySummaryPrompt } from "@/app/actions/weekly-summary";
+import { ProactiveWeeklySummaryBanner } from "@/components/weekly-summary/proactive-weekly-summary-banner";
 
 export default async function AppDashboard() {
   const supabase = await createClient();
@@ -21,6 +23,7 @@ export default async function AppDashboard() {
   let used = 0;
   let usagePercent = 0;
   let displayName = "Profe";
+  let proactivePrompt: ProactiveWeeklySummaryPrompt | null = null;
 
   if (user) {
     const [
@@ -50,6 +53,7 @@ export default async function AppDashboard() {
     used = await getMonthlyUsage(user.id);
     usagePercent = Math.min((used / limits.limit) * 100, 100);
     displayName = profile?.display_name || "Profe";
+    proactivePrompt = await getProactiveWeeklySummaryPrompt();
   }
 
   const hour = new Date().getHours();
@@ -112,6 +116,11 @@ export default async function AppDashboard() {
           ¿En qué te puedo ayudar hoy?
         </p>
       </div>
+
+      {/* Proactive In-App Weekly Summary Prompt (P1-04) */}
+      {proactivePrompt && proactivePrompt.showPrompt && (
+        <ProactiveWeeklySummaryBanner prompt={proactivePrompt} />
+      )}
 
       {/* Onboarding for new authenticated users with no courses */}
       {user && coursesCount === 0 && (
