@@ -329,6 +329,7 @@ test.describe("P1-01A — Bulk Student CSV Import E2E Browser Suite", () => {
   });
 
   test("I. Quota exceeded fail-closed: Teacher en Free no puede exceder el límite de 30 alumnos", async ({ page }) => {
+    await page.context().clearCookies();
     await page.context().addCookies(authCookiesB);
     await page.goto(`${BASE_URL}/app/cursos/${COURSE_B_ID}`, { waitUntil: "networkidle" });
 
@@ -366,6 +367,7 @@ test.describe("P1-01A — Bulk Student CSV Import E2E Browser Suite", () => {
   });
 
   test("J. Cross-Tenant: Teacher B no ve los alumnos importados de Teacher A", async ({ page }) => {
+    await page.context().clearCookies();
     await page.context().addCookies(authCookiesB);
     await page.goto(`${BASE_URL}/app/cursos/${COURSE_B_ID}`, { waitUntil: "networkidle" });
 
@@ -376,6 +378,7 @@ test.describe("P1-01A — Bulk Student CSV Import E2E Browser Suite", () => {
 
   test("K. Mobile Viewport: Modal y tabla funcionan responsivamente con scroll horizontal", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 }); // iPhone SE
+    await page.context().clearCookies();
     await page.context().addCookies(authCookiesA);
     await page.goto(`${BASE_URL}/app/cursos/${COURSE_A_ID}`, { waitUntil: "networkidle" });
 
