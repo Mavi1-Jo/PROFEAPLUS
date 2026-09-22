@@ -36,8 +36,9 @@ Todos los gates de calidad (Unit, Integration, Real-DB con RLS, Playwright brows
 ## 3. DETALLE POR COMPONENTE IMPLEMENTADO
 
 ### 3.1 P1-06: Captura Web de Consentimiento Familiar Controlada por Docente
+- **Ruta Física Server Action:** `src/app/actions/consent.ts` (reconciliada tras auditoría; anteriormente citada de forma preliminar como guardian-consent.ts).
 - **Objetivo Cumplido:** El docente genera desde la ficha del estudiante un enlace público protegido criptográficamente. El apoderado accede a una vista web atómica (`/consentimiento/[token]`), revisa el alcance pedagógico y otorga o deniega consentimiento. El resultado actualiza de forma inmediata la ficha del estudiante gestionada por el docente.
-- **Seguridad y Criptografía:** Token aleatorio de 32 bytes en formato hex (256 bits de entropía). En base de datos sólo se persiste el hash SHA-256 (`token_hash`). Expiración a 14 días. Idempotencia y atomicidad garantizada por RPC PostgreSQL `submit_guardian_consent_by_token` con `SECURITY DEFINER` blindado (`SET search_path = public, auth`, validación de expiración, revocación y estado previo).
+- **Seguridad y Criptografía:** Token aleatorio de 32 bytes en formato hex (256 bits de entropía CSPRNG). En base de datos sólo se persiste el hash SHA-256 (`token_hash`). Expiración a 14 días. Idempotencia y atomicidad garantizada por RPC PostgreSQL `profea_submit_consent_decision` con `SECURITY DEFINER` blindado (`SET search_path = public, auth`, validación de expiración, revocación y estado previo).
 - **Aislamiento de Scope:** NO es Family Mode. No requiere registro ni login del apoderado, no expone notas, evaluaciones ni mensajería bidireccional.
 - **Verificación:** Unit (3/3), Real-DB (10/10), Playwright E2E (5/5).
 
@@ -55,8 +56,9 @@ Todos los gates de calidad (Unit, Integration, Real-DB con RLS, Playwright brows
 
 ### 3.4 P1-03: Evidence Center Docente y Portafolio Longitudinal
 - **Objetivo Cumplido:** Módulo integral de portafolio y recopilación de evidencias formativas en la vista del alumno (`/app/cursos/[id]/alumno/[studentId]`).
-- **Persistencia y RLS:** Tabla nueva `public.evidence_items` con RLS estricto vinculado al tenant docente (`user_id = auth.uid()`), integridad referencial con curso y alumno, y chequeo de privacidad (`STANDARD`, `SENSITIVE`, `CONFIDENTIAL`).
-- **Capacidades Funcionales:**
+- **Persistencia y RLS:** Tabla nueva `public.evidence_items` con RLS estricto vinculado al tenant docente (`user_id = auth.uid()`), integridad referencial con curso y alumno, y chequeo de privacidad (`STANDARD`, `SENSITIVE`, `CONFIDENTIAL`). Política `WITH CHECK` que bloquea físicamente la vinculación cruzada de alumnos/cursos ajenos.
+- **Capacidades Soportadas Físicamente en MVP:**
+  - `ACTUAL_SUPPORTED_EVIDENCE_TYPES`: `FORMATIVE_OBSERVATION`, `ASSESSMENT_RESULT`, `STUDENT_WORK`, `FEEDBACK_RECORD`, `BEHAVIORAL_NOTE`, `ACHIEVEMENT` (registro textual narrativo, notas numéricas, porcentajes, niveles de logro, vinculación curricular con OAs, alertas formativas y timeline longitudinal).
   - Unificación de calificaciones históricas, evaluaciones y observaciones formativas directas.
   - Métricas agregadas (Total evidencias, promedio ponderado, tendencia de trayectoria y cobertura de OAs).
   - Alertas pedagógicas automáticas formativas (brechas de OA, riesgo de estancamiento).
@@ -64,7 +66,9 @@ Todos los gates de calidad (Unit, Integration, Real-DB con RLS, Playwright brows
   - Modal para registro de observaciones pedagógicas manuales con alineación curricular a OAs.
   - Eliminación de evidencias manuales con verificación de autorización.
   - Guard explícito en UI: *"Uso pedagógico docente exclusivo. No expone portal ni vista de apoderado ni estudiante."*
-- **Verificación:** Unit (5/5), Real-DB (6/6), Playwright E2E (5/5).
+- **Capacidades No Implementadas / Fuera de MVP:**
+  - `UNIMPLEMENTED_EVIDENCE_TYPES`: Cargas binarias a Supabase Storage (archivos de audio, fotos, escaneos físicos de pruebas).
+- **Verificación:** Unit (5/5), Real-DB (9/9 con ataques adversariales), Playwright E2E (5/5).
 
 ---
 
@@ -77,6 +81,10 @@ Por decisión explícita y vigente del owner, las siguientes 5 capacidades está
 3. `MARKETPLACE=OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`
 4. `PARTNER_API=OUT_OF_PRODUCT_SCOPE_BY_OWNER_DECISION`
 5. `ENTERPRISE_IDENTITY=DEFERRED_UNTIL_ENTERPRISE_DEMAND`
+
+### Estado de Completitud Reconciliado:
+- `AUTONOMOUS_P1_IN_SCOPE_COMPLETENESS=COMPLETE` (Todo el backlog P1 claramente en scope docente: P1-01A, P1-01B, P1-06, P1-02, P1-04, P1-03).
+- `ALL_P1_COMPLETE=false` (Debido a que matemáticamente P1-05 no ha sido implementado al depender de una decisión institucional).
 
 ### P1-05: Control Tower
 - Clasificación: `OWNER_DECISION_REQUIRED`
@@ -98,7 +106,7 @@ La recertificación final ejecutada tras el cierre de todas las implementaciones
    - Estado: `npx supabase db reset` aplicó limpiamente las 86 migraciones desde cero.
 2. **Suite de Pruebas en Base de Datos Real (`npm run test:real-db`):**
    - Archivos de prueba: 32 / 32 PASS
-   - Tests individuales: 304 / 304 PASS (100%)
+   - Tests individuales: 307 / 307 PASS (100%, incluyendo suites adversariales ampliadas)
 3. **Suite Local de Pruebas Unitarias e Integración (`npm run test:local`):**
    - Archivos de prueba: 228 / 228 PASS
    - Tests individuales: 2.363 / 2.363 PASS (100%)
