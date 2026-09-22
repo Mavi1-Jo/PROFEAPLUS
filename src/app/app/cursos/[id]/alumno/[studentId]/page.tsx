@@ -10,6 +10,8 @@ import { EditStudentModal } from "@/components/courses/edit-student-modal";
 import { DeleteStudentButton } from "@/components/courses/delete-student-button";
 import { StudentHistoryTimeline } from "@/components/students/student-history-timeline";
 import { GuardianConsentModal } from "@/components/students/guardian-consent-modal";
+import { getStudentEvidencePortfolio } from "@/app/actions/evidence-center";
+import { StudentEvidenceCenter } from "@/components/students/student-evidence-center";
 
 export default async function StudentProfilePage({
   params,
@@ -28,8 +30,11 @@ export default async function StudentProfilePage({
 
   if (!student) notFound();
 
-  const history = await getStudentHistory(studentId);
-  const memory = await getStudentMemory(studentId);
+  const [history, memory, portfolioRes] = await Promise.all([
+    getStudentHistory(studentId),
+    getStudentMemory(studentId),
+    getStudentEvidencePortfolio(studentId),
+  ]);
 
   const content = memory?.content_json;
 
@@ -150,6 +155,19 @@ export default async function StudentProfilePage({
           />
         </div>
       </div>
+
+      {/* P1-03: Evidence Center & Longitudinal Portfolio */}
+      {portfolioRes.success && portfolioRes.portfolio && (
+        <StudentEvidenceCenter
+          studentId={studentId}
+          courseId={courseId}
+          studentName={[student.first_name, student.last_name].filter(Boolean).join(" ")}
+          courseName={student.courses?.name || "Curso"}
+          initialPortfolio={portfolioRes.portfolio}
+          initialAlerts={portfolioRes.alerts || []}
+          initialItems={portfolioRes.items || []}
+        />
+      )}
     </div>
   );
 }
