@@ -1,4 +1,5 @@
 import { getStudentsByCourse } from "@/app/actions/students";
+import { getCourseCurriculumCoverage } from "@/app/actions/curriculum";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -7,6 +8,7 @@ import { BulkStudentImportModal } from "@/components/courses/bulk-student-import
 import { EditStudentModal } from "@/components/courses/edit-student-modal";
 import { DeleteStudentButton } from "@/components/courses/delete-student-button";
 import { GuardianConsentModal } from "@/components/students/guardian-consent-modal";
+import { CourseCurriculumCoverageCard } from "@/components/curriculum/course-curriculum-coverage";
 import { ArrowLeft, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,6 +31,7 @@ export default async function CourseDetailPage({
   }
 
   const students = await getStudentsByCourse(id);
+  const coverageRes = await getCourseCurriculumCoverage(id);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -48,6 +51,10 @@ export default async function CourseDetailPage({
           <NewStudentModal courseId={id} />
         </div>
       </div>
+
+      {coverageRes.success && coverageRes.data && (
+        <CourseCurriculumCoverageCard initialData={coverageRes.data} />
+      )}
 
       <Card>
         <CardContent className="p-0">
