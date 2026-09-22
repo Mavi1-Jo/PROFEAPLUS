@@ -36,6 +36,7 @@ import {
   LogIn,
   Zap,
   Globe,
+  Calendar,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -95,6 +96,7 @@ const mainGroups: NavGroup[] = [
     title: "Planificación",
     items: [
       { name: "Planificación mensual", href: "/app/planificacion-mensual", icon: CalendarDays },
+      { name: "Calendario escolar", href: "/app/calendario", icon: Calendar },
     ],
   },
   {
