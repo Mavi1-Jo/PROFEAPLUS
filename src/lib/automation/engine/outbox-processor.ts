@@ -40,7 +40,7 @@ export async function processOutboxEventRecord(
     .from('automation_definitions')
     .select('id, current_version_id, status')
     .eq('teacher_id', teacherId)
-    .eq('status', 'ACTIVE');
+    .in('status', ['ENABLED', 'ACTIVE']);
 
   if (defError) {
     throw new Error(`Failed to query definitions: ${defError.message}`);

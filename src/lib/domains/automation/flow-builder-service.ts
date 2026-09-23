@@ -21,7 +21,8 @@ import {
   FlowBuilderNode,
   FlowBuilderEdge,
 } from './flow-builder-types';
-import { validateFlowBuilderGraph } from './flow-builder-validator';
+import { validateFlowBuilderGraph, EXECUTABLE_ACTION_TYPES } from './flow-builder-validator';
+import { FULL_ACTION_REGISTRY } from '@/lib/automation/registries/action-registry';
 
 export interface CanvasLayoutMetadata {
   nodes: Array<{
@@ -530,3 +531,102 @@ export function templateToCustomFlowGraph(templateId: string): FlowBuilderGraph 
     }
   );
 }
+
+export interface PaletteActionItem {
+  actionType: ActionType;
+  title: string;
+  description: string;
+  category: 'COMUNICACION' | 'ALERTA' | 'TAREA' | 'PEDAGOGICO';
+  isExecutable: boolean;
+}
+
+const ACTION_DESCRIPTIONS: Record<
+  string,
+  { title: string; description: string; category: PaletteActionItem['category'] }
+> = {
+  'alert.create_teacher_alert': {
+    title: 'Crear alerta en el dashboard',
+    description: 'Notifica al docente sobre bajas calificaciones, atrasos o inasistencias en el centro de alertas.',
+    category: 'ALERTA',
+  },
+  'task.create_teacher_task': {
+    title: 'Crear tarea pendiente de seguimiento',
+    description: 'Crea una tarea en la lista del docente para revisar o coordinar con fecha sugerida.',
+    category: 'TAREA',
+  },
+  'communication.draft_guardian_message': {
+    title: 'Redactar mensaje personalizado al apoderado',
+    description: 'Genera un borrador pedagógico con IA para enviar por WhatsApp con revisión previa obligatoria.',
+    category: 'COMUNICACION',
+  },
+  'communication.draft_course_message': {
+    title: 'Redactar aviso para el curso completo',
+    description: 'Prepara un comunicado general sobre evaluaciones, materiales o avisos importantes.',
+    category: 'COMUNICACION',
+  },
+  'communication.send_reminder': {
+    title: 'Preparar recordatorio por canal seguro',
+    description: 'Alista un recordatorio de prueba o reunión verificando consentimiento y horario de silencio.',
+    category: 'COMUNICACION',
+  },
+  'communication.draft_family_notification': {
+    title: 'Redactar notificación a la familia',
+    description: 'Prepara una notificación formal para el apoderado sobre temas académicos o de convivencia.',
+    category: 'COMUNICACION',
+  },
+  'test_prep.generate_preparation_material': {
+    title: 'Generar guía y temario de estudio',
+    description: 'Genera un borrador de temario y ejercicios preparatorios basado en los OAs.',
+    category: 'PEDAGOGICO',
+  },
+  'assessment.generate_feedback': {
+    title: 'Generar retroalimentación cualitativa',
+    description: 'Crea sugerencias pedagógicas personalizadas para estudiantes con rezago.',
+    category: 'PEDAGOGICO',
+  },
+};
+
+/**
+ * Dynamically derives available actions for the Flow Builder from the canonical Action Registry.
+ * Extensible: any action added to FULL_ACTION_REGISTRY is automatically recognized and surfaced.
+ */
+export function getFlowBuilderAvailableActions(): PaletteActionItem[] {
+  const result: PaletteActionItem[] = [];
+
+  for (const [actionKey, meta] of Object.entries(FULL_ACTION_REGISTRY)) {
+    const actionType = actionKey as ActionType;
+    const isExecutable = EXECUTABLE_ACTION_TYPES.has(actionType);
+    const custom = ACTION_DESCRIPTIONS[actionType];
+
+    let category: PaletteActionItem['category'] = 'PEDAGOGICO';
+    const domain = (meta.functional_domain || '').toLowerCase();
+    if (domain.includes('communication')) {
+      category = 'COMUNICACION';
+    } else if (domain.includes('alert')) {
+      category = 'ALERTA';
+    } else if (domain.includes('task')) {
+      category = 'TAREA';
+    }
+
+    if (custom) {
+      result.push({
+        actionType,
+        title: custom.title,
+        description: custom.description,
+        category: custom.category,
+        isExecutable,
+      });
+    } else if (isExecutable) {
+      result.push({
+        actionType,
+        title: meta.action_type.replace(/^[a-z_]+\./, '').replace(/_/g, ' '),
+        description: meta.description || 'Acción de motor pedagógico',
+        category,
+        isExecutable: true,
+      });
+    }
+  }
+
+  return result;
+}
+

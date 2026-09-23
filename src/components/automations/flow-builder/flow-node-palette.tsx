@@ -24,6 +24,10 @@ import {
 } from "lucide-react";
 import { FlowBuilderNodeType } from "@/lib/domains/automation/flow-builder-types";
 import { ActionType, ConditionFieldRef } from "@/lib/automation/types";
+import {
+  getFlowBuilderAvailableActions,
+  type PaletteActionItem,
+} from "@/lib/domains/automation/flow-builder-service";
 
 interface FlowNodePaletteProps {
   open: boolean;
@@ -36,65 +40,7 @@ interface FlowNodePaletteProps {
   }) => void;
 }
 
-interface PaletteActionItem {
-  actionType: ActionType;
-  title: string;
-  description: string;
-  category: "COMUNICACION" | "ALERTA" | "TAREA" | "PEDAGOGICO";
-  isExecutable: boolean;
-}
-
-const AVAILABLE_ACTIONS: PaletteActionItem[] = [
-  {
-    actionType: "alert.create_teacher_alert",
-    title: "Crear alerta en el dashboard",
-    description: "Notifica al docente sobre bajas calificaciones, atrasos o inasistencias en el centro de alertas.",
-    category: "ALERTA",
-    isExecutable: true,
-  },
-  {
-    actionType: "task.create_teacher_task",
-    title: "Crear tarea pendiente de seguimiento",
-    description: "Crea una tarea en la lista del docente para revisar o coordinar con fecha sugerida.",
-    category: "TAREA",
-    isExecutable: true,
-  },
-  {
-    actionType: "communication.draft_guardian_message",
-    title: "Redactar mensaje personalizado al apoderado",
-    description: "Genera un borrador pedagógico con IA para enviar por WhatsApp con revisión previa obligatoria.",
-    category: "COMUNICACION",
-    isExecutable: true,
-  },
-  {
-    actionType: "communication.draft_course_message",
-    title: "Redactar aviso para el curso completo",
-    description: "Prepara un comunicado general sobre evaluaciones, materiales o avisos importantes.",
-    category: "COMUNICACION",
-    isExecutable: true,
-  },
-  {
-    actionType: "communication.send_reminder",
-    title: "Preparar recordatorio por canal seguro",
-    description: "Alista un recordatorio de prueba o reunión verificando consentimiento y horario de silencio.",
-    category: "COMUNICACION",
-    isExecutable: true,
-  },
-  {
-    actionType: "test_prep.generate_preparation_material",
-    title: "Generar guía y temario de estudio",
-    description: "Genera un borrador de temario y ejercicios preparatorios basado en los OAs.",
-    category: "PEDAGOGICO",
-    isExecutable: false,
-  },
-  {
-    actionType: "assessment.generate_feedback",
-    title: "Generar retroalimentación cualitativa",
-    description: "Crea sugerencias pedagógicas personalizadas para estudiantes con rezago.",
-    category: "PEDAGOGICO",
-    isExecutable: false,
-  },
-];
+const AVAILABLE_ACTIONS: PaletteActionItem[] = getFlowBuilderAvailableActions();
 
 interface PaletteConditionItem {
   fieldRef: ConditionFieldRef;
