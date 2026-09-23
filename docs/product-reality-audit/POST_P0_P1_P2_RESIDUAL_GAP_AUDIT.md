@@ -7,9 +7,9 @@
 - **Átomos Fuente**: Exactly 419 (`SOURCE_ATOMS_TOTAL=419`)
 - **HEAD Remoto/Local Certificado**: `29a6351594c341596f588a1704a83c76fe3dab63`
 - **Branch**: `feature/aiorch-eco-p0-telemetry` (1 ahead, 0 behind)
-- **Estado Técnico Global**: `TEACHER_PRODUCT_TECHNICALLY_COMPLETE=false` (Condicionado a resolución formal del owner sobre REQ-045)
-- **Brechas Técnicas Residuales**: `TECHNICAL_GAPS=1` (`REQ-045`)
-- **Decisiones del Owner Requeridas**: `OWNER_DECISIONS_REQUIRED=1` (`REQ-045`)
+- **Estado Técnico Global**: `TEACHER_PRODUCT_TECHNICALLY_COMPLETE=true` (Certificado tras implementación y recertificación de REQ-045)
+- **Brechas Técnicas Residuales**: `TECHNICAL_GAPS=0`
+- **Decisiones del Owner Requeridas**: `OWNER_DECISIONS_REQUIRED=0`
 
 ---
 
@@ -43,8 +43,8 @@ La auditoría de procedencia adversarial reveló que el reporte inicial incurri�
 - **Google Drive (`REQ-076`)**: `OPTIONAL_NON_BLOCKING_BY_CANONICAL_DESIGN` (v18 §40, §188, §197; resuelto funcionalmente vía subida local en Supabase Storage).
 - **Envío Directo SMTP (`REQ-050`)**: `OPTIONAL_NON_BLOCKING_BY_CANONICAL_DESIGN` (resuelto funcionalmente vía redacción asistida con gobernanza de consentimiento y quiet hours en Communication Hub).
 
-### C. Requisito con Brecha Técnica / Decisión del Owner Pendiente:
-- **Flow Builder Canvas Visual Drag-and-Drop (`REQ-045`)**: `TECHNICAL_GAP` / `OWNER_DECISION_REQUIRED`. Históricamente `NOT_IMPLEMENTED`. Se requiere pronunciamiento explícito del owner para determinar si el catálogo de 29 templates de Automation Hub satisface el requerimiento de forma definitiva o si debe construirse el lienzo/editor de secuencias (§127 pasos 3–4).
+### C. Requisito Histórico Implementado y Certificado por Decisión del Owner:
+- **Flow Builder Canvas Visual Drag-and-Drop (`REQ-045`)**: `E2E_USER_READY`. Históricamente `NOT_IMPLEMENTED` -> `TECHNICAL_GAP` en auditoría residual -> El owner resolvió `REQ_045=IN_SCOPE_IMPLEMENT_NOW` para permitir iteraciones ergonómicas posteriores. Capacidad construida, validada en PostgreSQL real con 90 migraciones limpias y certificada mediante Playwright E2E y suites de regresión (ver `REQ_045_VISUAL_FLOW_BUILDER_COMPLETION_REPORT.md`). Bloqueo de completitud: `false`.
 
 ---
 
@@ -79,7 +79,7 @@ Auditoría detallada de todos los 20 ítems residuales con asignación estricta 
 
 | ID | CAPABILIDAD / REQUISITO | SCOPE DOCENTE | CLASIFICACIÓN RESIDUAL RECONCILIADA | AUTORIDAD DE PROCEDENCIA | CONDICIÓN / EVIDENCIA REAL | BLOQUEA COMPLETITUD TÉCNICA | DISPOSICIÓN RECOMENDADA |
 | :--- | :--- | :---: | :---: | :--- | :--- | :---: | :--- |
-| **RES-GAP-01** | Flow Builder Canvas Visual (Drag-and-Drop / Secuencias) (`REQ-045`) | Docente (P0) | `TECHNICAL_GAP` | `PRODUCT_REALITY_MATRIX.md` REQ-045, v18 §127–128 | Catálogo de 29 templates activo, pero falta editor visual de lienzo / secuencias personalizadas | **true** | Requiere pronunciamiento explícito del owner para ratificar alcance o implementar |
+| **RES-GAP-01** | Flow Builder Canvas Visual (Drag-and-Drop / Secuencias) (`REQ-045`) | Docente (P0) | `E2E_USER_READY` | Decisión del Owner (2026-09-22) + v18 §127–128 | Canvas visual nativo accesible, persistencia `canvas_layout`, validación dual y E2E Playwright certificados | **false** | Implementado y certificado (`TECHNICAL_GAPS=0`) |
 | **RES-EXT-01** | Google Classroom Live OAuth (`REQ-075`) | Secundario (P0) | `EXTERNAL_VALIDATION_REQUIRED` | v18 §40, §188 | Panel y cliente sandbox certificados; faltan credenciales OAuth Google Cloud en vivo | **false** | Mantener en `E2E_SAFE_OFF_READY` hasta credenciales oficiales |
 | **RES-EXT-02** | Validación de Campo SIGE MINEDUC (`REQ-079`) | Secundario (P1) | `EXTERNAL_VALIDATION_REQUIRED` | v18 §188, Ley General de Educación | Exportador CSV validado según spec MINEDUC; falta verificación de carga en portal oficial | **false** | Mantener `E2E_USER_READY` con caveat de validación externa |
 | **RES-OPT-01** | Envío Directo Email Transaccional (SMTP) (`REQ-050`) | Secundario (P1) | `OPTIONAL_NON_BLOCKING_BY_CANONICAL_DESIGN` | v18 §185–187, Ley 21.719 | Redacción asistida con guardrails activa; transporte directo SMTP no está en runtime por spam safe-off | **false** | Mantener en Safe-Off asistido (copy/mailto) para prevenir sanciones Ley 21.719 |
