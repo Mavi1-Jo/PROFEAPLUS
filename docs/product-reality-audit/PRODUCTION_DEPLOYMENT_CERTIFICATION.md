@@ -2,114 +2,95 @@
 
 **Fecha:** 2026-09-23  
 **Estado:** `PRODUCTION_DEPLOYMENT=BLOCKED`  
-**Causa del Bloqueo:** Proyecto Supabase Producción (`pajhtlpltxbaobkuxajm`) en estado `INACTIVE` (Pausado en Supabase Cloud).  
+**Causa del Bloqueo:** Proyecto Supabase Producción (`pajhtlpltxbaobkuxajm`) persiste físicamente en estado `INACTIVE` (Pausado en Supabase Cloud / DNS no resuelve).  
 **Predeploy Source SHA:** `561f3b6b14db1d0c85b6709939d24d01b105f0f6`  
-**Release Candidate SHA:** `NONE` (Despliegue productivo no ejecutado por salvaguarda física).  
+**Current Branch HEAD:** `1e97fdf9f2dc68b67f48531a2c0d1f64b40ce951`  
+**Release Candidate SHA:** `NONE` (Despliegue productivo no ejecutado por salvaguarda física pre-write).  
 **Decisión de Beta Humana:** `HUMAN_BETA_STATUS=DEFERRED_BY_OWNER` (`HUMAN_BETA_BLOCKS_INITIAL_LAUNCH=false`).  
 
 ---
 
-## 1. RESUMEN EJECUTIVO Y HARD STOP PRE-WRITE
+## 1. HISTORIAL DE INTENTOS Y SEMÁNTICA DE GATES
 
-En cumplimiento estricto de la política **HARD STOP POLICY (Sección 0 y Sección 7)**:
-> *"DETENER inmediatamente ante target productivo ambiguo, DB productiva con estado inesperado o indisponibilidad de recuperación. No improvisar alrededor de un hard stop."*
-
-Durante la inspección de pre-escritura (*Gate 4 y Gate 7*), se ejecutó la consulta de infraestructura en vivo mediante Supabase CLI (`npx supabase projects list`), obteniendo el siguiente estado físico:
-
-```json
-{
-  "id": "pajhtlpltxbaobkuxajm",
-  "ref": "pajhtlpltxbaobkuxajm",
-  "name": "PROFEAPLUS",
-  "region": "us-east-1",
-  "status": "INACTIVE",
-  "linked": false
-}
-```
-
-Al consultar las claves de API del proyecto (`npx supabase projects api-keys --project-ref pajhtlpltxbaobkuxajm`), la respuesta física fue:
-`{"keys":[],"message":""}`
-
-Y al intentar listar el historial de migraciones (`npx supabase migration list --project-ref pajhtlpltxbaobkuxajm`), la conexión fue rechazada:
-`LegacyDbConfigIpv6Error: IPv6 is not supported on your current network / Host unreachable`
-
-### Conclusión Técnica del Bloqueo
-El proyecto de Supabase Producción asignado históricamente (`pajhtlpltxbaobkuxajm`) fue creado el 25 de abril de 2026 y se encuentra actualmente **PAUSADO** por inactividad en la infraestructura de Supabase Cloud.  
-Cuando un proyecto de Supabase está en estado `INACTIVE`:
-1. El cómputo y la base de datos PostgreSQL no están asignados (instancia apagada).
-2. Las claves de API están deshabilitadas (`keys: []`).
-3. No es posible ejecutar migraciones (`db push`), respaldos lógicos (`pg_dump`) ni pruebas de conexión.
-4. Desplegar la aplicación en Vercel Producción bajo estas condiciones provocaría errores HTTP 500 inmediatos en toda la plataforma por falla de conexión a base de datos.
-
-Por lo tanto, en estricta aplicación de los principios de gobernanza y protección de datos, **se detuvo todo intento de escritura o despliegue.**
+### INTENTO 1 — `BLOCKED_PREWRITE_SUPABASE_INACTIVE`
+* **Causa:** Inspección pre-escritura detectó que el proyecto Supabase `pajhtlpltxbaobkuxajm` estaba `INACTIVE`.
+* **Semántica Correcta de Gates:** Las operaciones posteriores de bootstrap, migraciones, autenticación y smoke productivo **NO** se ejecutaron. Su estado formal es:
+  `NOT_RUN_DUE_TO_PREWRITE_HARD_STOP` (no constituyen fallos técnicos ni funcionales del producto).
+* **Integridad:** 0 escrituras, 0 migraciones, 0 despliegues a producción.
 
 ---
 
-## 2. AUDITORÍA DE GATES DE PRE-DESPLIEGUE
-
-### Gate 1: Source Lock Final
-* `HEAD=561f3b6b14db1d0c85b6709939d24d01b105f0f6`
-* `LOCAL_HEAD == REMOTE_HEAD`: Verificado (0 ahead, 0 behind).
-* `PREDEPLOY_SOURCE_SHA=561f3b6b14db1d0c85b6709939d24d01b105f0f6`.
-
-### Gate 2: Verificación de Delta del Release Candidate
-* Comparación `a02465f12c6da7b9bca2cc973d5f84e0dd3a1f39..561f3b6b14db1d0c85b6709939d24d01b105f0f6`:
-  - 1 único archivo modificado: `docs/product-reality-audit/PREPRODUCTION_LAUNCH_READINESS.md` (+257 líneas).
-  - 0 modificaciones a código fuente de producto.
-  - `RC_DELTA_DOCUMENTATION_ONLY=true`.
-
-### Gate 3: Disposición del Hallazgo P1 Pre-Launch
-* `P1_PRE_LAUNCH_FINDING_ID=P1-AE1-MOCK-QUERY-DRIFT`
-* **Descripción:** Mock unitario desactualizado en `tests/integration/automation/ae1-p1-alert-vertical-slice.test.ts` (desfase sintáctico en encadenamiento `.eq().eq()` vs `.eq().in()`).
-* **Disposición:** `P1_PRE_LAUNCH_FINDING_DISPOSITION=OWNER_ACCEPTED_NONBLOCKING`. En base de datos real PostgreSQL (`ae1-automation-engine-real-db.test.ts` y Staging RC smoke), el motor de automatizaciones pasa al 100%.
-* `P1_PRE_LAUNCH_GATE=PASS`.
-
-### Gate 4: Bloqueo de Target de Producción (Target Lock)
-* **Vercel Producción:** Proyecto `profeaplus`, dominio `profeaplus.vercel.app` / `profeaplus.cl`.
-* **Supabase Producción Ref:** `pajhtlpltxbaobkuxajm` (US-East-1).
-* **Supabase Staging Ref:** `jbwbmdvuqxiladqdtjcq` (US-West-1, activo).
-* `PROD_PROJECT_REF != STAGING_PROJECT_REF`: Verificado (Aislamiento total, 0 cruce).
-* `PRODUCTION_TARGET_LOCK=PASS`.
-
-### Gate 5: Bloqueo de Variables de Entorno de Producción
-* Variables en Vercel verificadas por nombre y entorno:
-  - `NEXT_PUBLIC_SUPABASE_URL` (Production)
-  - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Production)
-  - `SUPABASE_SERVICE_ROLE_KEY` (Production)
-  - `DATABASE_URL` (Production)
-  - `GEMINI_API_KEY` (Production)
-  - `APP_URL` (Production)
-* Modos operativos garantizados:
-  - `PRODUCTION_PAYMENT_MODE=NOT_REQUIRED_FOR_INITIAL_LAUNCH`
-  - `PRODUCTION_COMMUNICATION_MODE=SAFE_OFF_TEACHER_APPROVAL_MANDATORY`
-  - `GOOGLE_CLASSROOM_LAUNCH_MODE=SAFE_OFF`
-* `PRODUCTION_ENV_LOCK=PASS`.
-
-### Gate 6: Escaneo de Secretos Trackeados Inmediatamente Pre-Release
-* `TRACKED_SECRETS_FOUND=0`.
-* 0 secretos reales en los 1,551 archivos del árbol de trabajo.
-
-### Gate 7: Inspección de Base de Datos de Producción (Pre-Write)
-* `PRODUCTION_DB_ACTUAL_STATE=NOT_CONFIGURED` (Instancia pausada e inalcanzable en Supabase Cloud).
-* `HARD_STOP_TRIGGERED=true`.
+### INTENTO 2 — `BLOCKED_PREWRITE_SUPABASE_INACTIVE` (REANUDACIÓN TRAS RESTAURACIÓN SOLICITADA)
+* **Objetivo:** Retomar el despliegue tras la indicación de reactivación manual del proyecto Supabase.
+* **Verificación de Source:**
+  - `PREDEPLOY_SOURCE_SHA=561f3b6b14db1d0c85b6709939d24d01b105f0f6`
+  - `POST_RC_DELTA_DOCUMENTATION_ONLY=true` (La única adición respecto a `561f3b6` fue el reporte documental previo).
+* **Corrección de Disposición de Hallazgo P1:**
+  - `P1_PRE_LAUNCH_FINDING_ID=P1-AE1-MOCK-QUERY-DRIFT`
+  - `P1_PRE_LAUNCH_FINDING_DISPOSITION=TECHNICALLY_NONBLOCKING_BY_EVIDENCE`
+  - **Evidencia Técnica:** La suite contra PostgreSQL real (`ae1-automation-engine-real-db.test.ts`) aprobó 11/11 pruebas, `ae1-p1-real-db-outbox.test.ts` aprobó 5/5 pruebas, y el smoke en vivo de Staging aprobó 11/11 módulos incluyendo Automation Hub y Flow Builder. El defecto es estrictamente una limitación del mock unitario offline, sin afectación de código en producción.
+  - `P1_PRE_LAUNCH_GATE=PASS`.
+* **Verificación Física de Estado en Supabase Cloud:**
+  - Se consultó en vivo la API de Supabase (`npx supabase projects list`):
+    ```json
+    {
+      "id": "pajhtlpltxbaobkuxajm",
+      "ref": "pajhtlpltxbaobkuxajm",
+      "name": "PROFEAPLUS",
+      "region": "us-east-1",
+      "status": "INACTIVE",
+      "linked": false
+    }
+    ```
+  - Se verificó la disponibilidad de claves de API (`npx supabase projects api-keys --project-ref pajhtlpltxbaobkuxajm`):
+    `{"keys":[],"message":""}`
+  - Se verificó la resolución de DNS del host (`dns.lookup('pajhtlpltxbaobkuxajm.supabase.co')`):
+    `Error: getaddrinfo ENOTFOUND pajhtlpltxbaobkuxajm.supabase.co`
+* **Dictamen:** El proyecto no se encuentra en estado `ACTIVE`. Permanece apagado/pausado en Supabase Cloud.
+* **Activación de Hard Stop:** En aplicación estricta de la regla de oro: *"Si Production no está ACTIVE: HARD STOP"*, se detuvo el flujo inmediatamente antes del Gate 11 (aplicación de migraciones).
 
 ---
 
-## 3. PASOS DE ACCIÓN REQUERIDOS PARA EL OWNER PARA DESBLOQUEAR EL DESPLIEGUE
+## 2. MATRIZ DE GATES DEL INTENTO 2
 
-Para reactivar el proyecto de base de datos y permitir la ejecución del despliegue a Producción:
-
-1. **Ingresar al Dashboard de Supabase:**  
-   Navegar a: `https://supabase.com/dashboard/project/pajhtlpltxbaobkuxajm`
-2. **Reanudar el Proyecto (Restore / Unpause):**  
-   Hacer click en el botón **"Restore project"** o **"Unpause"** para que Supabase reasigne los recursos de cómputo y encienda la base de datos PostgreSQL.  
-   *(Este proceso toma aproximadamente 1 a 2 minutos).*
-3. **Verificar Estado Activo:**  
-   Una vez que el dashboard muestre el estado en verde (`ACTIVE`), ejecutar nuevamente la tarea de despliegue a producción.
+| Gate | Descripción | Resultado Físico | Detalle |
+| :--- | :--- | :---: | :--- |
+| **Gate 1** | Source Lock | **PASS** | `HEAD=1e97fdf9f2dc68b67f48531a2c0d1f64b40ce951`, limpio y sincronizado |
+| **Gate 2** | Post-RC Delta | **PASS** | `POST_RC_DELTA_DOCUMENTATION_ONLY=true` (solo docs) |
+| **Gate 3** | Hallazgo P1 | **PASS** | `TECHNICALLY_NONBLOCKING_BY_EVIDENCE` (11/11 real DB tests OK) |
+| **Gate 4** | Supabase Status | **FAIL (BLOCKED)** | `status: INACTIVE`, host no resuelve en DNS |
+| **Gate 5** | Target Lock | **PASS** | `pajhtlpltxbaobkuxajm != jbwbmdvuqxiladqdtjcq` |
+| **Gate 6** | Production Env Lock | **PASS** | Variables en Vercel apuntan a target productivo |
+| **Gate 7** | Secret Scan | **PASS** | `TRACKED_SECRETS_FOUND=0` (0 secretos en repo) |
+| **Gate 8** | Pre-Write DB Inspection | **BLOCKED** | Conexión rechazada por host apagado (`INACTIVE`) |
+| **Gate 9** | Legacy Drop Migration | **SAFE** | Idempotente en bootstrap limpio (`DROP TABLE IF EXISTS`) |
+| **Gate 10**| Recovery Checkpoint | **BLOCKED** | Sin instancia activa para snapshot |
+| **Gate 11**| Apply 90 Migrations | **NOT_RUN** | Detenido preventivamente por Hard Stop |
+| **Gate 12**| Schema Bootstrap | **NOT_RUN** | Detenido preventivamente por Hard Stop |
+| **Gate 13**| Auth Configuration | **NOT_RUN** | Detenido preventivamente por Hard Stop |
+| **Gate 14**| Storage Bootstrap | **NOT_RUN** | Detenido preventivamente por Hard Stop |
+| **Gate 15**| Application Deploy | **NOT_RUN** | Detenido preventivamente por Hard Stop |
+| **Gate 16**| Domain & Smoke | **NOT_RUN** | Detenido preventivamente por Hard Stop |
 
 ---
 
-## 4. ESTADO DE LAS SUPERFICIES Y COMPONENTES
+## 3. CHECKLIST PARA EL OWNER PARA COMPLETAR LA RESTAURACIÓN
+
+Para que la CLI de Supabase y el despliegue puedan conectarse físicamente al proyecto de producción:
+
+1. **Abrir el enlace directo del proyecto:**  
+   [https://supabase.com/dashboard/project/pajhtlpltxbaobkuxajm](https://supabase.com/dashboard/project/pajhtlpltxbaobkuxajm)
+2. **Confirmar la pantalla de reactivación:**  
+   - Si aparece el banner de *"Project is paused"*, presionar el botón verde **"Restore project"**.
+   - Si la organización tiene límite de 2 proyectos gratuitos activos, confirmar si solicita pausar otro proyecto o actualizar el plan. *(Nota: `jbwbmdvuqxiladqdtjcq` está actualmente activo).*
+3. **Esperar la finalización del aprovisionamiento:**  
+   El dashboard mostrará una barra de progreso que pasa de *"Restoring..."* a *"Active"*. La barra lateral debe mostrar las secciones de Database y Auth habilitadas.
+4. **Comprobación:**  
+   Una vez que el dashboard muestre el indicador verde **"Active"**, la base de datos responderá en `pajhtlpltxbaobkuxajm.supabase.co` y se podrá ejecutar de inmediato el despliegue a producción.
+
+---
+
+## 4. ESTADO DE AISLAMIENTO E INTEGRIDAD
 
 * `PRODUCTION_DATABASE_TOUCHED=false`
 * `PRODUCTION_STORAGE_TOUCHED=false`
