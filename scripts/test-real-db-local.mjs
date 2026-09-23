@@ -138,6 +138,21 @@ async function runLocalDbHarness() {
   const realDbDir = path.join(process.cwd(), 'tests', 'integration', 'real-db');
   const discoveredTests = discoverRealDbTests(realDbDir);
 
+  // Also include active integration real-DB suites located in tests/integration
+  const integrationDir = path.join(process.cwd(), 'tests', 'integration');
+  if (fs.existsSync(integrationDir)) {
+    const additionalPatterns = [
+      /^p2-.*-real-db\.test\.ts$/,
+      /^req-045-.*-real-db\.test\.ts$/
+    ];
+    for (const file of fs.readdirSync(integrationDir)) {
+      if (additionalPatterns.some((pattern) => pattern.test(file))) {
+        discoveredTests.push(path.join(integrationDir, file).replace(/\\/g, '/'));
+      }
+    }
+  }
+  discoveredTests.sort();
+
   if (discoveredTests.length === 0) {
     console.error(`[REAL-DB-HARNESS] ZERO_REAL_DB_TESTS_FOUND in ${realDbDir}.`);
     process.exit(1);
@@ -189,6 +204,8 @@ export default {
     fileParallelism: false,
     include: [
       'tests/integration/real-db/**/*.test.{ts,tsx}',
+      'tests/integration/p2-*-real-db.test.ts',
+      'tests/integration/req-045-*-real-db.test.ts',
     ],
     exclude: [
       '**/node_modules/**',

@@ -15,6 +15,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { Client as PgClient } from "pg";
+import { randomUUID } from "node:crypto";
 import {
   LEGAL_TERMS_VERSION,
   LEGAL_PRIVACY_VERSION,
@@ -26,6 +27,8 @@ import {
   templateToCustomFlowGraph,
 } from "../../src/lib/domains/automation/flow-builder-service";
 import { FlowBuilderGraph } from "../../src/lib/domains/automation/flow-builder-types";
+import { processOutboxEventRecord } from "../../src/lib/automation/engine/outbox-processor";
+import { FLOW_TEMPLATE_REGISTRY } from "../../src/lib/automation/registries/flow-template-registry";
 
 const API_URL = "http://127.0.0.1:54321";
 const SERVICE_ROLE_KEY =
@@ -41,6 +44,39 @@ describe("REQ-045 — Visual Flow Builder Real-DB Certification", () => {
     auth: { persistSession: false },
   });
   let pgClient: PgClient;
+
+  async function cleanupTestData() {
+    await pgClient.query(`
+      DELETE FROM automation_execution_steps
+      WHERE execution_id IN (
+        SELECT execution_id FROM automation_executions WHERE teacher_id IN ($1, $2)
+      )
+    `, [TEACHER_A, TEACHER_B]);
+    await pgClient.query("DELETE FROM automation_executions WHERE teacher_id IN ($1, $2)", [
+      TEACHER_A,
+      TEACHER_B,
+    ]);
+    await pgClient.query("DELETE FROM teacher_tasks WHERE user_id IN ($1, $2)", [
+      TEACHER_A,
+      TEACHER_B,
+    ]);
+    await pgClient.query("DELETE FROM alerts WHERE user_id IN ($1, $2)", [
+      TEACHER_A,
+      TEACHER_B,
+    ]);
+    await pgClient.query(
+      "UPDATE automation_definitions SET status = 'DRAFT', current_version_id = NULL WHERE teacher_id IN ($1, $2)",
+      [TEACHER_A, TEACHER_B]
+    );
+    await pgClient.query("DELETE FROM automation_definition_versions WHERE created_by IN ($1, $2)", [
+      TEACHER_A,
+      TEACHER_B,
+    ]);
+    await pgClient.query("DELETE FROM automation_definitions WHERE teacher_id IN ($1, $2)", [
+      TEACHER_A,
+      TEACHER_B,
+    ]);
+  }
 
   beforeAll(async () => {
     pgClient = new PgClient({ connectionString: DB_URL });
@@ -77,34 +113,11 @@ describe("REQ-045 — Visual Flow Builder Real-DB Certification", () => {
       );
     }
 
-    // Clean test data
-    await pgClient.query(
-      "UPDATE automation_definitions SET status = 'DRAFT', current_version_id = NULL WHERE teacher_id IN ($1, $2)",
-      [TEACHER_A, TEACHER_B]
-    );
-    await pgClient.query("DELETE FROM automation_definition_versions WHERE created_by IN ($1, $2)", [
-      TEACHER_A,
-      TEACHER_B,
-    ]);
-    await pgClient.query("DELETE FROM automation_definitions WHERE teacher_id IN ($1, $2)", [
-      TEACHER_A,
-      TEACHER_B,
-    ]);
+    await cleanupTestData();
   });
 
   afterAll(async () => {
-    await pgClient.query(
-      "UPDATE automation_definitions SET status = 'DRAFT', current_version_id = NULL WHERE teacher_id IN ($1, $2)",
-      [TEACHER_A, TEACHER_B]
-    );
-    await pgClient.query("DELETE FROM automation_definition_versions WHERE created_by IN ($1, $2)", [
-      TEACHER_A,
-      TEACHER_B,
-    ]);
-    await pgClient.query("DELETE FROM automation_definitions WHERE teacher_id IN ($1, $2)", [
-      TEACHER_A,
-      TEACHER_B,
-    ]);
+    await cleanupTestData();
     await pgClient.end();
   });
 
@@ -376,5 +389,185 @@ describe("REQ-045 — Visual Flow Builder Real-DB Certification", () => {
       [saved.versionId]
     );
     expect(verRes.rows[0].template_id).toBeNull();
+  });
+
+  it("8. PROVES REAL RUNTIME EXECUTION: custom flow created via Builder contracts executes deterministically in outbox-processor", async () => {
+    // 1. Create custom flow using builder contracts:
+    // Trigger: assessment.graded
+    // Condition: score_percentage < 60
+    // Action: task.create_teacher_task
+    const customRuntimeGraph: FlowBuilderGraph = {
+      name: "Flujo Personalizado de Acompañamiento",
+      description: "Genera tarea docente cuando una nota es menor al 60%",
+      approvalPreference: "ALWAYS_HUMAN_APPROVAL",
+      nodes: [
+        {
+          id: "node-trig-runtime",
+          type: "trigger",
+          title: "Evaluación Calificada",
+          description: "assessment.graded",
+          stepOrder: 0,
+          position: { x: 50, y: 150 },
+          data: {
+            kind: "trigger",
+            triggerType: "DOMAIN_EVENT",
+            eventType: "assessment.graded",
+          },
+        },
+        {
+          id: "node-cond-runtime",
+          type: "condition",
+          title: "Bajo Rendimiento",
+          description: "score_percentage < 60",
+          stepOrder: 1,
+          position: { x: 250, y: 150 },
+          data: {
+            kind: "condition",
+            fieldRef: "event.score_percentage",
+            operator: "less_than",
+            value: 60,
+          },
+        },
+        {
+          id: "node-act-runtime",
+          type: "action",
+          title: "Crear Tarea Docente",
+          description: "task.create_teacher_task",
+          stepOrder: 2,
+          position: { x: 450, y: 150 },
+          data: {
+            kind: "action",
+            actionType: "task.create_teacher_task",
+            actionVersion: "1.0.0",
+            approvalPreference: "ALWAYS_HUMAN_APPROVAL",
+            inputMapping: {
+              task_text: "Revisar plan de refuerzo para estudiante con puntaje inferior al 60%",
+            },
+          },
+        },
+      ],
+      edges: [
+        { id: "e1-rt", source: "node-trig-runtime", target: "node-cond-runtime" },
+        { id: "e2-rt", source: "node-cond-runtime", target: "node-act-runtime" },
+      ],
+    };
+
+    // 2. Persist and activate via saveCustomFlowDefinition with status 'ENABLED'
+    const saved = await saveCustomFlowDefinition(
+      adminClient,
+      TEACHER_A,
+      {
+        name: customRuntimeGraph.name,
+        description: customRuntimeGraph.description,
+        graph: customRuntimeGraph,
+      },
+      "ENABLED"
+    );
+
+    expect(saved.definitionId).toBeDefined();
+    expect(saved.status).toBe("ENABLED");
+
+    // Clean any prior tasks for Teacher A to ensure pristine audit
+    await pgClient.query("DELETE FROM teacher_tasks WHERE user_id = $1", [TEACHER_A]);
+
+    // 3. Emit matching outbox event with score = 45% (condition passes: 45 < 60)
+    const eventId = randomUUID();
+    const eventPayload = {
+      event_id: eventId,
+      event_type: "assessment.graded",
+      teacher_id: TEACHER_A,
+      correlation_id: `corr-${eventId}`,
+      minimal_facts: {
+        score_percentage: 45.0,
+        score: 18,
+        approved_score: 18,
+        max_score: 40,
+        status: "approved",
+      },
+      reference_ids: {
+        grading_record_id: `rec-${eventId}`,
+        student_id: `stu-${eventId}`,
+      },
+    };
+
+    // 4. Process event with outbox-processor against real DB client
+    const processResult = await processOutboxEventRecord(adminClient, eventPayload);
+
+    // 5. Verify engine matched the custom definition and committed successfully
+    expect(processResult.matchedDefinitions).toBeGreaterThanOrEqual(1);
+    const customExec = processResult.executions.find(
+      (e) => e.definitionId === saved.definitionId
+    );
+    expect(customExec).toBeDefined();
+    expect(customExec?.status).toBe("COMPLETED");
+
+    // 6. Verify safe side-effect in real DB: teacher task created under TEACHER_A ownership
+    const taskRes = await pgClient.query(
+      "SELECT * FROM teacher_tasks WHERE user_id = $1 AND title LIKE $2",
+      [TEACHER_A, "%inferior al 60%%"]
+    );
+    expect(taskRes.rows.length).toBe(1);
+    expect(taskRes.rows[0].priority).toBe("medium");
+    expect(taskRes.rows[0].status).toBe("open");
+
+    // 7. Verify audit receipts in real DB
+    const stepReceiptRes = await pgClient.query(
+      "SELECT * FROM automation_execution_steps WHERE execution_id = $1",
+      [customExec?.executionId]
+    );
+    expect(stepReceiptRes.rows.length).toBe(1);
+    expect(stepReceiptRes.rows[0].status).toBe("COMPLETED");
+    expect(stepReceiptRes.rows[0].action_type).toBe("task.create_teacher_task");
+    expect(stepReceiptRes.rows[0].receipt_payload).toBeDefined();
+
+    // 8. Prove condition evaluator works negatively: score = 85% (85 < 60 is FALSE -> SKIPPED)
+    const highEventId = randomUUID();
+    const highEventPayload = {
+      event_id: highEventId,
+      event_type: "assessment.graded",
+      teacher_id: TEACHER_A,
+      correlation_id: `corr-${highEventId}`,
+      minimal_facts: {
+        score_percentage: 85.0,
+        score: 34,
+        approved_score: 34,
+        max_score: 40,
+        status: "approved",
+      },
+      reference_ids: {
+        grading_record_id: `rec-${highEventId}`,
+      },
+    };
+
+    const highResult = await processOutboxEventRecord(adminClient, highEventPayload);
+    const highExec = highResult.executions.find(
+      (e) => e.definitionId === saved.definitionId
+    );
+    expect(highExec).toBeDefined();
+    expect(highExec?.status).toBe("SKIPPED");
+  });
+
+  it("9. Exhaustively clones all 29 catalog templates into valid FlowBuilderGraph instances", () => {
+    const templateIds = Object.keys(FLOW_TEMPLATE_REGISTRY);
+    expect(templateIds.length).toBe(29);
+
+    for (const tId of templateIds) {
+      const graph = templateToCustomFlowGraph(tId);
+      expect(graph).toBeDefined();
+      expect(graph.name).toBeTruthy();
+      expect(graph.nodes.length).toBeGreaterThanOrEqual(2); // At least 1 trigger + 1 action
+      expect(graph.edges.length).toBeGreaterThanOrEqual(1);
+
+      // Verify node integrity
+      const triggerNode = graph.nodes.find((n) => n.type === "trigger");
+      expect(triggerNode).toBeDefined();
+      expect(triggerNode?.data.kind).toBe("trigger");
+
+      const actionNodes = graph.nodes.filter((n) => n.type === "action");
+      expect(actionNodes.length).toBeGreaterThanOrEqual(1);
+      for (const aNode of actionNodes) {
+        expect(aNode.data.kind).toBe("action");
+      }
+    }
   });
 });

@@ -15,6 +15,8 @@ export default defineConfig({
       ...configDefaults.exclude,
       '**/.profea-loop/**',
       'tests/integration/real-db/**',
+      'tests/integration/p2-*-real-db.test.ts',
+      'tests/integration/req-045-*-real-db.test.ts',
       'tests/e2e/**',
       'scripts/**',
     ],
