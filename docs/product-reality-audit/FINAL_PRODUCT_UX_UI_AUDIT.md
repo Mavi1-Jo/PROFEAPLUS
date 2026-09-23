@@ -25,7 +25,7 @@ Tras una inspección física exhaustiva del árbol de trabajo (`HEAD: 1158eb1b50
 3. **Alineación Pedagógica Real (`TEACHER_FIT=4.9 / 5.0`):** La plataforma no es un envoltorio genérico; está conectada con el marco curricular chileno/latinoamericano (referencia de 6 OAs canónicos MINEDUC), el libro de clases tradicional, detección no estigmatizante de estudiantes en riesgo ("Alertas y Acompañamiento"), y un principio inquebrantable de **supervisión humana** (*Human-in-the-loop*: la IA propone borradores, pero el docente siempre revisa, edita y autoriza).
 4. **Claridad del Modelo Comercial:** Se respeta estrictamente el contrato canónico del owner: **Plan Free + Profe A+ USD 22/mes**, sin contadores de monedas, sin saldos visibles ni ansiedad por consumo por clic. La IA opera bajo uso justo (*Fair Use*) con modos claros (*Rápido / Recomendado / Avanzado*).
 5. **Puntos de Fricción Auditados y Reconciliados (0 Blockers, 1 High, 3 Medium, 5 Low — 7 Resueltos / Fixed, 2 Diferidos / Deferred):**
-   - El *Flow Builder personalizado* (`UX-001`, `UX-009`) fue pulido con inspector móvil superpuesto (evita compresión del lienzo en <768px) y preguntas docentes pedagógicas ("¿Cuándo iniciar?", "¿Qué condición debe cumplirse?", "¿Qué debe preparar PROFE A+?"). Como hipótesis de diseño, el valor inmediato para la labor cotidiana reside en las **29 plantillas preconfiguradas** del *Automation Hub*.
+   - El *Flow Builder personalizado* (`UX-001`, `UX-009`) fue pulido y certificado en runtime con inspector móvil superpuesto (evita compresión del lienzo en <768px), override responsivo en desktop (1152px diálogo / 832px lienzo) y preguntas docentes pedagógicas ("¿Cuándo iniciar este flujo?", "¿Qué condición debe cumplirse?", "¿Qué debe preparar PROFE A+?"). Como hipótesis de diseño, el valor inmediato para la labor cotidiana reside en las **29 plantillas preconfiguradas** del *Automation Hub*.
    - En `/app/automatizaciones` (`UX-002`), el distintivo técnico "SAFE-OFF Activo" fue reemplazado por copy docente transparente: "Protección docente activa" con tooltip explicativo.
    - En `/app/estudiantes` (`UX-003`), se habilitó acceso visible para "+ Añadir Alumno" e "Importar alumnos" con selector dinámico de curso reutilizando Server Actions existentes.
 
@@ -82,7 +82,7 @@ Se realizó un escaneo físico automatizado de todo el árbol `src/app/`, identi
 | `/app/cursos` | Gestor y catálogo de cursos | Sí | Sí | "+ Añadir Curso" | Autenticada |
 | `/app/cursos/[id]` | Detalle de curso, nómina y cobertura curricular | Sí | Sí | "+ Añadir Alumno" | Autenticada |
 | `/app/cursos/[id]/alumno/[studentId]` | Ficha individual del estudiante y bitácora | Sí | Sí | "Registrar nota / mensaje" | Autenticada |
-| `/app/estudiantes` | Vista global de alumnos registrados | Sí | Sí | "Ir a Mis cursos" | Autenticada |
+| `/app/estudiantes` | Vista global de alumnos registrados | Sí | Sí | "+ Añadir Alumno" / "Importar alumnos" | Autenticada |
 | `/app/planificacion-mensual` | Asistente y listado de unidades mensuales | Sí | Sí | "Crear Planificación" | Autenticada |
 | `/app/planificacion-mensual/[id]` | Editor de planificación y generador de recursos | Sí | Sí | "Aprobar / Exportar" | Autenticada |
 | `/app/evaluaciones` | Gestor de evaluaciones y libro de notas | Sí | Sí | "Crear Evaluación" | Autenticada |
@@ -226,7 +226,7 @@ Recorrido: `Dashboard` → `Mis Cursos` → `Detalle de Curso` → `Alumnos` →
 | Workflow | Nombre | Clicks | Decisiones | Campos de Formulario | Modales | Transiciones de Página | Puntos de Confusión |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **A** | **Crear curso** | 2 | 1 | 3 (1 oblig.) | 1 | 0 | Ninguno. Modal simple y directo. |
-| **B** | **Agregar / importar alumnos** | 3-4 | 2 | 3-5 | 1 | 1 | No se puede crear alumno desde `/app/estudiantes` global (`UX-003`). |
+| **B** | **Agregar / importar alumnos** | 2-3 | 2 | 3-5 | 1 | 0 | Resuelto: gestión directa desde `/app/estudiantes` global mediante "+ Añadir Alumno" e "Importar alumnos" con selector dinámico de curso, verificado en runtime (`UX-003`). |
 | **C** | **Crear planificación mensual** | 3-5 | 4 | 7-10 | 0 | 1 | Muy intuitivo; selector de OA nacional integrado. |
 | **D** | **Crear evaluación** | 2-3 | 2 | 6 (2 oblig.) | 0 | 0 | Instanciación automática del roster ahorra trabajo. |
 | **E** | **Registrar notas en libro** | 1-2 | 1 | 2-3 por fila | 0 | 1 | Formato libro de clases tradicional; autoguardado. |
@@ -241,22 +241,22 @@ Recorrido: `Dashboard` → `Mis Cursos` → `Detalle de Curso` → `Alumnos` →
 - **Áreas de Carga Cognitiva Moderada:** Planificación Mensual (asistente de 2 pasos) y Evaluación de Trabajos. La complejidad está justificada por la naturaleza pedagógica de la tarea y se mitiga con el selector guiado de OA.
 - **Área de Mayor Carga Cognitiva:**
   - *Automation Hub (29 templates):* Aunque están categorizados, 29 opciones pueden abrumar al docente que ingresa por primera vez sin saber cuál encender primero (`UX-006`).
-  - *Flow Builder personalizado:* Pensar en términos de tuberías lógicas (*Trigger → Condition → Action*) requiere un esfuerzo de abstracción elevado para un docente no técnico.
+  - *Flow Builder personalizado:* Pensar en términos de tuberías lógicas requería un esfuerzo de abstracción elevado para un docente no técnico antes de la normalización pedagógica del editor (*"¿Cuándo iniciar este flujo?"* → *"¿Qué condición debe cumplirse?"* → *"¿Qué debe preparar PROFE A+?"* / schemas internos: `Trigger → Condition → Action`).
 
 ---
 
 ## 11. AUDITORÍA DE TERMINOLOGÍA (TERMINOLOGY AUDIT)
 
-| Término Actual | Significado Real para el Docente | Riesgo de Confusión | Lenguaje Más Simple Recomendado |
-| :--- | :--- | :---: | :--- |
-| `SAFE-OFF Activo` | El sistema no envía nada automáticamente; todo requiere revisión del profesor. | **ALTO** (parece que el sistema está apagado o descompuesto). | `Protección docente activa` / `Modo seguro (Borradores)` |
-| `Trigger (Disparador)` | El hecho pedagógico que da inicio a una regla (ej. cuando se pone una nota roja). | **MEDIO-ALTO** (término de programadores/Zapier). | `¿Cuándo iniciar?` / `Momento de activación` |
-| `Condition (Condición)` | La regla o filtro pedagógico (ej. nota menor a 4.0 o más de 3 faltas). | **MEDIO** | `¿Si se cumple qué regla?` / `Criterio` |
-| `Action (Acción)` | Lo que la plataforma preparará para el docente (ej. redactar un mensaje). | **BAJO** | `Paso a realizar` / `¿Qué preparar?` |
-| `Flujos Hero (3)` | Automatizaciones transversales de alto impacto que conectan varios módulos. | **MEDIO** (jerga de marketing/SaaS). | `Flujos Destacados` / `Flujos Clave` |
-| `MANDATORY_FLOW` | Reglas esenciales de aula que todo profesor necesita. | **BAJO en UI** (aparece como "Flujos Esenciales"). | `Flujos Fundamentales de Aula` |
-| `Roster` | La nómina o lista oficial de alumnos del curso. | **MEDIO** (anglicismo técnico). | `Lista de curso` / `Nómina de alumnos` |
-| `Task Engine` | Motor que genera tareas pendientes a partir de alertas. | **BAJO** (el botón dice "Generar pendientes desde alertas"). | Muy bien resuelto en la interfaz del profesor. |
+| Término / Concepto | Significado Real para el Docente | Riesgo Original de Confusión | Estado UI (Antes vs Ahora) | Resolución / Contrato |
+| :--- | :--- | :---: | :--- | :--- |
+| **Protección Segura** | El sistema no envía nada automáticamente; todo requiere revisión del profesor. | **ALTO** (si dice 'SAFE-OFF') | **ANTES:** `SAFE-OFF Activo`<br>**AHORA:** `Protección docente activa` (con tooltip explicativo) | Contratos arquitectónicos y de seguridad internos `SAFE_OFF` preservados intactos (`UX-002`). |
+| **Inicio de Flujo** | El hecho pedagógico que da inicio a una regla (ej. cuando se pone una nota roja). | **MEDIO-ALTO** (si dice 'Trigger/Disparador') | **ANTES:** `Trigger (Disparador)`<br>**AHORA:** `¿Cuándo iniciar este flujo?` (Badge: "Inicio") | Schemas de backend y TypeScript intactos (`UX-009`). |
+| **Criterio de Evaluación** | La regla o filtro pedagógico (ej. nota menor a 4.0 o más de 3 faltas). | **MEDIO** (si dice 'Condition') | **ANTES:** `Condition (Condición)`<br>**AHORA:** `¿Qué condición debe cumplirse? (Criterio)` (Badge: "Criterio") | Schemas de backend y TypeScript intactos (`UX-009`). |
+| **Paso Pedagógico** | Lo que la plataforma preparará para el docente (ej. redactar un mensaje). | **BAJO** (si dice 'Action') | **ANTES:** `Action (Acción)`<br>**AHORA:** `¿Qué debe preparar PROFE A+? (Paso a realizar)` (Badge: "Paso a realizar") | Schemas de backend y TypeScript intactos (`UX-009`). |
+| **Categoría de Flujos** | Automatizaciones transversales de alto impacto que conectan varios módulos. | **MEDIO** (si dice 'Hero') | **ANTES:** `Flujos Hero (3)`<br>**AHORA:** `Flujos Destacados (3)` | Pestaña de navegación docente normalizada (`UX-004`). |
+| **Flujos Mandatorios** | Reglas esenciales de aula que todo profesor necesita. | **BAJO en UI** | **UI:** `Flujos Esenciales`<br>**Backend:** `MANDATORY_FLOW` | Enum de base de datos preservado intacto. |
+| **Nómina de Alumnos** | La nómina o lista oficial de alumnos del curso. | **MEDIO** (si dice 'Roster') | **UI:** `Nómina de alumnos` / `Estudiantes`<br>**Código:** `roster` | Anglicismo eliminado de todas las vistas del docente. |
+| **Motor de Tareas** | Motor que genera tareas pendientes a partir de alertas. | **BAJO** | **UI:** `Generar pendientes desde alertas`<br>**Código:** `TaskEngine` | Acción contextual clara y transparente. |
 
 ---
 
@@ -267,8 +267,9 @@ Recorrido: `Dashboard` → `Mis Cursos` → `Detalle de Curso` → `Alumnos` →
   - **Diagnóstico:** El Flow Builder personalizado es esencialmente un constructor visual de reglas estilo BPMN / Zapier adaptado a la educación. Posee un valor inmenso para **coordinadores pedagógicos (UTP), directores o profesores con afinidad tecnológica**.
   - Sin embargo, para un profesor promedio de aula, crear un flujo desde cero representa una barrera conceptual.
   - **Acierto Arquitectónico:** El producto no obliga al docente a usar el Flow Builder. La puerta de entrada principal son las **29 plantillas prediseñadas**, las cuales se activan con un solo clic. El Flow Builder actúa como la herramienta para usuarios avanzados.
-- **Comportamiento en Móvil:**
-  - En viewport móvil (390×844), al seleccionar un nodo, el inspector lateral de 320px (`w-80`) aplasta el lienzo visual (`UX-001`). En dispositivos móviles, el inspector debe presentarse como un modal inferior (*bottom drawer*) o deshabilitar la edición visual en favor de una lista secuencial.
+- **Comportamiento Responsivo y Móvil (`FIXED_AND_RUNTIME_VERIFIED`):**
+  - **Móvil (<768px):** En pantallas pequeñas (390×844), el inspector de propiedades se renderiza automáticamente como panel superpuesto (*slide-over overlay*) a pantalla completa, liberando el 100% del ancho del lienzo y erradicando la compresión horizontal histórica (`FLOW_BUILDER_MOBILE_USABILITY=PASS`, `FLOW_BUILDER_MOBILE_REGRESSION=PASS`).
+  - **Desktop / Tablet (≥768px):** Modal amplio responsivo (`w-[95vw] sm:max-w-[95vw] md:max-w-5xl lg:max-w-6xl`) que sobreescribe explícitamente el default restrictivo de diálogos genéricos, proporcionando un lienzo holgado de 832px en desktop y 410px en tablet lado a lado con el inspector de 320px (`FLOW_BUILDER_DESKTOP_LAYOUT=PASS`, `FLOW_BUILDER_TABLET_LAYOUT=PASS`).
 
 ---
 
@@ -314,7 +315,7 @@ Recorrido: `Dashboard` → `Mis Cursos` → `Detalle de Curso` → `Alumnos` →
 
 Se auditaron todos los estados sin datos:
 1. `/app/cursos`: Explica qué es un curso, por qué crearlo y ofrece botón directo "+ Añadir Curso" (**PASS**).
-2. `/app/estudiantes`: Explica que los alumnos se organizan por cursos e invita a ingresar a "Mis cursos" (**PASS**).
+2. `/app/estudiantes`: Si existen cursos registrados, ofrece directamente "+ Añadir Alumno" e "Importar alumnos" con selector interactivo de curso; si aún no hay cursos creados, orienta pedagógicamente a crearlos en "Mis cursos" (**PASS**).
 3. `/app/cursos/[id]`: Indica que no hay alumnos y ofrece botones tanto para importación masiva como para creación individual (**PASS**).
 4. `/app/evaluaciones`: Si no hay cursos, indica la necesidad de crear uno; si no hay evaluaciones, invita a llenar el formulario superior (**PASS**).
 5. `/app/alertas`: Informa con un check verde que todas las señales de acompañamiento están al día (**PASS**).
@@ -374,7 +375,7 @@ Se generó un registro fotográfico completo en 4 resoluciones:
 - *Redactar y copiar un mensaje para WhatsApp:* **EXCELENTE**. El botón "Copiar al portapapeles" agiliza el envío directo.
 - *Consultar el calendario escolar:* **BUENO**.
 - *Configurar o activar una automatización del catálogo:* **BUENO**.
-- *Construir flujos complejos en Flow Builder desde el móvil:* **LIMITADO** (debido al espacio requerido por el lienzo de nodos; se recomienda en desktop/tablet).
+- *Construir y editar flujos en Flow Builder desde el móvil:* **USABLE Y VERIFICADO EN RUNTIME** (con inspector superpuesto en overlay a pantalla completa y 100% de ancho de lienzo libre; certificado en `FLOW_BUILDER_MOBILE_USABILITY=PASS` y `FLOW_BUILDER_MOBILE_REGRESSION=PASS`; flujos de alta complejidad visual continúan beneficiándose de la amplitud de desktop/tablet).
 
 ---
 
@@ -421,7 +422,7 @@ Se generó un registro fotográfico completo en 4 resoluciones:
 
 - Importación de nóminas completas desde Excel/CSV en un solo paso mediante pegado de texto.
 - Generación automática de rosters al crear evaluaciones (elimina la creación manual alumno por alumno).
-- Atajo directo de sincronización con Google Classroom (`/app/configuracion/integraciones`).
+- Conector de integración preparado con Google Classroom en entorno seguro sandbox / Safe-Off (`/app/configuracion/integraciones`), listo para activación sin sincronización live prematura (`GOOGLE_CLASSROOM_REALITY=FOUNDATION_SAFE_OFF`).
 - Copia de mensajes redactados al portapapeles con 1 solo clic.
 
 ---
