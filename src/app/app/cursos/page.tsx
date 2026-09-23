@@ -4,7 +4,7 @@ import { NewCourseModal } from "@/components/courses/new-course-modal";
 import { EditCourseModal } from "@/components/courses/edit-course-modal";
 import { DeleteCourseButton } from "@/components/courses/delete-course-button";
 import { FileText, Users, ArrowRight, Info, Share2 } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
