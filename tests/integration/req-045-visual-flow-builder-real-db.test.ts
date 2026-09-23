@@ -551,7 +551,15 @@ describe("REQ-045 — Visual Flow Builder Real-DB Certification", () => {
     const templateIds = Object.keys(FLOW_TEMPLATE_REGISTRY);
     expect(templateIds.length).toBe(29);
 
+    let mfCloned = 0;
+    let rfCloned = 0;
+    let heroCloned = 0;
+
     for (const tId of templateIds) {
+      if (tId.startsWith("MF")) mfCloned++;
+      else if (tId.startsWith("RF")) rfCloned++;
+      else if (tId.startsWith("HERO")) heroCloned++;
+
       const graph = templateToCustomFlowGraph(tId);
       expect(graph).toBeDefined();
       expect(graph.name).toBeTruthy();
@@ -569,5 +577,10 @@ describe("REQ-045 — Visual Flow Builder Real-DB Certification", () => {
         expect(aNode.data.kind).toBe("action");
       }
     }
+
+    expect(mfCloned).toBe(12);
+    expect(rfCloned).toBe(14);
+    expect(heroCloned).toBe(3);
+    expect(mfCloned + rfCloned + heroCloned).toBe(29);
   });
 });

@@ -30,7 +30,7 @@ Prompt Maestro v18 estipulaba:
 Se cumplió estrictamente la directiva de **NO crear un segundo motor de ejecución**:
 1. **Reutilización del Motor AE1-P0**: Las definiciones creadas o editadas en el Flow Builder se compilan a los contratos canónicos de base de datos (`trigger`, `condition_tree`, `action_steps`, `approval_preference`).
 2. **Reutilización de Registries**: Las acciones disponibles provienen de los tipos ejecutables canónicos (`task.create_teacher_task`, `alert.create_teacher_alert`, `communication.draft_guardian_message`, `reinforcement.draft_exercises`, `test_prep.generate_formative_quiz`).
-3. **Reutilización de Plantillas (Template-to-Custom Flow)**: Las 29 plantillas pedagógicas existentes se pueden abrir en el Flow Builder con un solo clic ("Personalizar") para servir de base a nuevos flujos personalizados.
+3. **Reutilización de Plantillas (Template-to-Custom Flow)**: Las 29 plantillas pedagógicas existentes (12 Mandatorias `MF01–MF12`, 14 Investigación `RF01–RF14` [8 default + 6 personalizables], y 3 Hero Flows `HERO01–HERO03`) se pueden abrir en el Flow Builder con un solo clic ("Personalizar") para servir de base a nuevos flujos personalizados. Cero distorsión documental: no existe clasificación espuria `RF01–RF17`, sino exactamente 14 RF y 3 HERO.
 4. **Validación Dual (Client & Server)**: El grafo visual se valida en tiempo real en la UI (`validateFlowBuilderGraph`) y se verifica de forma estricta e idéntica en el backend (`saveCustomFlowAction` y `validate_automation_contracts` en PostgreSQL).
 
 ---
@@ -113,7 +113,7 @@ La interfaz fue diseñada con alta modularidad para permitir que otro desarrolla
 | **Unit Tests** | `tests/unit/flow-builder-validator.test.ts` | 11/11 PASS | Detección de ciclos, nodos huérfanos, triggers múltiples/ausentes, acciones no ejecutables, condiciones incompletas. |
 | **Unit Tests** | `tests/unit/flow-builder-service.test.ts` | 5/5 PASS | Conversión bidireccional grafo <-> contratos, roundtrip visual, fallback synthesis, clonación de plantillas. |
 | **Unit Tests** | `tests/unit/automation-catalog.test.ts` | 6/6 PASS | Preservación de las 29 plantillas canónicas del catálogo. |
-| **Real PostgreSQL** | `tests/integration/req-045-visual-flow-builder-real-db.test.ts` | 7/7 PASS | Persistencia DRAFT, roundtrip `_canvas_layout`, versionado atómico, activación/bloqueo, RLS multi-tenant cruzado. |
+| **Real PostgreSQL** | `tests/integration/req-045-visual-flow-builder-real-db.test.ts` | 9/9 PASS | Persistencia DRAFT, roundtrip `_canvas_layout`, versionado atómico, activación/bloqueo, RLS multi-tenant cruzado, runtime outbox real con creación de tarea, clonación exhaustiva de 29 plantillas (12 MF + 14 RF + 3 HERO). |
 | **Playwright E2E** | `tests/e2e/req-045-visual-flow-builder.spec.ts` | 2/2 PASS | 1. Flujo primario: crear custom flow, nombrar, agregar paso, guardar borrador, recargar página, persistencia, editar en builder, activar, pausar. <br> 2. Flujo negativo: flujo incompleto bloquea botón de activación y muestra badge diagnóstico. |
 | **Regression E2E** | `tests/e2e/p0-04-automation-hub.spec.ts` | 8/8 PASS | No-regresión en catálogo de 29 plantillas, aprobaciones HITL, historial, pausas y vista mobile. |
 | **Global Real-DB** | `npm run test:real-db` | 32/32 PASS (307 tests) | Suite completa de base de datos real con reset canónico. |
