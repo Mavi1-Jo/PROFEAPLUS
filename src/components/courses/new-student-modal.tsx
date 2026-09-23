@@ -13,14 +13,17 @@ import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
 
 interface Props {
-  courseId: string;
+  courseId?: string;
+  courses?: Array<{ id: string; name: string }>;
+  trigger?: React.ReactElement;
 }
 
-export function NewStudentModal({ courseId }: Props) {
+export function NewStudentModal({ courseId, courses, trigger }: Props) {
   const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(courses?.[0]?.id ?? "");
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -40,9 +43,14 @@ export function NewStudentModal({ courseId }: Props) {
   }
 
   async function handleSubmit(formData: FormData) {
+    const targetCourseId = courseId || selectedCourseId;
+    if (!targetCourseId) {
+      toast.error("Debes seleccionar un curso");
+      return;
+    }
     setLoading(true);
     try {
-      const res = await createStudent(courseId, formData);
+      const res = await createStudent(targetCourseId, formData);
       if (res.error) {
         toast.error(res.error);
       } else {
@@ -65,10 +73,12 @@ export function NewStudentModal({ courseId }: Props) {
       <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="añadir alumnos" />
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogTrigger render={
-          <Button>
-            <Plus className="w-4 h-4 mr-2" />
-            Añadir Alumno
-          </Button>
+          trigger ?? (
+            <Button>
+              <Plus className="w-4 h-4 mr-2" />
+              Añadir Alumno
+            </Button>
+          )
         }/>
         <DialogContent>
           <form action={handleSubmit}>
@@ -79,6 +89,26 @@ export function NewStudentModal({ courseId }: Props) {
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
+              {!courseId && courses && courses.length > 0 && (
+                <div className="space-y-2">
+                  <Label htmlFor="course_id">Curso asignado</Label>
+                  <select
+                    id="course_id"
+                    name="course_id"
+                    value={selectedCourseId}
+                    onChange={(e) => setSelectedCourseId(e.target.value)}
+                    required
+                    className="w-full border rounded-md px-3 py-2 text-sm bg-background text-foreground"
+                  >
+                    <option value="" disabled>Selecciona un curso...</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="first_name">Nombres</Label>
                 <Input id="first_name" name="first_name" placeholder="Ej: Martina" required />

@@ -22,8 +22,8 @@ export default async function RevisionPedagogicaPage() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <ShieldCheck className="w-8 h-8" /> Revisor pedagógico
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+          <ShieldCheck className="w-7 h-7 sm:w-8 sm:h-8" /> Revisor pedagógico
         </h1>
         <p className="text-muted-foreground mt-2">
           Revisa borradores antes de usarlos: tono, claridad, privacidad, inclusión y coherencia pedagógica.

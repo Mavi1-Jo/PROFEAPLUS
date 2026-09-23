@@ -110,7 +110,7 @@ export function GoogleClassroomCard({ initialStatus, onStatusChange }: GoogleCla
                 )}
               </CardTitle>
               <CardDescription className="mt-1">
-                Sincroniza tus cursos escolares, nóminas de alumnos y tareas directamente con tu cuenta docente.
+                Importa cursos y nóminas de alumnos en modo seguro (Sandbox / Conector preparado).
               </CardDescription>
             </div>
           </div>
@@ -137,7 +137,7 @@ export function GoogleClassroomCard({ initialStatus, onStatusChange }: GoogleCla
             <span className="font-medium text-foreground">{status.externalAccountEmail || "Ninguna cuenta activa"}</span>
           </div>
           <div>
-            <span className="text-muted-foreground block text-xs font-semibold uppercase">Última Sincronización</span>
+            <span className="text-muted-foreground block text-xs font-semibold uppercase">Última Importación / Verificación</span>
             <span className="font-medium text-foreground">
               {status.lastSyncedAt
                 ? new Date(status.lastSyncedAt).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" })

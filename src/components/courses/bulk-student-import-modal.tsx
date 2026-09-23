@@ -20,18 +20,23 @@ import {
 import { importStudentsBulk, getCourseRosterForImport, type ExistingStudentRosterItem } from "@/app/actions/bulk-students";
 
 interface Props {
-  courseId: string;
+  courseId?: string;
   courseName?: string;
+  courses?: Array<{ id: string; name: string }>;
   existingStudents?: { id: string; first_name: string; last_name: string | null; guardian_phone?: string | null }[];
+  trigger?: React.ReactElement;
 }
 
 type Step = "UPLOAD" | "MAPPING" | "PREVIEW" | "RESULT";
 
-export function BulkStudentImportModal({ courseId, courseName, existingStudents = [] }: Props) {
+export function BulkStudentImportModal({ courseId, courseName, courses, existingStudents = [], trigger }: Props) {
   const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("UPLOAD");
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(courseId || courses?.[0]?.id || "");
+  const activeCourseId = courseId || selectedCourseId;
+  const activeCourseName = courseName || courses?.find((c) => c.id === activeCourseId)?.name || "";
 
   // State for CSV processing
   const [fileName, setFileName] = useState<string>("");
@@ -77,18 +82,20 @@ export function BulkStudentImportModal({ courseId, courseName, existingStudents 
     if (v) {
       resetState();
       // Fetch fresh roster for duplicate detection and quota preflight
-      try {
-        const rosterRes = await getCourseRosterForImport(courseId);
-        if (rosterRes.success) {
-          if (rosterRes.students) {
-            setCurrentRoster(rosterRes.students);
+      if (activeCourseId) {
+        try {
+          const rosterRes = await getCourseRosterForImport(activeCourseId);
+          if (rosterRes.success) {
+            if (rosterRes.students) {
+              setCurrentRoster(rosterRes.students);
+            }
+            if (rosterRes.quota) {
+              setQuotaInfo(rosterRes.quota);
+            }
           }
-          if (rosterRes.quota) {
-            setQuotaInfo(rosterRes.quota);
-          }
+        } catch {
+          // Fallback to prop
         }
-      } catch {
-        // Fallback to prop
       }
     }
   }
@@ -264,8 +271,13 @@ export function BulkStudentImportModal({ courseId, courseName, existingStudents 
       guardian_relationship: r.guardian_relationship,
     }));
 
+    if (!activeCourseId) {
+      toast.error("Debes seleccionar un curso para importar los alumnos.");
+      return;
+    }
+
     try {
-      const res = await importStudentsBulk(courseId, payload);
+      const res = await importStudentsBulk(activeCourseId, payload);
 
       if (!res.success || res.error) {
         toast.error(res.error || "Error al importar alumnos.");
@@ -304,17 +316,19 @@ export function BulkStudentImportModal({ courseId, courseName, existingStudents 
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogTrigger render={
-          <Button variant="outline" className="gap-2 border-primary/20 hover:border-primary/50 text-foreground">
-            <Upload className="w-4 h-4 text-primary" />
-            Importar alumnos
-          </Button>
+          trigger ?? (
+            <Button variant="outline" className="gap-2 border-primary/20 hover:border-primary/50 text-foreground">
+              <Upload className="w-4 h-4 text-primary" />
+              Importar alumnos
+            </Button>
+          )
         } />
 
         <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-6 overflow-hidden">
           <DialogHeader className="shrink-0 pb-2">
             <DialogTitle className="flex items-center gap-2 text-xl font-bold">
               <Upload className="w-5 h-5 text-primary" />
-              Importar Nómina de Alumnos {courseName ? `• ${courseName}` : ""}
+              Importar Nómina de Alumnos {activeCourseName ? `• ${activeCourseName}` : ""}
             </DialogTitle>
             <DialogDescription>
               Carga masivamente tu lista de estudiantes desde un archivo CSV compatible con Excel y Google Sheets.
@@ -349,6 +363,37 @@ export function BulkStudentImportModal({ courseId, courseName, existingStudents 
             {/* STEP 1: UPLOAD */}
             {step === "UPLOAD" && (
               <div className="space-y-6 py-4">
+                {!courseId && courses && courses.length > 0 && (
+                  <div className="space-y-1.5 p-3 rounded-lg border bg-muted/40">
+                    <label htmlFor="bulk-import-course-selector" className="text-xs font-semibold text-foreground">
+                      Curso de destino:
+                    </label>
+                    <select
+                      id="bulk-import-course-selector"
+                      value={selectedCourseId}
+                      onChange={async (e) => {
+                        const newCourseId = e.target.value;
+                        setSelectedCourseId(newCourseId);
+                        try {
+                          const rosterRes = await getCourseRosterForImport(newCourseId);
+                          if (rosterRes.success) {
+                            if (rosterRes.students) setCurrentRoster(rosterRes.students);
+                            if (rosterRes.quota) setQuotaInfo(rosterRes.quota);
+                          }
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="w-full border rounded-md px-3 py-2 text-sm bg-background text-foreground"
+                    >
+                      {courses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div
                   onClick={() => fileInputRef.current?.click()}
                   className="border-2 border-dashed border-primary/30 hover:border-primary/60 bg-muted/20 hover:bg-muted/40 rounded-xl p-10 text-center cursor-pointer transition-all flex flex-col items-center justify-center group"

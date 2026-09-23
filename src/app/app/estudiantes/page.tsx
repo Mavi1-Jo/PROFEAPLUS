@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { GraduationCap, Users, Info, ArrowRight, BookOpen } from "lucide-react";
 import { EditStudentModal } from "@/components/courses/edit-student-modal";
 import { DeleteStudentButton } from "@/components/courses/delete-student-button";
+import { NewStudentModal } from "@/components/courses/new-student-modal";
+import { BulkStudentImportModal } from "@/components/courses/bulk-student-import-modal";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 import Link from "next/link";
 
@@ -21,8 +23,19 @@ export default async function EstudiantesPage() {
   } = await supabase.auth.getUser();
 
   const students: StudentRow[] = [];
+  const courses: Array<{ id: string; name: string }> = [];
 
   if (user) {
+    const { data: coursesData } = await supabase
+      .from("courses")
+      .select("id, name")
+      .eq("user_id", user.id)
+      .order("name", { ascending: true });
+
+    if (coursesData) {
+      courses.push(...coursesData);
+    }
+
     const { data } = await supabase
       .from("students")
       .select("id, first_name, last_name, notes, course_id, courses(id, name, level)")
@@ -44,11 +57,20 @@ export default async function EstudiantesPage() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Estudiantes</h1>
-        <p className="text-muted-foreground mt-2">
-          Vista global de todos tus estudiantes registrados.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Estudiantes</h1>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Vista global de todos tus estudiantes registrados.
+          </p>
+        </div>
+
+        {user && courses.length > 0 && (
+          <div className="flex items-center gap-2 shrink-0">
+            <NewStudentModal courses={courses} />
+            <BulkStudentImportModal courses={courses} />
+          </div>
+        )}
       </div>
 
       {!user && (
@@ -68,15 +90,29 @@ export default async function EstudiantesPage() {
         <div className="bg-card p-12 text-center rounded-lg border shadow-sm flex flex-col items-center">
           <GraduationCap className="w-12 h-12 text-muted-foreground/40 mb-4" />
           <h3 className="text-lg font-medium text-foreground">Aún no tienes estudiantes registrados</h3>
-          <p className="text-muted-foreground mt-1 max-w-sm">
-            Para agregar estudiantes, primero crea un curso y luego añade alumnos desde el detalle del curso.
-          </p>
-          <Link
-            href="/app/cursos"
-            className="mt-4 inline-flex items-center gap-2 text-sm text-primary font-medium hover:underline"
-          >
-            <BookOpen className="w-4 h-4" /> Ir a Mis cursos
-          </Link>
+          {courses.length > 0 ? (
+            <>
+              <p className="text-muted-foreground mt-1 max-w-sm text-sm">
+                Puedes añadir estudiantes individualmente o importar una nómina completa en tus cursos creados.
+              </p>
+              <div className="mt-4 flex items-center gap-3">
+                <NewStudentModal courses={courses} />
+                <BulkStudentImportModal courses={courses} />
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-muted-foreground mt-1 max-w-sm text-sm">
+                Para agregar estudiantes, primero crea un curso y luego añade alumnos desde el detalle del curso.
+              </p>
+              <Link
+                href="/app/cursos"
+                className="mt-4 inline-flex items-center gap-2 text-sm text-primary font-medium hover:underline"
+              >
+                <BookOpen className="w-4 h-4" /> Ir a Mis cursos
+              </Link>
+            </>
+          )}
         </div>
       )}
 

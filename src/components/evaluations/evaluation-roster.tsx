@@ -122,8 +122,9 @@ export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps
   return (
     <>
       <AuthRequiredDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} featureName="actualizar asistencia" />
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+    <div className="relative">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border">
             <th className="text-left py-3 px-2 font-semibold text-muted-foreground">
@@ -196,6 +197,12 @@ export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps
         </tbody>
       </table>
     </div>
-    </>
+    {/* Subtle mobile scroll cue (UX-007) */}
+    <div className="pointer-events-none absolute right-0 top-0 bottom-6 w-8 bg-gradient-to-l from-background/90 to-transparent sm:hidden" />
+    <p className="text-2xs text-muted-foreground sm:hidden flex items-center justify-end gap-1 mt-1 pr-1">
+      <span>Desliza horizontalmente para ver todas las columnas →</span>
+    </p>
+  </div>
+  </>
   );
 }

@@ -85,8 +85,8 @@ export default async function ComunicacionesPage(props: {
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <MessageCircle className="w-8 h-8" /> Mensajes a apoderados
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+          <MessageCircle className="w-7 h-7 sm:w-8 sm:h-8" /> Mensajes a apoderados
         </h1>
         <p className="text-muted-foreground mt-2">
           Redacta mensajes claros y profesionales para apoderados, usando borradores editables antes de enviarlos.

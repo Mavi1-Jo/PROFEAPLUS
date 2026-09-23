@@ -22,7 +22,7 @@ export default async function IntegracionesPage() {
           </Badge>
           <span className="text-xs text-muted-foreground font-mono">P2-01 Direct LMS Integration</span>
         </div>
-        <h1 className="text-3xl font-bold tracking-tight mt-1">Integraciones y LMS Docente</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">Integraciones y LMS Docente</h1>
         <p className="text-muted-foreground mt-2 max-w-2xl">
           Centraliza tus cursos escolares y nóminas de alumnos conectando tus herramientas educativas habituales de
           forma segura y privada.

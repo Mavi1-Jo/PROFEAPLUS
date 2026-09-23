@@ -31,8 +31,8 @@ export default async function AlertasPage() {
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-            <Bell className="w-8 h-8" />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+            <Bell className="w-7 h-7 sm:w-8 sm:h-8" />
             Alertas y Acompañamiento
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
