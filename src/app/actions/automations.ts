@@ -126,3 +126,68 @@ export async function simulateDryRunAction(
 ): Promise<DryRunSimulationResult> {
   return simulateAutomationDryRun(templateId, { courseName });
 }
+
+// ─────────────────────────────────────────────────────────────
+// REQ-045 Flow Builder Custom Flow Server Actions
+// ─────────────────────────────────────────────────────────────
+
+import {
+  saveCustomFlowDefinition,
+  getCustomFlowDefinition,
+  templateToCustomFlowGraph,
+} from "@/lib/domains/automation/flow-builder-service";
+import { validateFlowBuilderGraph } from "@/lib/domains/automation/flow-builder-validator";
+import type {
+  FlowBuilderGraph,
+  FlowValidationResult,
+} from "@/lib/domains/automation/flow-builder-types";
+
+/**
+ * Saves or updates a custom flow created in the Flow Builder.
+ */
+export async function saveCustomFlowAction(params: {
+  definitionId?: string;
+  name: string;
+  description?: string;
+  graph: FlowBuilderGraph;
+  status?: "DRAFT" | "ENABLED" | "PAUSED";
+}): Promise<{ definitionId: string; versionId: string; status: string }> {
+  const { supabase, user } = await getAuthenticatedUser();
+  const res = await saveCustomFlowDefinition(supabase, user.id, params);
+  revalidatePath("/app/automatizaciones");
+  return res;
+}
+
+/**
+ * Retrieves a custom flow definition and its visual FlowBuilderGraph.
+ */
+export async function getCustomFlowAction(definitionId: string): Promise<{
+  definitionId: string;
+  name: string;
+  description: string | null;
+  status: string;
+  graph: FlowBuilderGraph;
+}> {
+  const { supabase, user } = await getAuthenticatedUser();
+  return getCustomFlowDefinition(supabase, user.id, definitionId);
+}
+
+/**
+ * Validates a FlowBuilderGraph server-side without persisting.
+ */
+export async function validateCustomFlowAction(
+  graph: FlowBuilderGraph,
+  requireCanEnable = false
+): Promise<FlowValidationResult> {
+  return validateFlowBuilderGraph(graph, { requireCanEnable });
+}
+
+/**
+ * Converts a template into a starting FlowBuilderGraph for custom editing.
+ */
+export async function getTemplateAsCustomFlowAction(
+  templateId: string
+): Promise<FlowBuilderGraph> {
+  return templateToCustomFlowGraph(templateId);
+}
+

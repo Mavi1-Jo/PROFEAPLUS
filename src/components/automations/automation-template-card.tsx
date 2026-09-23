@@ -8,12 +8,14 @@ import { AutomationCatalogItem } from "@/lib/domains/automation/automation-servi
 interface AutomationTemplateCardProps {
   item: AutomationCatalogItem;
   onSelect: (item: AutomationCatalogItem) => void;
+  onCustomize?: (item: AutomationCatalogItem) => void;
   activeStatus?: "ENABLED" | "PAUSED" | null;
 }
 
 export function AutomationTemplateCard({
   item,
   onSelect,
+  onCustomize,
   activeStatus,
 }: AutomationTemplateCardProps) {
   const isExecutable = item.executability === "E2E_EXECUTABLE";
@@ -98,21 +100,36 @@ export function AutomationTemplateCard({
       </div>
 
       {/* Action Footer */}
-      <div className="pt-2 border-t border-border/50 flex items-center justify-between gap-2">
+      <div className="pt-2 border-t border-border/50 flex items-center justify-between gap-2 flex-wrap">
         <span className="text-2xs text-muted-foreground font-mono">
           Nivel de riesgo: {item.riskTier}
         </span>
-        <Button
-          type="button"
-          size="sm"
-          variant={isExecutable ? "default" : "outline"}
-          data-testid={`btn-configure-${item.id}`}
-          onClick={() => onSelect(item)}
-          className="h-8 text-xs gap-1.5 font-medium"
-        >
-          {activeStatus ? "Administrar" : isExecutable ? "Configurar y Activar" : "Ver detalle"}
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Button>
+        <div className="flex items-center gap-1.5">
+          {onCustomize && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              data-testid={`btn-customize-${item.id}`}
+              onClick={() => onCustomize(item)}
+              className="h-8 text-xs text-muted-foreground hover:text-foreground"
+              title="Personalizar en Flow Builder"
+            >
+              Personalizar
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant={isExecutable ? "default" : "outline"}
+            data-testid={`btn-configure-${item.id}`}
+            onClick={() => onSelect(item)}
+            className="h-8 text-xs gap-1.5 font-medium"
+          >
+            {activeStatus ? "Administrar" : isExecutable ? "Configurar y Activar" : "Ver detalle"}
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Button>
+        </div>
       </div>
     </div>
   );

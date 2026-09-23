@@ -31,6 +31,7 @@ import { AutomationTemplateCard } from "./automation-template-card";
 import { AutomationConfigModal } from "./automation-config-modal";
 import { AutomationHistoryTable } from "./automation-history-table";
 import { AutomationApprovalsPanel } from "./automation-approvals-panel";
+import { FlowBuilderModal } from "./flow-builder/flow-builder-modal";
 import {
   updateAutomationStatusAction,
   getTeacherAutomationsAction,
@@ -70,6 +71,11 @@ export function AutomationHubClient({
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<AutomationCatalogItem | null>(null);
 
+  // Flow Builder Modal state (REQ-045)
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [builderDefinitionId, setBuilderDefinitionId] = useState<string | null>(null);
+  const [builderTemplateId, setBuilderTemplateId] = useState<string | null>(null);
+
   // Map from templateId to active definition status
   const definitionByTemplate = new Map<string, AutomationDefinitionRecord>();
   definitions.forEach((d) => {
@@ -102,6 +108,24 @@ export function AutomationHubClient({
   const handleOpenConfig = (item: AutomationCatalogItem) => {
     setSelectedTemplate(item);
     setModalOpen(true);
+  };
+
+  const handleCreateCustomFlow = () => {
+    setBuilderDefinitionId(null);
+    setBuilderTemplateId(null);
+    setBuilderOpen(true);
+  };
+
+  const handleEditCustomFlow = (definitionId: string) => {
+    setBuilderDefinitionId(definitionId);
+    setBuilderTemplateId(null);
+    setBuilderOpen(true);
+  };
+
+  const handleCustomizeTemplate = (item: AutomationCatalogItem) => {
+    setBuilderDefinitionId(null);
+    setBuilderTemplateId(item.id);
+    setBuilderOpen(true);
   };
 
   const handleToggleStatus = async (
@@ -185,8 +209,18 @@ export function AutomationHubClient({
           </div>
         </div>
 
-        {/* Status Pill Metrics */}
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* Header Action & Status Pill Metrics */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            onClick={handleCreateCustomFlow}
+            data-testid="btn-create-custom-flow"
+            size="sm"
+            className="text-xs h-9 gap-1.5 bg-primary text-primary-foreground font-semibold shadow-xs"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            + Crear flujo personalizado
+          </Button>
+
           <div className="px-3 py-1.5 rounded-lg border bg-card text-xs flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="font-medium text-foreground">{activeCount}</span>
@@ -317,6 +351,7 @@ export function AutomationHubClient({
                     item={item}
                     activeStatus={activeStatus}
                     onSelect={handleOpenConfig}
+                    onCustomize={handleCustomizeTemplate}
                   />
                 );
               })}
@@ -334,16 +369,28 @@ export function AutomationHubClient({
               <Zap className="w-8 h-8 mx-auto text-muted-foreground/60" />
               <h3 className="font-semibold text-foreground text-sm">No tienes automatizaciones configuradas</h3>
               <p className="text-xs max-w-sm mx-auto">
-                Explora el catálogo de plantillas verificadas para activar alertas automáticas de asistencia, tareas docentes o borradores de comunicación.
+                Explora el catálogo de plantillas verificadas para activar alertas automáticas de asistencia, tareas docentes o borradores de comunicación, o crea un flujo personalizado desde cero.
               </p>
-              <Button
-                size="sm"
-                onClick={() => setActiveTab("catalog")}
-                className="text-xs gap-1.5"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                Explorar catálogo
-              </Button>
+              <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
+                <Button
+                  size="sm"
+                  onClick={() => setActiveTab("catalog")}
+                  variant="outline"
+                  className="text-xs gap-1.5"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  Explorar catálogo
+                </Button>
+                <Button
+                  size="sm"
+                  data-testid="btn-create-custom-flow-empty"
+                  onClick={handleCreateCustomFlow}
+                  className="text-xs gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Crear flujo personalizado
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="space-y-3">
@@ -383,6 +430,11 @@ export function AutomationHubClient({
                               {def.templateId}
                             </Badge>
                           )}
+                          {!def.templateId && (
+                            <Badge variant="outline" className="text-2xs font-medium bg-primary/5 text-primary border-primary/20">
+                              Flujo personalizado
+                            </Badge>
+                          )}
                           {def.approvalPreference === "ALWAYS_HUMAN_APPROVAL" && (
                             <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-2xs gap-1 font-medium">
                               <ShieldCheck className="w-3 h-3 text-blue-600" /> Requiere aprobación
@@ -408,7 +460,7 @@ export function AutomationHubClient({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
                         {templateItem && (
                           <Button
                             variant="outline"
@@ -419,6 +471,16 @@ export function AutomationHubClient({
                             Configurar
                           </Button>
                         )}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          data-testid={`btn-edit-flow-${def.id}`}
+                          onClick={() => handleEditCustomFlow(def.id)}
+                          className="text-xs h-8"
+                          title="Abrir en editor visual de flujos"
+                        >
+                          Editar en Builder
+                        </Button>
                         <Button
                           variant="outline"
                           size="sm"
@@ -477,6 +539,15 @@ export function AutomationHubClient({
         onOpenChange={setModalOpen}
         template={selectedTemplate}
         courses={courses}
+        onSuccess={refreshData}
+      />
+
+      {/* Visual Flow Builder Modal (REQ-045) */}
+      <FlowBuilderModal
+        open={builderOpen}
+        onOpenChange={setBuilderOpen}
+        definitionId={builderDefinitionId}
+        fromTemplateId={builderTemplateId}
         onSuccess={refreshData}
       />
     </div>
