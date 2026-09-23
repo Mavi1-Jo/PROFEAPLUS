@@ -440,12 +440,15 @@ Se generó un registro fotográfico completo en 4 resoluciones:
 - **Severidad:** `HIGH`
 - **Prioridad:** `SHOULD FIX`
 - **Tipo:** `UX` / `RESPONSIVE`
-- **Estado:** `FIXED`
+- **Estado:** `FIXED_AND_RUNTIME_VERIFIED`
 - **Superficie:** `/app/automatizaciones` → Flow Builder Modal (`flow-builder-modal.tsx`, `flow-node-inspector.tsx`)
-- **Evidencia:** En móvil (390×844), al editar un nodo en el Flow Builder, el panel lateral de configuración (`FlowNodeInspector`) tenía un ancho fijo de `w-80` (320px) en `flex-row` junto al lienzo dentro de un diálogo de `95vw`. En 390px, el lienzo quedaba comprimido a menos de 70px.
-- **Impacto:** Los docentes que intenten editar flujos personalizados desde un smartphone sufren una experiencia frustrante.
-- **Causa Raíz:** Falta de comportamiento responsivo (ej. convertir el inspector en panel superpuesto en `< 768px`).
-- **Resolución:** Implementado: En `<768px` (`md`), `FlowNodeInspector` se renderiza como panel superpuesto a pantalla completa sobre el diálogo, preservando el 100% del ancho del lienzo al cerrarlo y permitiendo edición cómoda sin compresión horizontal.
+- **Evidencia:** En móvil (390×844), al editar un nodo en el Flow Builder, el panel lateral de configuración (`FlowNodeInspector`) tenía un ancho fijo de `w-80` (320px) en `flex-row` junto al lienzo dentro de un diálogo de `95vw`, comprimiendo el lienzo a menos de 70px. Posteriormente, la micro-certificación runtime post-polish detectó que el default `sm:max-w-sm` de `DialogContent` prevalecía sobre `max-w-6xl` a partir de `sm`, limitando el diálogo desktop a ~384px y dejando sólo ~79.9px de lienzo (`FLOW_BUILDER_DESKTOP_REGRESSION=FAIL`).
+- **Impacto:** Los docentes en móvil o desktop experimentaban restricción severa del espacio de trabajo visual para interactuar con nodos o configurar propiedades.
+- **Causa Raíz:** Falta de comportamiento responsivo (overlay en móvil) y conflicto de precedencia en `tailwind-merge` donde `sm:max-w-sm` del componente base `DialogContent` no era sobreescrito por la clase base no responsiva `max-w-6xl`.
+- **Resolución:** Implementado y Certificado en Runtime (`FLOW_BUILDER_DESKTOP_LAYOUT=PASS`):
+  1. En `<768px` (`md`), `FlowNodeInspector` se renderiza como panel superpuesto a pantalla completa (`FLOW_BUILDER_MOBILE_USABILITY=PASS`, `FLOW_BUILDER_MOBILE_REGRESSION=PASS`).
+  2. En desktop/tablet, `FlowBuilderModal` sobreescribe explícitamente el ancho por breakpoint con `w-[95vw] max-w-6xl sm:max-w-[95vw] md:max-w-5xl lg:max-w-6xl`, eliminando la compresión y preservando el default de diálogos pequeños en el resto del sistema (`GENERIC_DIALOG_REGRESSION=PASS`).
+  3. Medición física en runtime: Desktop 1440×900 (diálogo: 1152px, lienzo: 832px, inspector: 320px, `FLOW_BUILDER_DESKTOP_LAYOUT=PASS`); Laptop 1280×800 (diálogo: 1152px, lienzo: 832px, inspector: 320px, `FLOW_BUILDER_LAPTOP_LAYOUT=PASS`); Tablet 768×1024 (diálogo: 729.6px, lienzo: 409.6px, inspector: 320px, `FLOW_BUILDER_TABLET_LAYOUT=PASS`).
 
 ### `UX-002`
 - **Severidad:** `MEDIUM`
@@ -541,7 +544,7 @@ Se generó un registro fotográfico completo en 4 resoluciones:
 
 | Finding | Severidad | Prioridad | Tipo | Estado | Resolución Física |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| `UX-001` | HIGH | SHOULD_FIX | UX | **FIXED** | Drawer/overlay superpuesto en `<768px`, canvas no se comprime. |
+| `UX-001` | HIGH | SHOULD_FIX | UX | **FIXED_AND_RUNTIME_VERIFIED** | Drawer/overlay en `<768px` + override responsivo desktop (1152px diálogo / 832px lienzo). FLOW_BUILDER_DESKTOP_LAYOUT=PASS. |
 | `UX-002` | MEDIUM | SHOULD_FIX | COPY | **FIXED** | "Protección docente activa" + tooltip descriptivo. |
 | `UX-003` | MEDIUM | SHOULD_FIX | INFO_ARCH | **FIXED** | Botones de añadir/importar en `/app/estudiantes` con selector de curso. |
 | `UX-004` | LOW | POLISH | COPY | **FIXED** | "Flujos Destacados (3)" en Automation Hub. |

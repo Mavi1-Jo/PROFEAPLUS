@@ -62,14 +62,14 @@
       "severity": "HIGH",
       "priority": "SHOULD_FIX",
       "type": "UX",
-      "status": "FIXED",
+      "status": "FIXED_AND_RUNTIME_VERIFIED",
       "surface": "/app/automatizaciones -> Flow Builder Modal",
-      "evidence": "On mobile viewport (390x844), when editing a node in the Flow Builder modal, the inspector panel had a fixed width of w-80 (320px) arranged in flex-row alongside the canvas inside a 95vw dialog. On a 390px mobile viewport, this left less than 70px for the canvas, causing severe visual cramping.",
-      "user_impact": "Teachers attempting to adjust or view custom automations on a mobile device could not comfortably navigate the visual canvas or configure node properties.",
-      "root_cause": "The FlowBuilderModal container used flex-row without a responsive overlay or mobile drawer pattern.",
-      "recommendation": "On viewports below 768px (md), render FlowNodeInspector as a slide-over bottom sheet or drawer overlay instead of a side-by-side flex item.",
+      "evidence": "On mobile viewport (390x844), when editing a node in the Flow Builder modal, the inspector panel had a fixed width of w-80 (320px) arranged in flex-row alongside the canvas inside a 95vw dialog. On a 390px mobile viewport, this left less than 70px for the canvas, causing severe visual cramping. In subsequent micro-certification, an initial fix caused a desktop regression where generic DialogContent's sm:max-w-sm constrained the modal to 384px (canvas ~79.9px at 1440x900).",
+      "user_impact": "Teachers attempting to adjust or view custom automations on a mobile device or desktop could not comfortably navigate the visual canvas or configure node properties.",
+      "root_cause": "The FlowBuilderModal container lacked a mobile overlay pattern, and DialogContent default sm:max-w-sm overrode non-responsive max-w-6xl on desktop due to tailwind-merge breakpoint group precedence.",
+      "recommendation": "On viewports below 768px (md), render FlowNodeInspector as a slide-over bottom sheet or drawer overlay. On desktop/tablet, explicitly override sm:max-w-sm with responsive max-w classes (sm:max-w-[95vw] md:max-w-5xl lg:max-w-6xl).",
       "change_size": "30m–2h",
-      "resolution": "Fixed: On viewports <md (<768px), FlowNodeInspector is rendered as an overlay slide-over panel over the modal canvas, preserving 100% canvas width on smartphones while keeping side-by-side layout on desktop/tablet."
+      "resolution": "Fixed and Runtime-Verified: (1) On viewports <768px, FlowNodeInspector renders as an overlay slide-over panel preserving 100% canvas width (FLOW_BUILDER_MOBILE_USABILITY=PASS, FLOW_BUILDER_MOBILE_REGRESSION=PASS). (2) Desktop regression detected in post-polish micro-certification was repaired via responsive max-w overrides in FlowBuilderModal (sm:max-w-[95vw] md:max-w-5xl lg:max-w-6xl) restoring full 1152px dialog with 832px canvas on 1440x900 and 1280x800, and 729.6px dialog with 409.6px canvas on 768x1024 tablet. Generic dialogs remain unaffected at 384px. Verified in physical multi-viewport runtime (FLOW_BUILDER_DESKTOP_LAYOUT=PASS, FLOW_BUILDER_LAPTOP_LAYOUT=PASS, FLOW_BUILDER_TABLET_LAYOUT=PASS)."
     },
     {
       "id": "UX-002",

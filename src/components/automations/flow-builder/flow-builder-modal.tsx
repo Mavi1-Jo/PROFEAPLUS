@@ -296,7 +296,7 @@ export function FlowBuilderModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-6xl w-[95vw] h-[90vh] p-0 gap-0 overflow-hidden flex flex-col bg-background"
+        className="w-[95vw] max-w-6xl sm:max-w-[95vw] md:max-w-5xl lg:max-w-6xl h-[90vh] p-0 gap-0 overflow-hidden flex flex-col bg-background"
         data-testid="flow-builder-modal"
       >
         {loading ? (
