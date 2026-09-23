@@ -25,7 +25,7 @@ export function TriggerNodeView({ node }: TriggerNodeProps) {
   const triggerType = data.triggerType;
 
   let icon = <Zap className="w-4 h-4 text-amber-500" />;
-  let label = "Disparador personalizado";
+  let label = "Inicio personalizado";
 
   if (triggerType === "DOMAIN_EVENT") {
     icon = <Bell className="w-4 h-4 text-blue-500" />;
@@ -48,7 +48,7 @@ export function TriggerNodeView({ node }: TriggerNodeProps) {
         <p className="font-medium text-foreground text-xs">{label}</p>
       </div>
       <p className="text-2xs text-muted-foreground">
-        {data.teacherFriendlyLabel || "Este evento inicia la ejecución de la secuencia automática."}
+        {data.teacherFriendlyLabel || "Este evento da inicio a la secuencia pedagógica."}
       </p>
     </div>
   );

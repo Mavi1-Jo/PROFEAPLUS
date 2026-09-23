@@ -321,7 +321,7 @@ export function FlowBuilderModal({
             />
 
             {/* Canvas & Inspector split */}
-            <div className="flex-1 flex overflow-hidden">
+            <div className="flex-1 flex overflow-hidden relative">
               <FlowBuilderCanvas
                 nodes={graph.nodes}
                 selectedNodeId={selectedNodeId}
@@ -333,13 +333,27 @@ export function FlowBuilderModal({
               />
 
               {selectedNode && (
-                <FlowNodeInspector
-                  node={selectedNode}
-                  courses={courses}
-                  onClose={() => setSelectedNodeId(null)}
-                  onUpdateNode={handleUpdateNode}
-                  onDeleteNode={handleDeleteNode}
-                />
+                <>
+                  {/* Desktop side-by-side panel */}
+                  <FlowNodeInspector
+                    node={selectedNode}
+                    courses={courses}
+                    className="hidden md:flex w-80 border-l bg-card flex-col h-full overflow-y-auto shrink-0"
+                    onClose={() => setSelectedNodeId(null)}
+                    onUpdateNode={handleUpdateNode}
+                    onDeleteNode={handleDeleteNode}
+                  />
+
+                  {/* Mobile overlay panel (UX-001: does not compress canvas horizontally) */}
+                  <FlowNodeInspector
+                    node={selectedNode}
+                    courses={courses}
+                    className="md:hidden absolute inset-0 z-30 bg-background flex flex-col h-full overflow-y-auto animate-in fade-in-50 slide-in-from-bottom-4 duration-200"
+                    onClose={() => setSelectedNodeId(null)}
+                    onUpdateNode={handleUpdateNode}
+                    onDeleteNode={handleDeleteNode}
+                  />
+                </>
               )}
             </div>
 

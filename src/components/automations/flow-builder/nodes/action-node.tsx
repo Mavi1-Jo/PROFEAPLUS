@@ -92,9 +92,10 @@ export function ActionNodeView({ node }: ActionNodeProps) {
         <Badge
           variant="outline"
           className="text-2xs gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300"
+          title="Nada se ejecuta ni se envía sin tu revisión y aprobación previa."
         >
           <Lock className="w-2.5 h-2.5" />
-          Safe-Off Activo
+          Protección docente activa
         </Badge>
 
         {!isExecutable && (

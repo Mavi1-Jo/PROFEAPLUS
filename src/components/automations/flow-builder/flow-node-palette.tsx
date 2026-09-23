@@ -159,7 +159,7 @@ export function FlowNodePalette({
             Añadir paso a la automatización
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Selecciona una acción docente o una regla de condición para continuar el flujo.
+            Selecciona un paso a realizar o una condición pedagógica para continuar el flujo.
           </DialogDescription>
 
           <div className="flex items-center gap-2 pt-3">
@@ -183,7 +183,7 @@ export function FlowNodePalette({
                 onClick={() => setActiveTab("action")}
               >
                 <PlayCircle className="w-3.5 h-3.5 mr-1.5" />
-                Acciones ({filteredActions.length})
+                Pasos a realizar ({filteredActions.length})
               </Button>
               <Button
                 type="button"
@@ -194,7 +194,7 @@ export function FlowNodePalette({
                 onClick={() => setActiveTab("condition")}
               >
                 <Filter className="w-3.5 h-3.5 mr-1.5" />
-                Condiciones ({filteredConditions.length})
+                Criterios ({filteredConditions.length})
               </Button>
             </div>
           </div>

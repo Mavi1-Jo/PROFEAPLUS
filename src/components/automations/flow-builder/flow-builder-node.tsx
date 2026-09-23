@@ -63,7 +63,7 @@ export function FlowBuilderNodeWrapper({
             }
             className="text-2xs uppercase tracking-wider font-semibold"
           >
-            {isTrigger ? "Disparador" : node.type === "condition" ? "Condición" : "Acción"}
+            {isTrigger ? "Inicio" : node.type === "condition" ? "Criterio" : "Paso a realizar"}
           </Badge>
           <span className="text-xs font-semibold text-foreground truncate max-w-[200px]">
             {node.title}

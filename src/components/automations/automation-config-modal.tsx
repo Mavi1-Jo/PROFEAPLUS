@@ -286,7 +286,7 @@ export function AutomationConfigModal({
             <div className="p-3 rounded-lg bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs space-y-1">
               <div className="font-semibold flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-700" />
-                Simulación Safe-Off Verificada
+                Simulación en Modo Seguro Verificada
               </div>
               <p className="text-emerald-800 text-2xs">
                 Esta simulación anticipa exactamente lo que ocurriría cuando el evento se active, sin enviar mensajes reales, sin costo de IA ni cambios permanentes.

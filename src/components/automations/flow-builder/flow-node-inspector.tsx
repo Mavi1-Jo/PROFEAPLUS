@@ -17,6 +17,7 @@ import { DomainEventType, ConditionFieldRef, ConditionLeafOperator, ApprovalPref
 interface FlowNodeInspectorProps {
   node: FlowBuilderNode | null;
   courses?: Array<{ id: string; name: string }>;
+  className?: string;
   onClose: () => void;
   onUpdateNode: (nodeId: string, updates: Partial<FlowBuilderNode>) => void;
   onDeleteNode: (nodeId: string) => void;
@@ -58,6 +59,7 @@ const DOMAIN_EVENT_OPTIONS: Array<{ value: DomainEventType; label: string; desc:
 export function FlowNodeInspector({
   node,
   courses = [],
+  className,
   onClose,
   onUpdateNode,
   onDeleteNode,
@@ -71,7 +73,7 @@ export function FlowNodeInspector({
   return (
     <aside
       aria-label="Panel de configuración del paso"
-      className="w-80 border-l bg-card flex flex-col h-full overflow-y-auto"
+      className={className ?? "w-80 border-l bg-card flex flex-col h-full overflow-y-auto"}
       data-testid="flow-node-inspector"
     >
       {/* Header */}
@@ -112,7 +114,7 @@ export function FlowNodeInspector({
         {isTrigger && (
           <div className="space-y-3 pt-2 border-t">
             <Label className="text-2xs font-semibold text-muted-foreground uppercase">
-              Evento Gatillador
+              ¿Cuándo iniciar este flujo?
             </Label>
             <div className="space-y-2">
               {DOMAIN_EVENT_OPTIONS.map((opt) => {
@@ -172,7 +174,7 @@ export function FlowNodeInspector({
         {isCondition && (
           <div className="space-y-3 pt-2 border-t">
             <Label className="text-2xs font-semibold text-muted-foreground uppercase">
-              Regla de Condición
+              ¿Qué condición debe cumplirse? (Criterio)
             </Label>
             {(() => {
               const condData = node.data as { kind: "condition" } & FlowBuilderConditionData;
@@ -235,7 +237,7 @@ export function FlowNodeInspector({
         {isAction && (
           <div className="space-y-3 pt-2 border-t">
             <Label className="text-2xs font-semibold text-muted-foreground uppercase">
-              Control Humano y Aprobación
+              ¿Qué debe preparar PROFE A+? (Paso a realizar)
             </Label>
             {(() => {
               const actionData = node.data as { kind: "action" } & FlowBuilderActionData;

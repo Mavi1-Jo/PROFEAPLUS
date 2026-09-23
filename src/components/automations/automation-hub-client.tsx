@@ -183,7 +183,7 @@ export function AutomationHubClient({
     { id: "MANDATORY_FLOW", label: "Flujos Esenciales (12)" },
     { id: "DEFAULT_RESEARCH_FLOW", label: "Acompañamiento Base (8)" },
     { id: "CUSTOMIZABLE_FLOW", label: "Personalizables (6)" },
-    { id: "HERO_FLOW", label: "Flujos Hero (3)" },
+    { id: "HERO_FLOW", label: "Flujos Destacados (3)" },
   ];
 
   return (
@@ -198,8 +198,12 @@ export function AutomationHubClient({
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
                 Centro de Automatizaciones
-                <Badge variant="secondary" className="text-2xs font-normal">
-                  SAFE-OFF Activo
+                <Badge
+                  variant="secondary"
+                  className="text-2xs font-normal"
+                  title="Nada se ejecuta ni se envía sin tu revisión y aprobación previa."
+                >
+                  Protección docente activa
                 </Badge>
               </h1>
               <p className="text-xs text-muted-foreground mt-0.5">
