@@ -72,7 +72,7 @@ export function AuthRequiredDialog({
             className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
           >
             <PlayCircle className="w-3.5 h-3.5" />
-            Ver demo piloto
+            Ver demo
           </Link>
         </div>
       </DialogContent>

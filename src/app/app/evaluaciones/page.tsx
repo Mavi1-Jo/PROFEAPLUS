@@ -76,7 +76,7 @@ export default async function EvaluacionesPage(props: {
           <ClipboardList className="w-8 h-8" /> Crear evaluaciones
         </h1>
         <p className="text-muted-foreground mt-2">
-          Crea evaluaciones y revisa las existentes para gestionar roster, entregas y notas.
+          Crea evaluaciones y revisa las existentes para gestionar la nómina, entregas y notas.
         </p>
       </div>
 

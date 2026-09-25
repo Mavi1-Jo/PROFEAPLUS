@@ -158,7 +158,7 @@ Iniciar sesión con cuenta docente (no admin).
 
 ## 5. Checklist admin
 
-Iniciar sesión con cuenta admin (jorge.vitar.n@gmail.com o superadmin en tabla).
+Iniciar sesión con cuenta admin (former-admin@example.test o superadmin en tabla).
 
 | ID | Verificación | Resultado esperado |
 |----|-------------|-------------------|

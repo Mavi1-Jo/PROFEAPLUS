@@ -10,6 +10,36 @@ interface FlowValidationPanelProps {
   compact?: boolean;
 }
 
+function getActionableErrorMessage(errors: Array<{ code: string; message: string }>): string {
+  if (errors.length === 0) return "";
+  if (errors.length === 1) {
+    const err = errors[0];
+    switch (err.code) {
+      case "ACTION_REQUIRED":
+      case "ACTION_TYPE_REQUIRED":
+        return "Falta definir qué debe hacer Profe A+";
+      case "TRIGGER_REQUIRED":
+      case "TRIGGER_EVENT_REQUIRED":
+        return "Falta definir cuándo iniciar este flujo";
+      case "NAME_REQUIRED":
+        return "Falta asignar un nombre al flujo";
+      case "TRIGGER_SCHEDULE_REQUIRED":
+        return "Falta definir la frecuencia programada";
+      case "TRIGGER_STATE_CHANGE_INCOMPLETE":
+        return "Falta completar la condición del cambio";
+      case "MULTIPLE_TRIGGERS_PROHIBITED":
+        return "Solo se permite un punto de inicio";
+      case "CIRCULAR_REFERENCE":
+        return "Hay un ciclo en los pasos del flujo";
+      case "ORPHAN_NODE":
+        return "Hay pasos desconectados en el flujo";
+      default:
+        return err.message || "Falta completar un paso del flujo";
+    }
+  }
+  return `${errors.length} pasos pendientes por resolver`;
+}
+
 export function FlowValidationPanel({ validation, compact = false }: FlowValidationPanelProps) {
   const { valid, canEnable, issues } = validation;
   const errors = issues.filter((i) => i.severity === "ERROR");
@@ -50,7 +80,7 @@ export function FlowValidationPanel({ validation, compact = false }: FlowValidat
         className="text-2xs gap-1.5"
       >
         <AlertCircle className="w-3.5 h-3.5" />
-        {errors.length} {errors.length === 1 ? "problema por resolver" : "problemas por resolver"}
+        {getActionableErrorMessage(errors)}
       </Badge>
     );
   }
@@ -62,7 +92,7 @@ export function FlowValidationPanel({ validation, compact = false }: FlowValidat
     >
       <div className="flex items-center justify-between">
         <span className="font-semibold text-foreground flex items-center gap-1.5">
-          Diagnóstico del flujo
+          Estado del flujo
         </span>
         {canEnable ? (
           <Badge className="bg-emerald-600 text-white text-2xs">Listo</Badge>

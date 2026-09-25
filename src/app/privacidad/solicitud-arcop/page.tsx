@@ -125,7 +125,7 @@ export default function SolicitudArcopPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-              <Clock className="w-3.5 h-3.5 mr-1" /> Plazo legal: 15 días hábiles
+              <Clock className="w-3.5 h-3.5 mr-1" /> Plazo legal: 30 días corridos
             </span>
             <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200">
               <ShieldCheck className="w-3.5 h-3.5 mr-1" /> Trazabilidad criptográfica SHA-256
@@ -214,7 +214,7 @@ export default function SolicitudArcopPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                   <div className="p-3 rounded-lg border border-border/60 bg-muted/20">
-                    <span className="text-muted-foreground block">Fecha Límite Legal (15 días hábiles):</span>
+                    <span className="text-muted-foreground block">Fecha Límite Legal (30 días corridos):</span>
                     <strong className="text-foreground text-sm font-semibold">
                       {new Date(submittedData.deadlineAt).toLocaleDateString("es-CL", {
                         weekday: "long",
@@ -315,7 +315,7 @@ export default function SolicitudArcopPage() {
                     >
                       <option value="ACCESO">Acceso (Conocer qué datos personales tratamos)</option>
                       <option value="RECTIFICACION">Rectificación (Corregir datos inexactos o desactualizados)</option>
-                      <option value="CANCELACION">Cancelación / Eliminación (Derecho al olvido)</option>
+                      <option value="CANCELACION">Supresión / Eliminación (Derecho al olvido)</option>
                       <option value="OPOSICION">Oposición (Oponerse al tratamiento para fines específicos)</option>
                       <option value="PORTABILIDAD">Portabilidad (Recibir datos en formato estructurado)</option>
                       <option value="BLOQUEO">Bloqueo (Suspensión temporal del tratamiento)</option>
@@ -333,7 +333,7 @@ export default function SolicitudArcopPage() {
                     rows={4}
                     value={details}
                     onChange={(e) => setDetails(e.target.value)}
-                    placeholder="Describe con precisión qué datos deseas acceder, rectificar, cancelar u oponerte..."
+                    placeholder="Describe con precisión qué datos deseas acceder, rectificar, suprimir u oponerte..."
                     className="w-full px-3 py-2 text-sm rounded-lg border border-input bg-background focus:ring-2 focus:ring-primary focus:outline-none resize-y"
                   />
                   <span className="text-[11px] text-muted-foreground block">
@@ -343,8 +343,9 @@ export default function SolicitudArcopPage() {
 
                 <div className="p-3 bg-muted/40 rounded-lg border border-border/60 text-xs text-muted-foreground space-y-1">
                   <p>
-                    <strong>Aviso Legal Ley 21.719:</strong> Profe A+ responderá tu solicitud en un plazo máximo
-                    estatutario de 15 días hábiles contados desde su recepción. La respuesta fundada se enviará al
+                    <strong>Aviso Legal (Ley 21.719 — Vigencia 1 de diciembre de 2026):</strong> En preparación y
+                    alineación normativa, Profe A+ responderá tu solicitud en el plazo legal de 30 días corridos contados
+                    desde su recepción (prorrogable fundadamente por hasta 30 días adicionales). La respuesta se enviará al
                     correo indicado y quedará accesible mediante el token de seguimiento asignado.
                   </p>
                 </div>

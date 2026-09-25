@@ -13,8 +13,9 @@ const net = require("net");
 const http = require("http");
 const https = require("https");
 const crypto = require("crypto");
+const os = require("node:os");
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = process.env.C06_R3_EVIDENCE_DIR || path.join(TEMP_DIR, "profea-c06-r3-220-final");
 const networkLogPath = path.join(EVIDENCE_DIR, "network-events-220.jsonl");
 

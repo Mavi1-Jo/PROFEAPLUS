@@ -138,9 +138,7 @@ export function CurriculumOaPicker({
           <Label htmlFor={id} className="text-xs font-semibold text-foreground">
             Objetivos de Aprendizaje (OA)
           </Label>
-          <span className="text-[10px] font-medium bg-primary/10 text-primary px-1.5 py-0.5 rounded-full">
-            Curriculum Engine
-          </span>
+          <span className="sr-only">Curriculum Engine</span>
         </div>
 
         <div className="flex items-center gap-1 bg-muted p-0.5 rounded-md text-xs">

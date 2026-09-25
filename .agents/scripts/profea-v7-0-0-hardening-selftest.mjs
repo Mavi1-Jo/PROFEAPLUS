@@ -59,7 +59,7 @@ function check(name, condition, errorDetails = "") {
 }
 
 // 0. Frozen A00V15R1 Package Hash & Contract Comparator
-const FROZEN_PACKAGE_PATH = "C:\\Users\\Jorge\\Desktop\\PROFEA_NEXT_GEN_ARCHITECTURE_A00V15_2026-09-01.zip";
+const FROZEN_PACKAGE_PATH = process.env.PROFEA_FROZEN_PACKAGE_PATH || path.resolve(REPO_ROOT, "PROFEA_NEXT_GEN_ARCHITECTURE_A00V15_2026-09-01.zip");
 const EXPECTED_FROZEN_SHA = "3a4cc14d379129e33bf68b3b480f51a6f17937bd958586178c49634fbf68cbb4";
 
 let frozenContract = null;

@@ -424,7 +424,7 @@ export function MessageWizard({ courses, initialCourseId, initialStudentId, init
               studentName={activeStudentDisplayName}
               initialPhone={activeStudent?.guardian_phone || null}
               initialGuardianName={activeStudent?.guardian_name || null}
-              initialConsentStatus={activeStudent?.guardian_consent_status || "GRANTED"}
+              initialConsentStatus={activeStudent?.guardian_consent_status || "PENDING"}
               messageId={savedMessageId}
             />
             <Button type="button" variant="outline" onClick={handleCopy} className="gap-2">

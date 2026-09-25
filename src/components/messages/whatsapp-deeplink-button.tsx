@@ -41,17 +41,24 @@ export function WhatsAppDeepLinkButton({
   studentName,
   initialPhone,
   initialGuardianName,
-  initialConsentStatus = "GRANTED",
+  initialConsentStatus = "PENDING",
   messageId,
   onSuccess,
   className = "",
 }: WhatsAppDeepLinkButtonProps) {
+  const effectiveConsent =
+    initialConsentStatus === "GRANTED"
+      ? "GRANTED"
+      : initialConsentStatus === "REVOKED"
+      ? "REVOKED"
+      : "PENDING";
+
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [missingPhoneOpen, setMissingPhoneOpen] = useState(false);
   const [phoneInput, setPhoneInput] = useState(initialPhone || "");
   const [guardianNameInput, setGuardianNameInput] = useState(initialGuardianName || "");
   const [saveToRoster, setSaveToRoster] = useState(true);
-  const [consentConfirmed, setConsentConfirmed] = useState(initialConsentStatus === "GRANTED");
+  const [consentConfirmed, setConsentConfirmed] = useState(effectiveConsent === "GRANTED");
   const [copied, setCopied] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
 
@@ -60,7 +67,13 @@ export function WhatsAppDeepLinkButton({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPhoneInput(initialPhone || "");
     setGuardianNameInput(initialGuardianName || "");
-    setConsentConfirmed(initialConsentStatus === "GRANTED");
+    const eff =
+      initialConsentStatus === "GRANTED"
+        ? "GRANTED"
+        : initialConsentStatus === "REVOKED"
+        ? "REVOKED"
+        : "PENDING";
+    setConsentConfirmed(eff === "GRANTED");
     setPhoneError(null);
   }, [studentId, initialPhone, initialGuardianName, initialConsentStatus]);
 
@@ -74,14 +87,8 @@ export function WhatsAppDeepLinkButton({
       return;
     }
 
-    if (initialConsentStatus === "REVOKED") {
+    if (effectiveConsent === "REVOKED") {
       toast.error("Canal no autorizado: el apoderado ha revocado el consentimiento para comunicaciones por WhatsApp.");
-      return;
-    }
-
-    if (initialConsentStatus === "PENDING" && !consentConfirmed) {
-      setPhoneError(null);
-      setMissingPhoneOpen(true);
       return;
     }
 
@@ -98,11 +105,17 @@ export function WhatsAppDeepLinkButton({
       return;
     }
 
+    if (effectiveConsent === "PENDING" && !consentConfirmed) {
+      setPhoneError(null);
+      setMissingPhoneOpen(true);
+      return;
+    }
+
     setConfirmOpen(true);
   }
 
   async function handleConfirmAndOpen() {
-    if (initialConsentStatus === "REVOKED" || !consentConfirmed) {
+    if (effectiveConsent === "REVOKED" || !consentConfirmed) {
       toast.error("Canal no autorizado: falta consentimiento válido del apoderado.");
       return;
     }

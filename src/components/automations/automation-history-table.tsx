@@ -66,7 +66,7 @@ export function AutomationHistoryTable({ executions }: AutomationHistoryTablePro
           <thead className="bg-muted/40 text-muted-foreground uppercase text-2xs tracking-wider border-b">
             <tr>
               <th scope="col" className="px-4 py-3 font-semibold">Automatización</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Disparador</th>
+              <th scope="col" className="px-4 py-3 font-semibold">Momento de inicio</th>
               <th scope="col" className="px-4 py-3 font-semibold">Estado</th>
               <th scope="col" className="px-4 py-3 font-semibold">Fecha</th>
               <th scope="col" className="px-4 py-3 font-semibold">Resultado</th>

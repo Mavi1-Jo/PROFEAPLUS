@@ -112,6 +112,10 @@ describe('AE1-P1: Alert Action Adapter & Vertical Slice', () => {
                   data: [{ id: 'def-1', current_version_id: 'ver-1', status: 'ACTIVE' }],
                   error: null,
                 }),
+                in: () => Promise.resolve({
+                  data: [{ id: 'def-1', current_version_id: 'ver-1', status: 'ACTIVE' }],
+                  error: null,
+                }),
               }),
             }),
           };
@@ -250,6 +254,10 @@ describe('AE1-P1: Alert Action Adapter & Vertical Slice', () => {
             select: () => ({
               eq: () => ({
                 eq: () => Promise.resolve({
+                  data: [{ id: 'def-1', current_version_id: 'ver-1', status: 'ACTIVE' }],
+                  error: null,
+                }),
+                in: () => Promise.resolve({
                   data: [{ id: 'def-1', current_version_id: 'ver-1', status: 'ACTIVE' }],
                   error: null,
                 }),

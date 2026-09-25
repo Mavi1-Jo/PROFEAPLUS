@@ -69,8 +69,8 @@ Se preservan intactas las herramientas metodológicas para operar la Ola 1 tan p
   11. Exploración del Centro de Automatizaciones (29 plantillas).
   12. Creación de regla personalizada en Flow Builder (lienzo secuencial accesible).
 * **Escala de Asistencia Docente:** Niveles 0 (autonomía total) a 4 (guiado).
-* **Cuestionarios:** Plantillas de preguntas de percepción, ahorro de tiempo no inducido, expectativa de precio espontánea y escala NPS en [`docs/beta/BETA_WAVE_1_FEEDBACK.md`](file:///c:/Users/Jorge/Desktop/PROFEAPLUS/PROFEAPLUS/docs/beta/BETA_WAVE_1_FEEDBACK.md).
-* **Esquema de Hallazgos:** Estructura JSON para catalogación objetiva en [`docs/beta/BETA_WAVE_1_FINDINGS.json`](file:///c:/Users/Jorge/Desktop/PROFEAPLUS/PROFEAPLUS/docs/beta/BETA_WAVE_1_FINDINGS.json).
+* **Cuestionarios:** Plantillas de preguntas de percepción, ahorro de tiempo no inducido, expectativa de precio espontánea y escala NPS en [`docs/beta/BETA_WAVE_1_FEEDBACK.md`](file:///C:\Users\<developer>/Desktop/PROFEAPLUS/PROFEAPLUS/docs/beta/BETA_WAVE_1_FEEDBACK.md).
+* **Esquema de Hallazgos:** Estructura JSON para catalogación objetiva en [`docs/beta/BETA_WAVE_1_FINDINGS.json`](file:///C:\Users\<developer>/Desktop/PROFEAPLUS/PROFEAPLUS/docs/beta/BETA_WAVE_1_FINDINGS.json).
 
 ---
 
@@ -86,7 +86,7 @@ Para habilitar a cada docente en su sesión observada, el owner debe seguir este
    Esto asigna una contraseña temporal aleatoria en Supabase Staging Auth.
 3. **Entregar privadamente:** Proveer la URL (`https://profeaplus-fbniwfd9j-mavi-innovaitions-projects.vercel.app/login`), el email del slot (`beta.teacher.t01@profeaplus.test`) y la contraseña temporal al docente a través de un canal privado (mensaje directo o presencial).
 4. **Confirmar ingreso:** Verificar que el docente inicie sesión y alcance `/app` de forma efectiva.
-5. **Registrar solo identificador anónimo:** En la plantilla de recolección ([`docs/beta/BETA_WAVE_1_FEEDBACK.md`](file:///c:/Users/Jorge/Desktop/PROFEAPLUS/PROFEAPLUS/docs/beta/BETA_WAVE_1_FEEDBACK.md)), anotar únicamente el ID `T01` (o correspondiente); nunca registrar nombres reales, colegios, correos personales ni teléfonos.
+5. **Registrar solo identificador anónimo:** En la plantilla de recolección ([`docs/beta/BETA_WAVE_1_FEEDBACK.md`](file:///C:\Users\<developer>/Desktop/PROFEAPLUS/PROFEAPLUS/docs/beta/BETA_WAVE_1_FEEDBACK.md)), anotar únicamente el ID `T01` (o correspondiente); nunca registrar nombres reales, colegios, correos personales ni teléfonos.
 6. **Vigilar política de privacidad de alumnos:** Recordar y supervisar que no se ingrese RUN/RUT ni nombres de estudiantes reales (utilizar únicamente cursos y estudiantes sintéticos).
 7. **Revocar acceso al finalizar:** Concluida la sesión de prueba observada, invalidar y rotar inmediatamente la credencial ejecutando:
    ```bash
@@ -128,6 +128,6 @@ Ninguna afirmación de mercado puede ser dada por válida sin la ejecución fís
 2. **Entrega de Credenciales Segura:**
    - Utilizar el helper `node scripts/generate-beta-access.mjs <slot>` para habilitar cada sesión bajo demanda.
 3. **Ejecución Observada:**
-   - Durante las sesiones reales, registrar los datos directamente en [`docs/beta/BETA_WAVE_1_FEEDBACK.md`](file:///c:/Users/Jorge/Desktop/PROFEAPLUS/PROFEAPLUS/docs/beta/BETA_WAVE_1_FEEDBACK.md).
+   - Durante las sesiones reales, registrar los datos directamente en [`docs/beta/BETA_WAVE_1_FEEDBACK.md`](file:///C:\Users\<developer>/Desktop/PROFEAPLUS/PROFEAPLUS/docs/beta/BETA_WAVE_1_FEEDBACK.md).
 4. **Cierre de Fase:**
    - Pre-Producción y Producción permanecen **estrictamente bloqueadas** (`READY_FOR_PREPRODUCTION=false`, `READY_FOR_PRODUCTION=false`) hasta que se complete la recolección física de feedback.

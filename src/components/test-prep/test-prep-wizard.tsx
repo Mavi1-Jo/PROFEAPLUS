@@ -44,6 +44,17 @@ const QUESTION_TYPE_KEYS = [
   "mixed",
 ] as const;
 
+const ASSESSMENT_TYPE_LABELS: Record<string, string> = {
+  test: "Prueba",
+  quiz: "Control corto",
+  rubric: "Rúbrica",
+  exam: "Examen",
+  homework: "Tarea",
+  project: "Proyecto",
+  oral: "Evaluación oral",
+  other: "Evaluación",
+};
+
 type WizardStep = 1 | 2 | 3 | 4;
 
 interface TestPrepWizardProps {
@@ -515,7 +526,7 @@ export function TestPrepWizard({ context, initialPlanId, initialWeekId }: TestPr
                       <option value="">Selecciona una evaluación…</option>
                       {(context.evaluations ?? []).map((ev) => (
                         <option key={ev.id} value={ev.id}>
-                          {ev.title}{ev.subject ? ` (${ev.subject})` : ""}{ev.assessment_type ? ` · ${ev.assessment_type}` : ""}
+                          {ev.title}{ev.subject ? ` (${ev.subject})` : ""}{ev.assessment_type ? ` · ${ASSESSMENT_TYPE_LABELS[ev.assessment_type] || "Evaluación"}` : ""}
                         </option>
                       ))}
                     </select>

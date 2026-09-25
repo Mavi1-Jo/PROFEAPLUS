@@ -362,6 +362,14 @@ describe("AIORCH-ECO-P0: Privacy-Safe Usage Telemetry Foundation", () => {
     const { runAiOperation } = await import("@/lib/ai-orchestration/run-ai-operation");
     const result = await runAiOperation({
       operationKey: "monthly_planning.generate_materials",
+      safeContext: {
+        kind: "ai_safe_context",
+        safetyVersion: "1.0",
+        sourceModule: "monthly_planning",
+        teacherReviewRequired: true,
+        summary: "Synthetic materials generation context",
+        structuredContext: {},
+      },
       usageContext: {
         reservationId: "res-p0-test",
         planKey: "profea_plus",

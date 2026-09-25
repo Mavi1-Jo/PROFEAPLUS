@@ -1,7 +1,7 @@
 # PROMPT 17.5 — Acceso admin Jorge
 
 ## 1. Objetivo
-Recuperar de forma segura el acceso y la visibilidad del módulo administrativo y de métricas (`/app/admin/usage`) para la cuenta administrativa autorizada (`jorge.vitar.n@gmail.com`), preservando en todo momento el aislamiento y seguridad garantizados por los guards de validación en el servidor.
+Recuperar de forma segura el acceso y la visibilidad del módulo administrativo y de métricas (`/app/admin/usage`) para la cuenta administrativa autorizada (`former-admin@example.test`), preservando en todo momento el aislamiento y seguridad garantizados por los guards de validación en el servidor.
 
 ## 2. Alcance
 - Análisis del guard `requireAdmin` y comprobación de su robustez para identificar a usuarios autenticados autorizados.
@@ -61,7 +61,7 @@ El archivo `src/lib/admin-access.ts` permanece inquebrantable. Todas las funcion
 
 | Variable/tabla | Acción necesaria | Entorno |
 |---|---|---|
-| `ADMIN_EMAIL_ALLOWLIST` (Opcional si falla DB) | Si el acceso de Jorge continuara bloqueado, debe asegurarse que la variable de entorno de su host (Vercel) contenga el string `jorge.vitar.n@gmail.com` de forma explícita. | **STAGING / PRODUCTION** |
+| `ADMIN_EMAIL_ALLOWLIST` (Opcional si falla DB) | Si el acceso de Jorge continuara bloqueado, debe asegurarse que la variable de entorno de su host (Vercel) contenga el string `former-admin@example.test` de forma explícita. | **STAGING / PRODUCTION** |
 | `admin_users` (Supabase DB) | De manera alternativa, insertar el row de Jorge con el boolean `is_active` establecido en verdadero asegurará su visualización persistente. | **Supabase Data Editor** |
 
 ## 14. Riesgos pendientes

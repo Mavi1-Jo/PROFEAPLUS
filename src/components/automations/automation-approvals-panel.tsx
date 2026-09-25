@@ -66,9 +66,9 @@ export function AutomationApprovalsPanel({
       <div className="bg-blue-50/70 border border-blue-200 rounded-lg p-3 text-xs text-blue-900 flex items-start gap-2.5">
         <ShieldCheck className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
         <div>
-          <span className="font-semibold">Control Docente Activo (Human-in-the-Loop):</span>
+          <span className="font-semibold">Control Docente Activo:</span>
           <p className="text-blue-800/90 mt-0.5">
-            Las siguientes acciones fueron generadas por automatizaciones configuradas con aprobación previa obligatoria. Ningún mensaje o cambio sensible ocurrirá sin tu autorización explícita.
+            Las siguientes acciones fueron generadas por automatizaciones configuradas con tu aprobación previa. Ningún mensaje o cambio sensible ocurrirá sin tu autorización explícita.
           </p>
         </div>
       </div>

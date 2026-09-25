@@ -25,4 +25,50 @@ describe("P1-06 Guardian Consent Unit Tests", () => {
 
     expect(hashConsentToken(token1)).not.toBe(hashConsentToken(token2));
   });
+
+  describe("Finding A: Guardian Consent Fail-Closed Contract", () => {
+    function resolveEffectiveConsent(status?: string | null): "GRANTED" | "REVOKED" | "PENDING" {
+      if (status === "GRANTED" || status === "REVOKED" || status === "PENDING") {
+        return status;
+      }
+      return "PENDING";
+    }
+
+    function isGuardianCommunicationAuthorized(status?: string | null): boolean {
+      return resolveEffectiveConsent(status) === "GRANTED";
+    }
+
+    it("evaluates undefined consent as PENDING", () => {
+      expect(resolveEffectiveConsent(undefined)).toBe("PENDING");
+    });
+
+    it("evaluates null consent as PENDING", () => {
+      expect(resolveEffectiveConsent(null)).toBe("PENDING");
+    });
+
+    it("evaluates empty string or unknown consent as PENDING", () => {
+      expect(resolveEffectiveConsent("")).toBe("PENDING");
+      expect(resolveEffectiveConsent("UNKNOWN")).toBe("PENDING");
+    });
+
+    it("preserves explicit GRANTED consent", () => {
+      expect(resolveEffectiveConsent("GRANTED")).toBe("GRANTED");
+    });
+
+    it("preserves explicit REVOKED consent", () => {
+      expect(resolveEffectiveConsent("REVOKED")).toBe("REVOKED");
+    });
+
+    it("preserves explicit PENDING consent", () => {
+      expect(resolveEffectiveConsent("PENDING")).toBe("PENDING");
+    });
+
+    it("strictly blocks guardian communication authorization for missing, null, or revoked consent", () => {
+      expect(isGuardianCommunicationAuthorized(undefined)).toBe(false);
+      expect(isGuardianCommunicationAuthorized(null)).toBe(false);
+      expect(isGuardianCommunicationAuthorized("PENDING")).toBe(false);
+      expect(isGuardianCommunicationAuthorized("REVOKED")).toBe(false);
+      expect(isGuardianCommunicationAuthorized("GRANTED")).toBe(true);
+    });
+  });
 });

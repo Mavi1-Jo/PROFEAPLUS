@@ -29,7 +29,7 @@ export function TriggerNodeView({ node }: TriggerNodeProps) {
 
   if (triggerType === "DOMAIN_EVENT") {
     icon = <Bell className="w-4 h-4 text-blue-500" />;
-    label = data.eventType ? EVENT_LABELS[data.eventType] || data.eventType : "Evento del sistema no seleccionado";
+    label = data.eventType ? EVENT_LABELS[data.eventType] || "Inicio configurado" : "Inicio no seleccionado";
   } else if (triggerType === "SCHEDULE") {
     icon = <Clock className="w-4 h-4 text-emerald-500" />;
     label = `Programado periódicamente (${data.scheduleCron || "cron pendiente"})`;

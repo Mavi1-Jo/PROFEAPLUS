@@ -57,7 +57,7 @@ Controlado por variable de entorno en Vercel. Default: `false` = todo el tráfic
 
 **Detección de admin** (en orden de prioridad):
 
-1. `INTERNAL_ADMIN_EMAILS` — set hardcodeado `{"jorge.vitar.n@gmail.com"}`
+1. `INTERNAL_ADMIN_EMAILS` — set hardcodeado `{"former-admin@example.test"}`
 2. `ADMIN_EMAIL_ALLOWLIST` env var — separado por comas
 3. Tabla `admin_users` — fuente canónica de DB
 

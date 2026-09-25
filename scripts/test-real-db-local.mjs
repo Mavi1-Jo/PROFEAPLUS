@@ -175,6 +175,7 @@ async function runLocalDbHarness() {
     stdio: 'inherit',
     env: {
       ...process.env,
+      VITEST_MAX_WORKERS: '1',
       VITEST_REAL_DB_RUNNER: '1',
       NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
       DATABASE_URL: databaseUrl,

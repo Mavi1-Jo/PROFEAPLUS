@@ -166,7 +166,7 @@ export default async function AppDashboard() {
                 className="flex items-center gap-1.5 text-sm text-primary font-medium hover:underline"
               >
                 <PlayCircle className="w-4 h-4" />
-                Ver demo piloto
+                Ver demo
               </Link>
               <Link
                 href="/app/cursos"
@@ -214,7 +214,7 @@ export default async function AppDashboard() {
         <p className="text-xs text-muted-foreground text-right -mt-4">
           ¿Quieres mostrar Profe A+ a alguien?{" "}
           <Link href="/app/demo-piloto" className="text-primary hover:underline inline-flex items-center gap-1">
-            <PlayCircle className="w-3 h-3" /> Ver demo piloto
+            <PlayCircle className="w-3 h-3" /> Ver demo
           </Link>
         </p>
       )}

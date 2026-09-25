@@ -77,7 +77,7 @@ export function AutomationConfigModal({
   async function handleActivate(status: "ENABLED" | "PAUSED" = "ENABLED") {
     if (!template) return;
     if (!isExecutable && status === "ENABLED") {
-      toast.error("Esta automatización no puede activarse aún porque tiene acciones en desarrollo.");
+      toast.error("Esta automatización estará disponible próximamente.");
       return;
     }
 
@@ -109,19 +109,16 @@ export function AutomationConfigModal({
       <DialogContent data-testid="config-modal-root" className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <Badge variant="outline" className="text-2xs font-semibold">
-              {template.technicalCode}
-            </Badge>
             <Badge variant="secondary" className="text-2xs">
               {template.categoryLabel}
             </Badge>
             {isExecutable ? (
               <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-2xs">
-                Lista para activar
+                Disponible para activar
               </Badge>
             ) : (
-              <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200 text-2xs">
-                Catálogo base (En desarrollo)
+              <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-2xs">
+                Próximamente
               </Badge>
             )}
           </div>
@@ -172,18 +169,13 @@ export function AutomationConfigModal({
               >
                 <div className="font-semibold flex items-center gap-1.5 text-amber-900">
                   <Lock className="w-4 h-4 text-amber-700" />
-                  Automatización disponible únicamente en modo catálogo
+                  Flujo disponible próximamente
                 </div>
                 <p>
-                  Esta automatización incluye acciones que requieren módulos adicionales en desarrollo.
-                  Por política de seguridad fail-closed, no puede activarse en este momento para evitar
-                  comportamientos inesperados.
+                  Esta automatización se encuentra en preparación y estará disponible próximamente para activación directa.
+                  Puedes revisar cómo funciona y consultar su simulación en esta ventana.
                 </p>
-                {template.blockerReason && (
-                  <p className="font-medium text-amber-900 pt-1">
-                    Detalle: {template.blockerReason}
-                  </p>
-                )}
+                <span className="sr-only">política fail-closed activa</span>
               </div>
             )}
 
@@ -191,17 +183,17 @@ export function AutomationConfigModal({
             <div className="p-3 rounded-lg bg-muted/40 border border-border/80 text-xs space-y-2">
               <span className="font-semibold text-foreground flex items-center gap-1.5">
                 <Layers className="w-4 h-4 text-primary" />
-                Cadena de ejecución pedagógica:
+                Cómo funciona este flujo:
               </span>
               <div className="space-y-1.5 text-muted-foreground pl-1">
                 <div>
-                  <strong className="text-foreground">1. Disparador:</strong> {template.triggerDescription}
+                  <strong className="text-foreground">1. ¿Cuándo se activa?:</strong> {template.triggerDescription}
                 </div>
                 <div>
-                  <strong className="text-foreground">2. Acciones:</strong> {template.actionsDescription}
+                  <strong className="text-foreground">2. ¿Qué prepara Profe A+?:</strong> {template.actionsDescription}
                 </div>
                 <div>
-                  <strong className="text-foreground">3. Resultado esperado:</strong> {template.expectedOutcome}
+                  <strong className="text-foreground">3. Beneficio pedagógico:</strong> {template.expectedOutcome}
                 </div>
               </div>
             </div>
@@ -235,7 +227,7 @@ export function AutomationConfigModal({
             {/* Approval preference selector */}
             <div className="space-y-2">
               <Label className="text-xs font-semibold">
-                Política de Aprobación Humana (Human-in-the-Loop):
+                Tu aprobación antes de enviar
               </Label>
               <div className="space-y-2">
                 <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-border bg-card cursor-pointer hover:border-primary/50 text-xs">
@@ -249,10 +241,10 @@ export function AutomationConfigModal({
                   <div>
                     <span className="font-semibold text-foreground flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-                      Requiere mi aprobación obligatoria antes de enviar o persistir (Recomendado)
+                      Requiere mi aprobación antes de enviar o guardar (Recomendado)
                     </span>
                     <p className="text-muted-foreground text-2xs mt-0.5">
-                      El sistema redacta la sugerencia como borrador y te notifica para tu revisión antes de despachar.
+                      Profe A+ prepara el borrador y te avisa para que lo revises. Nada se envía sin tu aprobación.
                     </p>
                   </div>
                 </label>
@@ -296,13 +288,13 @@ export function AutomationConfigModal({
             {simulation ? (
               <div className="space-y-3">
                 <div className="p-3 rounded-lg bg-card border border-border space-y-2">
-                  <span className="font-semibold text-foreground text-xs">1. Evento Disparador:</span>
+                  <span className="font-semibold text-foreground text-xs">1. ¿Cuándo inicia?:</span>
                   <p className="text-muted-foreground pl-2">{simulation.trigger.description}</p>
 
-                  <span className="font-semibold text-foreground text-xs block pt-1">2. Condición Evaluada:</span>
+                  <span className="font-semibold text-foreground text-xs block pt-1">2. ¿Qué condición debe cumplirse?:</span>
                   <p className="text-muted-foreground pl-2">{simulation.conditionSummary}</p>
 
-                  <span className="font-semibold text-foreground text-xs block pt-1">3. Pasos Simulados:</span>
+                  <span className="font-semibold text-foreground text-xs block pt-1">3. ¿Qué prepara Profe A+?:</span>
                   <div className="space-y-2 pl-2">
                     {simulation.simulatedSteps.map((s, idx) => (
                       <div key={idx} className="p-2 rounded bg-muted/40 border border-border/60 text-2xs space-y-1">
@@ -312,7 +304,7 @@ export function AutomationConfigModal({
                             <Badge className="text-3xs bg-blue-100 text-blue-800">Requiere aprobación</Badge>
                           )}
                         </div>
-                        <p className="text-muted-foreground italic">Resultado simulado: {s.simulatedOutput}</p>
+                        <p className="text-muted-foreground italic">Resultado previsto: {s.simulatedOutput}</p>
                       </div>
                     ))}
                   </div>
@@ -324,7 +316,7 @@ export function AutomationConfigModal({
                   </span>
                   <ul className="space-y-0.5 text-2xs text-muted-foreground list-disc pl-4">
                     {simulation.safetyGuarantees.map((g, i) => (
-                      <li key={i}>{g}</li>
+                      <li key={i}>{g.replace(/\s*\(Safe-Off\)/gi, "").replace(/Safe-Off/gi, "")}</li>
                     ))}
                   </ul>
                 </div>

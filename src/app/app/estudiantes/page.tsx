@@ -103,7 +103,7 @@ export default async function EstudiantesPage() {
           ) : (
             <>
               <p className="text-muted-foreground mt-1 max-w-sm text-sm">
-                Para agregar estudiantes, primero crea un curso y luego añade alumnos desde el detalle del curso.
+                Para agregar estudiantes, primero crea un curso y luego añade estudiantes desde el detalle del curso.
               </p>
               <Link
                 href="/app/cursos"
@@ -127,6 +127,7 @@ export default async function EstudiantesPage() {
               const courseId = student.courses?.id ?? student.course_id;
               const courseName = student.courses?.name ?? "Curso desconocido";
               const courseLevel = student.courses?.level;
+              const showLevel = courseLevel && !courseName.toLowerCase().includes(courseLevel.toLowerCase());
 
               return (
                 <div
@@ -144,7 +145,7 @@ export default async function EstudiantesPage() {
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <Users className="w-3 h-3 shrink-0" />
                         <span className="truncate">{courseName}</span>
-                        {courseLevel && (
+                        {showLevel && (
                           <>
                             <span className="text-muted-foreground/40">·</span>
                             <span>{courseLevel}</span>

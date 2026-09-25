@@ -47,9 +47,9 @@
 
 **Diagnóstico:**
 - En `src/lib/admin-access.ts`, la lógica busca en `admin_users` de la DB y, como fallback, en `process.env.ADMIN_EMAIL_ALLOWLIST`.
-- El archivo `.env.local` NO define `ADMIN_EMAIL_ALLOWLIST`, por tanto, el correo `jorge.vitar.n@gmail.com` no es reconocido localmente ni en STAGING como administrador a menos que esté insertado manualmente en la BD.
+- El archivo `.env.local` NO define `ADMIN_EMAIL_ALLOWLIST`, por tanto, el correo `former-admin@example.test` no es reconocido localmente ni en STAGING como administrador a menos que esté insertado manualmente en la BD.
 - **Ruta Estratégica (Próximos Prompts):**
-  - Agregar `jorge.vitar.n@gmail.com` al archivo `.env.local` y documentar cómo insertarlo en la tabla `admin_users` de Supabase.
+  - Agregar `former-admin@example.test` al archivo `.env.local` y documentar cómo insertarlo en la tabla `admin_users` de Supabase.
 
 ## 6. Interconexión Inexistente
 **Reporte:** No hay interconexión entre "Planificación", "Preparación de Pruebas" y "Evaluación".

@@ -96,8 +96,17 @@ describe("GATE 2 / S17: Central Transversal Output Safety Suite", () => {
       };
 
       for (const opKey of uniqueKeys) {
+        const sourceModule = opKey.split(".")[0] || "general";
         const result = await runAiOperation({
           operationKey: opKey as AiOperationKey,
+          safeContext: {
+            kind: "ai_safe_context",
+            safetyVersion: "1.0",
+            sourceModule,
+            teacherReviewRequired: true,
+            summary: "Synthetic context for transversal output safety test",
+            structuredContext: {},
+          },
           usageContext: mockUsageContext,
           prompt: "Prueba de evaluación pedagógica",
           requestedMode: "single",
@@ -445,6 +454,14 @@ describe("GATE 2 / S17: Central Transversal Output Safety Suite", () => {
       // Execute REAL runAiOperation -> executes REAL inspectOutputSafety -> throws -> REAL catch in runAiOperation executes
       const result = await runAiOperation({
         operationKey: "reports.generate",
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "reports",
+          teacherReviewRequired: true,
+          summary: "Synthetic reports context for failure inspection test",
+          structuredContext: {},
+        },
         usageContext: mockUsageContext,
         prompt: "Generar reporte",
         requestedMode: "single",

@@ -140,7 +140,7 @@
 - Cada página admin llama `requireAdmin()` individualmente ✅
 - El sidebar solo oculta visualmente (no es la capa de seguridad real) ✅
 - `ADMIN_EMAIL_ALLOWLIST` solo en `src/lib/admin-access.ts` (server-only) ✅
-- `jorge.vitar.n@gmail.com` insertado como `superadmin` en tabla `admin_users` ✅
+- `former-admin@example.test` insertado como `superadmin` en tabla `admin_users` ✅
 
 ---
 
@@ -606,7 +606,7 @@ Ver detalle completo en `docs/PROMPT_11_6_FINAL_100_QA_REPORT.md`.
 
 ### Resultado
 
-- Paquete ZIP generado en `C:\Users\Jorge\Desktop\PROFEA_SUPABASE_STORAGE_AUDIT_PACKAGE.zip` (0.08 MB)
+- Paquete ZIP generado en `C:\Users\<developer>\Desktop\PROFEA_SUPABASE_STORAGE_AUDIT_PACKAGE.zip` (0.08 MB)
 - **Secretos expuestos:** 0 (57 hits confirmados como falsos positivos — placeholders y nombres de variables)
 - Contenido: 23 migraciones SQL + inventario de código + SQL read-only + docs de contexto
 

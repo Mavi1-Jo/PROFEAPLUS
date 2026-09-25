@@ -54,51 +54,57 @@ export default async function CursosPage() {
         <div className="bg-card p-12 text-center rounded-lg border shadow-sm flex flex-col items-center">
           <FileText className="w-12 h-12 text-muted-foreground/40 mb-4" />
           <h3 className="text-lg font-medium text-foreground">No hay cursos aún</h3>
-          <p className="text-muted-foreground mt-1 max-w-sm">
+          <p className="text-muted-foreground mt-1 max-w-sm mb-4">
             Crea tu primer curso para empezar a centralizar la información de tus estudiantes.
           </p>
+          <NewCourseModal />
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {courses.map((course) => (
-            <Card key={course.id} className="hover:border-primary/40 hover:shadow-md transition-all h-full flex flex-col">
-              <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex-1 min-w-0">
-                    <CardTitle>
-                      <Link
-                        href={`/app/cursos/${course.id}`}
-                        className="hover:text-primary transition-colors"
-                      >
-                        {course.name}
-                      </Link>
-                    </CardTitle>
-                    <CardDescription className="mt-1">
-                      {course.level || "Nivel no especificado"}{" "}
-                      {course.school_name ? `• ${course.school_name}` : ""}
-                    </CardDescription>
-                  </div>
-                  {user && (
-                    <div className="flex gap-0.5 shrink-0 mt-0.5">
-                      <EditCourseModal course={course} />
-                      <DeleteCourseButton courseId={course.id} courseName={course.name} />
+          {courses.map((course) => {
+            const hasLevelInName = course.level && course.name.toLowerCase().includes(course.level.toLowerCase());
+            const displayLevel = course.level && !hasLevelInName ? course.level : null;
+            const subtitle = [displayLevel, course.school_name].filter(Boolean).join(" • ") || course.school_name || "Curso activo";
+
+            return (
+              <Card key={course.id} className="hover:border-primary/40 hover:shadow-md transition-all h-full flex flex-col">
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <CardTitle>
+                        <Link
+                          href={`/app/cursos/${course.id}`}
+                          className="hover:text-primary transition-colors"
+                        >
+                          {course.name}
+                        </Link>
+                      </CardTitle>
+                      <CardDescription className="mt-1">
+                        {subtitle}
+                      </CardDescription>
                     </div>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="flex-1 flex items-end">
-                <Link
-                  href={`/app/cursos/${course.id}`}
-                  className="flex items-center justify-between w-full text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <Users className="w-4 h-4" /> Ver Alumnos
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </CardContent>
-            </Card>
-          ))}
+                    {user && (
+                      <div className="flex gap-0.5 shrink-0 mt-0.5">
+                        <EditCourseModal course={course} />
+                        <DeleteCourseButton courseId={course.id} courseName={course.name} />
+                      </div>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="flex-1 flex items-end">
+                  <Link
+                    href={`/app/cursos/${course.id}`}
+                    className="flex items-center justify-between w-full text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Users className="w-4 h-4" /> Ver estudiantes
+                    </span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>

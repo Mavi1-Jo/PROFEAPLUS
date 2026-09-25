@@ -77,7 +77,7 @@ URL de detalle en Preview:
 
 | Campo | Valor |
 |---|---|
-| User | `jorge.vitar.n@gmail.com` (`56d619bd-cbc6-447a-b258-99fc6c8c9cb5`) |
+| User | `former-admin@example.test` (`56d619bd-cbc6-447a-b258-99fc6c8c9cb5`) |
 | Plan | `admin` |
 | Balance antes | 999.999 |
 | Ledger `test_prep_suggest_blueprint` antes | 0 entradas |

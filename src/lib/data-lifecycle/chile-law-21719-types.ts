@@ -112,11 +112,12 @@ export type ChileARCOPRight =
   | DataRight
   | 'BLOQUEO'             // Temporal suspension while accuracy/legality is contested
   | 'OPOSICION_PERFILADO' // Specific right to oppose educational automated profiling
+  | 'SUPRESION'           // Supresión / Eliminación (Ley 21.719 terminología)
   ;
 
 /**
  * Formal ARCOP petition tracking under Chilean regulatory deadlines.
- * Law 21.719 establishes a statutory deadline of 15 business days to respond.
+ * Law 21.719 establishes a statutory baseline of 30 calendar days to respond (prorrogable por hasta 30 días adicionales).
  */
 export interface ChileARCOPPetition {
   readonly petition_id: string;
@@ -124,7 +125,9 @@ export interface ChileARCOPPetition {
   readonly requester_type: 'ESTUDIANTE' | 'APODERADO' | 'DOCENTE' | 'PERSONAL_COLEGIO';
   readonly requester_id: string;
   readonly right_exercised: ChileARCOPRight;
-  readonly statutory_deadline_business_days: 15;
+  readonly statutory_deadline_calendar_days: 30;
+  /** @deprecated Kept for backwards compatibility */
+  readonly statutory_deadline_business_days?: 15;
   readonly received_at: string;
   readonly deadline_at: string;
   readonly status: RequestStatus;
@@ -155,7 +158,7 @@ export type BreachRiskLevel =
 
 /**
  * Statutory breach notification record for Law 21.719.
- * High/critical incidents require reporting to Agencia within 72 hours.
+ * High/critical incidents require reporting to Agencia sin dilaciones indebidas.
  */
 export interface ChileSecurityBreachNotification {
   readonly incident_id: string;
@@ -166,7 +169,7 @@ export interface ChileSecurityBreachNotification {
   readonly affected_categories: DataCategory[];
   readonly estimated_affected_subjects: number;
   readonly includes_minors: boolean;
-  /** Mandatory notification to Agency within 72h when HIGH/CRITICAL */
+  /** Mandatory notification to Agency sin dilaciones indebidas when HIGH/CRITICAL */
   readonly requires_agency_notification: boolean;
   readonly agency_notified_at?: string;
   readonly agency_acknowledgement_id?: string;

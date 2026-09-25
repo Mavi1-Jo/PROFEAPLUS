@@ -48,9 +48,9 @@ export function FlowBuilderNodeWrapper({
       } ${hasError ? "border-destructive ring-1 ring-destructive" : ""}`}
     >
       {/* Top Header */}
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="flex items-center gap-2">
-          <span className="flex items-center justify-center w-5 h-5 rounded-full bg-muted text-muted-foreground font-bold text-2xs">
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <div className="flex items-start gap-2 flex-1 min-w-0">
+          <span className="flex items-center justify-center w-5 h-5 rounded-full bg-muted text-muted-foreground font-bold text-2xs shrink-0 mt-0.5">
             {node.stepOrder}
           </span>
           <Badge
@@ -61,16 +61,16 @@ export function FlowBuilderNodeWrapper({
                 ? "secondary"
                 : "outline"
             }
-            className="text-2xs uppercase tracking-wider font-semibold"
+            className="text-2xs uppercase tracking-wider font-semibold shrink-0 mt-0.5"
           >
             {isTrigger ? "Inicio" : node.type === "condition" ? "Criterio" : "Paso a realizar"}
           </Badge>
-          <span className="text-xs font-semibold text-foreground truncate max-w-[200px]">
+          <span className="text-xs font-semibold text-foreground line-clamp-2 leading-tight flex-1">
             {node.title}
           </span>
         </div>
 
-        <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100">
+        <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 shrink-0">
           <Button
             type="button"
             variant="ghost"

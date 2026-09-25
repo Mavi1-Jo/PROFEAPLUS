@@ -55,7 +55,7 @@ describe("Admin Access Guard Regression Suite", () => {
   it("CASE 1: Grants admin access to canonical superadmin in database", async () => {
     mockGetUser.mockResolvedValue({
       data: {
-        user: { id: "user-123", email: "jorge.vitar.n@gmail.com" },
+        user: { id: "user-123", email: "former-admin@example.test" },
       },
     });
 
@@ -68,7 +68,7 @@ describe("Admin Access Guard Regression Suite", () => {
     expect(access.isAdmin).toBe(true);
     expect(access.role).toBe("superadmin");
     expect(access.source).toBe("database");
-    expect(access.email).toBe("jorge.vitar.n@gmail.com");
+    expect(access.email).toBe("former-admin@example.test");
 
     const isCurrent = await isCurrentUserAdmin();
     expect(isCurrent).toBe(true);

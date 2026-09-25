@@ -19,8 +19,9 @@ import {
   ServerDomainEventEntry,
   IPCWindowEntry,
 } from "./helpers/c06-r3-evidence";
+import os from "node:os";
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = process.env.C06_R3_EVIDENCE_DIR || path.join(TEMP_DIR, "profea-c06-r3-220-final");
 const IPC_WINDOW_PATH = path.join(EVIDENCE_DIR, "active-scenario-window-220.json");
 

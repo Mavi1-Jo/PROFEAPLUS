@@ -460,6 +460,14 @@ describe("AIORCH MP10 — Product Ingress Decision-Shadow Integration Suite", ()
 
       await runAiOperation({
         operationKey: "messages.generate",
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "messages",
+          teacherReviewRequired: true,
+          summary: "Synthetic message generation context",
+          structuredContext: {},
+        },
         usageContext: { planKey: "profea_plus", userId: "test-explicit-user" } as unknown as AiUsageExecutionContext,
         prompt: "Mensaje a la comunidad escolar sobre actividades de primavera",
         model: "gemini-1.5-flash",
@@ -506,6 +514,14 @@ describe("AIORCH MP10 — Product Ingress Decision-Shadow Integration Suite", ()
 
       const result = await runAiOperation({
         operationKey: "memory.generate",
+        safeContext: {
+          kind: "ai_safe_context",
+          safetyVersion: "1.0",
+          sourceModule: "memory",
+          teacherReviewRequired: true,
+          summary: "Synthetic student memory context",
+          structuredContext: {},
+        },
         usageContext: { planKey: "profea_plus", userId: "test-shadow-diff-user" } as unknown as AiUsageExecutionContext,
         prompt: "Registro de memoria pedagógica para estudiante",
         metadata: {

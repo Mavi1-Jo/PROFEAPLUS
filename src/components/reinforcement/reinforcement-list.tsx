@@ -119,7 +119,7 @@ export function ReinforcementList({ suggestions }: ReinforcementListProps) {
           className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
         >
           <PlayCircle className="w-3.5 h-3.5" />
-          Ver ejemplo en el demo piloto
+          Ver ejemplo en la demo
         </Link>
       </div>
     );

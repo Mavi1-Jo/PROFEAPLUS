@@ -9,9 +9,13 @@ import {
   AiOperationMetadata,
   AiUsageExecutionContext,
 } from "./types";
-import { assertAiOperationRequest } from "./operation-contract";
+import {
+  assertAiOperationRequest,
+  assertAiSafeContextContract,
+  AiSafeContextContractError,
+} from "./operation-contract";
 import { runAiPipeline } from "./pipeline-runner";
-import { isAiOperationKey } from "./operation-keys";
+import { isAiOperationKey, isSensitiveAiOperation } from "./operation-keys";
 import { inspectOutputSafety } from "@/lib/ai-safety/output-safety-filter";
 import { normalizeAiDepthMode } from "@/lib/ai-modes";
 
@@ -122,13 +126,21 @@ export async function runAiOperation<TOutput = unknown>(
 
   const promptText = (genericInput.prompt as string | undefined) || input.safeContext?.summary || `Operación de IA: ${resolvedKey}`;
 
-  const safeContext: AiSafeContextContract = input.safeContext || {
-    kind: "ai_safe_context",
-    safetyVersion: "1.0",
-    sourceModule: resolvedKey.split(".")[0] || "general",
-    teacherReviewRequired: true,
-    summary: promptText,
-  };
+  // Gate B.1: Do NOT auto-promote raw prompt to safeContext.
+  // Sensitive operations require an explicit, validated safeContext; otherwise fail-closed before provider execution.
+  const isSensitive = isSensitiveAiOperation(resolvedKey);
+  let safeContext: AiSafeContextContract | undefined = undefined;
+
+  if (input.safeContext) {
+    assertAiSafeContextContract(input.safeContext);
+    safeContext = input.safeContext;
+  } else if (isSensitive) {
+    throw new AiSafeContextContractError(
+      `Safe context is required for sensitive operation: ${resolvedKey}. Raw prompt cannot be auto-promoted to safe context.`
+    );
+  }
+
+  const teacherReviewRequired = isSensitive ? true : (input.teacherReviewRequired ?? false);
 
   const rawAiMode =
     (genericInput.aiMode as string | undefined) ||
@@ -149,7 +161,7 @@ export async function runAiOperation<TOutput = unknown>(
     userTier,
     usageContext: usageCtx,
     safeContext,
-    teacherReviewRequired: true,
+    teacherReviewRequired,
     requestedMode: input.requestedMode || "single",
     requestedModelAlias: input.requestedModelAlias as AiModelAlias | undefined,
     dryRun: input.dryRun,
@@ -228,7 +240,7 @@ export async function runAiOperation<TOutput = unknown>(
         userTier,
         success: false,
         safety: {
-          prechecked: pipelineResult.trace?.safety?.prechecked ?? true,
+          prechecked: pipelineResult.trace?.safety?.prechecked ?? Boolean(safeContext),
           postchecked: true,
         },
       },
@@ -247,7 +259,7 @@ export async function runAiOperation<TOutput = unknown>(
       planAtExecution,
       userTier,
       safety: {
-        prechecked: pipelineResult.trace?.safety?.prechecked ?? true,
+        prechecked: pipelineResult.trace?.safety?.prechecked ?? Boolean(safeContext),
         postchecked: true,
       },
     },

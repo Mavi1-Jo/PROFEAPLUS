@@ -2236,8 +2236,8 @@ El docente puede consultar un historial pedagógico real, cronológico y owner-s
   - `PACKAGE_LOCK_UNCHANGED_AFTER_TEMP_INSTALL`: True
 
 * **2. Spike en Workspace Temporal Inequívoco:**
-  - `SPIKE_ACTIVE_DIRECTORY`: `C:\Users\Jorge\AppData\Local\Temp\profea-c06-r1b-ocr-spike-131`
-  - `DIRECTORY_AFTER_INSTALL`: `C:\Users\Jorge\Desktop\PROFEAPLUS\PROFEAPLUS`
+  - `SPIKE_ACTIVE_DIRECTORY`: `C:\Users\<developer>\AppData\Local\Temp\profea-c06-r1b-ocr-spike-131`
+  - `DIRECTORY_AFTER_INSTALL`: `C:\Users\<developer>\Desktop\PROFEAPLUS\PROFEAPLUS`
   - `TEMP_INSTALL_EXIT`: 0
   - `SPIKE_WORKSPACE_REMOVED`: True
 
@@ -2295,7 +2295,7 @@ El docente puede consultar un historial pedagógico real, cronológico y owner-s
   - `INITIAL_TEMPORARY_REPOSITORY_FILE_COUNT`: 0
 
 * **2. Setup Temporal Inequívoco e Integridad Inmediata:**
-  - `SPIKE_WORKSPACE`: `C:\Users\Jorge\AppData\Local\Temp\profea-c06-r1b-ocr-spike-132`
+  - `SPIKE_WORKSPACE`: `C:\Users\<developer>\AppData\Local\Temp\profea-c06-r1b-ocr-spike-132`
   - `SPIKE_WORKSPACE_OUTSIDE_REPOSITORY`: True
   - `SPIKE_INSTALL_CWD_IS_WORKSPACE`: True
   - `TEMP_INSTALL_EXIT`: 0
@@ -2366,7 +2366,7 @@ El docente puede consultar un historial pedagógico real, cronológico y owner-s
   - `SCHEDULE_USAGE_COUNT`: 0
 
 * **2. Workspace Temporal y Protección del Repositorio:**
-  - `SPIKE_WORKSPACE`: `C:\Users\Jorge\AppData\Local\Temp\profea-c06-r1b-ocr-spike-133`
+  - `SPIKE_WORKSPACE`: `C:\Users\<developer>\AppData\Local\Temp\profea-c06-r1b-ocr-spike-133`
   - `SPIKE_WORKSPACE_OUTSIDE_REPOSITORY`: True
   - `INSTALL_CWD_IS_SPIKE`: True
   - `TEMP_INSTALL_EXIT`: 0
@@ -2418,9 +2418,9 @@ El docente puede consultar un historial pedagógico real, cronológico y owner-s
 ### Certificación Definitiva en Una Sola Ejecución Congelada (COMPLETION-06-R1B-A-FINAL-ONE-SHOT-CERTIFICATION-136)
 
 * **1. Preparación, Syntax Check y Congelación:**
-  - `ORCHESTRATOR_PATH`: `C:\Users\Jorge\AppData\Local\Temp\profea-c06-r1b-final-136.cjs`
-  - `SPIKE_WORKSPACE`: `C:\Users\Jorge\AppData\Local\Temp\profea-c06-r1b-ocr-spike-136`
-  - `RESULT_PATH`: `C:\Users\Jorge\AppData\Local\Temp\profea-c06-r1b-final-136-result.json`
+  - `ORCHESTRATOR_PATH`: `C:\Users\<developer>\AppData\Local\Temp\profea-c06-r1b-final-136.cjs`
+  - `SPIKE_WORKSPACE`: `C:\Users\<developer>\AppData\Local\Temp\profea-c06-r1b-ocr-spike-136`
+  - `RESULT_PATH`: `C:\Users\<developer>\AppData\Local\Temp\profea-c06-r1b-final-136-result.json`
   - `PRE_FREEZE_ORCHESTRATOR_EDIT_COUNT`: 0
   - `PRE_FREEZE_SYNTAX_CHECK_COUNT`: 1
   - `FINAL_SYNTAX_CHECK_EXIT`: 0

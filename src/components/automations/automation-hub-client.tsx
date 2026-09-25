@@ -279,7 +279,7 @@ export function AutomationHubClient({
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground" />
               <Input
                 data-testid="automation-search-input"
-                placeholder="Buscar por nombre, disparador o problema..."
+                placeholder="Buscar por nombre, momento o necesidad..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 text-xs h-9 bg-card"
@@ -295,7 +295,7 @@ export function AutomationHubClient({
                 className="text-xs h-9 gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                {showOnlyExecutable ? "Mostrando listas para activar" : "Solo listas para activar"}
+                {showOnlyExecutable ? "Mostrando solo disponibles" : "Mostrar solo disponibles"}
               </Button>
             </div>
           </div>

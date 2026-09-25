@@ -57,7 +57,7 @@ export interface ArcopStatusResult {
 }
 
 /**
- * Submits a new formal ARCOP petition enforcing 15 business days statutory deadline.
+ * Submits a new formal ARCOP petition enforcing 30 calendar days statutory deadline (Ley 21.719).
  * Publicly accessible to any data subject under Chile Law 21.719.
  */
 export async function submitArcopRequest(input: SubmitArcopInput): Promise<SubmitArcopResult> {

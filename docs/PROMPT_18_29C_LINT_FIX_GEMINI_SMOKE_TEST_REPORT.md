@@ -9,7 +9,7 @@ Corregir el error de lint (`@typescript-eslint/no-explicit-any`) detectado en el
 
 ## 3. Error detectado en 18.29B
 ```
-C:\Users\Jorge\Desktop\PROFEAPLUS\PROFEAPLUS\scripts\ai\gemini-manual-smoke.test.ts
+C:\Users\<developer>\Desktop\PROFEAPLUS\PROFEAPLUS\scripts\ai\gemini-manual-smoke.test.ts
   28:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
 ```
 

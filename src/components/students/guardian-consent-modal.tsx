@@ -34,7 +34,7 @@ export function GuardianConsentModal({
   studentName,
   guardianName,
   guardianPhone,
-  initialConsentStatus = "GRANTED",
+  initialConsentStatus = "PENDING",
   triggerClassName,
   onStatusChange,
 }: GuardianConsentModalProps) {
@@ -43,7 +43,7 @@ export function GuardianConsentModal({
   const [copied, setCopied] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
-  const [currentStatus, setCurrentStatus] = useState<string>(initialConsentStatus || "GRANTED");
+  const [currentStatus, setCurrentStatus] = useState<string>(initialConsentStatus || "PENDING");
 
   async function handleGenerateLink() {
     setLoading(true);

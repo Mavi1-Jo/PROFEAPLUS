@@ -70,9 +70,8 @@ export default function PrivacidadPage() {
           <section className="space-y-3">
             <h2 className="font-semibold text-base">6. Derechos del usuario (ARCOP — Ley 21.719)</h2>
             <p>
-              Conforme a la Ley 21.719 sobre Protección de Datos Personales, puedes ejercer tus derechos de
-              Acceso, Rectificación, Cancelación, Oposición, Portabilidad y Bloqueo. Responderemos en un plazo máximo
-              estatutario de 15 días hábiles.
+              En preparación y alineación con la Ley 21.719 sobre Protección de Datos Personales (cuya vigencia rige a contar del 1 de diciembre de 2026), puedes ejercer tus derechos de
+              Acceso, Rectificación, Supresión, Oposición, Portabilidad y Bloqueo. Responderemos en el plazo legal de 30 días corridos (prorrogable por hasta 30 días adicionales según la normativa).
             </p>
             <div className="pt-1">
               <Link

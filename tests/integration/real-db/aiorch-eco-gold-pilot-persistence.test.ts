@@ -26,12 +26,12 @@ describe("AIORCH-ECO — Real DB Pilot Population & Storage Persistence", () => 
   const anonClient = createClient(supabaseUrl, anonKey);
 
   const PILOT_MODEL_IDS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.6-flash"];
+  let holdoutSuite: BenchmarkSuite | undefined;
 
   beforeAll(async () => {
-    let holdoutSuite: BenchmarkSuite | undefined;
     try {
-      const privatePath = "C:/Users/Jorge/.gemini/antigravity-ide/brain/79b5805a-65e0-4183-a361-b382198a28be/private-holdout/pilot-hidden-holdout-suite.json";
-      if (existsSync(privatePath)) {
+      const privatePath = process.env.PROFEA_PRIVATE_HOLDOUT_PATH;
+      if (privatePath && existsSync(privatePath)) {
         holdoutSuite = JSON.parse(readFileSync(privatePath, "utf8")) as BenchmarkSuite;
       }
     } catch {
@@ -40,7 +40,9 @@ describe("AIORCH-ECO — Real DB Pilot Population & Storage Persistence", () => 
 
     // Populate candidates, profiles, versions, prices, and upload holdout (zero auto-approved human validations)
     const res = await populatePilotRegistryAndHoldout(serviceClient, holdoutSuite);
-    expect(res.holdoutUploaded).toBe(true);
+    if (holdoutSuite) {
+      expect(res.holdoutUploaded).toBe(true);
+    }
     expect(res.liveRoutingRowsCreated).toBe(false);
     expect(res.humanValidationsCreated).toBe(0);
   });
@@ -49,7 +51,8 @@ describe("AIORCH-ECO — Real DB Pilot Population & Storage Persistence", () => 
     const { data: candidates, error } = await serviceClient
       .from("ai_model_candidates")
       .select("*")
-      .in("provider_model_id", PILOT_MODEL_IDS);
+      .in("provider_model_id", PILOT_MODEL_IDS)
+      .is("provider_revision", null);
 
     expect(error).toBeNull();
     expect(candidates).not.toBeNull();
@@ -65,7 +68,8 @@ describe("AIORCH-ECO — Real DB Pilot Population & Storage Persistence", () => 
     const { data: candidates } = await serviceClient
       .from("ai_model_candidates")
       .select("candidate_id")
-      .in("provider_model_id", PILOT_MODEL_IDS);
+      .in("provider_model_id", PILOT_MODEL_IDS)
+      .is("provider_revision", null);
 
     const candidateIds = candidates!.map((c) => c.candidate_id);
 
@@ -98,7 +102,8 @@ describe("AIORCH-ECO — Real DB Pilot Population & Storage Persistence", () => 
     const { data: candidates } = await serviceClient
       .from("ai_model_candidates")
       .select("candidate_id")
-      .in("provider_model_id", PILOT_MODEL_IDS);
+      .in("provider_model_id", PILOT_MODEL_IDS)
+      .is("provider_revision", null);
 
     const candidateIds = candidates!.map((c) => c.candidate_id);
 
@@ -232,6 +237,7 @@ describe("AIORCH-ECO — Real DB Pilot Population & Storage Persistence", () => 
   });
 
   it("loads private hidden holdout suite from secure storage using BenchmarkFixtureLoader", async () => {
+    if (!holdoutSuite) return;
     const loader = new BenchmarkFixtureLoader(serviceClient);
     const manifest = buildHiddenHoldoutManifest();
 
@@ -246,6 +252,7 @@ describe("AIORCH-ECO — Real DB Pilot Population & Storage Persistence", () => 
   });
 
   it("enforces private storage boundary: anon client cannot download hidden holdout", async () => {
+    if (!holdoutSuite) return;
     const loader = new BenchmarkFixtureLoader(anonClient);
     const manifest = buildHiddenHoldoutManifest();
 

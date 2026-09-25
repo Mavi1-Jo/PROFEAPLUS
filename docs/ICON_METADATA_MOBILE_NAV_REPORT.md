@@ -14,7 +14,7 @@ Implementar el ícono A+ como favicon/app icon, actualizar el título de pestañ
 
 ## 2. Ícono A+ agregado
 
-**Fuente:** `C:\Users\Jorge\Downloads\ICONO_A_PLUS.png`  
+**Fuente:** `C:\Users\<developer>\Downloads\ICONO_A_PLUS.png`  
 **Herramienta de resize:** `sharp` (ya instalado en el proyecto)
 
 | Destino | Tamaño | Uso |

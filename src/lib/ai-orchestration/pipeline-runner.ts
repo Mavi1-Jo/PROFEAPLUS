@@ -13,7 +13,7 @@ import {
   AiOperationTrace,
   AiOperationStepTrace
 } from "./types";
-import { AiOperationKey } from "./operation-keys";
+import { AiOperationKey, isSensitiveAiOperation } from "./operation-keys";
 import { evaluateAiTierPolicy } from "./tier-policy";
 import { resolveAiModelAliasWithTrace } from "./model-alias-resolver";
 import { evaluateAiOutputQuality } from "./quality-evaluator";
@@ -203,7 +203,7 @@ export async function runAiPipeline<TOutput = unknown>(
     effectiveMode: request.requestedMode || "single", // updated below
     executedSteps: [],
     safety: {
-      prechecked: true,
+      prechecked: Boolean(request.safeContext),
       postchecked: false
     },
     estimatedCostUsd: 0,
@@ -346,26 +346,31 @@ export async function runAiPipeline<TOutput = unknown>(
               ? false
               : true;
 
-        const gatewayRes = await runGuardedAiGateway({
-          userId: (meta?.userId as string) || "11111111-1111-4111-a111-111111111111",
-          operation: gatewayOp,
-          prompt: stepPrompt,
-          model: legacyRequestedModel,
-          systemInstruction: meta?.systemInstruction as string | undefined,
-          responseSchema: meta?.responseSchema as AiGatewayJsonSchema | undefined,
-          persistMetrics,
-          correlationId,
-          aiMode,
-          pipelineMode: effectiveMode,
-          stepRole: step.role,
-          stepIndex,
-          planAtExecution,
-          safetyMetadata: {
-            safeContextApplied: true,
-            dataSafetyCheckApplied: true,
-            teacherReviewRequired: true,
-          },
-        });
+          const isSensitive = isSensitiveAiOperation(opKey);
+          const safeContextApplied = Boolean(request.safeContext);
+          const dataSafetyCheckApplied = Boolean(request.safeContext);
+          const teacherReviewRequired = isSensitive || Boolean(request.safeContext?.teacherReviewRequired);
+
+          const gatewayRes = await runGuardedAiGateway({
+            userId: (meta?.userId as string) || "11111111-1111-4111-a111-111111111111",
+            operation: gatewayOp,
+            prompt: stepPrompt,
+            model: legacyRequestedModel,
+            systemInstruction: meta?.systemInstruction as string | undefined,
+            responseSchema: meta?.responseSchema as AiGatewayJsonSchema | undefined,
+            persistMetrics,
+            correlationId,
+            aiMode,
+            pipelineMode: effectiveMode,
+            stepRole: step.role,
+            stepIndex,
+            planAtExecution,
+            safetyMetadata: {
+              safeContextApplied,
+              dataSafetyCheckApplied,
+              teacherReviewRequired,
+            },
+          });
 
         currentOutputText = gatewayRes.text;
         stepMockInputTokens = gatewayRes.metrics?.estimatedInputTokens || 100;
@@ -591,7 +596,7 @@ export async function runAiPipeline<TOutput = unknown>(
     effectiveMode,
     executedSteps: stepTraces,
     safety: {
-      prechecked: true,
+      prechecked: Boolean(request.safeContext),
       postchecked: true
     },
     estimatedCostUsd: fullCostEst.estimatedCostUsd,

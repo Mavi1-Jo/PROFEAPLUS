@@ -186,17 +186,71 @@ export function MobileNavDrawer({
     };
   }, [open]);
 
-  function isActive(href: string, exact?: boolean) {
-    if (exact) return pathname === href;
-    return pathname === href || pathname.startsWith(href + "/");
+  const allGroups = isAdmin ? [...mainGroups, adminGroup] : mainGroups;
+
+  // Determine exactly ONE active leaf destination across the entire navigation tree
+  const singleActiveHref = (() => {
+    if (pathname === "/app") return "/app";
+
+    const allItems: NavItem[] = [
+      { name: "Inicio", href: "/app", icon: LayoutDashboard, exact: true },
+      ...allGroups.flatMap((g) => g.items),
+      { name: "Demo", href: "/app/demo-piloto", icon: PlayCircle },
+    ];
+
+    let bestMatch: NavItem | null = null;
+    for (const item of allItems) {
+      const isMatch = item.exact
+        ? pathname === item.href
+        : pathname === item.href || pathname.startsWith(item.href + "/");
+      if (isMatch) {
+        if (!bestMatch || item.href.length > bestMatch.href.length) {
+          bestMatch = item;
+        }
+      }
+    }
+    return bestMatch?.href ?? null;
+  })();
+
+  function isActive(href: string) {
+    return singleActiveHref === href;
   }
 
   function isGroupActive(group: NavGroup) {
-    return group.items.some((item) => isActive(item.href, item.exact));
+    return group.items.some((item) => item.href === singleActiveHref);
+  }
+
+  // Scoped manual toggles on current route
+  const [manualToggles, setManualToggles] = useState<{
+    pathname: string | null;
+    toggles: Partial<Record<NavigationGroupId, boolean>>;
+  }>({
+    pathname: null,
+    toggles: {},
+  });
+
+  const currentRouteToggles = manualToggles.pathname === pathname ? manualToggles.toggles : {};
+
+  function isGroupExpanded(group: NavGroup): boolean {
+    if (typeof currentRouteToggles[group.id] === "boolean") {
+      return currentRouteToggles[group.id]!;
+    }
+    if (isGroupActive(group)) {
+      return true;
+    }
+    return expandedGroups[group.id] ?? true;
   }
 
   function handleGroupToggle(groupId: NavigationGroupId) {
-    const newValue = !expandedGroups[groupId];
+    const group = allGroups.find((g) => g.id === groupId);
+    const currentlyExpanded = group ? isGroupExpanded(group) : (expandedGroups[groupId] ?? true);
+    const newValue = !currentlyExpanded;
+
+    setManualToggles({
+      pathname,
+      toggles: { ...currentRouteToggles, [groupId]: newValue },
+    });
+
     const newGroups = { ...expandedGroups, [groupId]: newValue };
     setExpandedGroups(newGroups);
     if (isAuthenticated) {
@@ -207,8 +261,6 @@ export function MobileNavDrawer({
       try { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newGroups)); } catch { /* ignore */ }
     }
   }
-
-  const allGroups = isAdmin ? [...mainGroups, adminGroup] : mainGroups;
 
   return (
     <>
@@ -270,7 +322,7 @@ export function MobileNavDrawer({
               {/* Groups */}
               <div className="flex-1 px-3 space-y-0.5">
                 {allGroups.map((group) => {
-                  const isExpanded = expandedGroups[group.id] ?? true;
+                  const isExpanded = isGroupExpanded(group);
                   const groupActive = isGroupActive(group);
                   const isAdminSection = group.id === "administracion";
 
@@ -290,7 +342,7 @@ export function MobileNavDrawer({
                             isAdminSection
                               ? "text-amber-600 dark:text-amber-400"
                               : groupActive
-                              ? "text-primary/70"
+                              ? "text-muted-foreground/80 font-medium"
                               : "text-muted-foreground/60"
                           }`}
                         >
@@ -318,7 +370,7 @@ export function MobileNavDrawer({
                         <div className="overflow-hidden">
                           <div className="space-y-0.5 pt-0.5 pb-1">
                             {group.items.map((item) => {
-                              const active = isActive(item.href, item.exact);
+                              const active = isActive(item.href);
                               return (
                                 <Link
                                   key={`mobile-${group.id}-${item.name}`}
@@ -355,7 +407,7 @@ export function MobileNavDrawer({
                   }`}
                 >
                   <PlayCircle className="w-4 h-4 shrink-0" />
-                  <span>Demo piloto</span>
+                  <span>Demo</span>
                 </Link>
                 <Link
                   href="/conoce-profea"

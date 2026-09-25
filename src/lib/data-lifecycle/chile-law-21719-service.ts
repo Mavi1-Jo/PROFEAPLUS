@@ -3,9 +3,9 @@
  * Per Prompt Maestro v18 §168, REUSE_MAP #14 (Priority: P2)
  *
  * Implements statutory compliance services under Chilean Personal Data Protection Law:
- * - ARCOP petition tracking with 15 business days statutory deadline calculation
+ * - ARCOP petition tracking with 30 calendar days statutory deadline calculation
  * - Minor protection and parental representation evaluation by age bracket
- * - Security breach risk classification and 72h Agency notification trigger
+ * - Security breach risk classification and Agency notification trigger (sin dilaciones indebidas)
  * - Principles audit verification (Art. 3)
  * - Educational AI safeguards (no automated decisions without teacher, ephemeral prompt isolation)
  */
@@ -25,6 +25,15 @@ import type {
 import type { DataCategory, RequestStatus } from './data-lifecycle-types';
 
 /**
+ * Calculates ARCOP statutory deadline adding N calendar days (baseline 30 calendar days per Ley 21.719).
+ */
+export function calculateArcopDeadlineCalendarDays(startDate: Date, calendarDays: number = 30): Date {
+  const result = new Date(startDate.getTime());
+  result.setDate(result.getDate() + calendarDays);
+  return result;
+}
+
+/**
  * Calculates deadline adding N business days (skipping Saturdays and Sundays).
  */
 export function addBusinessDays(startDate: Date, businessDays: number): Date {
@@ -42,7 +51,7 @@ export function addBusinessDays(startDate: Date, businessDays: number): Date {
 }
 
 /**
- * Creates a formal ARCOP petition enforcing the 15 business days statutory deadline.
+ * Creates a formal ARCOP petition enforcing the 30 calendar days statutory deadline.
  */
 export function createChileARCOPPetition(params: {
   tenant_id: string;
@@ -52,7 +61,7 @@ export function createChileARCOPPetition(params: {
   received_at?: string;
 }): ChileARCOPPetition {
   const received = params.received_at ? new Date(params.received_at) : new Date();
-  const deadline = addBusinessDays(received, 15);
+  const deadline = calculateArcopDeadlineCalendarDays(received, 30);
 
   return Object.freeze({
     petition_id: `arcop_${randomUUID()}`,
@@ -60,6 +69,7 @@ export function createChileARCOPPetition(params: {
     requester_type: params.requester_type,
     requester_id: params.requester_id,
     right_exercised: params.right_exercised,
+    statutory_deadline_calendar_days: 30,
     statutory_deadline_business_days: 15,
     received_at: received.toISOString(),
     deadline_at: deadline.toISOString(),

@@ -24,7 +24,7 @@ export async function createStudent(courseId: string, formData: FormData) {
   const guardian_name = (formData.get("guardian_name") as string)?.trim() || null;
   const raw_guardian_phone = (formData.get("guardian_phone") as string)?.trim() || null;
   const guardian_relationship = (formData.get("guardian_relationship") as string)?.trim() || "apoderado";
-  const guardian_consent_status = (formData.get("guardian_consent_status") as string)?.trim() || "GRANTED";
+  const guardian_consent_status = (formData.get("guardian_consent_status") as string)?.trim() || "PENDING";
 
   try {
     await requireCurrentLegalAcceptance();
@@ -159,7 +159,7 @@ export async function updateStudentGuardianContact(
       guardian_name: contact.guardian_name ?? null,
       guardian_phone: contact.guardian_phone,
       guardian_relationship: contact.guardian_relationship ?? "apoderado",
-      guardian_consent_status: contact.consent_status ?? "GRANTED",
+      guardian_consent_status: contact.consent_status ?? "PENDING",
     })
     .eq("id", studentId)
     .eq("user_id", user.id);

@@ -47,8 +47,8 @@ const MODULES = [
   {
     icon: ClipboardList,
     name: "Evaluaciones",
-    what: "Crea evaluaciones grupales con roster automático y gradebook.",
-    connects: "Activa el motor de alertas con datos reales.",
+    what: "Crea evaluaciones grupales con nómina automática y libro de notas.",
+    connects: "Alimenta las alertas pedagógicas con datos reales.",
     color: "text-indigo-600",
     bg: "bg-indigo-50 dark:bg-indigo-950/30",
   },
@@ -155,7 +155,7 @@ const FAQ = [
   },
   {
     q: "¿La demo usa datos reales de estudiantes?",
-    a: "No. La demo piloto usa datos completamente ficticios y de ejemplo. Ningún dato real se almacena ni asocia a ninguna cuenta.",
+    a: "No. La demo usa datos completamente ficticios y de ejemplo. Ningún dato real se almacena ni asocia a ninguna cuenta.",
   },
   {
     q: "¿Puedo usarlo gratis?",
@@ -206,9 +206,9 @@ export default function ConocePROFEAPage() {
         <AnimatedBackground />
         <div className="max-w-4xl mx-auto text-center relative z-10">
           <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 text-xs font-semibold text-indigo-600 dark:text-indigo-400 tracking-wide uppercase mb-6 animate-in fade-in slide-in-from-bottom-2 duration-700">
-            <Sparkles className="w-3.5 h-3.5" /> Ecosistema educativo potenciado por IA
+            <Sparkles className="w-3.5 h-3.5" /> Tu trabajo docente, conectado en un solo lugar
           </p>
-          <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-slate-900 dark:text-white leading-[1.1] tracking-tight animate-in fade-in slide-in-from-bottom-4 duration-1000">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-[#09090b] dark:text-white leading-[1.1] tracking-tight">
             Son las 11 de la noche<br />
             <span className="relative">
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 dark:from-indigo-400 dark:via-violet-400 dark:to-purple-400">
@@ -216,8 +216,8 @@ export default function ConocePROFEAPage() {
               </span>
             </span>
           </h1>
-          <p className="mt-8 text-lg md:text-xl text-slate-500 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed animate-in fade-in slide-in-from-bottom-6 duration-1000 delay-200">
-            Profe A+ transforma los datos de tu curso en acciones pedagógicas concretas: seguimiento, alertas, informes, reforzamiento, revisión y documentos institucionales. Siempre con tu aprobación.
+          <p className="mt-8 text-lg md:text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed animate-in fade-in slide-in-from-bottom-6 duration-1000 delay-200">
+            Organiza tu planificación, gestiona evaluaciones y realiza el seguimiento de cada estudiante en un solo lugar. Profe A+ prepara borradores de informes y mensajes, pero nada se envía ni se aplica sin tu revisión y aprobación final.
           </p>
           <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-400">
             <Link
@@ -228,7 +228,7 @@ export default function ConocePROFEAPage() {
               <div className="absolute inset-0 opacity-0 group-hover:opacity-20 bg-[linear-gradient(45deg,transparent_25%,rgba(255,255,255,0.3)_50%,transparent_75%,transparent_100%)] bg-[length:250%_250%,100%_100%] animate-[shimmer_2s_infinite]" />
               <span className="relative flex items-center gap-2">
                 <PlayCircle className="w-5 h-5" />
-                Ver demo piloto
+                Ver demo
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </span>
             </Link>
@@ -489,13 +489,13 @@ export default function ConocePROFEAPage() {
             <div className="space-y-5">
               <div className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/30 px-3 py-1.5 rounded-full">
                 <PlayCircle className="w-4 h-4" />
-                Demo piloto disponible ahora
+                Demo disponible ahora
               </div>
               <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white">
                 Explora Profe A+ antes de registrarte
               </h2>
               <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-sm">
-                El demo piloto muestra el flujo completo con datos ficticios de ejemplo. No necesitas cuenta para explorarlo. Para guardar tu propio trabajo, crea una cuenta gratis.
+                La demo muestra el flujo completo con datos ficticios de ejemplo. No necesitas cuenta para explorarlo. Para guardar tu propio trabajo, crea una cuenta gratis.
               </p>
               <div className="space-y-2">
                 {[
@@ -519,7 +519,7 @@ export default function ConocePROFEAPage() {
                 <PlayCircle className="w-8 h-8 text-white" />
               </div>
               <div>
-                <p className="text-lg font-bold text-slate-900 dark:text-white">Demo piloto Profe A+</p>
+                <p className="text-lg font-bold text-slate-900 dark:text-white">Demo Profe A+</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                   Curso 4° Básico B — datos de ejemplo
                 </p>
@@ -529,7 +529,7 @@ export default function ConocePROFEAPage() {
                 className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 transition-colors"
               >
                 <PlayCircle className="w-4 h-4" />
-                Ver demo piloto
+                Ver demo
               </Link>
               <AuthModalTrigger
                 mode="signup"
@@ -612,7 +612,7 @@ export default function ConocePROFEAPage() {
               className="group inline-flex items-center gap-3 px-8 py-4 text-base font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-full transition-all duration-200 shadow-xl"
             >
               <PlayCircle className="w-5 h-5" />
-              Ver demo piloto
+              Ver demo
             </Link>
             <Link
               href="/signup"
@@ -656,7 +656,7 @@ export default function ConocePROFEAPage() {
               Términos
             </Link>
             <Link href="/app/demo-piloto" className="hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
-              Demo piloto
+              Demo
             </Link>
           </div>
           <p className="text-sm text-slate-400">

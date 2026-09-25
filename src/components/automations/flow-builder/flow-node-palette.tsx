@@ -229,11 +229,11 @@ export function FlowNodePalette({
                       </span>
                       {item.isExecutable ? (
                         <Badge variant="outline" className="text-2xs bg-emerald-50 text-emerald-700 border-emerald-200">
-                          Lista para activar
+                          Disponible para activar
                         </Badge>
                       ) : (
                         <Badge variant="secondary" className="text-2xs text-muted-foreground">
-                          Borrador / Contrato
+                          Próximamente
                         </Badge>
                       )}
                     </div>

@@ -29,9 +29,6 @@ export function AutomationTemplateCard({
         {/* Top Badges */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <Badge variant="outline" className="text-2xs font-semibold bg-background">
-              {item.technicalCode}
-            </Badge>
             <Badge variant="secondary" className="text-2xs font-normal">
               {item.categoryLabel}
             </Badge>
@@ -61,7 +58,7 @@ export function AutomationTemplateCard({
             )}
             {!activeStatus && !isExecutable && (
               <Badge variant="outline" className="text-muted-foreground text-2xs font-normal bg-muted/40">
-                En catálogo base
+                Próximamente
               </Badge>
             )}
           </div>
@@ -81,28 +78,29 @@ export function AutomationTemplateCard({
         {/* Trigger & Actions summary */}
         <div className="p-2.5 rounded-lg bg-muted/40 border border-border/60 text-xs space-y-1.5">
           <div className="text-2xs font-medium text-foreground flex items-center gap-1.5">
-            <span className="text-primary font-bold">Cuándo:</span>
+            <span className="text-primary font-bold">¿Cuándo inicia?:</span>
             <span className="text-muted-foreground truncate">{item.triggerDescription}</span>
           </div>
           <div className="text-2xs font-medium text-foreground flex items-center gap-1.5">
-            <span className="text-emerald-600 font-bold">Acción:</span>
+            <span className="text-emerald-600 font-bold">Profe A+ prepara:</span>
             <span className="text-muted-foreground truncate">{item.actionsDescription}</span>
           </div>
         </div>
 
-        {/* Blocker Notice if not executable */}
-        {!isExecutable && item.blockerReason && (
-          <div className="flex items-start gap-1.5 text-2xs text-amber-700 bg-amber-50/80 p-2 rounded-md border border-amber-200/80">
-            <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-            <span>{item.blockerReason}</span>
+        {/* Informative state if not yet directly executable */}
+        {!isExecutable && (
+          <div className="flex items-center gap-1.5 text-2xs text-muted-foreground bg-muted/30 p-2 rounded-md border border-border/50">
+            <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <span>Próximamente disponible para activación directa</span>
           </div>
         )}
       </div>
 
       {/* Action Footer */}
       <div className="pt-2 border-t border-border/50 flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-2xs text-muted-foreground font-mono">
-          Nivel de riesgo: {item.riskTier}
+        <span className="text-2xs text-muted-foreground flex items-center gap-1">
+          <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+          Nada se envía sin tu aprobación
         </span>
         <div className="flex items-center gap-1.5">
           {onCustomize && (
@@ -126,7 +124,7 @@ export function AutomationTemplateCard({
             onClick={() => onSelect(item)}
             className="h-8 text-xs gap-1.5 font-medium"
           >
-            {activeStatus ? "Administrar" : isExecutable ? "Configurar y Activar" : "Ver detalle"}
+            {activeStatus ? "Administrar" : isExecutable ? "Usar este flujo" : "Ver cómo funciona"}
             <ArrowRight className="w-3.5 h-3.5" />
           </Button>
         </div>

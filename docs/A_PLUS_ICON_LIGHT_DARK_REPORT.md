@@ -16,8 +16,8 @@ Agregar variantes claro/oscuro del ícono A+ para favicon, app icon y assets PWA
 
 | Imagen | Ruta | Uso |
 |---|---|---|
-| Imagen 1 | `C:\Users\Jorge\Downloads\ICONO_A_PLUS.png` | Modo normal / claro |
-| Imagen 2 | `C:\Users\Jorge\Downloads\ICONO_A_PLUS_MODO_OSCURO.png` | Modo oscuro |
+| Imagen 1 | `C:\Users\<developer>\Downloads\ICONO_A_PLUS.png` | Modo normal / claro |
+| Imagen 2 | `C:\Users\<developer>\Downloads\ICONO_A_PLUS_MODO_OSCURO.png` | Modo oscuro |
 
 ---
 

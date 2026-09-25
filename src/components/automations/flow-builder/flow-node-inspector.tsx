@@ -27,32 +27,32 @@ const DOMAIN_EVENT_OPTIONS: Array<{ value: DomainEventType; label: string; desc:
   {
     value: "assessment.graded",
     label: "Evaluación calificada",
-    desc: "Se dispara cuando se registra o guarda una calificación en el libro de notas.",
+    desc: "Este flujo comienza cada vez que registras una calificación en el libro de notas.",
   },
   {
     value: "absence.detected",
     label: "Inasistencia registrada",
-    desc: "Se dispara cuando un estudiante figura ausente en una evaluación o clase.",
+    desc: "Comienza cuando un estudiante figura ausente en una evaluación o clase.",
   },
   {
     value: "task.overdue",
     label: "Tarea docente vencida",
-    desc: "Se dispara cuando expira el plazo previsto para una tarea del profesor.",
+    desc: "Comienza cuando expira el plazo previsto para una tarea del profesor.",
   },
   {
     value: "monthly_plan.approved",
     label: "Planificación mensual aprobada",
-    desc: "Se dispara cuando el docente aprueba una unidad didáctica mensual.",
+    desc: "Comienza cuando apruebas una unidad didáctica mensual.",
   },
   {
     value: "low_performance.detected",
     label: "Alerta de bajo rendimiento",
-    desc: "Se dispara cuando el motor de alerta temprana detecta notas deficientes.",
+    desc: "Comienza cuando Profe A+ detecta señales de bajo rendimiento.",
   },
   {
     value: "test_prep.created",
     label: "Prueba creada",
-    desc: "Se dispara cuando se genera una nueva evaluación formativa o sumativa.",
+    desc: "Comienza cuando se crea una nueva evaluación formativa o sumativa.",
   },
 ];
 
@@ -77,21 +77,33 @@ export function FlowNodeInspector({
       data-testid="flow-node-inspector"
     >
       {/* Header */}
-      <div className="p-4 border-b flex items-center justify-between">
+      <div className="p-3 sm:p-4 border-b flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Settings className="w-4 h-4 text-primary" />
           <h3 className="text-xs font-bold text-foreground">Configurar paso</h3>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="w-7 h-7"
-          onClick={onClose}
-          aria-label="Cerrar inspector"
-        >
-          <X className="w-3.5 h-3.5" />
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="lg:hidden text-2xs h-7 px-2.5 gap-1 text-muted-foreground hover:text-foreground"
+            onClick={onClose}
+            aria-label="Volver al flujo"
+          >
+            ← Volver al flujo
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="hidden lg:flex w-7 h-7 text-muted-foreground hover:text-foreground"
+            onClick={onClose}
+            aria-label="Cerrar inspector"
+          >
+            <X className="w-3.5 h-3.5" />
+          </Button>
+        </div>
       </div>
 
       {/* Body */}
@@ -174,7 +186,7 @@ export function FlowNodeInspector({
         {isCondition && (
           <div className="space-y-3 pt-2 border-t">
             <Label className="text-2xs font-semibold text-muted-foreground uppercase">
-              ¿Qué condición debe cumplirse? (Criterio)
+              ¿Qué condición debe cumplirse?
             </Label>
             {(() => {
               const condData = node.data as { kind: "condition" } & FlowBuilderConditionData;
@@ -237,7 +249,7 @@ export function FlowNodeInspector({
         {isAction && (
           <div className="space-y-3 pt-2 border-t">
             <Label className="text-2xs font-semibold text-muted-foreground uppercase">
-              ¿Qué debe preparar PROFE A+? (Paso a realizar)
+              ¿Qué debe preparar Profe A+?
             </Label>
             {(() => {
               const actionData = node.data as { kind: "action" } & FlowBuilderActionData;

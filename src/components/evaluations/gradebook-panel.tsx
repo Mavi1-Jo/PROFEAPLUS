@@ -271,7 +271,7 @@ export function GradebookPanel({
 
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-6">
-          No hay alumnos en el roster.
+          No hay estudiantes en la nómina del curso.
         </p>
       ) : (
         <div className="relative">

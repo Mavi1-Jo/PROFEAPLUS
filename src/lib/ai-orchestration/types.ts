@@ -288,11 +288,11 @@ export interface AiOperationRequest<TOutput = unknown> {
   readonly usageContext: AiUsageExecutionContext;
   readonly userTier?: never;
   readonly planAtExecution?: never;
-  readonly safeContext: AiSafeContextContract;
+  readonly safeContext?: AiSafeContextContract;
   readonly requestedMode?: AiPipelineMode;
   readonly requestedModelAlias?: AiModelAlias;
   readonly outputSchemaName?: string;
-  readonly teacherReviewRequired: true;
+  readonly teacherReviewRequired?: boolean;
   readonly metadata?: AiOperationMetadata;
   readonly dryRun?: boolean;
 }
@@ -380,11 +380,11 @@ export interface AiPipelineInternalRequest<TOutput = unknown> {
   readonly operationKey: string;
   readonly userTier: AiUserTier;
   readonly usageContext?: AiUsageExecutionContext;
-  readonly safeContext: AiSafeContextContract;
+  readonly safeContext?: AiSafeContextContract;
   readonly requestedMode?: AiPipelineMode;
   readonly requestedModelAlias?: AiModelAlias;
   readonly outputSchemaName?: string;
-  readonly teacherReviewRequired: true;
+  readonly teacherReviewRequired?: boolean;
   readonly metadata?: AiOperationMetadata;
   readonly dryRun?: boolean;
 }

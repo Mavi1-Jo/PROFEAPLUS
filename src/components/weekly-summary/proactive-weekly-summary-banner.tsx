@@ -54,7 +54,7 @@ export function ProactiveWeeklySummaryBanner({
             <div className="flex items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground/80">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>
-                Recordatorio in-app proactivo (PROACTIVE_IN_APP_PROMPT). Safe-off activo: sin envíos externos ni background daemons.
+                Recordatorio dentro de Profe A+. Nada se enviará sin tu aprobación.
               </span>
             </div>
           </div>

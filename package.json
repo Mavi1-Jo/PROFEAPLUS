@@ -72,6 +72,16 @@
     "vitest": "4.1.10"
   },
   "overrides": {
-    "protobufjs": "^7.6.6"
+    "protobufjs": "^7.6.6",
+    "ws": "^8.21.3",
+    "docx": {
+      "nanoid": "^5.1.16"
+    },
+    "postcss": {
+      "nanoid": "^3.3.18"
+    },
+    "@langchain/core": {
+      "langsmith": "^0.6.3"
+    }
   }
 }

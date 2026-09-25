@@ -70,7 +70,7 @@ export function SigeExportButton({
         onClick={handleExport}
         disabled={isPending}
         className={className}
-        title="Exportar acta oficial para SIGE MINEDUC"
+        title="Descargar archivo para SIGE MINEDUC"
         data-testid={`export-sige-button-${evaluationId}`}
       >
         {isPending ? (
@@ -78,7 +78,7 @@ export function SigeExportButton({
         ) : (
           <FileSpreadsheet className="w-4 h-4 mr-1.5 text-emerald-600 dark:text-emerald-400" />
         )}
-        Exportar SIGE
+        Descargar archivo para SIGE
       </Button>
 
       {/* Verification & Download Modal */}

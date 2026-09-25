@@ -53,7 +53,7 @@ export function ActionNodeView({ node }: ActionNodeProps) {
   const data = node.data as { kind: "action" } & FlowBuilderActionData;
   const actionType = data.actionType;
   const actionInfo = ACTION_LABELS[actionType] || {
-    label: actionType || "Acción no seleccionada",
+    label: "Paso configurado por Profe A+",
     tip: "Acción automatizada sobre el contexto escolar.",
   };
 
@@ -99,8 +99,8 @@ export function ActionNodeView({ node }: ActionNodeProps) {
         </Badge>
 
         {!isExecutable && (
-          <Badge variant="destructive" className="text-2xs">
-            Solo Contrato
+          <Badge variant="outline" className="text-2xs text-muted-foreground bg-muted border-border">
+            Próximamente
           </Badge>
         )}
       </div>

@@ -128,20 +128,33 @@ const ACTION_LABELS: Record<string, string> = {
   'test_prep.generate_formative_quiz': 'Generar prueba formativa',
 };
 
+const DOMAIN_EVENT_LABELS: Record<string, string> = {
+  'assessment.graded': 'Al calificar una evaluación',
+  'monthly_plan.approved': 'Al aprobar una planificación mensual',
+  'pedagogical_report.approved': 'Al aprobar un informe pedagógico',
+  'test_prep.created': 'Al preparar una prueba o evaluación',
+  'absence.detected': 'Al registrar inasistencia a evaluación',
+  'task.overdue': 'Cuando una tarea docente vence',
+  'low_performance.detected': 'Al detectar notas deficientes o rezago',
+  'unit.completed': 'Al finalizar una unidad didáctica',
+  'syllabus.updated': 'Al actualizar el programa del curso',
+};
+
 function describeTrigger(template: FlowTemplate): string {
   if (template.trigger_config.trigger_type === 'DOMAIN_EVENT') {
-    return `Evento del sistema (${template.trigger_config.event_type})`;
+    const eventType = template.trigger_config.event_type;
+    return DOMAIN_EVENT_LABELS[eventType] || 'Al ocurrir una actividad en el curso';
   }
   if (template.trigger_config.trigger_type === 'SCHEDULE') {
-    return `Programación periódica (${template.trigger_config.schedule_policy.expression})`;
+    return 'De forma periódica y programada';
   }
   if (template.trigger_config.trigger_type === 'STATE_CHANGE') {
-    return `Cambio de estado en ${template.trigger_config.state_change_policy.entity_type}`;
+    return 'Al actualizar el estado de una actividad docente';
   }
   if (template.trigger_config.trigger_type === 'MANUAL') {
-    return 'Activación manual por docente';
+    return 'Al activarlo el docente';
   }
-  return 'Disparador pedagógico configurado';
+  return 'Inicio configurado en Profe A+';
 }
 
 /**
@@ -158,10 +171,10 @@ export function getAutomationCatalog(): AutomationCatalogItem[] {
     if (missingActions.length > 0) {
       if (missingActions.length === actions.length) {
         executability = 'CONTRACT_ONLY';
-        blockerReason = `Acciones en desarrollo: ${missingActions.map((a) => ACTION_LABELS[a] || a).join(', ')}`;
+        blockerReason = 'Flujo disponible próximamente en Profe A+';
       } else {
         executability = 'PARTIAL';
-        blockerReason = `Requiere acciones pendientes de integración: ${missingActions.map((a) => ACTION_LABELS[a] || a).join(', ')}`;
+        blockerReason = 'Flujo disponible próximamente en Profe A+';
       }
     }
 
@@ -593,7 +606,7 @@ export function simulateAutomationDryRun(
     safetyGuarantees: [
       'Zero llamadas externas a WhatsApp durante la simulación.',
       'Cero envío de correos electrónicos automáticos no autorizados.',
-      'Inferencia IA con costo real apagada (Safe-Off).',
+      'Protección docente activa (Safe-Off): nada se procesa sin tu autorización previa.',
       'Sin mutación de datos reales en la base de datos.',
       'Revisión y aprobación humana garantizada antes de cualquier contacto.',
     ],

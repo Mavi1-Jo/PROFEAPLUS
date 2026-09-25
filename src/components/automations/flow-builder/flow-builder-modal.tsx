@@ -56,7 +56,7 @@ const DEFAULT_INITIAL_GRAPH: FlowBuilderGraph = {
         kind: "trigger",
         triggerType: "DOMAIN_EVENT",
         eventType: "assessment.graded",
-        teacherFriendlyLabel: "Se dispara cada vez que registras una calificación.",
+        teacherFriendlyLabel: "Este flujo comienza cada vez que registras una calificación.",
       },
     },
   ],
@@ -296,6 +296,7 @@ export function FlowBuilderModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        showCloseButton={false}
         className="w-[95vw] max-w-6xl sm:max-w-[95vw] md:max-w-5xl lg:max-w-6xl h-[90vh] p-0 gap-0 overflow-hidden flex flex-col bg-background"
         data-testid="flow-builder-modal"
       >

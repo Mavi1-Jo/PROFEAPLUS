@@ -199,7 +199,7 @@ summary_text (text) | counts (jsonb) | highlights (jsonb) | risks (jsonb) | reco
 
 | Check | Resultado |
 |-------|-----------|
-| Ruta | `c:\Users\Jorge\Desktop\PROFEAPLUS\PROFEAPLUS_v0.1.0_pilot_rc1_backup.zip` |
+| Ruta | `C:\Users\<developer>\Desktop\PROFEAPLUS\PROFEAPLUS_v0.1.0_pilot_rc1_backup.zip` |
 | Tamaño | 0.4 MB |
 | Elementos raíz | 22 (excluye node_modules y .next) |
 

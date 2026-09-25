@@ -112,8 +112,8 @@ export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps
   if (roster.length === 0) {
     return (
       <p className="text-sm text-muted-foreground text-center py-8">
-        No hay alumnos en el roster. El curso no tenía alumnos al crear la
-        evaluación. Usa &quot;Sincronizar Roster&quot; si agregaste alumnos
+        No hay estudiantes en la nómina. El curso no tenía estudiantes al crear la
+        evaluación. Usa &quot;Sincronizar nómina&quot; si agregaste estudiantes
         después.
       </p>
     );

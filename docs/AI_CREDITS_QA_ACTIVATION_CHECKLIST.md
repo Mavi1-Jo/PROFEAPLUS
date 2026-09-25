@@ -181,7 +181,7 @@ Además configurar en Vercel Dashboard (Production):
 - [ ] Configurar `CRON_SECRET` en Vercel production
 - [ ] **NO activar** `AI_CREDITS_ENFORCEMENT_ENABLED` todavía
 - [ ] Activar `AI_CREDITS_UI_ENABLED=true` (opcional — para inspección interna)
-- [ ] Verificar con superadmin `jorge.vitar.n@gmail.com`
+- [ ] Verificar con superadmin `former-admin@example.test`
 - [ ] Activar `AI_CREDITS_ENFORCEMENT_ENABLED=true` en ventana controlada de poco tráfico
 - [ ] Monitorear errores en Vercel logs durante 24h
 - [ ] Verificar que usuarios legacy no son bloqueados

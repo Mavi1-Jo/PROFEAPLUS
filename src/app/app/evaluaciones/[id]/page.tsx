@@ -199,7 +199,7 @@ export default async function EvaluationDetailPage({
       {/* Roster */}
       <Card>
         <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Roster de Alumnos</CardTitle>
+          <CardTitle className="text-base">Nómina de estudiantes</CardTitle>
           <div className="flex items-center gap-2">
             <BulkGradeImportModal
               evaluationId={id}
@@ -214,7 +214,7 @@ export default async function EvaluationDetailPage({
                 className="gap-1.5 text-xs"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                Sincronizar Roster
+                Sincronizar nómina
               </Button>
             </form>
           </div>
@@ -227,7 +227,7 @@ export default async function EvaluationDetailPage({
       {/* Alertas y Pendientes */}
       <Card>
         <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Motor de alertas y pendientes</CardTitle>
+          <CardTitle className="text-base">Alertas y tareas pendientes</CardTitle>
           <div className="flex gap-2">
             <RunAlertEngineButton evaluationId={id} />
             <RunTaskEngineButton evaluationId={id} label="Generar pendientes" />
