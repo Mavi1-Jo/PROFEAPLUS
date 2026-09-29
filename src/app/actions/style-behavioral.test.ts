@@ -22,7 +22,7 @@ function makeSupabaseStub(): SupabaseClient {
         error: null,
       }),
     },
-  } as unknown as SupabaseClient;
+  } as SupabaseClient;
 }
 
 /** Non-blocking safety result (green = allowed). */
@@ -80,7 +80,7 @@ describe("Style Behavioral Guard", () => {
       runWithProfeaUsage: (async (i: any) => {
         limitCalled++;
         return { result: await i.execute() };
-      }) as any,
+      }) as Parameters<typeof __setStyleDeps>[0]["runWithProfeaUsage"],
       checkFreeTextDataSafety: () => {
         checkSafetyCalled++;
         return safetyAllowedStub;
@@ -131,7 +131,7 @@ describe("Style Behavioral Guard", () => {
         limitCalled++;
         callOrder.push("limits");
         return { result: await i.execute() };
-      }) as any,
+      }) as Parameters<typeof __setStyleDeps>[0]["runWithProfeaUsage"],
       checkFreeTextDataSafety: () => {
         checkSafetyCalled++;
         callOrder.push("sanitation");

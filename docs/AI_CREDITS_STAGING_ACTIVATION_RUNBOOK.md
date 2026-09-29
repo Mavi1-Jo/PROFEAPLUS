@@ -1,3 +1,11 @@
+> ⚠️ **HISTÓRICO / OBSOLETO (HISTORICAL / OBSOLETE)**
+> Este documento es histórico y se conserva únicamente para fines de trazabilidad y auditoría.
+> **Los Créditos IA están permanentemente deshabilitados en Profe A+.**
+> NO reactivar flags (`AI_CREDITS_UI_ENABLED`, `AI_CREDITS_ENFORCEMENT_ENABLED`), recargas, billeteras ni saldo visible.
+> El modelo económico canónico y vigente es **Fair Use / Controles Server-Side** (Gratis + Profe A+ USD 22/mes).
+
+---
+
 # Profe A+ — Runbook Activación Staging Créditos IA
 
 **Fecha:** 2026-05-20

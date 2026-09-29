@@ -7,26 +7,48 @@
  * Implements public and authenticated actions to exercise and track
  * statutory privacy rights (Acceso, Rectificación, Cancelación, Oposición,
  * Portabilidad, Bloqueo, Oposición a Perfilamiento Automatizado).
+ * Hardened under R5.3:
+ * - Public action remains accessible without authentication (unauthenticated citizen).
+ * - Direct database RPC EXECUTE is restricted to server-only service_role.
+ * - Server action generates composite HMAC fingerprint server-side and uses trusted service client.
+ * - Caller cannot choose/supply/rotate fingerprint. Rate-limit bypass closed.
  */
 
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { createHash, randomBytes } from "crypto";
+import { headers } from "next/headers";
 import { z } from "zod";
+import { computeArcopFingerprint, extractClientIp } from "@/lib/arcop/arcop-fingerprint";
 
 const SubmitArcopSchema = z.object({
-  requesterEmail: z.string().email("Correo electrónico inválido"),
-  requesterName: z.string().min(2, "El nombre debe tener al menos 2 caracteres"),
+  requesterEmail: z
+    .string()
+    .trim()
+    .min(5, "Correo electrónico inválido")
+    .max(254, "El correo electrónico no puede exceder 254 caracteres")
+    .email("Correo electrónico inválido"),
+  requesterName: z
+    .string()
+    .trim()
+    .min(2, "El nombre debe tener al menos 2 caracteres")
+    .max(100, "El nombre no puede exceder 100 caracteres"),
   requesterType: z.enum(["DOCENTE", "APODERADO", "ESTUDIANTE", "OTRO"]),
   rightExercised: z.enum([
     "ACCESO",
     "RECTIFICACION",
     "CANCELACION",
+    "SUPRESION",
     "OPOSICION",
     "PORTABILIDAD",
     "BLOQUEO",
     "OPOSICION_PERFILADO",
   ]),
-  details: z.string().min(10, "La solicitud debe incluir una descripción detallada (mínimo 10 caracteres)"),
+  details: z
+    .string()
+    .trim()
+    .min(10, "La solicitud debe incluir una descripción detallada (mínimo 10 caracteres)")
+    .max(2000, "La descripción no puede exceder 2000 caracteres"),
 });
 
 export type SubmitArcopInput = z.infer<typeof SubmitArcopSchema>;
@@ -58,7 +80,9 @@ export interface ArcopStatusResult {
 
 /**
  * Submits a new formal ARCOP petition enforcing 30 calendar days statutory deadline (Ley 21.719).
- * Publicly accessible to any data subject under Chile Law 21.719.
+ * Publicly accessible to any unauthenticated data subject under Chile Law 21.719.
+ * Server Action performs validation, Vercel IP extraction, HMAC computation,
+ * and delegates to trusted server-only service client.
  */
 export async function submitArcopRequest(input: SubmitArcopInput): Promise<SubmitArcopResult> {
   const parsed = SubmitArcopSchema.safeParse(input);
@@ -71,16 +95,37 @@ export async function submitArcopRequest(input: SubmitArcopInput): Promise<Submi
 
   const { requesterEmail, requesterName, requesterType, rightExercised, details } = parsed.data;
 
+  // Extract client identity and compute non-reversible composite HMAC fingerprint server-side
+  let fingerprint: string;
+  try {
+    const reqHeaders = await headers();
+    const clientIp = extractClientIp(reqHeaders);
+    fingerprint = computeArcopFingerprint(clientIp, requesterEmail);
+  } catch (secErr) {
+    // If ARCOP_HMAC_SECRET is missing, fail closed gracefully
+    return {
+      success: false,
+      error: "Servicio de recepción de solicitudes no disponible temporalmente.",
+    };
+  }
+
   // Generate high-entropy tracking token (32 bytes = 256 bits)
   const rawToken = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(rawToken).digest("hex");
 
   try {
-    const supabase = await createClient();
-    
-    // Check if user is logged in
-    const { data: { user } } = await supabase.auth.getUser();
+    // Check if user is logged in (optional association)
+    let userId: string | undefined;
+    try {
+      const userClient = await createClient();
+      const { data: { user } } = await userClient.auth.getUser();
+      if (user?.id) userId = user.id;
+    } catch {
+      // Unauthenticated citizen access is standard for ARCOP
+    }
 
+    // Call trusted server-only RPC using service client (R5.3 Section 4, 5)
+    const serviceClient = createServiceClient();
     const rpcPayload: Record<string, unknown> = {
       p_requester_email: requesterEmail,
       p_requester_name: requesterName,
@@ -88,18 +133,42 @@ export async function submitArcopRequest(input: SubmitArcopInput): Promise<Submi
       p_right_exercised: rightExercised,
       p_details: details,
       p_token_hash: tokenHash,
+      p_fingerprint: fingerprint,
     };
-    if (user?.id) {
-      rpcPayload.p_user_id = user.id;
+    if (userId) {
+      rpcPayload.p_user_id = userId;
     }
 
-    const { data, error } = await supabase.rpc("profea_submit_arcop_request", rpcPayload);
+    const { data, error } = await serviceClient.rpc("profea_submit_arcop_request", rpcPayload);
 
-    if (error || !data || data.length === 0) {
-      console.error("[ARCOP] RPC error submitting petition:", error);
+    if (error) {
+      if (error.message.includes("RATE_LIMIT_EXCEEDED")) {
+        return {
+          success: false,
+          error: "Demasiadas solicitudes. Intenta nuevamente más tarde.",
+        };
+      }
+      if (
+        error.message.includes("EXCEEDS_BOUNDS") ||
+        error.message.includes("DETAILS_INSUFFICIENT") ||
+        error.message.includes("EMAIL_INVALID") ||
+        error.message.includes("NAME_REQUIRED")
+      ) {
+        return {
+          success: false,
+          error: "Los datos de la solicitud exceden los límites permitidos o son inválidos.",
+        };
+      }
       return {
         success: false,
-        error: error?.message || "No se pudo registrar la solicitud",
+        error: "No se pudo registrar la solicitud.",
+      };
+    }
+
+    if (!data || data.length === 0) {
+      return {
+        success: false,
+        error: "No se pudo registrar la solicitud.",
       };
     }
 
@@ -111,8 +180,7 @@ export async function submitArcopRequest(input: SubmitArcopInput): Promise<Submi
       receivedAt: record.received_at,
       deadlineAt: record.deadline_at,
     };
-  } catch (err: unknown) {
-    console.error("[ARCOP] Unexpected error submitting petition:", err);
+  } catch {
     return {
       success: false,
       error: "Error interno al procesar la solicitud",
@@ -126,14 +194,14 @@ export async function submitArcopRequest(input: SubmitArcopInput): Promise<Submi
  */
 export async function getArcopStatus(trackingToken: string): Promise<ArcopStatusResult> {
   const trimmed = trackingToken.trim();
-  if (trimmed.length !== 64) {
+  if (trimmed.length !== 64 || !/^[0-9a-f]{64}$/i.test(trimmed)) {
     return {
       success: false,
       error: "Token de seguimiento inválido (debe tener 64 caracteres hexadecimales)",
     };
   }
 
-  const tokenHash = createHash("sha256").update(trimmed).digest("hex");
+  const tokenHash = createHash("sha256").update(trimmed.toLowerCase()).digest("hex");
 
   try {
     const supabase = await createClient();
@@ -142,7 +210,6 @@ export async function getArcopStatus(trackingToken: string): Promise<ArcopStatus
     });
 
     if (error) {
-      console.error("[ARCOP] RPC error fetching petition status:", error);
       return {
         success: false,
         error: "Error al consultar el estado de la solicitud",
@@ -171,8 +238,7 @@ export async function getArcopStatus(trackingToken: string): Promise<ArcopStatus
         actionSummary: row.action_summary,
       },
     };
-  } catch (err: unknown) {
-    console.error("[ARCOP] Unexpected error checking status:", err);
+  } catch {
     return {
       success: false,
       error: "Error interno al consultar el estado",

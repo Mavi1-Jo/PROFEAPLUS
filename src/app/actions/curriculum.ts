@@ -47,6 +47,7 @@ export async function getCourseCurriculumCoverage(
     if (isLegalAcceptanceRequiredError(err)) {
       return { success: false, error: (err as Error).message };
     }
+    throw err;
   }
 
   const supabase = await createClient();
@@ -254,6 +255,7 @@ export async function addManualCourseObjective(
     if (isLegalAcceptanceRequiredError(err)) {
       return { success: false, error: (err as Error).message };
     }
+    throw err;
   }
 
   const cleanCode = code.trim().toUpperCase();
@@ -314,6 +316,7 @@ export async function toggleCourseObjectiveCovered(
     if (isLegalAcceptanceRequiredError(err)) {
       return { success: false, error: (err as Error).message };
     }
+    throw err;
   }
 
   const cleanCode = oaCode.trim().toUpperCase();

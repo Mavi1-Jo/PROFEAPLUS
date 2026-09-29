@@ -1,4 +1,5 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
@@ -260,6 +261,7 @@ export async function createPedagogicalEvidenceItem(
     if (isLegalAcceptanceRequiredError(err)) {
       return { success: false, error: (err as Error).message };
     }
+    throw err;
   }
 
   const cleanTitle = input.title?.trim();
@@ -351,6 +353,7 @@ export async function deletePedagogicalEvidenceItem(
     if (isLegalAcceptanceRequiredError(err)) {
       return { success: false, error: (err as Error).message };
     }
+    throw err;
   }
 
   const supabase = await createClient();
@@ -369,7 +372,8 @@ export async function deletePedagogicalEvidenceItem(
     .eq("user_id", user.id);
 
   if (error) {
-    return { success: false, error: error.message };
+    console.error("[EVIDENCE_DELETE_ERROR]", safeErrorInfo(error));
+    return { success: false, error: "No se pudo eliminar la evidencia." };
   }
 
   revalidatePath(`/app/cursos/${courseId}/alumno/${studentId}`);

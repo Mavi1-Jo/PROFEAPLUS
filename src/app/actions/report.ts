@@ -300,8 +300,7 @@ export async function* runReportAgent(
         await graph.updateState(
           runConfig,
           { humanFeedback: safeHumanFeedback },
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          "corrector" as any,
+          "corrector",
         );
       } else {
         yield {
@@ -336,7 +335,7 @@ export async function* runReportAgent(
       idempotencyKey: options?.idempotencyKey,
       execute: async () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return await graph.stream(isResuming ? null : (initialParams as any), {
+        return await graph.stream(isResuming ? null : (initialParams as Parameters<typeof graph.stream>[0]), {
           ...runConfig,
           streamMode: "updates",
         });

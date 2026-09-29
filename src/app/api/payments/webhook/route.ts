@@ -3,6 +3,7 @@ import { getMercadoPagoClient } from "@/lib/mercadopago";
 import { PreApproval, Payment, Invoice } from "mercadopago";
 import { createServiceClient } from "@/lib/supabase/service";
 import { verifyMercadoPagoWebhookSignature } from "@/lib/mercadopago-webhook";
+import { CANONICAL_MP_PLAN_AMOUNT, CANONICAL_MP_PLAN_CURRENCY } from "@/lib/plans";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 /**
@@ -89,7 +90,7 @@ export async function POST(req: Request) {
       const amount = invoice.transaction_amount;
       const currency = invoice.currency_id;
 
-      if (amount !== undefined && amount !== null && amount !== 22000) {
+      if (amount !== undefined && amount !== null && amount !== CANONICAL_MP_PLAN_AMOUNT) {
         console.error("[MP Webhook] 🔒 SECURITY REJECT: Monto de pago no coincide con canon (22000 CLP)");
         return NextResponse.json({ error: "Monto inválido" }, { status: 400 });
       }
@@ -118,8 +119,8 @@ export async function POST(req: Request) {
           p_mp_preapproval_id: invoice.preapproval_id,
           p_provider_payment_id: String(nestedPayment.id),
           p_provider_authorized_payment_id: String(invoice.id),
-          p_transaction_amount: amount ?? 22000,
-          p_currency_id: currency ?? "CLP",
+          p_transaction_amount: amount ?? CANONICAL_MP_PLAN_AMOUNT,
+          p_currency_id: currency ?? CANONICAL_MP_PLAN_CURRENCY,
           p_provider_status: nestedPayment.status,
           p_provider_paid_at: invoice.debit_date || invoice.last_modified || invoice.date_created || new Date().toISOString(),
           p_current_period_end: null,
@@ -165,7 +166,7 @@ export async function POST(req: Request) {
       const amount = payment.transaction_amount;
       const currency = payment.currency_id;
 
-      if (amount !== undefined && amount !== null && amount !== 22000) {
+      if (amount !== undefined && amount !== null && amount !== CANONICAL_MP_PLAN_AMOUNT) {
         console.error("[MP Webhook] 🔒 SECURITY REJECT: Monto no coincide con canon (22000 CLP)");
         return NextResponse.json({ error: "Monto inválido" }, { status: 400 });
       }
@@ -199,8 +200,8 @@ export async function POST(req: Request) {
           p_mp_preapproval_id: localSub.mp_preapproval_id,
           p_provider_payment_id: String(payment.id),
           p_provider_authorized_payment_id: null,
-          p_transaction_amount: amount ?? 22000,
-          p_currency_id: currency ?? "CLP",
+          p_transaction_amount: amount ?? CANONICAL_MP_PLAN_AMOUNT,
+          p_currency_id: currency ?? CANONICAL_MP_PLAN_CURRENCY,
           p_provider_status: payment.status,
           p_provider_paid_at: payment.date_approved || payment.date_created || new Date().toISOString(),
           p_current_period_end: null,
@@ -247,7 +248,7 @@ export async function POST(req: Request) {
 
       const { data: localSub, error: findError } = await supabase
         .from("subscriptions")
-        .select("id, mp_external_reference, user_id, mp_plan")
+        .select("id, mp_external_reference, user_id, mp_plan, mp_status, mp_last_event_at")
         .eq("provider", "mercadopago")
         .eq("mp_preapproval_id", resourceId)
         .single();
@@ -275,11 +276,26 @@ export async function POST(req: Request) {
       // PREAPPROVAL AUTHORIZATION IS NOT PAYMENT SUCCESS!
       // Authorized state updates subscription lifecycle but NEVER directly grants paid entitlement.
       if (subscription.status === "authorized") {
+        const eventTimestamp = subscription.last_modified || subscription.date_created || new Date().toISOString();
+
+        // P2-16 Stale event & reactivation guards:
+        // 1. A cancelled subscription cannot be reactivated by a preapproval authorized event
+        if (localSub.mp_status === "cancelled") {
+          console.warn("[MP Webhook] Evento authorized ignorado: suscripción cancelada no puede reactivarse por evento de preapproval.");
+          return NextResponse.json({ received: true });
+        }
+
+        // 2. An event with older timestamp cannot regress lifecycle state
+        if (localSub.mp_last_event_at && new Date(eventTimestamp) < new Date(localSub.mp_last_event_at)) {
+          console.warn("[MP Webhook] Evento authorized descartado: timestamp anterior al último evento registrado.");
+          return NextResponse.json({ received: true });
+        }
+
         await supabase
           .from("subscriptions")
           .update({
             mp_status: "authorized",
-            mp_last_event_at: subscription.last_modified || subscription.date_created || new Date().toISOString(),
+            mp_last_event_at: eventTimestamp,
             updated_at: new Date().toISOString(),
           })
           .eq("id", localSub.id);

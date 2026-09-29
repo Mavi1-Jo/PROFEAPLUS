@@ -9,6 +9,7 @@ import {
   type TeacherTaskRecord,
 } from "@/lib/calendar/teacher-calendar-service";
 import { generateIcsCalendar } from "@/lib/calendar/ics-exporter";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 export interface GetCalendarEventsResult {
   success: boolean;
@@ -51,7 +52,7 @@ export async function getTeacherCalendarEvents(): Promise<GetCalendarEventsResul
       .order("created_at", { ascending: false })
       .limit(50);
 
-    if (evalError) console.error("[Calendar] Evaluations query error:", evalError);
+    if (evalError) console.error("[Calendar] Evaluations query error:", safeErrorInfo(evalError));
 
     // 2. Fetch monthly plan weeks
     const { data: planWeeksData, error: planError } = await supabase
@@ -61,7 +62,7 @@ export async function getTeacherCalendarEvents(): Promise<GetCalendarEventsResul
       .order("created_at", { ascending: false })
       .limit(50);
 
-    if (planError) console.error("[Calendar] Plan weeks query error:", planError);
+    if (planError) console.error("[Calendar] Plan weeks query error:", safeErrorInfo(planError));
 
     // 3. Fetch pending tasks with due dates
     const { data: tasksData, error: taskError } = await supabase
@@ -73,7 +74,7 @@ export async function getTeacherCalendarEvents(): Promise<GetCalendarEventsResul
       .order("due_date", { ascending: true })
       .limit(50);
 
-    if (taskError) console.error("[Calendar] Tasks query error:", taskError);
+    if (taskError) console.error("[Calendar] Tasks query error:", safeErrorInfo(taskError));
 
     const evaluations = (evaluationsData || []) as unknown as EvaluationRecord[];
     const planWeeks = (planWeeksData || []) as unknown as MonthlyPlanWeekRecord[];
@@ -86,7 +87,7 @@ export async function getTeacherCalendarEvents(): Promise<GetCalendarEventsResul
       events,
     };
   } catch (err: unknown) {
-    console.error("[Calendar] Unexpected error fetching events:", err);
+    console.error("[Calendar] Unexpected error fetching events:", safeErrorInfo(err));
     return {
       success: false,
       events: [],
@@ -137,7 +138,7 @@ export async function exportTeacherCalendarIcsAction(): Promise<ExportIcsResult>
       eventCount: events.length,
     };
   } catch (err: unknown) {
-    console.error("[Calendar] Unexpected error generating ICS export:", err);
+    console.error("[Calendar] Unexpected error generating ICS export:", safeErrorInfo(err));
     return {
       success: false,
       filename: "",

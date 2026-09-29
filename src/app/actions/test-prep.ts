@@ -13,7 +13,11 @@ import { buildEvaluationAiSafeContext } from "@/lib/ai-safety/evaluation-safe-co
 import { prepareFreeTextPayloadForAi } from "@/lib/ai-safety/data-safety-check";
 
 import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
-import { runAiOperation } from "@/lib/ai-orchestration";
+async function getRunAiOperation() {
+  const { runAiOperation } = await import("@/lib/ai-orchestration");
+  return runAiOperation;
+}
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
@@ -1446,19 +1450,19 @@ async function runTestPrepBlueprintAiWithVerifiedSafety(args: {
   usageCtx: import("@/lib/profea-usage").AiUsageExecutionContext;
 }): Promise<string> {
   try {
+    const runAiOperation = await getRunAiOperation();
     const aiResult = await runAiOperation({
       operationKey: "test_prep.suggest_blueprint",
       usageContext: args.usageCtx,
       prompt: args.prompt,
       model: args.model,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      responseSchema: blueprintSchema as any,
+      responseSchema: blueprintSchema,
       safeContext: {
         kind: "ai_safe_context",
         safetyVersion: "1.0",
         sourceModule: "test_prep",
         teacherReviewRequired: true,
-        summary: "Estructura de preparación de prueba",
+        summary: args.prompt,
       },
       metadata: {
         userId: null,
@@ -1527,13 +1531,13 @@ export async function generateGeminiTextForTestPrepQuestions(args: {
   }
 
   try {
+    const runAiOperation = await getRunAiOperation();
     const aiResult = await runAiOperation({
       operationKey: "test_prep.generate_document",
       usageContext: args.usageCtx,
       prompt: safetyPrep.sanitizedFields.prompt,
       model: args.model,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      responseSchema: questionsSchema as any,
+      responseSchema: questionsSchema,
       safeContext: {
         kind: "ai_safe_context",
         safetyVersion: "1.0",
@@ -2587,7 +2591,7 @@ export async function suggestTestPrepBlueprint(
         const { error: updateError } = await supabase
           .from("test_prep_documents")
           .update({
-            blueprint_json: validated as unknown as Record<string, unknown>,
+            blueprint_json: validated as Record<string, unknown>,
             status: "blueprint_ready",
           })
           .eq("id", documentId)
@@ -2801,7 +2805,7 @@ export async function createManualTestPrepBlueprint(
     const { error: updateError } = await supabase
       .from("test_prep_documents")
       .update({
-        blueprint_json: validated as unknown as Record<string, unknown>,
+        blueprint_json: validated as Record<string, unknown>,
         status: newStatus,
       })
       .eq("id", documentId)
@@ -3121,7 +3125,7 @@ export async function saveTestPrepBlueprint(
     const { error: updateError } = await supabase
       .from("test_prep_documents")
       .update({
-        blueprint_json: validated as unknown as Record<string, unknown>,
+        blueprint_json: validated as Record<string, unknown>,
         status: newStatus,
       })
       .eq("id", documentId)
@@ -3662,6 +3666,11 @@ export async function exportTestPrepDocumentDocx(
       .single();
 
     if (insertError || !exportRow) {
+      try {
+        await supabase.storage.from("test-prep-exports").remove([storagePath]);
+      } catch (cleanErr) {
+        console.error("[TEST_PREP_STORAGE_COMPENSATION_FAILED]", safeErrorInfo(cleanErr));
+      }
       console.error("[TEST_PREP_EXPORT_DB_INSERT_FAILED]", {
         code: "DB_INSERT_FAILED",
       });
@@ -3789,6 +3798,11 @@ export async function exportTestPrepDocumentPdf(
       .single();
 
     if (insertError || !exportRow) {
+      try {
+        await supabase.storage.from("test-prep-exports").remove([storagePath]);
+      } catch (cleanErr) {
+        console.error("[TEST_PREP_STORAGE_COMPENSATION_FAILED]", safeErrorInfo(cleanErr));
+      }
       console.error("[TEST_PREP_PDF_EXPORT_DB_INSERT_FAILED]", {
         code: "DB_INSERT_FAILED",
       });

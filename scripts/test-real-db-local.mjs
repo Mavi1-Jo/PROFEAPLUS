@@ -218,7 +218,8 @@ export default {
   },
   resolve: {
     alias: {
-      '@': path.resolve(process.cwd(), './src')
+      '@': path.resolve(process.cwd(), './src'),
+      'server-only': path.resolve(process.cwd(), './tests/mocks/server-only.ts')
     }
   }
 };

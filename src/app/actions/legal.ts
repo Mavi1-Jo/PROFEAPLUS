@@ -1,70 +1,60 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { LEGAL_TERMS_VERSION, LEGAL_PRIVACY_VERSION, LEGAL_TEACHER_RESPONSIBILITY_VERSION } from "@/lib/legal/legal-versions";
+import { recordAllCanonicalLegalAcceptances } from "@/lib/legal/canonical-legal-writer";
 
-export async function acceptTerms() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+const GENERIC_LEGAL_ERROR =
+  "No pudimos registrar tu aceptacion. Intentalo nuevamente.";
 
-  if (!user) return { error: "No user" };
+export async function acceptAllCurrentLegalDocuments(
+  input?:
+    | {
+        termsAccepted?: boolean;
+        privacyAccepted?: boolean;
+        teacherResponsibilityAccepted?: boolean;
+      }
+    | FormData
+): Promise<{ success: true } | { error: string }> {
+  let termsAccepted = false;
+  let privacyAccepted = false;
+  let teacherResponsibilityAccepted = false;
 
-  const { error } = await supabase.auth.updateUser({
-    data: {
-      ...user.user_metadata,
-      termsAccepted: true,
-      termsAcceptedAt: new Date().toISOString(),
-      termsVersion: LEGAL_TERMS_VERSION,
-    }
-  });
-
-  if (error) {
-    return { error: error.message };
+  if (input instanceof FormData) {
+    termsAccepted =
+      input.get("termsAccepted") === "true" || input.get("terms") === "true";
+    privacyAccepted =
+      input.get("privacyAccepted") === "true" || input.get("privacy") === "true";
+    teacherResponsibilityAccepted =
+      input.get("teacherResponsibilityAccepted") === "true" ||
+      input.get("responsibility") === "true";
+  } else if (input && typeof input === "object") {
+    termsAccepted = input.termsAccepted === true;
+    privacyAccepted = input.privacyAccepted === true;
+    teacherResponsibilityAccepted = input.teacherResponsibilityAccepted === true;
   }
 
-  return { success: true };
-}
-
-export async function acceptPrivacy() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) return { error: "No user" };
-
-  const { error } = await supabase.auth.updateUser({
-    data: {
-      ...user.user_metadata,
-      privacyAccepted: true,
-      privacyAcceptedAt: new Date().toISOString(),
-      privacyVersion: LEGAL_PRIVACY_VERSION,
-    }
-  });
-
-  if (error) {
-    return { error: error.message };
+  if (!termsAccepted || !privacyAccepted || !teacherResponsibilityAccepted) {
+    return { error: GENERIC_LEGAL_ERROR };
   }
 
-  return { success: true };
-}
-
-export async function acceptTeacherResponsibility() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
 
-  if (!user) return { error: "No user" };
-
-  const { error } = await supabase.auth.updateUser({
-    data: {
-      ...user.user_metadata,
-      teacherResponsibilityAccepted: true,
-      teacherResponsibilityAcceptedAt: new Date().toISOString(),
-      teacherResponsibilityVersion: LEGAL_TEACHER_RESPONSIBILITY_VERSION,
-    }
-  });
-
-  if (error) {
-    return { error: error.message };
+  if (authError || !user) {
+    return { error: GENERIC_LEGAL_ERROR };
   }
 
-  return { success: true };
+  try {
+    await recordAllCanonicalLegalAcceptances(user.id, "reacceptance");
+    return { success: true };
+  } catch (err) {
+    console.error(
+      "[ACCEPT_ALL_LEGAL_ERROR]",
+      err instanceof Error ? err.message : "unknown"
+    );
+    return { error: GENERIC_LEGAL_ERROR };
+  }
 }

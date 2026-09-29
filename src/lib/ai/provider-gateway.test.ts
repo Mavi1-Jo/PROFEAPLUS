@@ -55,8 +55,7 @@ describe("provider-gateway", () => {
     });
 
     it("rejects empty request types", () => {
-      // @ts-expect-error AiGatewayRequest requires prompt
-      const emptyRequest: AiGatewayRequest = {
+      const emptyRequest: Partial<AiGatewayRequest> = {
         operation: "general",
       };
       expect(emptyRequest).toBeDefined();

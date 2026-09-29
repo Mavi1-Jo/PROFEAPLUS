@@ -35,16 +35,18 @@ describe("COMPLETION-07: Usage and Errors Contract", () => {
     await __setMemoryDeps({
       requireCurrentLegalAcceptance: async () => {
         legalCalled = true;
-        return { userId: "123", user: { id: "123" } as any };
+        const u: unknown = { id: "123" };
+        return { userId: "123", user: u as import("@supabase/supabase-js").User };
       },
       createClient: async () => {
         const mockEq = () => ({ eq: mockEq, single: async () => ({ data: {} }) });
-        return {
+        const mockClient: unknown = {
           auth: { getUser: async () => ({ data: { user: { id: "123" } }, error: null }) },
           from: () => ({ select: () => ({ eq: mockEq }) })
-        } as any;
+        };
+        return mockClient as import("@supabase/supabase-js").SupabaseClient;
       },
-      getStudentHistory: async () => ({
+      getStudentHistory: (async () => ({
         success: true,
         events: [
           {
@@ -57,18 +59,25 @@ describe("COMPLETION-07: Usage and Errors Contract", () => {
             status: "sent",
           },
         ],
-      }) as any,
+        documents: [],
+        assessments: [],
+        messages: [],
+      })) as NonNullable<Parameters<typeof __setMemoryDeps>[0]["getStudentHistory"]>,
       buildMemoryAiSafeContext: () => {
         safetyCalled = true;
         throw new Error("Legal guard blocked");
       },
-      runWithProfeaUsage: async (i: any) => {
-        usageCalled = true;
-        return { result: await i.execute(), credits: { consumed: 0, balance: 0, sufficient: true } } as any;
-      },
+      runWithProfeaUsage: (() => {
+        const usageMock: unknown = async (i: { execute: () => Promise<unknown> }) => {
+          usageCalled = true;
+          return { result: await i.execute(), credits: { consumed: 0, balance: 0, sufficient: true } };
+        };
+        return usageMock as NonNullable<Parameters<typeof __setMemoryDeps>[0]["runWithProfeaUsage"]>;
+      })(),
       runAiGateway: async () => {
         providerCalled = true;
-        return {} as any;
+        const res: unknown = { text: "ok" };
+        return res as Awaited<ReturnType<typeof import("@/lib/ai/provider-gateway").runAiGateway>>;
       }
     });
 

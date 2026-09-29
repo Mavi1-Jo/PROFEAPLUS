@@ -67,6 +67,9 @@ export const CANONICAL_PRICING_POLICY = {
   },
 } as const;
 
+export const CANONICAL_MP_PLAN_AMOUNT = CANONICAL_PRICING_POLICY.checkoutByMarket.CL.monthlyAmount;
+export const CANONICAL_MP_PLAN_CURRENCY = CANONICAL_PRICING_POLICY.checkoutByMarket.CL.currency;
+
 export const OFFICIAL_PLAN_IDS = ["profeaplus"] as const;
 export type OfficialPlanId = (typeof OFFICIAL_PLAN_IDS)[number];
 

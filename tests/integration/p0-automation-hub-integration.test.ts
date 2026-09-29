@@ -40,6 +40,7 @@ describe("P0-04 — Automation Hub Real-DB Integration", () => {
   const adminClient = createClient(API_URL, SERVICE_ROLE_KEY, {
     auth: { persistSession: false },
   });
+  let teacherAClient: any;
   let pgClient: PgClient;
 
   beforeAll(async () => {
@@ -76,6 +77,13 @@ describe("P0-04 — Automation Hub Real-DB Integration", () => {
         [id]
       );
     }
+
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRvE_tEtk-iBEe_sO_m_tXq3fN-T4qf_j-B1_oU1Z-s";
+    teacherAClient = createClient(API_URL, anonKey, { auth: { persistSession: false } });
+    await teacherAClient.auth.signInWithPassword({
+      email: "teacher_auto_a@example.test",
+      password: "Password123!",
+    });
 
     // Clean test data
     await pgClient.query("UPDATE automation_definitions SET status = 'DRAFT', current_version_id = NULL WHERE teacher_id IN ($1, $2)", [TEACHER_A, TEACHER_B]);
@@ -214,6 +222,8 @@ describe("P0-04 — Automation Hub Real-DB Integration", () => {
     const defs = await getTeacherAutomationDefinitions(adminClient, TEACHER_A);
     const versionId = defs[0].currentVersionId;
 
+    await pgClient.query("UPDATE automation_executions SET status = 'WAITING_APPROVAL' WHERE execution_id = $1", [execId]);
+
     // Insert step
     await pgClient.query(
       `INSERT INTO automation_execution_steps (
@@ -241,7 +251,7 @@ describe("P0-04 — Automation Hub Real-DB Integration", () => {
     expect(pendingB.some((a) => a.approvalId === approvalId)).toBe(false);
 
     // Teacher A approves
-    await resolveAutomationApproval(adminClient, TEACHER_A, approvalId, "APPROVED");
+    await resolveAutomationApproval(teacherAClient, TEACHER_A, approvalId, "APPROVED");
 
     // Pending list now has 0 items
     const remainingA = await getTeacherPendingApprovals(adminClient, TEACHER_A);

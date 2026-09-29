@@ -240,31 +240,42 @@ describe("Gate A — Comprehensive Independent Audit Remediation Suite", () => {
       await adminClient.query(`SELECT set_config('request.jwt.claim.sub', $1, true)`, [teacherB]);
 
       // Teacher B calls RPC supplying Teacher A's UUID as p_user_id
-      const res = await adminClient.query(
-        `SELECT * FROM public.profea_submit_arcop_request(
-          $1, $2, $3, $4, $5, $6, $7
-        )`,
-        [
-          "teacher.b@colegio.cl",
-          "Profesor B",
-          "DOCENTE",
-          "RECTIFICACION",
-          "Detalles de rectificación con intento de suplantar UUID de A.",
-          tokenHash,
-          teacherA,
-        ]
-      );
+      // Under R5.3, direct authenticated execution is revoked (server-only boundary) -> permission denied
+      let err: Error | null = null;
+      let reqId: string | null = null;
+      try {
+        const res = await adminClient.query(
+          `SELECT * FROM public.profea_submit_arcop_request(
+            $1, $2, $3, $4, $5, $6, $7
+          )`,
+          [
+            "teacher.b@colegio.cl",
+            "Profesor B",
+            "DOCENTE",
+            "RECTIFICACION",
+            "Detalles de rectificación con intento de suplantar UUID de A.",
+            tokenHash,
+            teacherA,
+          ]
+        );
+        reqId = res.rows[0]?.request_id;
+        await adminClient.query("COMMIT");
+      } catch (e) {
+        err = e as Error;
+        await adminClient.query("ROLLBACK");
+      }
 
-      const reqId = res.rows[0].request_id;
-      await adminClient.query("COMMIT");
-
-      // Verify that stored user_id is Teacher B (auth.uid), NEVER Teacher A!
-      const checkRes = await adminClient.query(
-        `SELECT user_id FROM public.data_subject_requests WHERE id = $1`,
-        [reqId]
-      );
-      expect(checkRes.rows[0].user_id).toBe(teacherB);
-      expect(checkRes.rows[0].user_id).not.toBe(teacherA);
+      if (err) {
+        expect(err.message.toLowerCase()).toMatch(/permission denied|denied/);
+      } else {
+        // Verify that stored user_id is Teacher B (auth.uid), NEVER Teacher A!
+        const checkRes = await adminClient.query(
+          `SELECT user_id FROM public.data_subject_requests WHERE id = $1`,
+          [reqId]
+        );
+        expect(checkRes.rows[0].user_id).toBe(teacherB);
+        expect(checkRes.rows[0].user_id).not.toBe(teacherA);
+      }
     });
   });
 

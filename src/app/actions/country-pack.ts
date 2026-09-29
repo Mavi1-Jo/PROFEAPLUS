@@ -17,6 +17,7 @@ import {
 } from "@/lib/country-pack/country-pack-service";
 import type { CountryCode } from "@/lib/country-pack/country-pack-types";
 import { z } from "zod";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 const SupportedCountryCodeSchema = z.enum(["CL", "MX", "CO", "PE", "AR"]);
 
@@ -98,7 +99,7 @@ export async function getTeacherCountryPack(): Promise<TeacherCountryPackResult>
       availablePacks,
     };
   } catch (err: unknown) {
-    console.error("[CountryPack] Error fetching teacher pack:", err);
+    console.error("[CountryPack] Error fetching teacher pack:", safeErrorInfo(err));
     return {
       success: false,
       activePack: resolveCountryPack("CL"),
@@ -146,7 +147,7 @@ export async function updateTeacherCountryPack(
       .eq("user_id", user.id);
 
     if (updateError) {
-      console.error("[CountryPack] Database error updating profile:", updateError);
+      console.error("[CountryPack] Database error updating profile:", safeErrorInfo(updateError));
       return {
         success: false,
         error: updateError.message || "Error al guardar el país en el perfil",
@@ -160,7 +161,7 @@ export async function updateTeacherCountryPack(
       activePack,
     };
   } catch (err: unknown) {
-    console.error("[CountryPack] Unexpected error updating country pack:", err);
+    console.error("[CountryPack] Unexpected error updating country pack:", safeErrorInfo(err));
     return {
       success: false,
       error: "Error interno al actualizar la configuración",

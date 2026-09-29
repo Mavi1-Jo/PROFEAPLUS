@@ -60,8 +60,7 @@ describe("AulaGuard Final Programmatic Assurance", () => {
         requestId: "req_8",
         idempotencyKey: "idemp_8",
         userKey: "user",
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        operationKey: "monthly_planning_analyze" as any,
+        operationKey: "monthly_planning_analyze",
         resolvedPlanTier: "paid",
         resolvedPlanStatus: "resolved",
         resolvedUsageStatus: "complete",
@@ -83,8 +82,7 @@ describe("AulaGuard Final Programmatic Assurance", () => {
         requestId: "req_9",
         idempotencyKey: "idemp_9",
         userKey: "user",
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        operationKey: "unknown_operation" as any,
+        operationKey: "unknown_operation",
         resolvedPlanTier: "paid",
         resolvedPlanStatus: "resolved",
         resolvedUsageStatus: "complete",
@@ -104,8 +102,7 @@ describe("AulaGuard Final Programmatic Assurance", () => {
         requestId: "req_10",
         idempotencyKey: "idemp_10",
         userKey: "user",
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        operationKey: "monthly_planning_analyze" as any,
+        operationKey: "monthly_planning_analyze",
         resolvedPlanTier: "paid",
         resolvedPlanStatus: "resolved",
         resolvedUsageStatus: "complete",
@@ -123,8 +120,7 @@ describe("AulaGuard Final Programmatic Assurance", () => {
     requestId: "req_test",
     idempotencyKey: "idemp",
     userKey: "user",
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    operationKey: "monthly_planning_analyze" as any,
+    operationKey: "monthly_planning_analyze",
     resolvedPlanTier: "paid",
     resolvedPlanStatus: "resolved",
     resolvedUsageStatus: "complete",
@@ -146,8 +142,7 @@ describe("AulaGuard Final Programmatic Assurance", () => {
   it("13. Enforcement permanece false", () => {
     const rollout = evaluateAulaGuardRollout({
       requestedStage: "shadow_all",
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      evidenceGate: { rolloutDecision: "hold" } as any,
+      evidenceGate: { rolloutDecision: "hold", technicalReadiness: "fail", operationalEvidenceStatus: "insufficient", activationAllowed: false, recommendedMode: "observe_only", blockingReasons: [], passedCriteria: [], containsRawInput: false },
       killSwitchActive: false,
       rollbackRequested: false,
       serverOwnedInternalAudience: false
@@ -158,8 +153,7 @@ describe("AulaGuard Final Programmatic Assurance", () => {
   it("14. Activation allowed permanece false", () => {
     const rollout = evaluateAulaGuardRollout({
       requestedStage: "shadow_all",
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      evidenceGate: { rolloutDecision: "hold" } as any,
+      evidenceGate: { rolloutDecision: "hold", technicalReadiness: "fail", operationalEvidenceStatus: "insufficient", activationAllowed: false, recommendedMode: "observe_only", blockingReasons: [], passedCriteria: [], containsRawInput: false },
       killSwitchActive: false,
       rollbackRequested: false,
       serverOwnedInternalAudience: false
@@ -200,8 +194,11 @@ describe("AulaGuard Final Programmatic Assurance", () => {
       return { status: "recorded" };
     }
   };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sink = new PrivateAulaGuardShadowEvidenceSink({ store: mockStore as any });
+  const mockStoreTyped: import("./operational-evidence/shadow-evidence-store").AulaGuardShadowEvidenceStore = {
+    insertIfAbsent: async (rec: import("./operational-evidence/private-persistence-types").AulaGuardShadowEvidenceRecord) => { capturedRecord = rec; return { status: "inserted" }; },
+    readAggregate: async () => ({} as import("./operational-evidence/private-persistence-types").AulaGuardPrivateAggregateSnapshot)
+  };
+  const sink = new PrivateAulaGuardShadowEvidenceSink({ store: mockStoreTyped });
   beforeAll(async () => {
     await sink.record(event);
   });
@@ -215,8 +212,7 @@ describe("AulaGuard Final Programmatic Assurance", () => {
   });
 
   it("20. Mapping no contiene expires_at_minute_bucket", () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    assert.strictEqual((capturedRecord as any).expires_at_minute_bucket, undefined);
+    assert.strictEqual((capturedRecord as Record<string, unknown>).expires_at_minute_bucket, undefined);
   });
 
   it("21. Gate con 19 eventos queda bloqueado", () => {
@@ -275,8 +271,7 @@ describe("AulaGuard Final Programmatic Assurance", () => {
       secretFieldsDetected: 0, events: [], failedSafeEvents: 0, persistenceTimeoutEvents: 0,
       providerCallDelta: 0, creditMutationDelta: 0, operationResultDelta: 0, latency: { count: 0, p50Bucket: "unknown", p95Bucket: "unknown", maxBucket: "unknown" }
     };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    assert.strictEqual((summary as any).eventIds, undefined);
+    assert.strictEqual((summary as Record<string, unknown>).eventIds, undefined);
   });
 
   it("26. El resumen agregado no expone fingerprints", () => {
@@ -287,8 +282,7 @@ describe("AulaGuard Final Programmatic Assurance", () => {
       secretFieldsDetected: 0, events: [], failedSafeEvents: 0, persistenceTimeoutEvents: 0,
       providerCallDelta: 0, creditMutationDelta: 0, operationResultDelta: 0, latency: { count: 0, p50Bucket: "unknown", p95Bucket: "unknown", maxBucket: "unknown" }
     };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    assert.strictEqual((summary as any).fingerprints, undefined);
+    assert.strictEqual((summary as Record<string, unknown>).fingerprints, undefined);
   });
 
   it("27. El resumen agregado no expone timestamps exactos", () => {
@@ -299,14 +293,13 @@ describe("AulaGuard Final Programmatic Assurance", () => {
       secretFieldsDetected: 0, events: [], failedSafeEvents: 0, persistenceTimeoutEvents: 0,
       providerCallDelta: 0, creditMutationDelta: 0, operationResultDelta: 0, latency: { count: 0, p50Bucket: "unknown", p95Bucket: "unknown", maxBucket: "unknown" }
     };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    assert.strictEqual((summary as any).timestamps, undefined);
+    assert.strictEqual((summary as Record<string, unknown>).timestamps, undefined);
   });
 
   it("28. Consulta sin filtro es rechazada", async () => {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await readShadowObservability({} as any, async () => []);
+      const unverifiedQuery: unknown = {};
+      await readShadowObservability(unverifiedQuery as Parameters<typeof readShadowObservability>[0], async () => []);
       assert.fail("Should have thrown");
     } catch (err) {
       assert.ok(err);

@@ -147,6 +147,7 @@ export async function importGradesBulk(
     if (isLegalAcceptanceRequiredError(error)) {
       return { success: false, importedCount: 0, error: (error as Error).message };
     }
+    throw error;
   }
 
   const supabase = await createClient();

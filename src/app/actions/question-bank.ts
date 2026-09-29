@@ -1,4 +1,5 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
@@ -98,7 +99,10 @@ export async function createQuestionBankItem(formData: FormData) {
     source_type: "manual",
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[QUESTION_BANK_CREATE_ERROR]", safeErrorInfo(error));
+    return { error: "No se pudo crear la pregunta. Intenta nuevamente." };
+  }
 
   revalidatePath("/app/banco-preguntas");
   return { success: true };

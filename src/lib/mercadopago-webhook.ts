@@ -25,7 +25,7 @@ export function parseMercadoPagoSignature(header: string | null): MercadoPagoSig
 }
 
 /**
- * Construye el template base para la firma según reglas de MercadoPago.
+ * Construye el template base para la firma segn reglas de MercadoPago.
  * Template: id:<data.id_url>;request-id:<x-request-id_header>;ts:<ts_header>;
  */
 export function buildMercadoPagoSignatureTemplate(input: {
@@ -45,13 +45,39 @@ export function buildMercadoPagoSignatureTemplate(input: {
 }
 
 /**
- * Verifica la firma HMAC SHA256 de un webhook de MercadoPago.
+ * Canonical webhook freshness window (5 minutes / 300 seconds).
+ */
+export const DEFAULT_WEBHOOK_MAX_AGE_SECONDS = 300;
+
+/**
+ * Resuelve de forma segura el mximo tiempo de vida aceptado para un webhook.
+ * - Ausente, vaco o indefinido -> 300 segundos
+ * - Entero finito positivo (> 0) -> valor configurado
+ * - Invlido, no numrico, cero o negativo -> fallback seguro a 300 segundos
+ *
+ * Invariante: Ni NODE_ENV ni configuraciones errneas pueden deshabilitar la frescura.
+ */
+export function resolveWebhookMaxAgeSeconds(rawEnv?: string | null): number {
+  if (!rawEnv || typeof rawEnv !== "string" || !rawEnv.trim()) {
+    return DEFAULT_WEBHOOK_MAX_AGE_SECONDS;
+  }
+  const parsed = Number(rawEnv.trim());
+  if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed <= 0) {
+    return DEFAULT_WEBHOOK_MAX_AGE_SECONDS;
+  }
+  return parsed;
+}
+
+/**
+ * Verifica la firma HMAC SHA256 y la frescura temporal de un webhook de MercadoPago.
  */
 export function verifyMercadoPagoWebhookSignature(input: {
   signatureHeader: string | null;
   requestId: string | null;
   dataId: string | null;
   secret: string | undefined;
+  maxAgeSeconds?: number;
+  currentTimestamp?: number;
 }): { ok: boolean; reason?: string } {
   if (!input.secret?.trim()) {
     return { ok: false, reason: "missing_secret" };
@@ -73,6 +99,28 @@ export function verifyMercadoPagoWebhookSignature(input: {
 
   if (!ts || !v1) {
     return { ok: false, reason: "missing_signature_parts" };
+  }
+
+  // Freshness check: reject stale/replayed webhook timestamps outside defined window.
+  // Invariant: DEFAULT_WEBHOOK_MAX_AGE_SECONDS (300s) applies by default across all environments.
+  // NODE_ENV cannot disable or alter freshness.
+  // An internal helper override is only accepted if explicitly passed as a positive finite number.
+  let maxAge: number;
+  if (typeof input.maxAgeSeconds === "number" && Number.isFinite(input.maxAgeSeconds) && input.maxAgeSeconds > 0) {
+    maxAge = input.maxAgeSeconds;
+  } else {
+    maxAge = resolveWebhookMaxAgeSeconds(process.env.MP_WEBHOOK_MAX_AGE_SECONDS);
+  }
+
+  const tsNum = parseInt(ts, 10);
+  if (isNaN(tsNum)) {
+    return { ok: false, reason: "invalid_timestamp" };
+  }
+  const tsSeconds = tsNum > 1e11 ? Math.floor(tsNum / 1000) : tsNum;
+  const nowSeconds = input.currentTimestamp ?? Math.floor(Date.now() / 1000);
+  const age = Math.abs(nowSeconds - tsSeconds);
+  if (age > maxAge) {
+    return { ok: false, reason: "stale_timestamp" };
   }
 
   const template = buildMercadoPagoSignatureTemplate({

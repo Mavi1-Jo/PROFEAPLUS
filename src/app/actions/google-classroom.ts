@@ -1,4 +1,5 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
@@ -125,7 +126,8 @@ export async function connectGoogleClassroomSandboxAction(): Promise<{ success: 
   );
 
   if (error) {
-    return { success: false, error: error.message };
+    console.error("[GOOGLE_CLASSROOM_SAVE_ERROR]", safeErrorInfo(error));
+    return { success: false, error: "No se pudo guardar la vinculación con Google Classroom." };
   }
 
   safeRevalidate("/app/configuracion/integraciones");
@@ -160,7 +162,8 @@ export async function disconnectGoogleClassroomAction(): Promise<{ success: bool
     .eq("provider", "google_classroom");
 
   if (error) {
-    return { success: false, error: error.message };
+    console.error("[GOOGLE_CLASSROOM_SYNC_ERROR]", safeErrorInfo(error));
+    return { success: false, error: "No se pudo actualizar el estado de sincronización." };
   }
 
   safeRevalidate("/app/configuracion/integraciones");

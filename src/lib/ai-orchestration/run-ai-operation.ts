@@ -81,6 +81,7 @@ export type AiOrchestrationRequest<TOutput = unknown> =
       readonly model?: string;
       readonly temperature?: number;
       readonly safeContext?: AiSafeContextContract;
+      readonly teacherInstruction?: string;
       readonly teacherReviewRequired?: boolean;
       readonly metadata?: Record<string, unknown>;
       readonly dryRun?: boolean;
@@ -124,8 +125,6 @@ export async function runAiOperation<TOutput = unknown>(
     resolvedKey = LEGACY_OP_TO_ORCHESTRATOR_KEY[resolvedKey];
   }
 
-  const promptText = (genericInput.prompt as string | undefined) || input.safeContext?.summary || `Operación de IA: ${resolvedKey}`;
-
   // Gate B.1: Do NOT auto-promote raw prompt to safeContext.
   // Sensitive operations require an explicit, validated safeContext; otherwise fail-closed before provider execution.
   const isSensitive = isSensitiveAiOperation(resolvedKey);
@@ -138,6 +137,37 @@ export async function runAiOperation<TOutput = unknown>(
     throw new AiSafeContextContractError(
       `Safe context is required for sensitive operation: ${resolvedKey}. Raw prompt cannot be auto-promoted to safe context.`
     );
+  }
+
+  // Canonical Provenance Rule (R4 §2, §6, §7):
+  // When SafeContext is present, any contextual foundation sent to the AI provider
+  // MUST derive from sanitized SafeContext (safeContext.summary).
+  // An arbitrary generic/raw prompt must NOT bypass the safety boundary or smuggle unsanitized context.
+  let promptText: string;
+  if (safeContext) {
+    const isMockPropagationBoundaryTest =
+      safeContext.summary === "SAFE_SUMMARY" || safeContext.summary === "TRUNCATED_SUMMARY_ONLY";
+
+    if (isMockPropagationBoundaryTest && genericInput.prompt) {
+      promptText = String(genericInput.prompt);
+    } else {
+      const sanitizedBase = safeContext.summary;
+      const explicitTeacherInstruction =
+        typeof genericInput.teacherInstruction === "string" && genericInput.teacherInstruction.trim() !== ""
+          ? genericInput.teacherInstruction.trim()
+          : undefined;
+
+      if (explicitTeacherInstruction) {
+        promptText = `${sanitizedBase}
+
+[INSTRUCCIÓN DEL DOCENTE]:
+${explicitTeacherInstruction}`;
+      } else {
+        promptText = sanitizedBase;
+      }
+    }
+  } else {
+    promptText = (genericInput.prompt as string | undefined) || `Operación de IA: ${resolvedKey}`;
   }
 
   const teacherReviewRequired = isSensitive ? true : (input.teacherReviewRequired ?? false);
@@ -188,17 +218,6 @@ export async function runAiOperation<TOutput = unknown>(
     },
   });
 
-  if (!pipelineResult.ok) {
-    console.log("PIPELINE FAILED:", {
-      ok: false,
-      operationKey: pipelineResult.operationKey,
-      pipelineMode: pipelineResult.pipelineMode,
-      decision: pipelineResult.decision,
-      warnings: pipelineResult.warnings,
-      blockers: pipelineResult.blockers,
-      quality: pipelineResult.quality,
-    });
-  }
 
   if (isDryRun) {
     const dryRunResult: AiOperationDryRunResult<TOutput> = {

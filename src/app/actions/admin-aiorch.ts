@@ -1,4 +1,5 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 /**
  * PROFE A+ — AI ORCHESTRATOR (AIORCH-V4)
@@ -66,7 +67,8 @@ export async function getAiorchOverviewAction(
     return { success: true, data: overview };
   } catch (err: unknown) {
     const error = err as Error;
-    return { success: false, error: error.message || "Error al cargar la información de AIORCH." };
+    console.error("[ADMIN_AIORCH_OVERVIEW_ERROR]", safeErrorInfo(err));
+    return { success: false, error: "Error al cargar la información de AIORCH." };
   }
 }
 
@@ -219,7 +221,8 @@ export async function setManualOverrideAction(
     return { success: true, data: { overrideId: rpcOverrideId as string } };
   } catch (err: unknown) {
     const error = err as Error;
-    return { success: false, error: error.message || "Error al procesar la anulación manual." };
+    console.error("[ADMIN_AIORCH_OVERRIDE_ERROR]", safeErrorInfo(err));
+    return { success: false, error: "Error al procesar la anulación manual." };
   }
 }
 
@@ -278,6 +281,7 @@ export async function returnToAutoAction(
     return { success: true, data: { restored: true } };
   } catch (err: unknown) {
     const error = err as Error;
-    return { success: false, error: error.message || "Error al restaurar el modo automático." };
+    console.error("[ADMIN_AIORCH_RESTORE_ERROR]", safeErrorInfo(err));
+    return { success: false, error: "Error al restaurar el modo automático." };
   }
 }

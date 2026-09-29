@@ -125,7 +125,10 @@ export async function generateStyleProfile(samples: string, options?: { idempote
             safetyVersion: "1.0",
             sourceModule: "style",
             teacherReviewRequired: true,
-            summary: "Texto de muestra para perfil de estilo",
+            summary:
+              SYSTEM_PROMPT +
+              "\n\nTexto de muestra (saneado):\n" +
+              safetyCheck.sanitizedText,
           },
           metadata: {
             userId: user.id,

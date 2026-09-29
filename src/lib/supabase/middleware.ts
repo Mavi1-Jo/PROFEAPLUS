@@ -1,4 +1,4 @@
-import { createServerClient } from "@supabase/ssr";
+﻿import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PUBLIC_PATHS = [
@@ -10,10 +10,19 @@ const PUBLIC_PATHS = [
   "/auth/callback",
   "/terminos",
   "/privacidad",
+  "/reaceptar-terminos",
 ];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
+
+function createRedirectResponse(url: URL, sourceResponse: NextResponse): NextResponse {
+  const redirectResponse = NextResponse.redirect(url);
+  sourceResponse.cookies.getAll().forEach((cookie) => {
+    redirectResponse.cookies.set(cookie);
+  });
+  return redirectResponse;
 }
 
 export async function updateSession(request: NextRequest) {
@@ -46,12 +55,26 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // /app/* is publicly accessible — data protection happens inside server components
-  // Redirect authenticated users away from auth pages, EXCEPT /reset-password
-  if (user && isPublicPath(pathname) && pathname !== "/terminos" && pathname !== "/privacidad" && pathname !== "/reset-password") {
+  // Network-level /app authentication defense (H-19)
+  if (!user && (pathname === "/app" || pathname.startsWith("/app/"))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    return createRedirectResponse(url, supabaseResponse);
+  }
+
+  // Redirect authenticated users away from auth pages, EXCEPT /reset-password, /auth/callback, and legal pages
+  if (
+    user &&
+    isPublicPath(pathname) &&
+    pathname !== "/terminos" &&
+    pathname !== "/privacidad" &&
+    pathname !== "/reaceptar-terminos" &&
+    pathname !== "/reset-password" &&
+    pathname !== "/auth/callback"
+  ) {
     const url = request.nextUrl.clone();
     url.pathname = "/app";
-    return NextResponse.redirect(url);
+    return createRedirectResponse(url, supabaseResponse);
   }
 
   return supabaseResponse;

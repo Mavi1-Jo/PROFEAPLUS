@@ -151,7 +151,7 @@ export function WhatsAppDeepLinkButton({
       try {
         await recordWhatsAppDeepLinkOpened(messageId, res.phoneMasked);
       } catch (err) {
-        console.error("Failed to audit WhatsApp open event:", err);
+        console.error("[WHATSAPP_OPEN_AUDIT_FAILED]");
       }
     }
 

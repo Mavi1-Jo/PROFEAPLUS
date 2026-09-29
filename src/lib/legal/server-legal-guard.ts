@@ -1,19 +1,11 @@
+import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { User } from "@supabase/supabase-js";
-import {
-  LEGAL_TERMS_VERSION,
-  LEGAL_PRIVACY_VERSION,
-  LEGAL_TEACHER_RESPONSIBILITY_VERSION,
-} from "./legal-versions";
+import { getCanonicalLegalAcceptanceStatus } from "@/lib/legal/canonical-legal-writer";
 
 export type LegalAcceptanceStatus = {
   ok: boolean;
   missing: Array<"terms" | "privacy" | "teacherResponsibility">;
-  versions: {
-    terms: string | null;
-    privacy: string | null;
-    teacherResponsibility: string | null;
-  };
 };
 
 export class LegalAcceptanceRequiredError extends Error {
@@ -27,45 +19,37 @@ export class LegalAcceptanceRequiredError extends Error {
   }
 }
 
-export function isLegalAcceptanceRequiredError(error: unknown): error is LegalAcceptanceRequiredError {
-  return error instanceof Error && error.name === "LegalAcceptanceRequiredError";
+export function isLegalAcceptanceRequiredError(
+  error: unknown
+): error is LegalAcceptanceRequiredError {
+  return (
+    error instanceof Error && error.name === "LegalAcceptanceRequiredError"
+  );
 }
 
-export function checkLegalAcceptanceMetadata(metadata: unknown): LegalAcceptanceStatus {
-  const missing: Array<"terms" | "privacy" | "teacherResponsibility"> = [];
-  
-  const meta = metadata as Record<string, unknown> | null;
-  const termsAccepted = meta?.termsAccepted === true && meta?.termsVersion === LEGAL_TERMS_VERSION;
-  const privacyAccepted = meta?.privacyAccepted === true && meta?.privacyVersion === LEGAL_PRIVACY_VERSION;
-  const teacherResponsibilityAccepted = meta?.teacherResponsibilityAccepted === true && meta?.teacherResponsibilityVersion === LEGAL_TEACHER_RESPONSIBILITY_VERSION;
-
-  if (!termsAccepted) missing.push("terms");
-  if (!privacyAccepted) missing.push("privacy");
-  if (!teacherResponsibilityAccepted) missing.push("teacherResponsibility");
-
-  return {
-    ok: missing.length === 0,
-    missing,
-    versions: {
-      terms: (meta?.termsVersion as string) ?? null,
-      privacy: (meta?.privacyVersion as string) ?? null,
-      teacherResponsibility: (meta?.teacherResponsibilityVersion as string) ?? null,
-    },
-  };
-}
-
+/**
+ * Canonical DB-based authority check.
+ * Checks canonical_legal_acceptances table (service_role read).
+ * user_metadata is non-authoritative and is NOT used here.
+ *
+ * Fails closed on unexpected DB error.
+ */
 export async function requireCurrentLegalAcceptance(): Promise<{
   userId: string;
   user: User;
 }> {
   const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
 
-  if (error || !user) {
+  if (authError || !user) {
     throw new Error("No autenticado.");
   }
 
-  const status = checkLegalAcceptanceMetadata(user.user_metadata);
+  // DB is the authority -- not metadata
+  const status = await getCanonicalLegalAcceptanceStatus(user.id);
 
   if (!status.ok) {
     throw new LegalAcceptanceRequiredError(status.missing);
@@ -74,7 +58,9 @@ export async function requireCurrentLegalAcceptance(): Promise<{
   return { userId: user.id, user };
 }
 
-export async function withLegalGuard<T>(handler: (userId: string, user: User) => Promise<T>): Promise<T> {
+export async function withLegalGuard<T>(
+  handler: (userId: string, user: User) => Promise<T>
+): Promise<T> {
   const { userId, user } = await requireCurrentLegalAcceptance();
   return handler(userId, user);
 }

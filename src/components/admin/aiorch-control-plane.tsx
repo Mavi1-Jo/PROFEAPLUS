@@ -30,11 +30,11 @@ import {
   Info,
   Lock,
 } from "lucide-react";
-import {
-  type AdminAiorchOverview,
-  type AdminModuleRoutingView,
-  translateReasonCode,
+import type {
+  AdminAiorchOverview,
+  AdminModuleRoutingView,
 } from "@/lib/ai-orchestration/country-aware/admin-overview";
+import { translateReasonCode } from "@/lib/ai-orchestration/country-aware/reason-codes";
 import { setManualOverrideAction, returnToAutoAction } from "@/app/actions/admin-aiorch";
 
 interface AiorchControlPlaneProps {

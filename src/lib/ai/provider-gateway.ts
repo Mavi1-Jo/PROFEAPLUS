@@ -1327,8 +1327,17 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     const estimatedOutputTokens = estimateTokensFromText(responseText);
 
     // Inspect @google/genai usageMetadata if provided
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const usageMeta = (aiResult as any)?.usageMetadata;
+    type GenAiResultWithUsage = {
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        cachedContentTokenCount?: number;
+        thoughtsTokenCount?: number;
+        thinkingTokenCount?: number;
+        totalTokenCount?: number;
+      };
+    };
+    const usageMeta = (aiResult as GenAiResultWithUsage)?.usageMetadata;
 
     const inputTokens = typeof usageMeta?.promptTokenCount === "number" && usageMeta.promptTokenCount >= 0
       ? usageMeta.promptTokenCount

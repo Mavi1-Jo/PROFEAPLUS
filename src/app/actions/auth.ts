@@ -1,9 +1,9 @@
-"use server";
+﻿"use server";
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { resolveCanonicalAppOrigin } from "@/lib/env";
-import { LEGAL_TERMS_VERSION, LEGAL_PRIVACY_VERSION, LEGAL_TEACHER_RESPONSIBILITY_VERSION } from "@/lib/legal/legal-versions";
+import { recordAllCanonicalLegalAcceptances } from "@/lib/legal/canonical-legal-writer";
 
 function getOrigin(): string {
   return resolveCanonicalAppOrigin();
@@ -34,42 +34,42 @@ function mapAuthError(msg?: string, code?: string): string {
   const c = code?.toLowerCase() || "";
 
   if (m.includes("invalid login credentials") || m.includes("invalid_credentials") || c === "invalid_credentials")
-    return "Correo o contraseña incorrectos. Verifica los datos e intenta nuevamente.";
+    return "Correo o contrasena incorrectos. Verifica los datos e intenta nuevamente.";
   
   if (m.includes("email not confirmed") || m.includes("email_not_confirmed"))
-    return "Debes confirmar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada o reenvía el correo de confirmación.";
+    return "Debes confirmar tu correo antes de iniciar sesion. Revisa tu bandeja de entrada o reenvía el correo de confirmacion.";
   
   if (m.includes("user already registered") || m.includes("already registered") || c === "user_already_exists")
     return "Ya existe una cuenta con este correo.";
   
   if (m.includes("password should be at least") || m.includes("weak_password") || c === "weak_password")
-    return "La contraseña debe tener al menos 8 caracteres.";
+    return "La contrasena debe tener al menos 8 caracteres.";
   
   if (m.includes("unable to validate email address") || m.includes("invalid email") || c === "invalid_email")
-    return "El formato del correo no es válido.";
+    return "El formato del correo no es valido.";
   
   if (m.includes("over_email_send_rate_limit") || m.includes("rate limit") || m.includes("too many requests") || c === "over_email_send_rate_limit" || m.includes("rate_limit"))
-    return "Se alcanzó el límite de intentos o envíos. Espera unos minutos e intenta nuevamente.";
+    return "Se alcanzo el limite de intentos o envios. Espera unos minutos e intenta nuevamente.";
   
   if (m.includes("token has expired") || m.includes("token_expired") || m.includes("invalid token") || c === "token_expired")
-    return "El enlace expiró o no es válido. Solicita un nuevo enlace.";
+    return "El enlace expiro o no es valido. Solicita un nuevo enlace.";
   
   if (m.includes("auth session missing") || m.includes("session_not_found"))
-    return "No hay sesión activa. Por favor inicia sesión.";
+    return "No hay sesion activa. Por favor inicia sesion.";
 
   if (m.includes("signup disabled") || m.includes("provider disabled"))
-    return "El inicio de sesión por correo no está habilitado en Supabase.";
+    return "El inicio de sesion por correo no esta habilitado en Supabase.";
 
   if (m.includes("invalid api key") || m.includes("project not found"))
-    return "Hay un problema de configuración de autenticación. Revisa las variables de Supabase en Vercel.";
+    return "Hay un problema de configuracion de autenticacion. Revisa las variables de Supabase en Vercel.";
 
   if (m.includes("failed to fetch") || m.includes("network") || m.includes("fetch failed"))
-    return "No se pudo conectar con el servicio de autenticación. Intenta nuevamente.";
+    return "No se pudo conectar con el servicio de autenticacion. Intenta nuevamente.";
 
-  return `Error de autenticación: ${m.substring(0, 80)}... Revisa Vercel Logs con la etiqueta [AUTH_ERROR].`;
+  return `Error de autenticacion (ref: ${c || "unknown"}). Revisa Vercel Logs con la etiqueta [AUTH_ERROR].`;
 }
 
-// ─── LOGIN ────────────────────────────────────────────────────────────────────
+// LOGIN
 
 export async function login(formData: FormData) {
   const email = (formData.get("email") as string)?.trim();
@@ -77,7 +77,7 @@ export async function login(formData: FormData) {
   const preventRedirect = formData.get("preventRedirect") === "true";
 
   if (!email || !password) {
-    return { error: "Email y contraseña son requeridos." };
+    return { error: "Email y contrasena son requeridos." };
   }
 
   const supabase = await createClient();
@@ -95,7 +95,10 @@ export async function login(formData: FormData) {
   redirect("/app");
 }
 
-// ─── SIGNUP ───────────────────────────────────────────────────────────────────
+// SIGNUP
+// R2: Server independently validates termsAccepted, privacyAccepted,
+// teacherResponsibilityAccepted from FormData before writing canonical rows.
+// React state is UX only; FormData values are the authoritative server evidence.
 
 export async function signup(formData: FormData) {
   const email = (formData.get("email") as string)?.trim();
@@ -103,40 +106,73 @@ export async function signup(formData: FormData) {
   const confirmPassword = formData.get("confirmPassword") as string;
   const preventRedirect = formData.get("preventRedirect") === "true";
 
+  // R2: Server-side independent validation of explicit legal acceptance values
+  // Accepts both canonical and form-connected equivalents
+  const termsAccepted =
+    formData.get("termsAccepted") === "true" ||
+    formData.get("terms") === "true" ||
+    formData.get("terms") === "on";
+  const privacyAccepted =
+    formData.get("privacyAccepted") === "true" ||
+    formData.get("privacy") === "true" ||
+    formData.get("privacy") === "on";
+  const teacherResponsibilityAccepted =
+    formData.get("teacherResponsibilityAccepted") === "true" ||
+    formData.get("teacherResponsibility") === "true" ||
+    formData.get("responsibility") === "true" ||
+    formData.get("responsibility") === "on";
+
   if (!email || !password) {
-    return { error: "Email y contraseña son requeridos." };
+    return { error: "Email y contrasena son requeridos." };
   }
   if (password.length < 8) {
-    return { error: "La contraseña debe tener al menos 8 caracteres." };
+    return { error: "La contrasena debe tener al menos 8 caracteres." };
   }
   if (password !== confirmPassword) {
-    return { error: "Las contraseñas no coinciden." };
+    return { error: "Las contrasenass no coinciden." };
   }
 
-  const origin = await getOrigin();
+  // Server validates all three explicitly -- no reliance on React state
+  if (!termsAccepted) {
+    return { error: "Debes aceptar los Terminos y Condiciones para continuar." };
+  }
+  if (!privacyAccepted) {
+    return { error: "Debes aceptar la Politica de Privacidad para continuar." };
+  }
+  if (!teacherResponsibilityAccepted) {
+    return { error: "Debes aceptar la Declaracion de Responsabilidad Docente para continuar." };
+  }
+
+  const origin = getOrigin();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       emailRedirectTo: `${origin}/auth/callback?next=/app`,
-      data: {
-        termsAccepted: true,
-        termsAcceptedAt: new Date().toISOString(),
-        termsVersion: LEGAL_TERMS_VERSION,
-        privacyAccepted: true,
-        privacyAcceptedAt: new Date().toISOString(),
-        privacyVersion: LEGAL_PRIVACY_VERSION,
-        teacherResponsibilityAccepted: true,
-        teacherResponsibilityAcceptedAt: new Date().toISOString(),
-        teacherResponsibilityVersion: LEGAL_TEACHER_RESPONSIBILITY_VERSION,
-      },
     },
   });
 
   if (error) {
     console.error("[AUTH_SIGNUP_ERROR]", safeAuthDebug(error));
     return { error: mapAuthError(error.message, error.code) };
+  }
+
+  // R2: Write canonical legal acceptances if user session exists immediately.
+  // If email confirmation is required, canonical acceptance will be written
+  // via reacceptance flow after the user logs in for the first time.
+  // account may exist; canonical acceptance absent; guard blocks protected functionality.
+  if (data.user && data.session) {
+    try {
+      await recordAllCanonicalLegalAcceptances(data.user.id, "signup");
+    } catch (writeErr) {
+      // Do NOT delete auth user automatically.
+      // account may exist; canonical acceptance absent; guard blocks protected.
+      // reacceptance flow remains available.
+      console.error("[SIGNUP_CANONICAL_WRITE_FAILED]", writeErr instanceof Error ? writeErr.message : "unknown");
+      // Do not surface internal error -- still signal canonical write incomplete
+      return { info: "confirm_email" as const, canonicalPending: true };
+    }
   }
 
   if (!data.session) {
@@ -150,7 +186,7 @@ export async function signup(formData: FormData) {
   redirect("/app");
 }
 
-// ─── REENVÍO DE CONFIRMACIÓN ──────────────────────────────────────────────────
+// REENVIO DE CONFIRMACION
 
 export async function resendConfirmation(formData: FormData) {
   const email = (formData.get("email") as string)?.trim();
@@ -159,7 +195,7 @@ export async function resendConfirmation(formData: FormData) {
     return { error: "El correo es requerido." };
   }
 
-  const origin = await getOrigin();
+  const origin = getOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resend({
     type: "signup",
@@ -175,11 +211,11 @@ export async function resendConfirmation(formData: FormData) {
   }
 
   return {
-    info: "Si el correo está registrado y pendiente de confirmación, enviaremos un nuevo enlace." as const,
+    info: "Si el correo esta registrado y pendiente de confirmacion, enviaremos un nuevo enlace." as const,
   };
 }
 
-// ─── SOLICITAR RESET DE CONTRASEÑA ───────────────────────────────────────────
+// SOLICITAR RESET DE CONTRASENA
 
 export async function requestPasswordReset(formData: FormData) {
   const email = (formData.get("email") as string)?.trim();
@@ -188,7 +224,7 @@ export async function requestPasswordReset(formData: FormData) {
     return { error: "El correo es requerido." };
   }
 
-  const origin = await getOrigin();
+  const origin = getOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/callback?next=/reset-password`,
@@ -200,11 +236,11 @@ export async function requestPasswordReset(formData: FormData) {
   }
 
   return {
-    info: "Si el correo existe en nuestro sistema, enviaremos un enlace para restablecer la contraseña." as const,
+    info: "Si el correo existe en nuestro sistema, enviaremos un enlace para restablecer la contrasena." as const,
   };
 }
 
-// ─── ACTUALIZAR CONTRASEÑA ────────────────────────────────────────────────────
+// ACTUALIZAR CONTRASENA
 
 export async function updatePassword(formData: FormData) {
   const password = formData.get("password") as string;
@@ -214,10 +250,10 @@ export async function updatePassword(formData: FormData) {
     return { error: "Ambos campos son requeridos." };
   }
   if (password.length < 8) {
-    return { error: "La contraseña debe tener al menos 8 caracteres." };
+    return { error: "La contrasena debe tener al menos 8 caracteres." };
   }
   if (password !== confirmPassword) {
-    return { error: "Las contraseñas no coinciden." };
+    return { error: "Las contrasenass no coinciden." };
   }
 
   const supabase = await createClient();
@@ -228,9 +264,6 @@ export async function updatePassword(formData: FormData) {
     return { error: mapAuthError(error.message, error.code) };
   }
 
-  // IMPORTANTE:
-  // Supabase deja una sesión temporal activa durante password recovery.
-  // Cerrarla evita que middleware redirija automáticamente a /app.
   const { error: signOutError } = await supabase.auth.signOut();
   if (signOutError) {
     console.error("[AUTH_RESET_SIGNOUT_ERROR]", safeAuthDebug(signOutError));
@@ -239,11 +272,10 @@ export async function updatePassword(formData: FormData) {
   redirect("/app?login=1&reset=success");
 }
 
-// ─── CERRAR SESIÓN ────────────────────────────────────────────────────────────
+// CERRAR SESION
 
 export async function signout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/app?login=1");
 }
-

@@ -9,6 +9,7 @@ import {
   type SigeExportResult,
   type SigeStudentEntry,
 } from "@/lib/export/sige-exporter";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 export async function exportEvaluationToSigeAction(
   evaluationId: string
@@ -141,7 +142,7 @@ export async function exportEvaluationToSigeAction(
 
     return generateSigeCalificacionesCsv(input);
   } catch (err: unknown) {
-    console.error("[SigeExport] Error generating SIGE CSV:", err);
+    console.error("[SigeExport] Error generating SIGE CSV:", safeErrorInfo(err));
     return {
       success: false,
       filename: "",
@@ -248,7 +249,7 @@ export async function exportCourseAttendanceToSigeAction(
 
     return generateSigeAsistenciaCsv(input);
   } catch (err: unknown) {
-    console.error("[SigeExport] Error generating attendance SIGE CSV:", err);
+    console.error("[SigeExport] Error generating attendance SIGE CSV:", safeErrorInfo(err));
     return {
       success: false,
       filename: "",

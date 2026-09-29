@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { generateDocxBuffer, sanitizeFilename } from "@/lib/export/document-export";
-import { checkResourceLimit } from "@/lib/entitlement-service";
-
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,6 +23,9 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let reservationId: string | null = null;
+  const serviceClient = createServiceClient();
+
   try {
     const { id } = await params;
     if (!id || !UUID_REGEX.test(id)) {
@@ -49,23 +50,9 @@ export async function GET(
       );
     }
 
-    // Server-side export limit check for Free tier
-    const limitCheck = await checkResourceLimit(user.id, "exports");
-    if (!limitCheck.allowed) {
-      return new NextResponse(
-        limitCheck.message || "Alcanzaste el límite de exportaciones del plan Gratis.",
-        {
-          status: 403,
-          headers: { "Cache-Control": "no-store" },
-        }
-      );
-    }
-
     const { data: doc, error } = await supabase
       .from("institutional_documents")
-      .select(
-        "id, user_id, title, document_type, content_md, status, created_at"
-      )
+      .select("id, user_id, title, document_type, content_md, status, created_at")
       .eq("id", id)
       .eq("user_id", user.id)
       .single();
@@ -97,6 +84,28 @@ export async function GET(
       );
     }
 
+    // P2-14: Atomic quota reservation (Free tier limit = 5 / month)
+    if (typeof serviceClient.rpc === "function") {
+      const { data: reservationData, error: reserveErr } = await serviceClient.rpc(
+        "profea_reserve_export_quota",
+        {
+          p_user_id: user.id,
+          p_export_type: "institutional_document",
+        }
+      );
+
+      if (reserveErr || !reservationData?.allowed) {
+        return new NextResponse(
+          reservationData?.message || "Alcanzaste el límite de exportaciones del plan Gratis.",
+          {
+            status: 403,
+            headers: { "Cache-Control": "no-store" },
+          }
+        );
+      }
+      reservationId = reservationData.reservation_id;
+    }
+
     const typeLabel = DOC_TYPE_LABELS[doc.document_type] ?? "Documento";
 
     const buffer = await generateDocxBuffer({
@@ -109,19 +118,12 @@ export async function GET(
 
     const fileBase = sanitizeFilename(`${doc.title}_ProfeA_Plus`);
 
-    // Record export usage event server-side
-    const serviceClient = createServiceClient();
-    await serviceClient.from("ai_usage_events").insert({
-      user_id: user.id,
-      operation: "export_document",
-      task_class: "generic",
-      model_tier: "basic",
-      requested_tier: "basic",
-      applied_tier: "basic",
-      task_weight: 1,
-      was_degraded: false,
-      was_blocked: false,
-    });
+    // Complete reservation
+    if (reservationId && typeof serviceClient.rpc === "function") {
+      await serviceClient.rpc("profea_complete_export_quota", {
+        p_reservation_id: reservationId,
+      });
+    }
 
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
@@ -133,6 +135,15 @@ export async function GET(
       },
     });
   } catch (err) {
+    if (reservationId && typeof serviceClient.rpc === "function") {
+      try {
+        await serviceClient.rpc("profea_release_export_quota", {
+          p_reservation_id: reservationId,
+        });
+      } catch (relErr) {
+        console.error("[INST_EXPORT_RELEASE_FAILED]", safeErrorInfo(relErr));
+      }
+    }
     console.error("[DOCX_EXPORT_ERROR]", safeErrorInfo(err));
     return new NextResponse(
       "No se pudo generar el archivo. Intenta nuevamente.",

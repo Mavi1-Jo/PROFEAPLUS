@@ -1,29 +1,34 @@
-import { createClient } from "@/lib/supabase/server";
-import { LEGAL_TERMS_VERSION, LEGAL_PRIVACY_VERSION, LEGAL_TEACHER_RESPONSIBILITY_VERSION } from "@/lib/legal/legal-versions";
+﻿import { createClient } from "@/lib/supabase/server";
+import { getCanonicalLegalAcceptanceStatus } from "@/lib/legal/canonical-legal-writer";
 import { TermsGateClient } from "./terms-gate-client";
 
+/**
+ * R2 -- TermsGate is now a lightweight informational overlay.
+ * The primary gate is the server-side redirect in /app/layout.tsx.
+ * This component is preserved for backward compatibility but is now
+ * secondary; the layout redirect is the enforcement mechanism.
+ */
 export async function TermsGate() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) return null;
 
-  const userTermsVersion = user.user_metadata?.termsVersion;
-  const termsAccepted = user.user_metadata?.termsAccepted === true;
-  
-  const userPrivacyVersion = user.user_metadata?.privacyVersion;
-  const privacyAccepted = user.user_metadata?.privacyAccepted === true;
-
-  const userResponsibilityVersion = user.user_metadata?.teacherResponsibilityVersion;
-  const responsibilityAccepted = user.user_metadata?.teacherResponsibilityAccepted === true;
-
-  const needsTerms = !termsAccepted || userTermsVersion !== LEGAL_TERMS_VERSION;
-  const needsPrivacy = !privacyAccepted || userPrivacyVersion !== LEGAL_PRIVACY_VERSION;
-  const needsResponsibility = !responsibilityAccepted || userResponsibilityVersion !== LEGAL_TEACHER_RESPONSIBILITY_VERSION;
-
-  if (needsTerms || needsPrivacy || needsResponsibility) {
-    return <TermsGateClient needsTerms={needsTerms} needsPrivacy={needsPrivacy} needsResponsibility={needsResponsibility} />;
+  let status: { ok: boolean; missing: Array<"terms" | "privacy" | "teacherResponsibility"> };
+  try {
+    status = await getCanonicalLegalAcceptanceStatus(user.id);
+  } catch {
+    // DB error: fail closed -- do not render as if acceptance OK
+    return null;
   }
 
-  return null;
+  if (status.ok) return null;
+
+  return (
+    <TermsGateClient
+      needsTerms={status.missing.includes("terms")}
+      needsPrivacy={status.missing.includes("privacy")}
+      needsResponsibility={status.missing.includes("teacherResponsibility")}
+    />
+  );
 }

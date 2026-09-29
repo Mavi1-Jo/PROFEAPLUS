@@ -1,4 +1,5 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
@@ -88,7 +89,8 @@ export async function getCourseRosterForImport(
 
     return { success: true, students: students || [], quota };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : "Error al cargar la nómina." };
+    console.error("[BULK_STUDENTS_LOAD_ERROR]", safeErrorInfo(err));
+    return { success: false, error: "Error al cargar la nómina." };
   }
 }
 
@@ -107,6 +109,7 @@ export async function importStudentsBulk(
     if (isLegalAcceptanceRequiredError(error)) {
       return { success: false, importedCount: 0, skippedCount: 0, error: (error as Error).message };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -286,7 +289,7 @@ export async function importStudentsBulk(
       success: false,
       importedCount: 0,
       skippedCount: 0,
-      error: `Error al registrar los alumnos en base de datos: ${error.message}`,
+      error: "Error al registrar los alumnos en la base de datos.",
     };
   }
 

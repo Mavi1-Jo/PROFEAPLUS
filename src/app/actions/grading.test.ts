@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
@@ -11,7 +10,8 @@ let clientCalled = false;
 vi.mock("@/lib/legal/server-legal-guard", () => ({
   requireCurrentLegalAcceptance: async () => {
     legalCalled = true;
-    return { userId: "123", user: {} as any };
+    const mockUser: unknown = { id: "123" };
+    return { userId: "123", user: mockUser as import("@supabase/supabase-js").User };
   },
   isLegalAcceptanceRequiredError: () => false,
 }));
@@ -19,7 +19,7 @@ vi.mock("@/lib/legal/server-legal-guard", () => ({
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
     clientCalled = true;
-    return {
+    const mockClient: unknown = {
       auth: { getUser: async () => ({ data: { user: { id: "123" } } }) },
       from: () => ({
         select: () => ({
@@ -28,12 +28,13 @@ vi.mock("@/lib/supabase/server", () => ({
           }),
         }),
       }),
-    } as any;
+    };
+    return mockClient as import("@supabase/supabase-js").SupabaseClient;
   },
 }));
 
 vi.mock("@/lib/profea-usage", () => ({
-  runWithProfeaUsage: async (i: any) => ({ result: await i.execute() }) as any,
+  runWithProfeaUsage: (async (i: { execute: (ctx: import("@/lib/profea-usage").AiUsageExecutionContext) => Promise<unknown> }) => ({ result: await i.execute({} as import("@/lib/profea-usage").AiUsageExecutionContext), credits: { engine: "profea_plus_bridge" } })) as typeof import("@/lib/profea-usage").runWithProfeaUsage,
 }));
 
 vi.mock("@/lib/ai/graph/grading/workflow", () => ({

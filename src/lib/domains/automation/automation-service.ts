@@ -519,46 +519,58 @@ export async function getTeacherPendingApprovals(
 /**
  * Resolves a pending human approval (APPROVED or REJECTED).
  */
+export interface ResolveApprovalResult {
+  success: boolean;
+  approvalId: string;
+  executionId?: string;
+  status?: 'APPROVED' | 'REJECTED';
+  reason?: string;
+}
+
+/**
+ * Resolves a pending human approval (APPROVED or REJECTED) atomically via canonical RPC.
+ */
 export async function resolveAutomationApproval(
   supabase: SupabaseClient,
   teacherId: string,
   approvalId: string,
   decision: 'APPROVED' | 'REJECTED'
-): Promise<void> {
-  const { error } = await supabase
-    .from('automation_approvals')
-    .update({
-      status: decision,
-      resolved_at: new Date().toISOString(),
-    })
-    .eq('approval_id', approvalId)
-    .eq('teacher_id', teacherId)
-    .eq('status', 'PENDING_TEACHER_REVIEW');
+): Promise<ResolveApprovalResult> {
+  if (!decision || (decision !== 'APPROVED' && decision !== 'REJECTED')) {
+    throw new Error('Decisión de aprobación inválida. Debe ser APPROVED o REJECTED.');
+  }
+
+  if (!approvalId || typeof approvalId !== 'string') {
+    throw new Error('Identificador de aprobación inválido.');
+  }
+
+  // Invoke atomic canonical RPC profea_resolve_automation_approval
+  const { data, error } = await supabase.rpc('profea_resolve_automation_approval', {
+    p_approval_id: approvalId,
+    p_decision: decision,
+  });
 
   if (error) {
-    throw new Error(`Error al resolver aprobación: ${error.message}`);
+    // Prevent leaking raw PostgreSQL/RPC errors to teacher client
+    throw new Error('No se pudo procesar la aprobación de la automatización.');
   }
 
-  // Also update execution step status if approved/rejected
-  const { data: approval } = await supabase
-    .from('automation_approvals')
-    .select('execution_id, execution_step_id')
-    .eq('approval_id', approvalId)
-    .single();
-
-  if (approval) {
-    await supabase
-      .from('automation_executions')
-      .update({
-        status: decision === 'APPROVED' ? 'APPROVED' : 'REJECTED',
-      })
-      .eq('execution_id', approval.execution_id);
+  if (!data || data.success === false) {
+    return {
+      success: false,
+      approvalId,
+      reason: data?.reason || 'NOT_RESOLVABLE',
+    };
   }
+
+  return {
+    success: true,
+    approvalId,
+    executionId: data.execution_id,
+    status: data.status,
+  };
 }
 
-/**
- * Deterministic dry-run simulation of an automation flow without side-effects.
- */
 export function simulateAutomationDryRun(
   templateId: string,
   options?: { courseName?: string }

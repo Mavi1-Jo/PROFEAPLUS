@@ -5,6 +5,7 @@ import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { hashConsentToken } from "@/lib/consent/consent-crypto";
+import { validateConsentExpiryDays, CONSENT_EXPIRY_DEFAULT_DAYS } from "@/lib/consent/consent-expiry";
 
 export interface CreateConsentLinkResult {
   success: boolean;
@@ -31,14 +32,31 @@ export interface ConsentLinkData {
 
 export async function createGuardianConsentLink(
   studentId: string,
-  expiresInDays: number = 7
+  expiresInDays: number = CONSENT_EXPIRY_DEFAULT_DAYS
 ): Promise<CreateConsentLinkResult> {
+  // Input validation: studentId must be non-empty string
+  if (!studentId || typeof studentId !== "string" || studentId.trim().length === 0) {
+    return { success: false, error: "ID de estudiante inválido." };
+  }
+
+  // Input validation: expiresInDays contract (P2-04)
+  let validDays: number;
+  try {
+    validDays = validateConsentExpiryDays(expiresInDays);
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Días de expiración inválidos.",
+    };
+  }
+
   try {
     await requireCurrentLegalAcceptance();
   } catch (err) {
     if (isLegalAcceptanceRequiredError(err)) {
       return { success: false, error: (err as Error).message };
     }
+    throw err;
   }
 
   const supabase = await createClient();
@@ -47,7 +65,7 @@ export async function createGuardianConsentLink(
     return { success: false, error: "No autenticado." };
   }
 
-  // Verify student belongs to this teacher
+  // Verify student belongs to this teacher and obtain course_id
   const { data: student, error: studentError } = await supabase
     .from("students")
     .select("id, course_id, first_name, guardian_consent_status")
@@ -63,39 +81,29 @@ export async function createGuardianConsentLink(
   const rawToken = crypto.randomBytes(32).toString("hex");
   const tokenHash = hashConsentToken(rawToken);
 
-  const expiresDate = new Date(Date.now() + Math.max(1, expiresInDays) * 24 * 60 * 60 * 1000);
+  // Safe date calculation guaranteed free of overflow/NaN
+  const expiresDate = new Date(Date.now() + validDays * 24 * 60 * 60 * 1000);
   const expiresAt = expiresDate.toISOString();
 
-  // Revoke any previous active, unresolved consent links for this student
-  await supabase
-    .from("guardian_consent_links")
-    .update({ revoked_at: new Date().toISOString() })
-    .eq("user_id", user.id)
-    .eq("student_id", studentId)
-    .is("resolved_at", null)
-    .is("revoked_at", null);
+  // Atomic link regeneration via transactional RPC (Finding P2-17)
+  // Guarantees old link is revoked AND new link is inserted atomically.
+  // If new link insertion fails, old link remains valid.
+  const { data: rpcData, error: rpcError } = await supabase.rpc(
+    "profea_regenerate_guardian_consent_link",
+    {
+      p_student_id: studentId,
+      p_token_hash: tokenHash,
+      p_expires_at: expiresAt,
+    }
+  );
 
-  // Insert new link
-  const { error: insertError } = await supabase
-    .from("guardian_consent_links")
-    .insert({
-      user_id: user.id,
-      student_id: studentId,
-      token_hash: tokenHash,
-      expires_at: expiresAt,
-    });
-
-  if (insertError) {
-    return { success: false, error: `Error al crear enlace: ${insertError.message}` };
-  }
-
-  // Update student status to PENDING if currently not granted or if regenerating
-  if (student.guardian_consent_status !== "PENDING") {
-    await supabase
-      .from("students")
-      .update({ guardian_consent_status: "PENDING" })
-      .eq("id", studentId)
-      .eq("user_id", user.id);
+  if (rpcError || !rpcData || rpcData.length === 0) {
+    return {
+      success: false,
+      error: rpcError?.message.includes("STUDENT_NOT_FOUND")
+        ? "Estudiante no encontrado o no pertenece al docente."
+        : "Error al generar enlace de consentimiento.",
+    };
   }
 
   revalidatePath(`/app/cursos/${student.course_id}`);
@@ -109,6 +117,61 @@ export async function createGuardianConsentLink(
   };
 }
 
+export async function attestStudentConsent(
+  studentId: string,
+  decision: "GRANTED" | "REVOKED" | "PENDING",
+  notes?: string
+): Promise<{ success: boolean; decision?: string; error?: string }> {
+  if (!studentId || typeof studentId !== "string" || studentId.trim().length === 0) {
+    return { success: false, error: "ID de estudiante inválido." };
+  }
+
+  if (decision !== "GRANTED" && decision !== "REVOKED" && decision !== "PENDING") {
+    return { success: false, error: "Decisión de consentimiento no válida." };
+  }
+
+  if (notes && notes.length > 500) {
+    return { success: false, error: "Las observaciones no pueden exceder 500 caracteres." };
+  }
+
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (err) {
+    if (isLegalAcceptanceRequiredError(err)) {
+      return { success: false, error: (err as Error).message };
+    }
+    throw err;
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, error: "No autenticado." };
+  }
+
+  const { data, error } = await supabase.rpc("profea_attest_student_consent", {
+    p_student_id: studentId,
+    p_decision: decision,
+    p_notes: notes?.trim() || null,
+  });
+
+  if (error) {
+    if (error.message.includes("STUDENT_NOT_FOUND")) {
+      return { success: false, error: "Estudiante no encontrado o no pertenece al docente." };
+    }
+    return { success: false, error: "Error al registrar la atestación de consentimiento." };
+  }
+
+  if (!data || data.length === 0) {
+    return { success: false, error: "No se pudo registrar la atestación." };
+  }
+
+  return {
+    success: true,
+    decision: data[0].decision,
+  };
+}
+
 export async function revokeGuardianConsentLink(
   linkId: string
 ): Promise<{ success: boolean; error?: string }> {
@@ -118,6 +181,7 @@ export async function revokeGuardianConsentLink(
     if (isLegalAcceptanceRequiredError(err)) {
       return { success: false, error: (err as Error).message };
     }
+    throw err;
   }
 
   const supabase = await createClient();
@@ -144,7 +208,7 @@ export async function revokeGuardianConsentLink(
     .eq("user_id", user.id);
 
   if (updateErr) {
-    return { success: false, error: updateErr.message };
+    return { success: false, error: "Error al revocar el enlace." };
   }
 
   // Revalidate student paths
@@ -210,7 +274,7 @@ export async function resolvePublicConsentLink(rawToken: string): Promise<{
   data?: ConsentLinkData;
   error?: string;
 }> {
-  if (!rawToken || rawToken.trim().length < 32) {
+  if (!rawToken || rawToken.trim().length !== 64 || !/^[0-9a-f]{64}$/i.test(rawToken.trim())) {
     return { success: false, error: "Token de consentimiento inválido." };
   }
 
@@ -222,7 +286,7 @@ export async function resolvePublicConsentLink(rawToken: string): Promise<{
   });
 
   if (error) {
-    return { success: false, error: error.message };
+    return { success: false, error: "Error al verificar el enlace de consentimiento." };
   }
 
   if (!data || data.length === 0) {
@@ -246,12 +310,23 @@ export async function submitPublicConsentDecision(
   resolvedAt?: string;
   error?: string;
 }> {
-  if (!rawToken || rawToken.trim().length < 32) {
+  if (!rawToken || rawToken.trim().length !== 64 || !/^[0-9a-f]{64}$/i.test(rawToken.trim())) {
     return { success: false, error: "Token de consentimiento inválido." };
   }
 
   if (decision !== "GRANTED" && decision !== "REVOKED") {
     return { success: false, error: "Decisión no válida." };
+  }
+
+  const cleanName = guardianName?.trim() || null;
+  const cleanPhone = guardianPhone?.trim() || null;
+
+  if (cleanName && cleanName.length > 100) {
+    return { success: false, error: "El nombre del apoderado no puede exceder 100 caracteres." };
+  }
+
+  if (cleanPhone && cleanPhone.length > 30) {
+    return { success: false, error: "El teléfono del apoderado no puede exceder 30 caracteres." };
   }
 
   const tokenHash = hashConsentToken(rawToken);
@@ -260,8 +335,8 @@ export async function submitPublicConsentDecision(
   const { data, error } = await supabase.rpc("profea_submit_consent_decision", {
     p_token_hash: tokenHash,
     p_decision: decision,
-    p_guardian_name: guardianName?.trim() || null,
-    p_guardian_phone: guardianPhone?.trim() || null,
+    p_guardian_name: cleanName,
+    p_guardian_phone: cleanPhone,
   });
 
   if (error) {
@@ -274,7 +349,10 @@ export async function submitPublicConsentDecision(
     if (error.message.includes("LINK_ALREADY_RESOLVED")) {
       return { success: false, error: "El consentimiento ya fue registrado previamente." };
     }
-    return { success: false, error: error.message };
+    if (error.message.includes("NAME_EXCEEDS_BOUNDS") || error.message.includes("PHONE_EXCEEDS_BOUNDS")) {
+      return { success: false, error: "Los datos de contacto exceden los límites permitidos." };
+    }
+    return { success: false, error: "No se pudo registrar la respuesta." };
   }
 
   if (!data || data.length === 0) {

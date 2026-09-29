@@ -8,6 +8,8 @@
  * Reality Class: E2E_SAFE_OFF_READY / BACKEND_RUNTIME_READY
  */
 
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
+
 export interface ClassroomCourse {
   id: string;
   name: string;
@@ -295,7 +297,7 @@ export async function fetchClassroomCourses(
     const data = await res.json();
     return (data.courses || []) as ClassroomCourse[];
   } catch (error) {
-    console.warn("[GoogleClassroom] Live API call failed, falling back to sandbox:", error);
+    console.warn("[GoogleClassroom] Live API call failed, falling back to sandbox:", safeErrorInfo(error));
     return getMockClassroomCourses();
   }
 }
@@ -330,7 +332,7 @@ export async function fetchClassroomStudents(
     const data = await res.json();
     return (data.students || []) as ClassroomStudent[];
   } catch (error) {
-    console.warn("[GoogleClassroom] Live API call failed, falling back to sandbox:", error);
+    console.warn("[GoogleClassroom] Live API call failed, falling back to sandbox:", safeErrorInfo(error));
     return getMockClassroomStudents(courseId);
   }
 }
@@ -365,7 +367,7 @@ export async function fetchClassroomCourseWork(
     const data = await res.json();
     return (data.courseWork || []) as ClassroomCourseWork[];
   } catch (error) {
-    console.warn("[GoogleClassroom] Live API call failed, falling back to sandbox:", error);
+    console.warn("[GoogleClassroom] Live API call failed, falling back to sandbox:", safeErrorInfo(error));
     return getMockClassroomCourseWork(courseId);
   }
 }

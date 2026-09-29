@@ -1,4 +1,5 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
@@ -673,6 +674,7 @@ export async function recordWhatsAppDeepLinkOpened(
     if (isLegalAcceptanceRequiredError(error)) {
       return { success: false, error: (error as Error).message };
     }
+    throw error;
   }
 
   const supabase = await createClient();
@@ -694,7 +696,10 @@ export async function recordWhatsAppDeepLinkOpened(
     .eq("id", messageId)
     .eq("user_id", user.id);
 
-  if (error) return { success: false, error: error.message };
+  if (error) {
+    console.error("[MESSAGES_UPDATE_STATUS_ERROR]", safeErrorInfo(error));
+    return { success: false, error: "No se pudo actualizar el mensaje." };
+  }
 
   revalidatePath("/app/comunicaciones");
   return { success: true };

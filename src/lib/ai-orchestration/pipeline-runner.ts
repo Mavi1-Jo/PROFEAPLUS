@@ -316,7 +316,6 @@ export async function runAiPipeline<TOutput = unknown>(
         const opKey = request.operationKey as AiOperationKey;
         const gatewayOp = OPERATION_KEY_TO_GATEWAY_NAME[opKey] || "general";
         const initialPrompt = (meta?.prompt as string) || request.safeContext?.summary || `Operación de IA: ${request.operationKey}`;
-
         let stepPrompt = initialPrompt;
         if (step.role === "reviewer" && currentOutputText) {
           stepPrompt = `Revisa, pule y optimiza el siguiente borrador pedagógico previamente generado:\n\n${currentOutputText}\n\nContexto original: ${initialPrompt}`;

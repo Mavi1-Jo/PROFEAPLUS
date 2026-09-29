@@ -11,7 +11,7 @@ import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export type MonthlyGrantJobResult = {
-  ok: true;
+  ok: boolean;
   enforcementEnabled: boolean;
   scanned: number;
   granted: number;
@@ -70,7 +70,7 @@ export async function runMonthlyAiCreditGrants(input?: {
   if (queryError) {
     console.error("[monthly-grants] profiles query failed:", safeErrorInfo(queryError));
     return {
-      ok: true,
+      ok: false,
       enforcementEnabled: true,
       scanned: 0,
       granted: 0,

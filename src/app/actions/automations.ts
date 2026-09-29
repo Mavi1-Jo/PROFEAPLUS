@@ -112,7 +112,22 @@ export async function resolveApprovalAction(
   decision: "APPROVED" | "REJECTED"
 ): Promise<{ success: true }> {
   const { supabase, user } = await getAuthenticatedUser();
-  await resolveAutomationApproval(supabase, user.id, approvalId, decision);
+  try {
+    const res = await resolveAutomationApproval(supabase, user.id, approvalId, decision);
+    if (!res.success) {
+      throw new Error("No se pudo procesar la aprobación o la acción ya fue resuelta.");
+    }
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.startsWith("Decisión") ||
+       error.message.startsWith("No se pudo") ||
+       error.message.startsWith("Identificador"))
+    ) {
+      throw error;
+    }
+    throw new Error("No se pudo procesar la aprobación de la automatización.");
+  }
   revalidatePath("/app/automatizaciones");
   return { success: true };
 }

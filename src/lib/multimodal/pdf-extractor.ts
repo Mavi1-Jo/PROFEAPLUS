@@ -1,6 +1,5 @@
 import "server-only";
 import type pdfParse from "pdf-parse";
-// @ts-expect-error - pdf-parse/lib/pdf-parse.js bypasses index.js module.parent check
 import pdfParseFn from "pdf-parse/lib/pdf-parse.js";
 import {
   PRIVATE_PDF_MAX_PAGES,

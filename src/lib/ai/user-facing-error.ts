@@ -1,4 +1,4 @@
-import { CreditError } from "@/lib/credits";
+import { CreditError } from "@/lib/credits-error";
 
 export function safeErrorInfo(error: unknown): { name: string } {
   return {

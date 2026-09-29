@@ -118,7 +118,7 @@ export async function POST(req?: NextRequest) {
           payer_email: user.email,
         }
       }, {
-        onConflict: "mp_preapproval_id"
+        onConflict: "user_id"
       });
 
     if (bindingError) {

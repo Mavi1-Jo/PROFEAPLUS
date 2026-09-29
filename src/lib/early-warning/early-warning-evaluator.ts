@@ -1,3 +1,4 @@
+import type { DataAvailabilityStatus } from "@/lib/data-availability";
 /**
  * PROFE A+ — Early Warning Physical Evaluator Service
  * Per Prompt Maestro v18 §180, SRC02.MF09, SRC02.MF05, SRC10.SOL.MISUSE
@@ -31,6 +32,10 @@ export interface EarlyWarningAlertMetadata {
   flaggedSourcesCount: number;
   factors: EarlyWarningFactorExplanation[];
   computedAt: string;
+  dataAvailability?: {
+    status: DataAvailabilityStatus;
+    unavailableSources: string[];
+  };
 }
 
 export interface EvaluateEarlyWarningResult {
@@ -44,6 +49,8 @@ export interface EvaluateEarlyWarningResult {
     courseName: string;
     score: MultiFactorRiskScore;
     exceeded: boolean;
+    dataAvailability?: DataAvailabilityStatus;
+    unavailableSources?: string[];
   }>;
 }
 
@@ -92,12 +99,18 @@ export async function evaluateEarlyWarningSignalsForTeacher(
     const factorExplanations: EarlyWarningFactorExplanation[] = [];
     const nowIso = new Date().toISOString();
 
+    const unavailableSources: string[] = [];
+
     // ── Signal A: ACADEMIC_PERFORMANCE ───────────────────────────────────────
-    const { data: gradesRaw } = await supabase
+    const { data: gradesRaw, error: gradesErr } = await supabase
       .from("gradebook_entries")
       .select("grade_numeric, grade_text")
       .eq("user_id", userId)
       .eq("student_id", student.id);
+
+    if (gradesErr) {
+      unavailableSources.push("ACADEMIC_PERFORMANCE");
+    }
 
     const validGrades = (gradesRaw ?? [])
       .map((g: { grade_numeric: number | null }) => g.grade_numeric)
@@ -164,11 +177,15 @@ export async function evaluateEarlyWarningSignalsForTeacher(
     }
 
     // ── Signal B: ATTENDANCE ──────────────────────────────────────────────────
-    const { data: attendanceRaw } = await supabase
+    const { data: attendanceRaw, error: attErr } = await supabase
       .from("evaluation_students")
       .select("attendance_status")
       .eq("user_id", userId)
       .eq("student_id", student.id);
+
+    if (attErr) {
+      unavailableSources.push("ATTENDANCE");
+    }
 
     const attendanceRecords = attendanceRaw ?? [];
     if (attendanceRecords.length > 0) {
@@ -216,50 +233,105 @@ export async function evaluateEarlyWarningSignalsForTeacher(
     }
 
     // ── Signal C: TASK_COMPLETION ─────────────────────────────────────────────
-    const { data: missingSubs } = await supabase
+    const { count: missingSubsCount, data: missingSubs, error: subsErr } = await supabase
       .from("evaluation_students")
-      .select("id")
+      .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .eq("student_id", student.id)
       .eq("submission_status", "missing");
 
-    const { data: openTasks } = await supabase
+    const { count: openTasksCount, data: openTasks, error: tasksErr } = await supabase
       .from("teacher_tasks")
-      .select("id")
+      .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .eq("student_id", student.id)
       .in("status", ["open", "in_progress"]);
 
-    const missingDeliverablesCount = (missingSubs?.length ?? 0) + (openTasks?.length ?? 0);
-    if (missingDeliverablesCount > 0) {
-      const riskVal = Math.min(100, 40 + missingDeliverablesCount * 25);
-      const signal: RiskSignal = {
-        signal_id: `sig_task_${student.id}_${Date.now()}`,
-        student_id: student.id,
-        course_id: student.course_id,
-        source: "TASK_COMPLETION",
-        risk_value: riskVal,
-        raw_data: {
-          pending_tasks: missingDeliverablesCount,
-        },
-        observed_at: nowIso,
-        window_start: nowIso,
-        window_end: nowIso,
-      };
-      signals.push(signal);
+    if (subsErr || tasksErr) {
+      unavailableSources.push("TASK_COMPLETION");
+    }
 
-      if (riskVal >= 60) {
-        factorExplanations.push({
+    const resolvedSubsCount = typeof missingSubsCount === "number"
+      ? missingSubsCount
+      : (Array.isArray(missingSubs) ? missingSubs.length : 0);
+
+    const resolvedTasksCount = typeof openTasksCount === "number"
+      ? openTasksCount
+      : (Array.isArray(openTasks) ? openTasks.length : 0);
+
+    // If either query failed, do NOT collapse error to 0 or emit a false zero-risk signal
+    if (!subsErr && !tasksErr) {
+      const missingDeliverablesCount = resolvedSubsCount + resolvedTasksCount;
+      if (missingDeliverablesCount > 0) {
+        const riskVal = Math.min(100, 40 + missingDeliverablesCount * 25);
+        const signal: RiskSignal = {
+          signal_id: `sig_task_${student.id}_${Date.now()}`,
+          student_id: student.id,
+          course_id: student.course_id,
           source: "TASK_COMPLETION",
-          label: "Entregas y tareas",
-          detail: `${missingDeliverablesCount} entrega(s) o tarea(s) pendiente(s)`,
-          score: riskVal,
-        });
+          risk_value: riskVal,
+          raw_data: {
+            pending_tasks: missingDeliverablesCount,
+          },
+          observed_at: nowIso,
+          window_start: nowIso,
+          window_end: nowIso,
+        };
+        signals.push(signal);
+
+        if (riskVal >= 60) {
+          factorExplanations.push({
+            source: "TASK_COMPLETION",
+            label: "Entregas y tareas",
+            detail: `${missingDeliverablesCount} entrega(s) o tarea(s) pendiente(s)`,
+            score: riskVal,
+          });
+        }
       }
+    }
+
+    const studentAvailabilityStatus: DataAvailabilityStatus =
+      unavailableSources.length === 3
+        ? "UNAVAILABLE"
+        : unavailableSources.length > 0
+          ? "PARTIAL"
+          : "COMPLETE";
+
+    if (unavailableSources.length > 0) {
+      factorExplanations.push({
+        source: "DATA_AVAILABILITY",
+        label: "Disponibilidad de fuentes",
+        detail: `Fuentes de datos no disponibles temporalmente: ${unavailableSources.join(
+          ", "
+        )}. No inferir ausencia de riesgo.`,
+        score: 0,
+      });
     }
 
     // ── Gating: Need at least one signal to score ───────────────────────────
     if (signals.length === 0) {
+      scoreResults.push({
+        studentId: student.id,
+        studentName,
+        courseName,
+        score: {
+          score_id: `score_${student.id}_${Date.now()}`,
+          student_id: student.id,
+          course_id: student.course_id,
+          tenant_id: userId,
+          composite_score: 0,
+          risk_level: "LOW",
+          signal_scores: [],
+          flagged_sources_count: 0,
+          min_sources_for_alert: 2,
+          exceeds_threshold: false,
+          computed_at: nowIso,
+          valid_until: nowIso,
+        },
+        exceeded: false,
+        dataAvailability: studentAvailabilityStatus,
+        unavailableSources,
+      });
       continue;
     }
 
@@ -277,6 +349,8 @@ export async function evaluateEarlyWarningSignalsForTeacher(
       courseName,
       score: multiFactorScore,
       exceeded: multiFactorScore.exceeds_threshold,
+      dataAvailability: studentAvailabilityStatus,
+      unavailableSources,
     });
 
     // ── 4. Persist or Resolve in public.alerts ─────────────────────────────────
@@ -308,6 +382,10 @@ export async function evaluateEarlyWarningSignalsForTeacher(
         flaggedSourcesCount: multiFactorScore.flagged_sources_count,
         factors: factorExplanations,
         computedAt: nowIso,
+        dataAvailability: {
+          status: studentAvailabilityStatus,
+          unavailableSources,
+        },
       };
 
       // Check if already exists
@@ -363,26 +441,29 @@ export async function evaluateEarlyWarningSignalsForTeacher(
       }
     } else {
       // Condition does not exceed multi-factor threshold.
-      // If a previous alert was open for this student, auto-resolve it.
-      const { data: existing } = await supabase
-        .from("alerts")
-        .select("id, status")
-        .eq("user_id", userId)
-        .eq("dedupe_key", dedupeKey)
-        .single();
-
-      if (existing && (existing.status === "open" || existing.status === "in_progress")) {
-        await supabase
+      // INVARIANT: Auto-resolve ONLY if data availability was COMPLETE!
+      // A query failure or partial data must NEVER falsely clear or resolve active alerts!
+      if (studentAvailabilityStatus === "COMPLETE") {
+        const { data: existing } = await supabase
           .from("alerts")
-          .update({
-            status: "resolved",
-            resolved_at: nowIso,
-            updated_at: nowIso,
-          })
-          .eq("id", existing.id)
-          .eq("user_id", userId);
+          .select("id, status")
+          .eq("user_id", userId)
+          .eq("dedupe_key", dedupeKey)
+          .single();
 
-        alertsResolved++;
+        if (existing && (existing.status === "open" || existing.status === "in_progress")) {
+          await supabase
+            .from("alerts")
+            .update({
+              status: "resolved",
+              resolved_at: nowIso,
+              updated_at: nowIso,
+            })
+            .eq("id", existing.id)
+            .eq("user_id", userId);
+
+          alertsResolved++;
+        }
       }
     }
   }

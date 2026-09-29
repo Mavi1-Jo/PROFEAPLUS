@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import crypto from "node:crypto";
 import {
   checkMercadoPagoProductionReadiness,
@@ -73,7 +73,12 @@ function createValidWebhookHeaders(dataId: string, secret = TEST_WEBHOOK_SECRET,
 describe("Phase 8 / P0-05: MercadoPago Production-Ready Billing Suite", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.setSystemTime(new Date(1700000000 * 1000));
     mockGetUser.mockResolvedValue({ data: { user: mockAuthUser } });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe("1. Production Readiness Evaluation & Central Guard", () => {

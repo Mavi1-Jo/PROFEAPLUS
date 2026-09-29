@@ -16,6 +16,7 @@ import {
 } from "./types";
 import { AiPortfolioActivationRequestRepository } from "./activation-request-repository";
 import { PromotionGuardRepository } from "../promotion-guard/promotion-guard-repository";
+import type { PromotionGuardEvaluation } from "../promotion-guard/types";
 import type { PermanentPortfolioTransitionReason } from "../../ai-orchestrator-economics/portfolio/types";
 
 export class GovernedPromotionExecutor {
@@ -257,8 +258,15 @@ export class GovernedPromotionExecutor {
         .eq("evaluation_id", request.promotionGuardEvaluationId)
         .maybeSingle();
       if (evRow) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        evaluation = (this.guardRepo as any).mapRow(evRow);
+        const repoInternal = this.guardRepo as unknown;
+        if (
+          repoInternal &&
+          typeof repoInternal === "object" &&
+          "mapRow" in repoInternal &&
+          typeof (repoInternal as { mapRow(row: Record<string, unknown>): PromotionGuardEvaluation }).mapRow === "function"
+        ) {
+          evaluation = (repoInternal as { mapRow(row: Record<string, unknown>): PromotionGuardEvaluation }).mapRow(evRow as Record<string, unknown>);
+        }
       }
     }
 
