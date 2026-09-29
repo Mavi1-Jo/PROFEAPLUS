@@ -7,15 +7,16 @@
  * Usage: node scripts/tests/build-c06-r3-evidence-217.mjs
  */
 
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { execSync, execFileSync } from "child_process";
 
 const ROOT = process.cwd();
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = process.env.C06_R3_EVIDENCE_DIR || path.join(TEMP_DIR, "profea-c06-r3-217-final");
-const DESKTOP = "C:\\Users\\Jorge\\Desktop";
+const DESKTOP = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
 
 if (!fs.existsSync(EVIDENCE_DIR)) {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });

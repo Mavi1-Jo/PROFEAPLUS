@@ -68,7 +68,7 @@ async function main() {
   // Preflight: Ensure Candidate Registry & Storage are populated
   console.log("=== PREFLIGHT: CANDIDATE REGISTRY & STORAGE CHECK ===");
   let holdoutSuiteData: BenchmarkSuite | undefined = undefined;
-  const privateHoldoutEnv = process.env.PRIVATE_HOLDOUT_SUITE_PATH || "C:/Users/Jorge/.gemini/antigravity-ide/brain/79b5805a-65e0-4183-a361-b382198a28be/private-holdout/pilot-hidden-holdout-suite.json";
+  const privateHoldoutEnv = process.env.PRIVATE_HOLDOUT_SUITE_PATH || process.env.PROFEA_PRIVATE_HOLDOUT_PATH || "";
   if (existsSync(privateHoldoutEnv)) {
     try {
       holdoutSuiteData = JSON.parse(readFileSync(privateHoldoutEnv, "utf8")) as BenchmarkSuite;

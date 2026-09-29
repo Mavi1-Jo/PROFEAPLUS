@@ -6,12 +6,13 @@
  * Usage: node scripts/tests/scan-c06-r3-artifacts-217.mjs [evidenceDir] [worktreeZipPath]
  */
 
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = process.argv[2] || process.env.C06_R3_EVIDENCE_DIR || path.join(TEMP_DIR, "profea-c06-r3-217-final");
-const WORKTREE_ZIP = process.argv[3] || "C:\\Users\\Jorge\\Desktop\\PROFEAPLUS_C06_R3_WORKTREE_217_SANITIZED.zip";
+const WORKTREE_ZIP = process.argv[3] || "Desktop/PROFEAPLUS_C06_R3_WORKTREE_217_SANITIZED.zip";
 
 let unreadableFileCount = 0;
 let invalidJsonCount = 0;

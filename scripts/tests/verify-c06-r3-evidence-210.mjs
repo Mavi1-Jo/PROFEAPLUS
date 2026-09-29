@@ -1,11 +1,12 @@
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import JSZip from "jszip";
 import { scanTarget } from "./scan-c06-r3-artifacts-210.mjs";
 
-const DESKTOP_DIR = "C:\\Users\\Jorge\\Desktop";
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const DESKTOP_DIR = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const VERIFY_DIR = path.join(TEMP_DIR, "profea-c06-r3-210-verify");
 
 function sha256File(filePath) {

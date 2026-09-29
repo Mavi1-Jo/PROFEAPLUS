@@ -6,14 +6,15 @@
  * Usage: node scripts/tests/verify-c06-r3-evidence-217.mjs [evidenceDir]
  */
 
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = process.argv[2] || process.env.C06_R3_EVIDENCE_DIR || path.join(TEMP_DIR, "profea-c06-r3-217-final");
 const ROOT = process.cwd();
-const DESKTOP = "C:\\Users\\Jorge\\Desktop";
+const DESKTOP = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
 
 function sha256File(p) {
   return crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");

@@ -1,12 +1,13 @@
+import os from "node:os";
 import { spawnSync, execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 
 const ROOT_DIR = process.cwd();
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = path.join(TEMP_DIR, "profea-c06-r3-207");
-const DESKTOP_DIR = "C:\\Users\\Jorge\\Desktop";
+const DESKTOP_DIR = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
 
 function sha256File(filePath) {
   const content = fs.readFileSync(filePath);
@@ -346,9 +347,9 @@ Evaluador Único: \`CERTIFICATION_PASS = True\` (20/20 criterios verificados).
 - \`POST_FREEZE_REPOSITORY_EDIT_COUNT\` = 0
 
 ## Artefactos Entregados
-- \`C:\\Users\\Jorge\\Desktop\\PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_207.zip\`
-- \`C:\\Users\\Jorge\\Desktop\\PROFEAPLUS_C06_R3_WORKTREE_207_SANITIZED.zip\`
-- \`C:\\Users\\Jorge\\Desktop\\profea-c06-r3-final-report-207.md\`
+- \`Desktop/PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_207.zip\`
+- \`Desktop/PROFEAPLUS_C06_R3_WORKTREE_207_SANITIZED.zip\`
+- \`Desktop/profea-c06-r3-final-report-207.md\`
 
 \`\`\`text
 C06_R1_STATUS=PROVEN

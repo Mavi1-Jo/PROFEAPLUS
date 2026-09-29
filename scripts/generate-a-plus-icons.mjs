@@ -1,7 +1,11 @@
 import sharp from "sharp";
 import fs from "fs";
 
-const source = "C:/Users/Jorge/Downloads/ICONO_A_PLUS.png";
+const source = process.env.A_PLUS_ICON_SOURCE || "public/brand/profe-a-icon.png";
+
+if (!fs.existsSync(source)) {
+  throw new Error(`Icon source file not found: ${source}`);
+}
 
 async function makeIcon(size, output) {
   const border = Math.max(2, Math.round(size * 0.025));

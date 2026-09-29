@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { execSync } from "node:child_process";
 import pg from "pg";
 
-const OUT_DIR = "C:/Users/Jorge/Desktop/PROFEAPLUS";
+const OUT_DIR = process.env.OUT_DIR || process.cwd();
 const ZIP_PATH = path.join(OUT_DIR, "AUDIT_HANDOFF_V4_1_2026-09-08.zip");
 const SHA_PATH = path.join(OUT_DIR, "AUDIT_HANDOFF_V4_1_2026-09-08.sha256.txt");
 const MANIFEST_PATH = path.join(OUT_DIR, "AUDIT_MANIFEST_V4_1.md");

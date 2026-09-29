@@ -1,12 +1,13 @@
+import os from "node:os";
 import { execSync } from "child_process";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 
 const ROOT_DIR = process.cwd();
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = path.join(TEMP_DIR, "profea-c06-r3-208");
-const DESKTOP_DIR = "C:\\Users\\Jorge\\Desktop";
+const DESKTOP_DIR = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
 
 function sha256(data) {
   return crypto.createHash("sha256").update(data).digest("hex");
@@ -328,9 +329,9 @@ La iteración **208** ha subsanado exitosamente y con evidencia empírica absolu
 
 ## 2. ARTEFACTOS FÍSICOS ENTREGADOS EN DESKTOP
 
-1. \`C:\\Users\\Jorge\\Desktop\\PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_208.zip\`
-2. \`C:\\Users\\Jorge\\Desktop\\PROFEAPLUS_C06_R3_WORKTREE_208_SANITIZED.zip\`
-3. \`C:\\Users\\Jorge\\Desktop\\profea-c06-r3-final-report-208.md\`
+1. \`Desktop/PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_208.zip\`
+2. \`Desktop/PROFEAPLUS_C06_R3_WORKTREE_208_SANITIZED.zip\`
+3. \`Desktop/profea-c06-r3-final-report-208.md\`
 
 ---
 

@@ -1,10 +1,11 @@
+import os from "node:os";
 import { spawn, execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import http from "http";
 
 const ROOT_DIR = process.cwd();
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = process.env.C06_R3_EVIDENCE_DIR || path.join(TEMP_DIR, "profea-c06-r3-220-final");
 const RUN_ID = process.env.C06_R3_RUN_ID || `run-220-${Date.now()}`;
 const RUNNER_LOG = path.join(EVIDENCE_DIR, "runner-log-220.txt");
