@@ -28,9 +28,9 @@ jobs:
 
       - name: Verify native Rolldown binding
         run: |
-          if ! node -e "require(\u0027@rolldown/binding-linux-x64-gnu\u0027)"; then
+          if ! node -e "require('@rolldown/binding-linux-x64-gnu')"; then
             npm install --no-save --no-package-lock --ignore-scripts --include=optional @rolldown/binding-linux-x64-gnu@1.1.5
-            node -e "require(\u0027@rolldown/binding-linux-x64-gnu\u0027)"
+            node -e "require('@rolldown/binding-linux-x64-gnu')"
           fi
 
       - name: TypeScript verification
@@ -63,5 +63,5 @@ jobs:
         run: npm run test:real-db
 
       - name: Stop local Supabase
-        if: always() && steps.supabase_start.outcome == \u0027success\u0027
+        if: always() && steps.supabase_start.outcome == 'success'
         run: supabase stop --no-backup
