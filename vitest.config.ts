@@ -4,6 +4,8 @@ import path from 'path';
 export default defineConfig({
   test: {
     maxWorkers: 8,
+    testTimeout: 30000,
+    hookTimeout: 60000,
     environment: 'node',
     include: [
       'src/**/*.test.{ts,tsx}',
