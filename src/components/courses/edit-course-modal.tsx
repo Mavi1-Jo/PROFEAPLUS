@@ -60,6 +60,7 @@ export function EditCourseModal({ course }: Props) {
           variant="ghost"
           className="h-7 w-7 text-muted-foreground hover:text-foreground"
           title="Editar curso"
+          aria-label="Editar curso"
           onClick={(e) => e.stopPropagation()}
         >
           <Pencil className="w-3.5 h-3.5" />

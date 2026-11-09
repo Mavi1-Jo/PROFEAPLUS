@@ -47,6 +47,7 @@ export function DeleteCourseButton({ courseId, courseName }: Props) {
       variant="ghost"
       className="h-7 w-7 text-muted-foreground hover:text-destructive"
       title="Eliminar curso"
+      aria-label="Eliminar curso"
       onClick={handleDelete}
       disabled={loading}
     >
