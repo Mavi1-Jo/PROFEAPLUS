@@ -39,14 +39,6 @@ jobs:
       - name: Code style & lint
         run: npm run lint
 
-      - name: Canonical test suite
-        run: npm test
-
-      - name: Application build
-        run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: 1
-
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
         with:
@@ -58,6 +50,14 @@ jobs:
 
       - name: Verify migration replay
         run: supabase db reset --local --no-seed
+
+      - name: Canonical test suite
+        run: npm test
+
+      - name: Application build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
 
       - name: Real-DB integration test suite
         run: npm run test:real-db
