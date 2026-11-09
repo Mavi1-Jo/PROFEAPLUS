@@ -20,11 +20,18 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "20.18.0"
+          node-version: "24"
           cache: "npm"
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Verify native Rolldown binding
+        run: |
+          if ! node -e "require(\u0027@rolldown/binding-linux-x64-gnu\u0027)"; then
+            npm install --no-save --no-package-lock --ignore-scripts --include=optional @rolldown/binding-linux-x64-gnu@1.1.5
+            node -e "require(\u0027@rolldown/binding-linux-x64-gnu\u0027)"
+          fi
 
       - name: TypeScript verification
         run: npm run test:types
@@ -46,6 +53,7 @@ jobs:
           version: "2.115.0"
 
       - name: Start local Supabase
+        id: supabase_start
         run: supabase start
 
       - name: Verify migration replay
@@ -55,5 +63,5 @@ jobs:
         run: npm run test:real-db
 
       - name: Stop local Supabase
-        if: always()
+        if: always() && steps.supabase_start.outcome == \u0027success\u0027
         run: supabase stop --no-backup
