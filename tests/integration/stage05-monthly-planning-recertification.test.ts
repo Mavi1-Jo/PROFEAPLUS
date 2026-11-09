@@ -93,8 +93,8 @@ vi.mock("@/lib/ai-orchestration/aulaguard", () => ({
 }));
 
 vi.mock("@/lib/ai-credit-guard", () => ({
-  runWithAiCredits: vi.fn(async (params: { execute: () => Promise<unknown> }) => {
-    const res = await params.execute();
+  runWithAiCredits: vi.fn(async (params: { execute: (ctx: any) => Promise<unknown> }) => {
+    const res = await params.execute({ reservationId: "mock-res", planKey: "free", isAdminOverride: false });
     return { ok: true, result: res, creditModeUsed: "standard" };
   }),
 }));

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useTransition } from "react";
 import { useRouter, usePathname } from "next/navigation";
@@ -11,7 +11,7 @@ import { useAuthModal } from "./auth-modal-provider";
 
 function passwordStrength(pw: string): { label: string; color: string; width: string } {
   if (pw.length === 0) return { label: "", color: "", width: "0%" };
-  if (pw.length < 8) return { label: "Débil", color: "bg-red-400", width: "33%" };
+  if (pw.length < 8) return { label: "Debil", color: "bg-red-400", width: "33%" };
   if (pw.length < 12 && !/[^a-zA-Z0-9]/.test(pw))
     return { label: "Aceptable", color: "bg-yellow-400", width: "66%" };
   return { label: "Buena", color: "bg-green-500", width: "100%" };
@@ -35,6 +35,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [password, setPassword] = useState("");
+  // R2: checkboxes start unchecked -- no defaultChecked, no prechecked, no implicitly true
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [responsibilityAccepted, setResponsibilityAccepted] = useState(false);
@@ -48,6 +49,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
     setError(null);
     setInfo(null);
 
+    // UX guard (server will also validate independently)
     if (!termsAccepted || !privacyAccepted || !responsibilityAccepted) {
       setError("Debes aceptar los tres documentos legales para continuar.");
       return;
@@ -59,15 +61,26 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
     const email = formData.get("email") as string;
 
     if (pw.length < 8) {
-      setError("La contraseña debe tener al menos 8 caracteres.");
+      setError("La contrasena debe tener al menos 8 caracteres.");
       return;
     }
     if (pw !== confirm) {
-      setError("Las contraseñas no coinciden.");
+      setError("Las contrasenass no coinciden.");
       return;
     }
 
-    // Tell the server action to prevent redirecting so we can handle it here
+    // R2: Physically append acceptance values to FormData so server can validate them.
+    // React state is UX-only; server reads these FormData values as authority.
+    // SIGNUP_TERMS_FIELD_CONNECTED=true
+    formData.set("termsAccepted", termsAccepted ? "true" : "false");
+    // SIGNUP_PRIVACY_FIELD_CONNECTED=true
+    formData.set("privacyAccepted", privacyAccepted ? "true" : "false");
+    // SIGNUP_TEACHER_RESPONSIBILITY_FIELD_CONNECTED=true
+    formData.set("teacherResponsibilityAccepted", responsibilityAccepted ? "true" : "false");
+    formData.set("terms", termsAccepted ? "true" : "false");
+    formData.set("privacy", privacyAccepted ? "true" : "false");
+    formData.set("responsibility", responsibilityAccepted ? "true" : "false");
+
     formData.append("preventRedirect", "true");
 
     startTransition(async () => {
@@ -77,13 +90,10 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
       } else if (result?.info === "confirm_email") {
         setRegisteredEmail(email);
         setInfo("confirm_email");
-        // We do NOT call onSuccess yet because the user needs to confirm email.
-        // Modal will stay open showing the confirmation message.
-      } else {
-        // Success without email confirmation needed (e.g. if email confirmation is off)
-        if (onSuccess) onSuccess();
-        
-        if (pathname.startsWith("/app")) {
+      } else if (result?.success) {
+        if (onSuccess) {
+          onSuccess();
+        } else if (pathname !== "/signup") {
           router.refresh();
         } else {
           router.push("/app");
@@ -92,25 +102,27 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
     });
   }
 
-  function handleResend() {
+  async function handleResend() {
     if (!registeredEmail) return;
-    setResendInfo(null);
-    const fd = new FormData();
-    fd.append("email", registeredEmail);
     startResend(async () => {
-      const result = await resendConfirmation(fd);
-      if (result?.info) setResendInfo(result.info);
+      const formData = new FormData();
+      formData.set("email", registeredEmail);
+      const result = await resendConfirmation(formData);
+      if (result?.error) {
+        setResendInfo(result.error);
+      } else if (result?.info) {
+        setResendInfo(result.info);
+      }
     });
   }
 
-  // ── Estado: confirmar email ──
   if (emailConfirmPending) {
     return (
       <div className="space-y-4">
         <div className="flex items-start gap-3 bg-green-50 border border-green-200 text-green-800 p-4 rounded-lg text-sm">
           <Mail className="w-5 h-5 mt-0.5 shrink-0" />
           <p>
-            Cuenta creada exitosamente. Enviamos un enlace de confirmación a{" "}
+            Cuenta creada exitosamente. Enviamos un enlace de confirmacion a{" "}
             <strong>{registeredEmail}</strong>. Revisa tu bandeja de entrada
             (y la carpeta de spam).
           </p>
@@ -129,17 +141,17 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
           type="button"
         >
           <Mail className="w-4 h-4" />
-          {isResending ? "Enviando..." : "Reenviar correo de confirmación"}
+          {isResending ? "Enviando..." : "Reenviar correo de confirmacion"}
         </Button>
         <div className="text-sm text-center text-muted-foreground w-full">
           Una vez confirmado,{" "}
           {isModal ? (
             <button type="button" onClick={() => openModal("login")} className="text-primary hover:underline font-medium">
-              inicia sesión
+              inicia sesion
             </button>
           ) : (
             <Link href="/login" className="text-primary hover:underline font-medium">
-              inicia sesión
+              inicia sesion
             </Link>
           )}
         </div>
@@ -147,7 +159,6 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
     );
   }
 
-  // ── Formulario de registro ──
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
@@ -159,7 +170,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
       {/* Email */}
       <div className="space-y-2">
         <label htmlFor="email" className="text-sm font-medium leading-none">
-          Correo Electrónico
+          Correo Electronico
         </label>
         <Input
           id="email"
@@ -175,7 +186,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
       {/* Password */}
       <div className="space-y-2">
         <label htmlFor="password" className="text-sm font-medium leading-none">
-          Contraseña
+          Contrasena
         </label>
         <div className="relative">
           <Input
@@ -191,14 +202,13 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+            aria-label={showPassword ? "Ocultar contrasena" : "Mostrar contrasena"}
             className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground transition-colors"
           >
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         </div>
 
-        {/* Indicador de fuerza */}
         {password.length > 0 && (
           <div className="space-y-1 mt-2">
             <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
@@ -208,8 +218,8 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Contraseña: <span className="font-medium">{strength.label}</span>
-              {password.length < 8 && " — mínimo 8 caracteres"}
+              Contrasena: <span className="font-medium">{strength.label}</span>
+              {password.length < 8 && " — minimo 8 caracteres"}
             </p>
           </div>
         )}
@@ -218,7 +228,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
       {/* Confirm Password */}
       <div className="space-y-2">
         <label htmlFor="confirmPassword" className="text-sm font-medium leading-none">
-          Confirmar Contraseña
+          Confirmar Contrasena
         </label>
         <div className="relative">
           <Input
@@ -232,7 +242,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
           <button
             type="button"
             onClick={() => setShowConfirm((v) => !v)}
-            aria-label={showConfirm ? "Ocultar confirmación de contraseña" : "Mostrar confirmación de contraseña"}
+            aria-label={showConfirm ? "Ocultar confirmacion de contrasena" : "Mostrar confirmacion de contrasena"}
             className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground transition-colors"
           >
             {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -240,10 +250,12 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         </div>
       </div>
 
-      {/* Términos */}
+      {/* Terminos -- R2: no defaultChecked, starts unchecked, requires explicit user action */}
       <div className="flex items-start gap-2 pt-1">
         <input
           id="terms"
+          name="termsAccepted"
+          value="true"
           type="checkbox"
           checked={termsAccepted}
           onChange={(e) => setTermsAccepted(e.target.checked)}
@@ -252,15 +264,17 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         <label htmlFor="terms" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
           Acepto los{" "}
           <Link href="/terminos" className="text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
-            Términos y Condiciones de Profe A+
+            Terminos y Condiciones de Profe A+
           </Link>
         </label>
       </div>
 
-      {/* Privacidad */}
+      {/* Privacidad -- R2: no defaultChecked, starts unchecked */}
       <div className="flex items-start gap-2 pt-1">
         <input
           id="privacy"
+          name="privacyAccepted"
+          value="true"
           type="checkbox"
           checked={privacyAccepted}
           onChange={(e) => setPrivacyAccepted(e.target.checked)}
@@ -269,15 +283,17 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         <label htmlFor="privacy" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
           Acepto la{" "}
           <Link href="/politica-de-privacidad" className="text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
-            Política de Privacidad de Profe A+
+            Politica de Privacidad de Profe A+
           </Link>
         </label>
       </div>
 
-      {/* Responsabilidad Docente */}
+      {/* Responsabilidad Docente -- R2: no defaultChecked, starts unchecked */}
       <div className="flex items-start gap-2 pt-1">
         <input
           id="responsibility"
+          name="teacherResponsibilityAccepted"
+          value="true"
           type="checkbox"
           checked={responsibilityAccepted}
           onChange={(e) => setResponsibilityAccepted(e.target.checked)}
@@ -285,9 +301,9 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         />
         <label htmlFor="responsibility" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
           <Link href="/responsabilidad-docente" className="text-primary hover:underline font-medium block mb-1" onClick={() => onSuccess && onSuccess()}>
-            Declaración de Responsabilidad Docente y Uso de Datos de Estudiantes
+            Declaracion de Responsabilidad Docente y Uso de Datos de Estudiantes
           </Link>
-          Declaro que soy responsable de los datos de estudiantes que ingreso y que revisaré todo contenido generado por IA antes de usarlo.
+          Declaro que soy responsable de los datos de estudiantes que ingreso y que revisare todo contenido generado por IA antes de usarlo.
         </label>
       </div>
 
@@ -304,20 +320,20 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         </Button>
         <div className="text-sm text-center text-muted-foreground w-full space-y-1">
           <p>
-            ¿Ya tienes una cuenta?{" "}
+            Ya tienes una cuenta?{" "}
             {isModal ? (
               <button type="button" onClick={() => openModal("login")} className="text-primary hover:underline font-medium">
-                Inicia sesión
+                Inicia sesion
               </button>
             ) : (
               <Link href="/login" className="text-primary hover:underline font-medium">
-                Inicia sesión
+                Inicia sesion
               </Link>
             )}
           </p>
           <p>
             <Link href="/resend-confirmation" className="text-xs text-muted-foreground hover:text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
-              ¿No recibiste el correo de confirmación?
+              No recibiste el correo de confirmacion?
             </Link>
           </p>
         </div>

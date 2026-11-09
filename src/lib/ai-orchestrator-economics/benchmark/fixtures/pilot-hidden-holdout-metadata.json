@@ -1,0 +1,46 @@
+{
+  "metadataVersion": "1.0",
+  "suiteId": "pilot-hidden-holdout-suite",
+  "suiteVersion": "1.0",
+  "suiteHash": "16f1640a0658503a3c902ff678ea2a121ed7e734c3e28fbc563d9c4ca4e4bfc4",
+  "storagePath": "holdout/pilot-hidden-holdout-suite.json",
+  "bucket": "private-benchmark-fixtures",
+  "cases": [
+    {
+      "caseId": "holdout-reinforcement-equations-01",
+      "caseVersion": 2,
+      "routingDecisionKey": "reinforcement.generate:ahorro:generator",
+      "difficulty": "STANDARD",
+      "taxonomyTag": "math-geometry-area-perimeter",
+      "fixtureHash": "c1caa3e1dca93ef2f4be30a12fe7be34f29d315ede08e2d78c87fab9f802841b",
+      "goldCaseContractHash": "3fba6a784279eabebb2f1ada5c66ba8ede4379d219663153ace793a845afc47b",
+      "goldCaseContractHashVersion": 1,
+      "validationStatus": "APPROVED",
+      "validatorIdentity": "profea-pedagogical-validator-01"
+    },
+    {
+      "caseId": "holdout-question-bank-geography-01",
+      "caseVersion": 2,
+      "routingDecisionKey": "question_bank.generate:standard:generator",
+      "difficulty": "STANDARD",
+      "taxonomyTag": "geography-climate-biomes",
+      "fixtureHash": "c408e1471239e5628816e24b7bfcd6a3d4143c74b069a2ca5c44f8a4588cb85f",
+      "goldCaseContractHash": "98a14104f7ba00725f9778904251cf76ced334969604fbb7d7c8b4d40c470f35",
+      "goldCaseContractHashVersion": 1,
+      "validationStatus": "APPROVED",
+      "validatorIdentity": "profea-pedagogical-validator-01"
+    },
+    {
+      "caseId": "holdout-monthly-plan-analysis-01",
+      "caseVersion": 2,
+      "routingDecisionKey": "monthly_planning.analyze_document:ahorro:generator",
+      "difficulty": "STANDARD",
+      "taxonomyTag": "science-ecosystems-trophic-chains-unit",
+      "fixtureHash": "50a5b2df3953a3b1242c33fc8d54fe8c1fd92df3848bbfe2132c7168c53de2b1",
+      "goldCaseContractHash": "14158ac2600e5b7070d0f87ebf3891e410ac043b091324a2cc668749652e51ff",
+      "goldCaseContractHashVersion": 1,
+      "validationStatus": "APPROVED",
+      "validatorIdentity": "profea-pedagogical-validator-01"
+    }
+  ]
+}

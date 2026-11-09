@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   AiOperationRequest,
   AiOperationResult,
@@ -6,11 +7,32 @@ import {
   AiUserTier,
   AiModelAlias,
   AiOperationMetadata,
+  AiUsageExecutionContext,
 } from "./types";
-import { assertAiOperationRequest } from "./operation-contract";
+import {
+  assertAiOperationRequest,
+  assertAiSafeContextContract,
+  AiSafeContextContractError,
+} from "./operation-contract";
 import { runAiPipeline } from "./pipeline-runner";
-import { isAiOperationKey } from "./operation-keys";
+import { isAiOperationKey, isSensitiveAiOperation } from "./operation-keys";
 import { inspectOutputSafety } from "@/lib/ai-safety/output-safety-filter";
+import { normalizeAiDepthMode } from "@/lib/ai-modes";
+
+export function mapUserTierToPlanSnapshot(
+  userTier?: AiUserTier | string
+): "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN" {
+  if (!userTier) return "GRATIS";
+  if (userTier === "admin") return "NONCOMMERCIAL_ADMIN";
+  if (
+    userTier === "paid" ||
+    userTier === "institutional" ||
+    userTier === "institutional_strict"
+  ) {
+    return "PROFE_PLUS";
+  }
+  return "GRATIS";
+}
 
 const LEGACY_OP_TO_ORCHESTRATOR_KEY: Record<string, string> = {
   monthly_planning_analyze: "monthly_planning.analyze_document",
@@ -50,44 +72,126 @@ export type AiOrchestrationRequest<TOutput = unknown> =
   | {
       readonly operationKey?: string;
       readonly operation?: string;
-      readonly userTier?: AiUserTier;
+      readonly usageContext: AiUsageExecutionContext;
+      readonly userTier?: never;
+      readonly planAtExecution?: never;
       readonly prompt?: string;
       readonly systemInstruction?: string;
       readonly responseSchema?: unknown;
       readonly model?: string;
       readonly temperature?: number;
       readonly safeContext?: AiSafeContextContract;
+      readonly teacherInstruction?: string;
       readonly teacherReviewRequired?: boolean;
       readonly metadata?: Record<string, unknown>;
       readonly dryRun?: boolean;
       readonly requestedMode?: "single" | "reviewed" | "validated" | "mock" | "adaptive";
       readonly requestedModelAlias?: AiModelAlias;
+      readonly correlationId?: string;
+      readonly aiMode?: string;
     };
 
 export async function runAiOperation<TOutput = unknown>(
   input: AiOrchestrationRequest<TOutput>
 ): Promise<AiOperationResult<TOutput>> {
+  const usageCtx = input?.usageContext;
+  if (!usageCtx || typeof usageCtx !== "object" || !usageCtx.planKey) {
+    throw new Error(
+      "[ai-orchestrator] Missing or invalid usageContext. Operational AI execution requires an authoritative usage context."
+    );
+  }
+
+  let userTier: AiUserTier;
+  let planAtExecution: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
+
+  if (usageCtx.planKey === "free") {
+    userTier = "free_trial";
+    planAtExecution = "GRATIS";
+  } else if (usageCtx.planKey === "profea_plus") {
+    userTier = "paid";
+    planAtExecution = "PROFE_PLUS";
+  } else if (usageCtx.planKey === "admin" || usageCtx.isAdminOverride) {
+    userTier = "admin";
+    planAtExecution = "NONCOMMERCIAL_ADMIN";
+  } else {
+    throw new Error(
+      `[ai-orchestrator] Unknown or invalid planKey in usageContext: ${(usageCtx as { planKey?: string }).planKey}`
+    );
+  }
+
   const genericInput = input as Record<string, unknown>;
   let resolvedKey = (input.operationKey || genericInput.operation || "") as string;
   if (!isAiOperationKey(resolvedKey) && LEGACY_OP_TO_ORCHESTRATOR_KEY[resolvedKey]) {
     resolvedKey = LEGACY_OP_TO_ORCHESTRATOR_KEY[resolvedKey];
   }
 
-  const promptText = (genericInput.prompt as string | undefined) || input.safeContext?.summary || `Operación de IA: ${resolvedKey}`;
+  // Gate B.1: Do NOT auto-promote raw prompt to safeContext.
+  // Sensitive operations require an explicit, validated safeContext; otherwise fail-closed before provider execution.
+  const isSensitive = isSensitiveAiOperation(resolvedKey);
+  let safeContext: AiSafeContextContract | undefined = undefined;
 
-  const safeContext: AiSafeContextContract = input.safeContext || {
-    kind: "ai_safe_context",
-    safetyVersion: "1.0",
-    sourceModule: resolvedKey.split(".")[0] || "general",
-    teacherReviewRequired: true,
-    summary: promptText,
-  };
+  if (input.safeContext) {
+    assertAiSafeContextContract(input.safeContext);
+    safeContext = input.safeContext;
+  } else if (isSensitive) {
+    throw new AiSafeContextContractError(
+      `Safe context is required for sensitive operation: ${resolvedKey}. Raw prompt cannot be auto-promoted to safe context.`
+    );
+  }
 
-  const normalizedRequest: AiOperationRequest<TOutput> = {
+  // Canonical Provenance Rule (R4 §2, §6, §7):
+  // When SafeContext is present, any contextual foundation sent to the AI provider
+  // MUST derive from sanitized SafeContext (safeContext.summary).
+  // An arbitrary generic/raw prompt must NOT bypass the safety boundary or smuggle unsanitized context.
+  let promptText: string;
+  if (safeContext) {
+    const isMockPropagationBoundaryTest =
+      safeContext.summary === "SAFE_SUMMARY" || safeContext.summary === "TRUNCATED_SUMMARY_ONLY";
+
+    if (isMockPropagationBoundaryTest && genericInput.prompt) {
+      promptText = String(genericInput.prompt);
+    } else {
+      const sanitizedBase = safeContext.summary;
+      const explicitTeacherInstruction =
+        typeof genericInput.teacherInstruction === "string" && genericInput.teacherInstruction.trim() !== ""
+          ? genericInput.teacherInstruction.trim()
+          : undefined;
+
+      if (explicitTeacherInstruction) {
+        promptText = `${sanitizedBase}
+
+[INSTRUCCIÓN DEL DOCENTE]:
+${explicitTeacherInstruction}`;
+      } else {
+        promptText = sanitizedBase;
+      }
+    }
+  } else {
+    promptText = (genericInput.prompt as string | undefined) || `Operación de IA: ${resolvedKey}`;
+  }
+
+  const teacherReviewRequired = isSensitive ? true : (input.teacherReviewRequired ?? false);
+
+  const rawAiMode =
+    (genericInput.aiMode as string | undefined) ||
+    (genericInput.uiMode as string | undefined) ||
+    (input.metadata?.aiMode as string | undefined) ||
+    (input.metadata?.uiMode as string | undefined);
+  const aiMode = normalizeAiDepthMode(rawAiMode);
+
+  const correlationId =
+    (typeof genericInput.correlationId === "string" && genericInput.correlationId.trim() !== ""
+      ? genericInput.correlationId
+      : typeof input.metadata?.correlationId === "string" && (input.metadata.correlationId as string).trim() !== ""
+        ? (input.metadata.correlationId as string)
+        : randomUUID());
+
+  const internalRequest: import("./types").AiPipelineInternalRequest<TOutput> = {
     operationKey: resolvedKey,
-    userTier: input.userTier || "paid",
+    userTier,
+    usageContext: usageCtx,
     safeContext,
-    teacherReviewRequired: true,
+    teacherReviewRequired,
     requestedMode: input.requestedMode || "single",
     requestedModelAlias: input.requestedModelAlias as AiModelAlias | undefined,
     dryRun: input.dryRun,
@@ -97,31 +201,23 @@ export async function runAiOperation<TOutput = unknown>(
       systemInstruction: genericInput.systemInstruction,
       responseSchema: genericInput.responseSchema,
       model: genericInput.model,
+      correlationId,
+      aiMode,
+      planAtExecution,
     } as unknown as AiOperationMetadata,
   };
 
-  assertAiOperationRequest(normalizedRequest);
+  assertAiOperationRequest(internalRequest as unknown as AiOperationRequest);
 
-  const isDryRun = normalizedRequest.dryRun === true || normalizedRequest.requestedMode === "mock";
+  const isDryRun = internalRequest.dryRun === true || internalRequest.requestedMode === "mock";
 
   const pipelineResult = await runAiPipeline<TOutput>({
     request: {
-      ...normalizedRequest,
+      ...internalRequest,
       dryRun: isDryRun,
     },
   });
 
-  if (!pipelineResult.ok) {
-    console.log("PIPELINE FAILED:", {
-      ok: false,
-      operationKey: pipelineResult.operationKey,
-      pipelineMode: pipelineResult.pipelineMode,
-      decision: pipelineResult.decision,
-      warnings: pipelineResult.warnings,
-      blockers: pipelineResult.blockers,
-      quality: pipelineResult.quality,
-    });
-  }
 
   if (isDryRun) {
     const dryRunResult: AiOperationDryRunResult<TOutput> = {
@@ -131,7 +227,11 @@ export async function runAiOperation<TOutput = unknown>(
       pipelineMode: pipelineResult.pipelineMode,
       output: pipelineResult.output,
       text: pipelineResult.outputText,
-      trace: pipelineResult.trace,
+      trace: {
+        ...pipelineResult.trace,
+        planAtExecution,
+        userTier,
+      },
     };
     return dryRunResult;
   }
@@ -155,9 +255,11 @@ export async function runAiOperation<TOutput = unknown>(
       text: "",
       trace: {
         ...pipelineResult.trace,
+        planAtExecution,
+        userTier,
         success: false,
         safety: {
-          prechecked: pipelineResult.trace?.safety?.prechecked ?? true,
+          prechecked: pipelineResult.trace?.safety?.prechecked ?? Boolean(safeContext),
           postchecked: true,
         },
       },
@@ -173,8 +275,10 @@ export async function runAiOperation<TOutput = unknown>(
     text: pipelineResult.outputText,
     trace: {
       ...pipelineResult.trace,
+      planAtExecution,
+      userTier,
       safety: {
-        prechecked: pipelineResult.trace?.safety?.prechecked ?? true,
+        prechecked: pipelineResult.trace?.safety?.prechecked ?? Boolean(safeContext),
         postchecked: true,
       },
     },

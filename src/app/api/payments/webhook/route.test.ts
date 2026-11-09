@@ -14,10 +14,19 @@ vi.mock("@/lib/supabase/service", () => ({
 
 // Mock MercadoPago
 const mockPreApprovalGet = vi.fn();
+const mockPaymentGet = vi.fn();
+const mockInvoiceGet = vi.fn();
+
 vi.mock("mercadopago", () => ({
   PreApproval: class {
     get = mockPreApprovalGet;
-  }
+  },
+  Payment: class {
+    get = mockPaymentGet;
+  },
+  Invoice: class {
+    get = mockInvoiceGet;
+  },
 }));
 
 vi.mock("@/lib/mercadopago-webhook", () => ({
@@ -62,8 +71,8 @@ describe("POST /api/payments/webhook", () => {
     expect(mockSupabase.rpc).not.toHaveBeenCalled();
   });
 
-  it("ignores non-subscription events", async () => {
-    const req = new Request("http://localhost/api/payments/webhook?type=payment&data.id=123", {
+  it("ignores unknown events", async () => {
+    const req = new Request("http://localhost/api/payments/webhook?type=unknown_event&data.id=123", {
       method: "POST"
     });
     const res = await POST(req);
@@ -104,7 +113,7 @@ describe("POST /api/payments/webhook", () => {
     expect(mockSupabase.rpc).not.toHaveBeenCalled();
   });
 
-  it("calls RPC successfully when authorized", async () => {
+  it("updates lifecycle without granting paid entitlement when preapproval authorized", async () => {
     mockPreApprovalGet.mockResolvedValueOnce({
       id: "123",
       external_reference: "user__profeaplus__staging",
@@ -112,19 +121,50 @@ describe("POST /api/payments/webhook", () => {
       date_created: "2026-01-01",
     });
 
-    const mockSelect = vi.fn().mockReturnValue({ single: vi.fn().mockResolvedValue({ error: null, data: { user_id: "user", mp_external_reference: "user__profeaplus__staging", mp_plan: "profeaplus" } }) });
+    const mockSelect = vi.fn().mockReturnValue({ single: vi.fn().mockResolvedValue({ error: null, data: { id: "sub-1", user_id: "user", mp_external_reference: "user__profeaplus__staging", mp_plan: "profeaplus" } }) });
+    const mockUpdate = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) });
     mockSupabase.from.mockReturnValueOnce({ select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ eq: mockSelect }) }) });
-
-    mockSupabase.rpc.mockResolvedValueOnce({ data: { applied: true, final_status: "authorized" }, error: null });
+    mockSupabase.from.mockReturnValueOnce({ update: mockUpdate });
 
     const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=123", { method: "POST" });
     const res = await POST(req);
 
     expect(res.status).toBe(200);
-    expect(mockSupabase.rpc).toHaveBeenCalledWith("sync_mp_subscription_to_entitlements", expect.objectContaining({
-      p_user_id: "user",
-      p_mp_preapproval_id: "123",
-      p_mp_status: "authorized",
+    // PreApproval authorized does NOT call entitlement RPC
+    expect(mockSupabase.rpc).not.toHaveBeenCalled();
+    expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      mp_status: "authorized",
+    }));
+  });
+
+  it("calls apply_verified_mp_payment_entitlement when subscription_authorized_payment approved", async () => {
+    mockInvoiceGet.mockResolvedValueOnce({
+      id: "inv-123",
+      preapproval_id: "preapp-123",
+      transaction_amount: 22000,
+      currency_id: "CLP",
+      payment: {
+        id: "pay-999",
+        status: "approved",
+        status_detail: "accredited",
+      },
+    });
+
+    const mockSelect = vi.fn().mockReturnValue({ single: vi.fn().mockResolvedValue({ error: null, data: { id: "sub-1", user_id: "user", mp_external_reference: "user__profeaplus", mp_plan: "profeaplus" } }) });
+    mockSupabase.from.mockReturnValueOnce({ select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ eq: mockSelect }) }) });
+    mockSupabase.rpc.mockResolvedValueOnce({ data: { applied: true, duplicate: false }, error: null });
+
+    const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv-123", { method: "POST" });
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+    expect(mockSupabase.rpc).toHaveBeenCalledWith("apply_verified_mp_payment_entitlement", expect.objectContaining({
+      p_mp_preapproval_id: "preapp-123",
+      p_provider_payment_id: "pay-999",
+      p_provider_authorized_payment_id: "inv-123",
+      p_transaction_amount: 22000,
+      p_currency_id: "CLP",
+      p_provider_status: "approved",
     }));
   });
 
@@ -220,22 +260,28 @@ describe("POST /api/payments/webhook", () => {
   });
 
   it("delegates idempotency to RPC for duplicates", async () => {
-    mockPreApprovalGet.mockResolvedValueOnce({
-      id: "123",
-      external_reference: "user__profeaplus__staging",
-      status: "authorized",
-      date_created: "2026-01-01",
+    mockInvoiceGet.mockResolvedValueOnce({
+      id: "inv-dup",
+      preapproval_id: "preapp-dup",
+      transaction_amount: 22000,
+      currency_id: "CLP",
+      payment: {
+        id: "pay-dup",
+        status: "approved",
+        status_detail: "accredited",
+      },
     });
 
-    const mockSelect = vi.fn().mockReturnValue({ single: vi.fn().mockResolvedValue({ error: null, data: { user_id: "user", mp_external_reference: "user__profeaplus__staging", mp_plan: "profeaplus" } }) });
+    const mockSelect = vi.fn().mockReturnValue({ single: vi.fn().mockResolvedValue({ error: null, data: { id: "sub-1", user_id: "user", mp_external_reference: "user__profeaplus", mp_plan: "profeaplus" } }) });
     mockSupabase.from.mockReturnValueOnce({ select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ eq: mockSelect }) }) });
-    mockSupabase.rpc.mockResolvedValueOnce({ data: { applied: true, idempotent: true, final_status: "authorized" }, error: null });
+    mockSupabase.rpc.mockResolvedValueOnce({ data: { applied: false, duplicate: true, reason: "payment_already_processed" }, error: null });
 
-    const req = new Request("http://localhost/api/payments/webhook?type=preapproval&data.id=123", { method: "POST" });
+    const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv-dup", { method: "POST" });
     const res = await POST(req);
 
     expect(res.status).toBe(200);
-    // The webhook just delegates and handles the idempotent flag properly (logs it)
-    expect(mockSupabase.rpc).toHaveBeenCalled();
+    expect(mockSupabase.rpc).toHaveBeenCalledWith("apply_verified_mp_payment_entitlement", expect.objectContaining({
+      p_provider_payment_id: "pay-dup",
+    }));
   });
 });

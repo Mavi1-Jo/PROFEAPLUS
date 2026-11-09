@@ -1,4 +1,5 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
@@ -106,7 +107,10 @@ export async function createTeachingResource(formData: FormData) {
     source_type: "manual",
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[RESOURCES_CREATE_ERROR]", safeErrorInfo(error));
+    return { error: "No se pudo crear el recurso. Intenta nuevamente." };
+  }
 
   revalidatePath("/app/recursos");
   return { success: true };
@@ -294,10 +298,10 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
       section: "Recursos pedagógicos",
       action: "teaching_resource",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const aiResult = await runAiOperation({
         operationKey: "resources.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",

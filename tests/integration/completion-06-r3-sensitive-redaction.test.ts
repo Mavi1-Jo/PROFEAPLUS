@@ -130,7 +130,7 @@ describe("COMPLETION-06-R3 Comprehensive PII & Sensitive Redaction Suite", () =>
   });
 
   it("19. residual scan detecta rutas locales o URLs firmadas y falla", () => {
-    const scan = performResidualSafetyScan("Archivo cargado en C:\\Users\\Jorge\\file.png con storage/v1/object/sign/abc");
+    const scan = performResidualSafetyScan("Archivo cargado en C:\\Users\\test-user\\file.png con storage/v1/object/sign/abc");
     expect(scan.passed).toBe(false);
   });
 

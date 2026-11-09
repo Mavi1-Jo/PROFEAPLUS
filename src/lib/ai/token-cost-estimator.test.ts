@@ -10,7 +10,7 @@ async function runTests() {
   assert.strictEqual(estimateTokensFromText(""), 0, "Empty string should return 0 tokens");
   assert.strictEqual(estimateTokensFromText("   "), 0, "Whitespace string should return 0 tokens");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  assert.strictEqual(estimateTokensFromText(null as any), 0, "Null should return 0 tokens");
+  assert.strictEqual(estimateTokensFromText(null), 0, "Null should return 0 tokens");
 
   // 2. texto corto estima tokens positivos
   const shortTokens = estimateTokensFromText("Hola mundo");

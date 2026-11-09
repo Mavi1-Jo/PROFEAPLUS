@@ -1,4 +1,7 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
+
+import { evaluateDataAvailability, type DataAvailabilityStatus } from "@/lib/data-availability";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
@@ -41,6 +44,9 @@ export type ReinforcementSuggestion = {
 };
 
 export type ReinforcementEvidence = {
+  status?: DataAvailabilityStatus;
+  unavailableSources?: string[];
+  warning?: string;
   alerts: Array<{
     id: string;
     alert_type: string;
@@ -67,6 +73,8 @@ export type ReinforcementEvidence = {
     evaluations?: { id: string; title: string } | null;
   }>;
   summary: {
+    status?: DataAvailabilityStatus;
+    unavailableSources?: string[];
     openAlerts: number;
     openTasks: number;
     lowGrades: number;
@@ -76,6 +84,8 @@ export type ReinforcementEvidence = {
 };
 
 const EMPTY_EVIDENCE: ReinforcementEvidence = {
+  status: "UNAVAILABLE",
+  unavailableSources: ["auth"],
   alerts: [],
   tasks: [],
   gradebook: [],
@@ -223,28 +233,53 @@ export async function getReinforcementEvidence(input?: {
     })(),
   ]);
 
+  const failedSources: string[] = [];
   const alerts =
-    alertsRes.status === "fulfilled" ? ((alertsRes.value.data ?? []) as ReinforcementEvidence["alerts"]) : [];
-  const tasks =
-    tasksRes.status === "fulfilled" ? ((tasksRes.value.data ?? []) as ReinforcementEvidence["tasks"]) : [];
-  const gradebook =
-    gradebookRes.status === "fulfilled"
-      ? ((gradebookRes.value.data ?? []) as unknown as ReinforcementEvidence["gradebook"])
-      : [];
+    alertsRes.status === "fulfilled" && !alertsRes.value.error
+      ? ((alertsRes.value.data ?? []) as ReinforcementEvidence["alerts"])
+      : null;
+  if (alerts === null) failedSources.push("alerts");
 
-  const openAlerts = alerts.length;
-  const openTasks = tasks.length;
-  const lowGrades = gradebook.filter((g) => g.grade_numeric != null && g.grade_numeric < 4).length;
-  const pendingGrades = gradebook.filter(
-    (g) => g.grade_numeric == null && !g.grade_text
-  ).length;
-  const absences = alerts.filter((a) => a.alert_type === "student_absent").length;
+  const tasks =
+    tasksRes.status === "fulfilled" && !tasksRes.value.error
+      ? ((tasksRes.value.data ?? []) as ReinforcementEvidence["tasks"])
+      : null;
+  if (tasks === null) failedSources.push("tasks");
+
+  const gradebook =
+    gradebookRes.status === "fulfilled" && !gradebookRes.value.error
+      ? ((gradebookRes.value.data ?? []) as unknown as ReinforcementEvidence["gradebook"])
+      : null;
+  if (gradebook === null) failedSources.push("gradebook");
+
+  const availability = evaluateDataAvailability({
+    data: { alerts: alerts ?? [], tasks: tasks ?? [], gradebook: gradebook ?? [] },
+    optionalFailed: failedSources.length < 3 ? failedSources : undefined,
+    requiredFailed: failedSources.length === 3 ? failedSources : undefined,
+  });
+
+  const openAlerts = alerts !== null ? alerts.length : null;
+  const openTasks = tasks !== null ? tasks.length : null;
+  const lowGrades = gradebook !== null ? gradebook.filter((g) => g.grade_numeric != null && g.grade_numeric < 4).length : null;
+  const pendingGrades = gradebook !== null ? gradebook.filter((g) => g.grade_numeric == null && !g.grade_text).length : null;
+  const absences = alerts !== null ? alerts.filter((a) => a.alert_type === "student_absent").length : null;
 
   return {
-    alerts,
-    tasks,
-    gradebook,
-    summary: { openAlerts, openTasks, lowGrades, pendingGrades, absences },
+    status: availability.status,
+    unavailableSources: availability.unavailableSources,
+    warning: availability.warning,
+    alerts: alerts ?? [],
+    tasks: tasks ?? [],
+    gradebook: gradebook ?? [],
+    summary: {
+      status: availability.status,
+      unavailableSources: availability.unavailableSources,
+      openAlerts: openAlerts !== null ? openAlerts : 0,
+      openTasks: openTasks !== null ? openTasks : 0,
+      lowGrades: lowGrades !== null ? lowGrades : 0,
+      pendingGrades: pendingGrades !== null ? pendingGrades : 0,
+      absences: absences !== null ? absences : 0,
+    },
   };
 }
 
@@ -291,7 +326,10 @@ export async function createManualReinforcementSuggestion(formData: FormData) {
     status: "draft",
   });
 
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("[REINFORCEMENT_CREATE_ERROR]", safeErrorInfo(error));
+    return { error: "No se pudo crear la sugerencia de reforzamiento." };
+  }
 
   revalidatePath("/app/reforzamiento");
   return { success: true };
@@ -352,19 +390,47 @@ export async function generateReinforcementSuggestion(input: {
     }),
   ]);
 
+  if (evidence.status === "UNAVAILABLE") {
+    throw new Error("La evidencia pedagógica requerida no está disponible temporalmente. Intente nuevamente más tarde.");
+  }
+
   const { summary } = evidence;
 
-  const evidenceSummaryText = [
-    summary.openAlerts > 0 ? `- ${summary.openAlerts} alerta(s) abierta(s)` : null,
-    summary.openTasks > 0 ? `- ${summary.openTasks} tarea(s) pedagógica(s) pendiente(s)` : null,
-    summary.lowGrades > 0 ? `- ${summary.lowGrades} nota(s) bajo 4.0` : null,
-    summary.pendingGrades > 0 ? `- ${summary.pendingGrades} nota(s) sin registrar` : null,
-    summary.absences > 0 ? `- ${summary.absences} ausencia(s) detectada(s)` : null,
-    relatedQuestionIds.length > 0 ? `- ${relatedQuestionIds.length} pregunta(s) del banco disponible(s)` : null,
-    relatedResourceIds.length > 0 ? `- ${relatedResourceIds.length} recurso(s) pedagógico(s) disponible(s)` : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const evidenceLines: string[] = [];
+  if (summary.openAlerts !== null) {
+    if (summary.openAlerts > 0) evidenceLines.push(`- ${summary.openAlerts} alerta(s) abierta(s)`);
+  } else {
+    evidenceLines.push("- Alertas: fuente no disponible temporalmente");
+  }
+
+  if (summary.openTasks !== null) {
+    if (summary.openTasks > 0) evidenceLines.push(`- ${summary.openTasks} tarea(s) pedagógica(s) pendiente(s)`);
+  } else {
+    evidenceLines.push("- Tareas: fuente no disponible temporalmente");
+  }
+
+  if (summary.lowGrades !== null) {
+    if (summary.lowGrades > 0) evidenceLines.push(`- ${summary.lowGrades} nota(s) bajo 4.0`);
+  } else {
+    evidenceLines.push("- Calificaciones: fuente no disponible temporalmente");
+  }
+
+  if (summary.pendingGrades !== null && summary.pendingGrades > 0) {
+    evidenceLines.push(`- ${summary.pendingGrades} nota(s) sin registrar`);
+  }
+  if (summary.absences !== null && summary.absences > 0) {
+    evidenceLines.push(`- ${summary.absences} ausencia(s) detectada(s)`);
+  }
+  if (relatedQuestionIds.length > 0) {
+    evidenceLines.push(`- ${relatedQuestionIds.length} pregunta(s) del banco disponible(s)`);
+  }
+  if (relatedResourceIds.length > 0) {
+    evidenceLines.push(`- ${relatedResourceIds.length} recurso(s) pedagógico(s) disponible(s)`);
+  }
+
+  const evidenceSummaryText = evidenceLines.length > 0
+    ? evidenceLines.join("\n")
+    : "- Sin evidencia específica registrada en las fuentes disponibles";
 
   const alertTitles = evidence.alerts
     .slice(0, 3)
@@ -444,7 +510,13 @@ Evidencia del sistema:
 ${evidenceSummaryText || "- Sin evidencia específica disponible aún"}
 ${alertTitles ? `\nAlertas detectadas:\n${alertTitles}` : ""}
 ${taskTitles ? `\nTareas pendientes:\n${taskTitles}` : ""}
-${safeEvidenceContext ? `\nContexto adicional del docente:\n${safeEvidenceContext}` : ""}
+${safeEvidenceContext ? `\nContexto adicional del docente:\n${safeEvidenceContext}` : ""}${
+  evidence.status === "PARTIAL"
+    ? `\n\nAVISO DE DISPONIBILIDAD DE DATOS:\nFuentes de evidencia no disponibles temporalmente: ${evidence.unavailableSources?.join(
+        ", "
+      )}. Algunas fuentes de datos no estuvieron disponibles; no afirmes ni infieras ausencia de dificultades o antecedentes a partir de fuentes no disponibles.`
+    : ""
+}
 
 Instrucciones adicionales para este módulo:
 - Propón un plan de reforzamiento concreto y realizable, basado en la evidencia disponible.
@@ -467,10 +539,10 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
       section: "Apoyo a estudiantes",
       action: "reinforcement_suggestion",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const aiResult = await runAiOperation({
         operationKey: "reinforcement.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",

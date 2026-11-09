@@ -1067,13 +1067,13 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
         action: "analyze_document",
         planId,
       },
-      execute: async () => {
+      execute: async (usageCtx) => {
         // Llamada IA con manejo de error controlado
         let aiText: string;
         try {
           const aiResult = await runAiOperation({
             operationKey: "monthly_planning.analyze_document",
-            userTier: "paid",
+            usageContext: usageCtx,
             prompt: safePromptContext,
             responseSchema: {
               type: "OBJECT",
@@ -1377,7 +1377,7 @@ export async function generateMonthlyPlanWeekMaterials(
         materialCount: materialTypes.length,
         materialTypes: materialTypes.join(","),
       },
-      execute: async () => {
+      execute: async (usageCtx) => {
         const originalStatus = weekStatus;
 
         // Marcar semana como generando
@@ -1393,7 +1393,7 @@ export async function generateMonthlyPlanWeekMaterials(
           try {
             const aiResult = await runAiOperation({
               operationKey: "monthly_planning.generate_materials",
-              userTier: "paid",
+              usageContext: usageCtx,
               requestedMode: "reviewed",
               prompt: safePromptContext,
               responseSchema: {
@@ -1860,12 +1860,12 @@ export async function adjustMonthlyPlanMaterial(
         planId: plan.id,
         weekId: week.id,
       },
-      execute: async () => {
+      execute: async (usageCtx) => {
         let aiText: string;
         try {
           const aiResult = await runAiOperation({
             operationKey: "monthly_planning.adjust_material",
-            userTier: "paid",
+            usageContext: usageCtx,
             prompt: safePromptContext,
             responseSchema: {
               type: "OBJECT",

@@ -1,0 +1,187 @@
+{
+  "audit_metadata": {
+    "source_sha": "1158eb1b5088886eca484c8a8199b08d2f96c958",
+    "timestamp": "2026-09-23T14:30:00-03:00",
+    "environment": "Staging (https://profeaplus-fbniwfd9j-mavi-innovaitions-projects.vercel.app)",
+    "audit_type": "Adversarial, evidence-based UX/UI audit & canonical polish reconciliation",
+    "auditor": "Antigravity Control Plane V7.0.0 (Project-Aware Hardened)",
+    "total_routes_inventoried": 53,
+    "total_viewports_evaluated": 4,
+    "human_beta_status": "DEFERRED_BY_OWNER"
+  },
+  "summary": {
+    "total_findings": 9,
+    "by_severity": {
+      "blockers": 0,
+      "high": 1,
+      "medium": 3,
+      "low": 5
+    },
+    "by_priority": {
+      "must_fix_before_handoff": 0,
+      "should_fix": 4,
+      "polish": 3,
+      "post_handoff_experiment": 2
+    },
+    "by_type": {
+      "ux": 3,
+      "copy": 3,
+      "information_architecture": 1,
+      "visual": 1,
+      "accessibility": 1
+    },
+    "by_status": {
+      "fixed": 7,
+      "deferred_to_human_validation": 2,
+      "open": 0
+    }
+  },
+  "scorecard": {
+    "clarity": 4.7,
+    "consistency": 4.9,
+    "learnability": 4.5,
+    "efficiency": 4.8,
+    "visual_quality": 4.8,
+    "mobile": 4.5,
+    "accessibility_sanity": "PASS",
+    "teacher_fit": 4.9,
+    "flow_builder_teacher_friendly": "IMPROVED_BUT_REQUIRES_HUMAN_VALIDATION"
+  },
+  "canonical_reconciliation": {
+    "credit_model_drift": false,
+    "ai_mode_drift": false,
+    "curriculum_dataset_scope": "6 baseline reference OAs (CL MINEDUC 2018; Básica & Media; Lenguaje, Matemáticas, Ciencias Naturales, Historia)",
+    "curriculum_ui_claims_truthful": true,
+    "google_classroom_reality": "FOUNDATION_SAFE_OFF",
+    "classroom_ui_claims_truthful": true,
+    "flow_template_registry_count": 29
+  },
+  "findings": [
+    {
+      "id": "UX-001",
+      "severity": "HIGH",
+      "priority": "SHOULD_FIX",
+      "type": "UX",
+      "status": "FIXED_AND_RUNTIME_VERIFIED",
+      "surface": "/app/automatizaciones -> Flow Builder Modal",
+      "evidence": "On mobile viewport (390x844), when editing a node in the Flow Builder modal, the inspector panel had a fixed width of w-80 (320px) arranged in flex-row alongside the canvas inside a 95vw dialog. On a 390px mobile viewport, this left less than 70px for the canvas, causing severe visual cramping. In subsequent micro-certification, an initial fix caused a desktop regression where generic DialogContent's sm:max-w-sm constrained the modal to 384px (canvas ~79.9px at 1440x900).",
+      "user_impact": "Teachers attempting to adjust or view custom automations on a mobile device or desktop could not comfortably navigate the visual canvas or configure node properties.",
+      "root_cause": "The FlowBuilderModal container lacked a mobile overlay pattern, and DialogContent default sm:max-w-sm overrode non-responsive max-w-6xl on desktop due to tailwind-merge breakpoint group precedence.",
+      "recommendation": "On viewports below 768px (md), render FlowNodeInspector as a slide-over bottom sheet or drawer overlay. On desktop/tablet, explicitly override sm:max-w-sm with responsive max-w classes (sm:max-w-[95vw] md:max-w-5xl lg:max-w-6xl).",
+      "change_size": "30m–2h",
+      "resolution": "Fixed and Runtime-Verified: (1) On viewports <768px, FlowNodeInspector renders as an overlay slide-over panel preserving 100% canvas width (FLOW_BUILDER_MOBILE_USABILITY=PASS, FLOW_BUILDER_MOBILE_REGRESSION=PASS). (2) Desktop regression detected in post-polish micro-certification was repaired via responsive max-w overrides in FlowBuilderModal (sm:max-w-[95vw] md:max-w-5xl lg:max-w-6xl) restoring full 1152px dialog with 832px canvas on 1440x900 and 1280x800, and 729.6px dialog with 409.6px canvas on 768x1024 tablet. Generic dialogs remain unaffected at 384px. Verified in physical multi-viewport runtime (FLOW_BUILDER_DESKTOP_LAYOUT=PASS, FLOW_BUILDER_LAPTOP_LAYOUT=PASS, FLOW_BUILDER_TABLET_LAYOUT=PASS)."
+    },
+    {
+      "id": "UX-002",
+      "severity": "MEDIUM",
+      "priority": "SHOULD_FIX",
+      "type": "COPY",
+      "status": "FIXED",
+      "surface": "/app/automatizaciones (Automation Hub Header & Action Nodes)",
+      "evidence": "The status pill in the Automation Hub header displayed 'SAFE-OFF Activo' (<Badge variant='secondary' className='text-2xs font-normal'>SAFE-OFF Activo</Badge>).",
+      "user_impact": "Riesgo de confusión para usuarios no técnicos: 'SAFE-OFF' puede interpretarse como que el sistema está inactivo o apagado en lugar de protegido en modo borrador pedagógico seguro.",
+      "root_cause": "Architectural and governance naming leaked directly into user-facing badge copy.",
+      "recommendation": "Replace 'SAFE-OFF Activo' with teacher-friendly copy such as 'Protección docente activa' paired with a tooltip: 'Nada se ejecuta ni se envía sin tu revisión y aprobación previa.'.",
+      "change_size": "<30 min",
+      "resolution": "Fixed: Replaced user-facing badge copy with 'Protección docente activa' and tooltip: 'Nada se ejecuta ni se envía sin tu revisión y aprobación previa.'. All internal SAFE_OFF architectural contracts remain untouched."
+    },
+    {
+      "id": "UX-003",
+      "severity": "MEDIUM",
+      "priority": "SHOULD_FIX",
+      "type": "INFORMATION_ARCHITECTURE",
+      "status": "FIXED",
+      "surface": "/app/estudiantes (Global Students View)",
+      "evidence": "On the global /app/estudiantes page, teachers could view all enrolled students across courses or view an empty state, but there was no direct 'Añadir estudiante' or 'Importar alumnos' button on this page.",
+      "user_impact": "Teachers naturally expect to manage their roster directly from the 'Estudiantes' sidebar entry without having to navigate back to 'Mis cursos'.",
+      "root_cause": "The student creation modals were historically bound only to a single course detail page.",
+      "recommendation": "Add prominent '+ Añadir Alumno' and 'Importar alumnos' buttons on /app/estudiantes with a Course Selector dropdown in the modal, reusing canonical server actions.",
+      "change_size": "30m–2h",
+      "resolution": "Fixed: Added visible '+ Añadir Alumno' and 'Importar alumnos' buttons to /app/estudiantes header and empty state, with dynamic course selection dropdown reusing canonical createStudent and importStudentsBulk actions."
+    },
+    {
+      "id": "UX-004",
+      "severity": "LOW",
+      "priority": "POLISH",
+      "type": "COPY",
+      "status": "FIXED",
+      "surface": "/app/automatizaciones (Category Tabs)",
+      "evidence": "One of the category filter tabs in the Automation Hub was labeled 'Flujos Hero (3)'.",
+      "user_impact": "Silicon Valley product management jargon ('Hero') is unfamiliar to classroom teachers.",
+      "root_cause": "Internal product classification (HERO_FLOW) exposed directly in the UI category array.",
+      "recommendation": "Rename the tab to 'Flujos Destacados' or 'Automatizaciones Integradas'.",
+      "change_size": "<30 min",
+      "resolution": "Fixed: Renamed user-facing tab to 'Flujos Destacados (3)'. Internal HERO_FLOW registry keys remain unchanged."
+    },
+    {
+      "id": "UX-005",
+      "severity": "LOW",
+      "priority": "POLISH",
+      "type": "VISUAL",
+      "status": "FIXED",
+      "surface": "Mobile Viewports across /app/alertas, /app/documentos-institucionales, /app/revision-pedagogica, /app/comunicaciones, /app/configuracion/integraciones, /app/estudiantes",
+      "evidence": "Page headings used hardcoded 'text-3xl font-bold tracking-tight' without responsive scaling, wrapping into 3 lines on mobile viewports.",
+      "user_impact": "Headings consumed excessive vertical viewport space on mobile, pushing primary actions and content cards below the fold.",
+      "root_cause": "Lack of responsive typography classes on page headers.",
+      "recommendation": "Standardize page headers to use 'text-2xl sm:text-3xl font-bold tracking-tight'.",
+      "change_size": "<30 min",
+      "resolution": "Fixed: Standardized page headings to 'text-2xl sm:text-3xl font-bold tracking-tight' across all identified surfaces."
+    },
+    {
+      "id": "UX-006",
+      "severity": "LOW",
+      "priority": "POST_HANDOFF_EXPERIMENT",
+      "type": "UX",
+      "status": "DEFERRED_TO_HUMAN_VALIDATION",
+      "surface": "/app/automatizaciones (Automation Hub initial view)",
+      "evidence": "All 29 templates are presented across category tabs without an automated 1-click starter pack.",
+      "user_impact": "Hipótesis UX: Profesores novatos podrían beneficiarse de un paquete inicial de 3 reglas esenciales preseleccionadas.",
+      "root_cause": "Definir cuáles 3 reglas son las más universales requiere observación empírica con profesores en aula.",
+      "recommendation": "Evaluar con cohortes reales de docentes tras lanzamiento si un starter pack mejora la tasa de activación de automatizaciones.",
+      "change_size": "2–8h",
+      "resolution": "DEFERRED_TO_HUMAN_VALIDATION: Requiere evidencia humana de aula sobre la combinación de reglas óptima."
+    },
+    {
+      "id": "UX-007",
+      "severity": "LOW",
+      "priority": "POLISH",
+      "type": "ACCESSIBILITY",
+      "status": "FIXED",
+      "surface": "/app/evaluaciones/[id] & /app/evaluaciones/resultados (Grades Matrix & Gradebook)",
+      "evidence": "The grades matrix table used overflow-x-auto, but native mobile browser scrollbars remain hidden until active scrolling occurs.",
+      "user_impact": "Teachers on touch tablets or smartphones may not immediately perceive that additional evaluation columns exist to the right of the visible screen area.",
+      "root_cause": "Native mobile webkit scrollbars remain hidden until active scrolling occurs.",
+      "recommendation": "Add a subtle right-side gradient shadow or horizontal scroll hint indicator when table content exceeds container width.",
+      "change_size": "30m–2h",
+      "resolution": "Fixed: Added subtle right-side gradient shadow and explanatory mobile text hint 'Desliza horizontalmente para ver todas las columnas →' without blocking touch events."
+    },
+    {
+      "id": "UX-008",
+      "severity": "LOW",
+      "priority": "POST_HANDOFF_EXPERIMENT",
+      "type": "UX",
+      "status": "DEFERRED_TO_HUMAN_VALIDATION",
+      "surface": "/app/evaluaciones (Evaluation Creation Form)",
+      "evidence": "Accidental navigation away from unpersisted form fields clears in-progress input state.",
+      "user_impact": "Inconveniencia menor si el docente navega por error fuera del formulario antes de guardar.",
+      "root_cause": "Form state is held in ephemeral React component state without sessionStorage persistence.",
+      "recommendation": "Evaluar persistencia en sessionStorage considerando políticas de privacidad y cierre de sesión.",
+      "change_size": "30m–2h",
+      "resolution": "DEFERRED_TO_HUMAN_VALIDATION: Requiere evaluar impacto en privacidad docente antes de persistir datos escolares en almacenamiento de sesión local."
+    },
+    {
+      "id": "UX-009",
+      "severity": "MEDIUM",
+      "priority": "SHOULD_FIX",
+      "type": "COPY",
+      "status": "FIXED",
+      "surface": "/app/automatizaciones -> Flow Builder",
+      "evidence": "Flow Builder exposed technical engineering vocabulary: 'Evento Gatillador', 'Disparador personalizado', 'Regla de Condición', 'Control Humano y Aprobación', and 'Acciones'.",
+      "user_impact": "Fricción cognitiva para docentes no técnicos al diseñar secuencias pedagógicas personalizadas.",
+      "root_cause": "Engineering workflow vocabulary exposed directly in inspector headers and node badges.",
+      "recommendation": "Replace with teacher-friendly questions: ¿Cuándo iniciar?, ¿Qué condición debe cumplirse? (Criterio), ¿Qué debe preparar PROFE A+? (Paso a realizar).",
+      "change_size": "<30 min",
+      "resolution": "Fixed: Replaced user-facing inspector headings and palette labels with teacher-friendly questions while preserving all internal technical contracts, schemas, and node types."
+    }
+  ]
+}

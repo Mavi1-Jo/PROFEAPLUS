@@ -1,3 +1,4 @@
+import os from "node:os";
 import { execSync, execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -6,10 +7,10 @@ import { fileURLToPath } from "url";
 import tsCompiler from "typescript";
 
 const ROOT_DIR = process.cwd();
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = path.join(TEMP_DIR, "profea-c06-r3-220-final");
 const WORKTREE_STAGING_DIR = path.join(TEMP_DIR, "profea-c06-r3-220-worktree-staging");
-const DESKTOP_DIR = path.join(process.env.USERPROFILE || "C:\\Users\\Jorge", "Desktop");
+const DESKTOP_DIR = path.join(process.env.USERPROFILE || os.homedir(), "Desktop");
 
 const EVIDENCE_ZIP_PATH = path.join(DESKTOP_DIR, "PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_220.zip");
 const WORKTREE_ZIP_PATH = path.join(DESKTOP_DIR, "PROFEAPLUS_C06_R3_WORKTREE_220_SANITIZED.zip");

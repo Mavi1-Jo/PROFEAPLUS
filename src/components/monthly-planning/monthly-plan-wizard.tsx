@@ -32,6 +32,7 @@ import type {
 } from "@/app/actions/monthly-planning";
 import { DATA_LIMITS } from "@/lib/data-limits";
 import { AI_MODES_UI } from "@/lib/ai-modes";
+import { CurriculumOaPicker } from "@/components/curriculum/curriculum-oa-picker";
 
 
 
@@ -126,7 +127,11 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
     return null;
   }
 
-  function handleNextStep() {
+  function handleNextStep(e?: React.MouseEvent) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     setClientError(null);
     if (!requireAuth()) return;
     const err = validateStep1();
@@ -141,6 +146,8 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setClientError(null);
+
+    if (step !== 2) return;
 
     if (!requireAuth()) return;
 
@@ -396,33 +403,26 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
                 </p>
               </div>
 
-              {/* Objetivo general */}
+              {/* Objetivo general conectado con Curriculum Engine */}
               <div className="space-y-1.5">
-                <Label htmlFor="wiz-objective" className="text-xs font-medium">
-                  Objetivo general breve del mes (opcional)
-                </Label>
-                <Textarea
+                <CurriculumOaPicker
                   id="wiz-objective"
+                  subject={subject}
+                  level={level}
                   value={generalObjective}
-                  onChange={(e) => setGeneralObjective(e.target.value)}
-                  placeholder="Ej: Fortalecer lectura inicial y comprensión de textos breves."
-                  rows={2}
-                  className="text-sm resize-none"
+                  onChange={(val) => setGeneralObjective(val)}
                   disabled={isPending}
-                  maxLength={DATA_LIMITS.monthlyPlanningGeneralObjective + 50}
+                  maxLength={DATA_LIMITS.monthlyPlanningGeneralObjective}
                 />
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-[11px] text-muted-foreground">
-                    Escribe una frase breve. El temario completo va en Documento base.
-                  </p>
-                  <span className={`text-[11px] shrink-0 tabular-nums ${objectiveError ? "text-destructive font-medium" : objectiveWarning ? "text-amber-600" : "text-muted-foreground"}`}>
-                    {objectiveLength}/{DATA_LIMITS.monthlyPlanningGeneralObjective}
-                  </span>
-                </div>
                 {objectiveWarning && (
                   <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5 flex items-start gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     Si estás pegando un temario completo, usa la sección Documento base del siguiente paso.
+                  </p>
+                )}
+                {objectiveError && (
+                  <p className="text-[11px] text-destructive font-medium">
+                    El objetivo supera el límite de {DATA_LIMITS.monthlyPlanningGeneralObjective} caracteres.
                   </p>
                 )}
               </div>
@@ -587,7 +587,7 @@ export function MonthlyPlanWizard({ courses }: MonthlyPlanWizardProps) {
               </p>
               <Button
                 type="button"
-                onClick={handleNextStep}
+                onClick={(e) => handleNextStep(e)}
                 disabled={isPending}
                 className="gap-2 ml-auto"
               >

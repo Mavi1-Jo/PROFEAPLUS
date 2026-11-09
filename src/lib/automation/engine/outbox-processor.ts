@@ -9,6 +9,8 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { createExecutionPrincipal } from '../security/execution-principal';
 import { evaluateConditionTree } from './condition-evaluator';
 import { executeAlertActionCommit } from '../adapters/alert-adapter';
+import { executeCommunicationActionCommit } from '../adapters/communication-adapter';
+import { executeTaskActionCommit } from '../adapters/task-adapter';
 import { generateExecutionStepReceipt } from '../audit/receipt-generator';
 import { ConditionNode, ActionStepDefinition } from '../types';
 
@@ -38,7 +40,7 @@ export async function processOutboxEventRecord(
     .from('automation_definitions')
     .select('id, current_version_id, status')
     .eq('teacher_id', teacherId)
-    .eq('status', 'ACTIVE');
+    .in('status', ['ENABLED', 'ACTIVE']);
 
   if (defError) {
     throw new Error(`Failed to query definitions: ${defError.message}`);
@@ -158,6 +160,101 @@ export async function processOutboxEventRecord(
 
         if (commitRes.ok) {
           alertsCreated += 1;
+          const { receipt } = generateExecutionStepReceipt({
+            execution_id: executionId,
+            execution_step_id: step.step_id,
+            definition_version_id: version.id,
+            action_type: step.action_type,
+            action_version: step.action_version,
+            input_payload: stepInputs,
+            context_payload: facts,
+            result_payload: commitRes.data,
+            attempt: 1,
+          });
+
+          await supabase.from('automation_execution_steps').insert({
+            execution_id: executionId,
+            step_id: step.step_id,
+            action_type: step.action_type,
+            action_version: step.action_version,
+            status: 'COMPLETED',
+            attempt: 1,
+            input_hash: receipt.input_hash,
+            context_hash: receipt.context_hash,
+            commit_result: commitRes.data as unknown as Record<string, unknown>,
+            receipt_payload: receipt as unknown as Record<string, unknown>,
+          });
+        } else {
+          await supabase.from('automation_execution_steps').insert({
+            execution_id: executionId,
+            step_id: step.step_id,
+            action_type: step.action_type,
+            action_version: step.action_version,
+            status: 'FAILED',
+            attempt: 1,
+            input_hash: 'failed',
+            context_hash: 'failed',
+            failure_metadata: { error: commitRes.error },
+          });
+        }
+      } else if (step.action_type.startsWith('communication.')) {
+        const stepInputs = (step.input_mapping as Record<string, unknown>) || {};
+        const commitRes = await executeCommunicationActionCommit(
+          supabase,
+          principal,
+          step.action_type,
+          stepInputs,
+          step.step_id
+        );
+
+        if (commitRes.ok) {
+          const { receipt } = generateExecutionStepReceipt({
+            execution_id: executionId,
+            execution_step_id: step.step_id,
+            definition_version_id: version.id,
+            action_type: step.action_type,
+            action_version: step.action_version,
+            input_payload: stepInputs,
+            context_payload: facts,
+            result_payload: commitRes.data,
+            attempt: 1,
+          });
+
+          await supabase.from('automation_execution_steps').insert({
+            execution_id: executionId,
+            step_id: step.step_id,
+            action_type: step.action_type,
+            action_version: step.action_version,
+            status: 'COMPLETED',
+            attempt: 1,
+            input_hash: receipt.input_hash,
+            context_hash: receipt.context_hash,
+            commit_result: commitRes.data as unknown as Record<string, unknown>,
+            receipt_payload: receipt as unknown as Record<string, unknown>,
+          });
+        } else {
+          await supabase.from('automation_execution_steps').insert({
+            execution_id: executionId,
+            step_id: step.step_id,
+            action_type: step.action_type,
+            action_version: step.action_version,
+            status: 'FAILED',
+            attempt: 1,
+            input_hash: 'failed',
+            context_hash: 'failed',
+            failure_metadata: { error: commitRes.error },
+          });
+        }
+      } else if (step.action_type === 'task.create_teacher_task') {
+        const stepInputs = (step.input_mapping as Record<string, unknown>) || {};
+        const commitRes = await executeTaskActionCommit(
+          supabase,
+          principal,
+          stepInputs,
+          step.step_id
+        );
+
+        if (commitRes.ok) {
           const { receipt } = generateExecutionStepReceipt({
             execution_id: executionId,
             execution_step_id: step.step_id,

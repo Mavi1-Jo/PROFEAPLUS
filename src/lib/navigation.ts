@@ -24,10 +24,10 @@ export const DEFAULT_EXPANDED_GROUPS: Record<NavigationGroupId, boolean> = {
   evaluaciones: true,
   seguimiento: true,
   planificacion: true,
-  materiales: true,
-  comunicaciones: true,
-  configuracion: true,
-  administracion: true,
+  materiales: false,
+  comunicaciones: false,
+  configuracion: false,
+  administracion: false,
 };
 
 export function mergeWithDefaults(

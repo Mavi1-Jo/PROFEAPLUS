@@ -1,4 +1,5 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
@@ -122,10 +123,10 @@ Debes responder usando el esquema JSON proporcionado.`;
     mode: "standard",
     idempotencyKey,
     metadata: { model: GEMINI_FLASH_MODEL, message_type: messageType, tone },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const response = await runAiOperation({
         operationKey: "messages.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         temperature: 0.7,
         responseSchema: {
@@ -191,7 +192,7 @@ export async function saveMessage(params: {
 
   if (!user) throw new Error("Unauthorized");
 
-  const { error } = await supabase.from("messages").insert({
+  const { data: saved, error } = await supabase.from("messages").insert({
     user_id: user.id,
     course_id: params.courseId || null,
     student_id: params.studentId || null,
@@ -200,12 +201,12 @@ export async function saveMessage(params: {
     prompt_version: "v1",
     input_context: params.inputContext || null,
     output_text: limitTextWithInfo(params.outputText, DATA_LIMITS.messageOutputText).value,
-  });
+  }).select("id").single();
 
   if (error) throw new Error(error.message);
 
   revalidatePath("/app/comunicaciones");
-  return { success: true };
+  return { success: true, messageId: saved?.id as string | undefined };
 }
 
 export async function deleteMessage(id: string) {
@@ -283,6 +284,7 @@ const ALERT_TYPE_DESCRIPTIONS: Record<string, string> = {
   pending_grade: "calificación pendiente de registro",
   pending_review: "corrección pendiente de revisión",
   evaluation_incomplete: "evaluación con situaciones pendientes",
+  multi_factor_risk: "señales combinadas de rendimiento y asistencia que sugieren acompañamiento pedagógico",
 };
 
 const VALID_DRAFT_STATUSES = ["draft", "edited", "approved", "copied", "discarded"] as const;
@@ -377,10 +379,10 @@ Responde en el esquema JSON indicado.`;
     mode: "standard",
     idempotencyKey: options?.idempotencyKey,
     metadata: { model: GEMINI_FLASH_MODEL, source: "task", task_type: task.task_type },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const response = await runAiOperation({
         operationKey: "messages.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         temperature: 0.6,
         responseSchema: {
@@ -532,10 +534,10 @@ Responde en el esquema JSON indicado.`;
     mode: "standard",
     idempotencyKey: options?.idempotencyKey,
     metadata: { model: GEMINI_FLASH_MODEL, source: "alert", alert_type: alert.alert_type },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const response = await runAiOperation({
         operationKey: "messages.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         temperature: 0.6,
         responseSchema: {
@@ -658,4 +660,47 @@ export async function getMessagesFromTasksOrAlerts() {
 
   if (error) throw new Error(error.message);
   return data ?? [];
+}
+
+// ─── recordWhatsAppDeepLinkOpened ──────────────────────────────────────────
+
+export async function recordWhatsAppDeepLinkOpened(
+  messageId: string,
+  phoneMasked?: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    await requireCurrentLegalAcceptance();
+  } catch (error) {
+    if (isLegalAcceptanceRequiredError(error)) {
+      return { success: false, error: (error as Error).message };
+    }
+    throw error;
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "No autenticado" };
+
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from("messages")
+    .update({
+      draft_status: "approved",
+      delivery_channel: "whatsapp_deeplink",
+      whatsapp_opened_at: now,
+      approved_at: now,
+      updated_at: now,
+    })
+    .eq("id", messageId)
+    .eq("user_id", user.id);
+
+  if (error) {
+    console.error("[MESSAGES_UPDATE_STATUS_ERROR]", safeErrorInfo(error));
+    return { success: false, error: "No se pudo actualizar el mensaje." };
+  }
+
+  revalidatePath("/app/comunicaciones");
+  return { success: true };
 }

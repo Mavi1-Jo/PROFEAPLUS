@@ -1,5 +1,7 @@
 "use server";
 
+import { evaluateDataAvailability, type DataAvailabilityStatus } from "@/lib/data-availability";
+
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
@@ -55,6 +57,9 @@ export type InstitutionalDocument = {
 };
 
 export type InstitutionalDocumentContext = {
+  status: DataAvailabilityStatus;
+  unavailableSources: string[];
+  warning?: string;
   courses: Record<string, unknown>[];
   students: Record<string, unknown>[];
   evaluations: Record<string, unknown>[];
@@ -67,6 +72,8 @@ export type InstitutionalDocumentContext = {
   questionBankItems: Record<string, unknown>[];
   qualityChecks: Record<string, unknown>[];
   summary: {
+    status?: DataAvailabilityStatus;
+    unavailableSources?: string[];
     coursesCount: number;
     studentsCount: number;
     evaluationsCount: number;
@@ -182,48 +189,90 @@ export async function getInstitutionalDocumentContext(input?: {
     qualityChecksQuery,
   ]);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const getSettledData = (res: PromiseSettledResult<any>) =>
-    (res.status === "fulfilled" && !res.value.error ? res.value.data || [] : []) as Record<string, unknown>[];
+  const requiredFailed: string[] = [];
+  const optionalFailed: string[] = [];
 
-  const courses = getSettledData(coursesRes);
-  const students = getSettledData(studentsRes);
-  const evaluations = getSettledData(evaluationsRes);
-  const gradebook = getSettledData(gradebookRes);
-  const alerts = getSettledData(alertsRes);
-  const tasks = getSettledData(tasksRes);
-  const weeklySummaries = getSettledData(weeklySummariesRes);
-  const reinforcementSuggestions = getSettledData(reinforcementRes);
-  const resources = getSettledData(resourcesRes);
-  const questionBankItems = getSettledData(questionsRes);
-  const qualityChecks = getSettledData(qualityChecksRes);
+  type SettledQueryPayload = { data?: Record<string, unknown>[] | null; error?: unknown };
 
-  const lowGradesCount = gradebook.filter((g) => (g as Record<string, unknown>).grade !== null && parseFloat((g as Record<string, unknown>).grade as string) < 4.0).length;
+  const inspectSettledQuery = (
+    res: PromiseSettledResult<SettledQueryPayload>,
+    sourceName: string,
+    isRequired: boolean
+  ): Record<string, unknown>[] | null => {
+    if (res.status === "rejected" || res.value?.error) {
+      if (isRequired) requiredFailed.push(sourceName);
+      else optionalFailed.push(sourceName);
+      return null;
+    }
+    return (res.value?.data ?? []) as Record<string, unknown>[];
+  };
+
+  const isCourseRequired = Boolean(input?.courseId);
+  const isStudentRequired = Boolean(input?.studentId);
+
+  const courses = inspectSettledQuery(coursesRes, "courses", isCourseRequired);
+  const students = inspectSettledQuery(studentsRes, "students", isStudentRequired);
+  const evaluations = inspectSettledQuery(evaluationsRes, "evaluations", false);
+  const gradebook = inspectSettledQuery(gradebookRes, "gradebook", false);
+  const alerts = inspectSettledQuery(alertsRes, "alerts", false);
+  const tasks = inspectSettledQuery(tasksRes, "tasks", false);
+  const weeklySummaries = inspectSettledQuery(weeklySummariesRes, "weekly_summaries", false);
+  const reinforcementSuggestions = inspectSettledQuery(reinforcementRes, "reinforcement_suggestions", false);
+  const resources = inspectSettledQuery(resourcesRes, "resources", false);
+  const questionBankItems = inspectSettledQuery(questionsRes, "question_bank", false);
+  const qualityChecks = inspectSettledQuery(qualityChecksRes, "quality_checks", false);
+
+  const availability = evaluateDataAvailability({
+    data: {
+      courses: courses ?? [],
+      students: students ?? [],
+      evaluations: evaluations ?? [],
+      gradebook: gradebook ?? [],
+      alerts: alerts ?? [],
+      tasks: tasks ?? [],
+      weeklySummaries: weeklySummaries ?? [],
+      reinforcementSuggestions: reinforcementSuggestions ?? [],
+      resources: resources ?? [],
+      questionBankItems: questionBankItems ?? [],
+      qualityChecks: qualityChecks ?? [],
+    },
+    requiredFailed,
+    optionalFailed,
+  });
+
+  const lowGradesCount = gradebook !== null
+    ? gradebook.filter((g) => (g as Record<string, unknown>).grade !== null && parseFloat((g as Record<string, unknown>).grade as string) < 4.0).length
+    : null;
 
   return {
-    courses,
-    students,
-    evaluations,
-    gradebook,
-    alerts,
-    tasks,
-    weeklySummaries,
-    reinforcementSuggestions,
-    resources,
-    questionBankItems,
-    qualityChecks,
+    status: availability.status,
+    unavailableSources: availability.unavailableSources,
+    warning: availability.warning,
+    courses: courses ?? [],
+    students: students ?? [],
+    evaluations: evaluations ?? [],
+    gradebook: gradebook ?? [],
+    alerts: alerts ?? [],
+    tasks: tasks ?? [],
+    weeklySummaries: weeklySummaries ?? [],
+    reinforcementSuggestions: reinforcementSuggestions ?? [],
+    resources: resources ?? [],
+    questionBankItems: questionBankItems ?? [],
+    qualityChecks: qualityChecks ?? [],
     summary: {
-      coursesCount: courses.length,
-      studentsCount: students.length,
-      evaluationsCount: evaluations.length,
-      alertsCount: alerts.length,
-      pendingTasksCount: tasks.length,
-      weeklySummariesCount: weeklySummaries.length,
-      reinforcementCount: reinforcementSuggestions.length,
-      resourcesCount: resources.length,
-      questionsCount: questionBankItems.length,
-      qualityChecksCount: qualityChecks.length,
-      lowGradesCount,
+      status: availability.status,
+      unavailableSources: availability.unavailableSources,
+      coursesCount: courses !== null ? courses.length : 0,
+      studentsCount: students !== null ? students.length : 0,
+      evaluationsCount: evaluations !== null ? evaluations.length : 0,
+      alertsCount: alerts !== null ? alerts.length : 0,
+      pendingTasksCount: tasks !== null ? tasks.length : 0,
+      weeklySummariesCount: weeklySummaries !== null ? weeklySummaries.length : 0,
+      reinforcementCount: reinforcementSuggestions !== null ? reinforcementSuggestions.length : 0,
+      resourcesCount: resources !== null ? resources.length : 0,
+      questionsCount: questionBankItems !== null ? questionBankItems.length : 0,
+      qualityChecksCount: qualityChecks !== null ? qualityChecks.length : 0,
+      lowGradesCount: lowGradesCount !== null ? lowGradesCount : 0,
     },
   };
 }
@@ -258,30 +307,42 @@ export async function generateInstitutionalDocument(input: {
 
   // Multi-tenant relational isolation checks
   if (input.courseId) {
-    const { data: course } = await supabase
+    const { data: course, error: courseErr } = await supabase
       .from("courses")
       .select("id")
       .eq("id", input.courseId)
       .eq("user_id", user.id)
       .single();
 
+    if (courseErr) {
+      return {
+        ok: false,
+        error: "La información del curso no está disponible temporalmente.",
+      };
+    }
+
     if (!course) {
       throw new Error("El curso especificado no existe o no pertenece al usuario.");
     }
   }
-
   if (input.studentId) {
-    const { data: student } = await supabase
+    const { data: student, error: studentErr } = await supabase
       .from("students")
       .select("id, course_id")
       .eq("id", input.studentId)
       .eq("user_id", user.id)
       .single();
 
+    if (studentErr) {
+      return {
+        ok: false,
+        error: "La información del estudiante no está disponible temporalmente.",
+      };
+    }
+
     if (!student) {
       throw new Error("El estudiante especificado no existe o no pertenece al usuario.");
     }
-
     if (input.courseId && student.course_id !== input.courseId) {
       throw new Error("El estudiante no pertenece al curso especificado.");
     }
@@ -292,6 +353,13 @@ export async function generateInstitutionalDocument(input: {
     courseId: input.courseId,
     studentId: input.studentId,
   });
+
+  if (context.status === "UNAVAILABLE") {
+    return {
+      ok: false,
+      error: "La información institucional requerida no está disponible temporalmente. Intente nuevamente más tarde.",
+    };
+  }
 
   const creditMode = input.creditMode ?? "standard";
 
@@ -321,7 +389,13 @@ ${safeContext.safePromptContext}
 
 CONTEXTO REAL DEL SISTEMA (Datos del curso/alumno, solo números agregados):
 ${JSON.stringify(context.summary, null, 2)}
-(Usa estos números de forma general para justificar tus puntos si es relevante).
+(Usa estos números de forma general para justificar tus puntos si es relevante).${
+  context.status === "PARTIAL"
+    ? `\n\nAVISO DE DISPONIBILIDAD DE DATOS:\nFuentes de datos no disponibles: ${context.unavailableSources.join(
+        ", "
+      )}. Algunas fuentes de información no estuvieron disponibles; no afirmes ni infieras ausencia de antecedentes o dificultades a partir de datos no disponibles.`
+    : ""
+}
 
 INSTRUCCIONES ADICIONALES:
 1. Redacta el contenido en formato Markdown (\`content_md\`).
@@ -356,10 +430,10 @@ Devuelve estrictamente un JSON válido con esta estructura:
       section: "Documentos escolares",
       action: "institutional_document",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const aiResult = await runAiOperation({
         operationKey: "institutional_documents.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: prompt,
         responseSchema: {
           type: "OBJECT",

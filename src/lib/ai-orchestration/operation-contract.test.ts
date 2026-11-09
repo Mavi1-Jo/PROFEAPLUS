@@ -16,7 +16,11 @@ describe("AI Orchestration Operation Contract", () => {
 
   const validRequest: AiOperationRequest = {
     operationKey: "monthly_planning.generate_materials",
-    userTier: "paid",
+    usageContext: {
+      reservationId: "mock-contract-res",
+      planKey: "profea_plus",
+      isAdminOverride: false,
+    } as import("./types").AiUsageExecutionContext,
     requestedMode: "reviewed",
     safeContext: validSafeContext,
     teacherReviewRequired: true,
@@ -33,8 +37,8 @@ describe("AI Orchestration Operation Contract", () => {
   // 2. rechaza operationKey inválido
   it("rechaza operationKey inválido", async () => {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await runAiOperation({ ...validRequest, operationKey: "invalid_key" } as any);
+      const untrusted: unknown = { ...validRequest, operationKey: "invalid_key" };
+      await runAiOperation(untrusted as Parameters<typeof runAiOperation>[0]);
       throw new Error("Should have thrown");
     } catch (e: unknown) {
       expect((e as Error).message).toContain("Invalid AI operation key");
@@ -44,8 +48,8 @@ describe("AI Orchestration Operation Contract", () => {
   // 3. rechaza teacherReviewRequired=false
   it("rechaza teacherReviewRequired=false", async () => {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      assertAiOperationRequest({ ...validRequest, teacherReviewRequired: false } as any);
+      const untrusted: unknown = { ...validRequest, teacherReviewRequired: false };
+      assertAiOperationRequest(untrusted as Parameters<typeof assertAiOperationRequest>[0]);
       throw new Error("Should have thrown");
     } catch (e: unknown) {
       expect((e as Error).message).toContain("teacherReviewRequired must be true");
@@ -57,8 +61,10 @@ describe("AI Orchestration Operation Contract", () => {
     try {
       await runAiOperation({
         ...validRequest,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        safeContext: { ...validSafeContext, kind: "other" } as any
+        safeContext: (() => {
+          const badContext: unknown = { ...validSafeContext, kind: "other" };
+          return badContext as import("./types").AiSafeContextContract;
+        })()
       });
       throw new Error("Should have thrown");
     } catch (e: unknown) {
@@ -110,8 +116,7 @@ describe("AI Orchestration Operation Contract", () => {
     try {
       await runAiOperation({
         ...validRequest,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        metadata: { rawPrompt: "test" } as any
+        metadata: { rawPrompt: "test" } as Record<string, unknown>
       });
       throw new Error("Should have thrown");
     } catch (e: unknown) {
@@ -162,8 +167,10 @@ describe("AI Orchestration Operation Contract", () => {
     try {
       await runAiOperation({
         ...validRequest,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        safeContext: { ...validSafeContext, summary: "VERY_SECRET_LONG_SUMMARY", kind: "invalid" as any }
+        safeContext: (() => {
+          const badContext: unknown = { ...validSafeContext, summary: "VERY_SECRET_LONG_SUMMARY", kind: "invalid" };
+          return badContext as import("./types").AiSafeContextContract;
+        })()
       });
     } catch (e: unknown) {
       expect((e as Error).message.includes("VERY_SECRET_LONG_SUMMARY")).toBe(false);

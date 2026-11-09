@@ -67,14 +67,26 @@ export default function PrivacidadPage() {
             </p>
           </section>
 
-          <section className="space-y-2">
-            <h2 className="font-semibold text-base">6. Derechos del usuario</h2>
+          <section className="space-y-3">
+            <h2 className="font-semibold text-base">6. Derechos del usuario (ARCOP — Ley 21.719)</h2>
             <p>
-              Puedes solicitar en cualquier momento el acceso, rectificación o eliminación de tus datos escribiendo a{" "}
+              En preparación y alineación con la Ley 21.719 sobre Protección de Datos Personales (cuya vigencia rige a contar del 1 de diciembre de 2026), puedes ejercer tus derechos de
+              Acceso, Rectificación, Supresión, Oposición, Portabilidad y Bloqueo. Responderemos en el plazo legal de 30 días corridos (prorrogable por hasta 30 días adicionales según la normativa).
+            </p>
+            <div className="pt-1">
+              <Link
+                href="/privacidad/solicitud-arcop"
+                className="inline-flex items-center text-sm font-semibold text-primary hover:underline bg-primary/10 px-3.5 py-2 rounded-lg"
+              >
+                Ingresar solicitud en el Portal de Autoservicio ARCOP →
+              </Link>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              También puedes escribir directamente a{" "}
               <a href="mailto:maviinnovaition@gmail.com" className="text-primary underline">
                 maviinnovaition@gmail.com
               </a>
-              . Responderemos en un plazo máximo de 15 días hábiles.
+              .
             </p>
           </section>
 

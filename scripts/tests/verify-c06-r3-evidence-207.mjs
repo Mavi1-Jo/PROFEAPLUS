@@ -1,8 +1,9 @@
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 
-const DESKTOP_DIR = "C:\\Users\\Jorge\\Desktop";
+const DESKTOP_DIR = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
 const EVIDENCE_ZIP = path.join(DESKTOP_DIR, "PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_207.zip");
 const WORKTREE_ZIP = path.join(DESKTOP_DIR, "PROFEAPLUS_C06_R3_WORKTREE_207_SANITIZED.zip");
 const REPORT_MD = path.join(DESKTOP_DIR, "profea-c06-r3-final-report-207.md");

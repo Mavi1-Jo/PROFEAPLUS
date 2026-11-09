@@ -43,6 +43,14 @@ vi.mock("@/lib/ai/provider-gateway", async (importOriginal) => {
   };
 });
 
+import type { AiUsageExecutionContext } from "@/lib/ai-orchestration/types";
+
+const mockUsageContext = {
+  reservationId: "mock-stage03-res",
+  planKey: "profea_plus",
+  isAdminOverride: false,
+} as unknown as AiUsageExecutionContext;
+
 const PRODUCT_ACTION_FILES = [
   "src/app/actions/admin-ai-diagnostics.ts",
   "src/app/actions/grading.ts",
@@ -92,7 +100,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
   it("A. dryRun=true does NOT call provider", async () => {
     const res = await runAiOperation({
       operationKey: "monthly_planning.analyze_document",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       dryRun: true,
       teacherReviewRequired: true,
@@ -113,7 +121,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
   it("B. non-dry real orchestrator executes", async () => {
     const res = await runAiOperation({
       operationKey: "monthly_planning.analyze_document",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       dryRun: false,
       teacherReviewRequired: true,
@@ -136,7 +144,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
     await expect(
       runAiOperation({
         operationKey: "invalid_operation_key_xyz",
-        userTier: "paid",
+        usageContext: mockUsageContext,
         teacherReviewRequired: true,
         safeContext: {
           kind: "ai_safe_context",
@@ -306,7 +314,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
   it("X. grading runtime order: Product -> Orchestrator -> AulaGuard -> Gateway", async () => {
     const res = await runAiOperation({
       operationKey: "evaluations.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       dryRun: false,
       teacherReviewRequired: true,
@@ -327,7 +335,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
   it("Y. report runtime order", async () => {
     const res = await runAiOperation({
       operationKey: "reports.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       dryRun: false,
       teacherReviewRequired: true,
@@ -348,7 +356,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
   it("Z. representative simple action runtime order", async () => {
     const res = await runAiOperation({
       operationKey: "messages.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       prompt: "Generar mensaje a apoderado con objetivos y actividades. Aviso: revisión docente requerida.",
       safeContext: {
         kind: "ai_safe_context",
@@ -416,7 +424,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
   it("AC. AulaGuard occurs after Orchestrator entry", async () => {
     const res = await runAiOperation({
       operationKey: "reinforcement.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       dryRun: false,
       teacherReviewRequired: true,
@@ -448,7 +456,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
   it("AE. provider result propagates to Product-compatible output", async () => {
     const res = await runAiOperation({
       operationKey: "monthly_planning.analyze_document",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       dryRun: false,
       teacherReviewRequired: true,
       safeContext: {
@@ -470,7 +478,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
 
     const res = await runAiOperation({
       operationKey: "monthly_planning.analyze_document",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       dryRun: false,
       teacherReviewRequired: true,
       safeContext: {
@@ -507,7 +515,7 @@ describe("GATE 2 / R03: Real AI Orchestrator & 100% Product AI Centralization Su
 
     const res = await runAiOperation({
       operationKey: "monthly_planning.analyze_document",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       dryRun: false,
       teacherReviewRequired: true,
       safeContext: {

@@ -15,6 +15,8 @@ export function ModeToggle() {
       size="icon"
       onClick={() => setTheme(theme === "light" ? "dark" : "light")}
       className="rounded-full w-9 h-9 border border-input bg-background hover:bg-accent hover:text-accent-foreground"
+      aria-label="Cambiar tema"
+      title="Cambiar tema"
       suppressHydrationWarning
     >
       <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />

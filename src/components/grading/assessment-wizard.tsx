@@ -557,14 +557,14 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="eval">Evaluación en Libreta (Opcional)</Label>
+                <Label htmlFor="eval">Evaluación en el libro de notas (Opcional)</Label>
                 <select
                   id="eval"
                   className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
                   value={targetEvaluationId}
                   onChange={(e) => setTargetEvaluationId(e.target.value)}
                 >
-                  <option value="">No registrar en libreta por ahora</option>
+                  <option value="">No registrar en el libro de notas por ahora</option>
                   {evaluations.map((ev) => (
                     <option key={ev.id} value={ev.id}>
                       {ev.title} {ev.courses?.name ? `(${ev.courses.name})` : ""}
@@ -874,7 +874,7 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
                   className="gap-2"
                 >
                   <BookOpen className="w-4 h-4" />
-                  {registered ? "Registrado en Libreta ✓" : registering ? "Registrando..." : "Aprobar y Registrar en Libreta"}
+                  {registered ? "Registrado en el libro de notas ✓" : registering ? "Registrando..." : "Aprobar y registrar en el libro de notas"}
                 </Button>
               )}
               <Button type="button" onClick={handleSave} disabled={saving} className="gap-2">

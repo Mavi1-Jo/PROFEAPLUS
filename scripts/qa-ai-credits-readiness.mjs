@@ -115,7 +115,8 @@ fileContains("resolveUserCreditPlan exists", "src/lib/ai-credits-plan-bridge.ts"
 fileContains("resolveUserCreditPlan uses user_id", "src/lib/ai-credits-plan-bridge.ts", '.eq("user_id", userId)');
 fileNotContains("resolveUserCreditPlan NOT using .eq(id)", "src/lib/ai-credits-plan-bridge.ts", '.eq("id", userId)');
 fileContains("ensureMonthlyCreditsForUser exists", "src/lib/ai-credits-plan-bridge.ts", "ensureMonthlyCreditsForUser");
-fileContains("superadmin jorge.vitar.n@gmail.com", "src/lib/ai-credits-plan-bridge.ts", "jorge.vitar.n@gmail.com");
+fileNotContains("legacy INTERNAL_ADMIN_EMAILS authority absent", "src/lib/ai-credits-plan-bridge.ts", "INTERNAL_ADMIN_EMAILS");
+fileNotContains("no hardcoded personal admin email", "src/lib/ai-credits-plan-bridge.ts", "@gmail.com");
 fileContains("Plan mapping: pro → aula", "src/lib/ai-credits-plan-bridge.ts", 'pro: "aula"');
 fileContains("Plan mapping: premium → potencia", "src/lib/ai-credits-plan-bridge.ts", 'premium: "potencia"');
 fileContains("Plan mapping: aula", "src/lib/ai-credits-plan-bridge.ts", 'aula: "aula"');

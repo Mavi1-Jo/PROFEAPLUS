@@ -1,3 +1,11 @@
+> ⚠️ **HISTÓRICO / OBSOLETO (HISTORICAL / OBSOLETE)**
+> Este documento es histórico y se conserva únicamente para fines de trazabilidad y auditoría.
+> **Los Créditos IA están permanentemente deshabilitados en Profe A+.**
+> NO reactivar flags (`AI_CREDITS_UI_ENABLED`, `AI_CREDITS_ENFORCEMENT_ENABLED`), recargas, billeteras ni saldo visible.
+> El modelo económico canónico y vigente es **Fair Use / Controles Server-Side** (Gratis + Profe A+ USD 22/mes).
+
+---
+
 # Profe A+ — QA global y activación controlada Créditos IA
 
 **Fecha:** 2026-05-20
@@ -181,7 +189,7 @@ Además configurar en Vercel Dashboard (Production):
 - [ ] Configurar `CRON_SECRET` en Vercel production
 - [ ] **NO activar** `AI_CREDITS_ENFORCEMENT_ENABLED` todavía
 - [ ] Activar `AI_CREDITS_UI_ENABLED=true` (opcional — para inspección interna)
-- [ ] Verificar con superadmin `jorge.vitar.n@gmail.com`
+- [ ] Verificar con superadmin `former-admin@example.test`
 - [ ] Activar `AI_CREDITS_ENFORCEMENT_ENABLED=true` en ventana controlada de poco tráfico
 - [ ] Monitorear errores en Vercel logs durante 24h
 - [ ] Verificar que usuarios legacy no son bloqueados

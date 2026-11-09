@@ -138,6 +138,21 @@ async function runLocalDbHarness() {
   const realDbDir = path.join(process.cwd(), 'tests', 'integration', 'real-db');
   const discoveredTests = discoverRealDbTests(realDbDir);
 
+  // Also include active integration real-DB suites located in tests/integration
+  const integrationDir = path.join(process.cwd(), 'tests', 'integration');
+  if (fs.existsSync(integrationDir)) {
+    const additionalPatterns = [
+      /^p2-.*-real-db\.test\.ts$/,
+      /^req-045-.*-real-db\.test\.ts$/
+    ];
+    for (const file of fs.readdirSync(integrationDir)) {
+      if (additionalPatterns.some((pattern) => pattern.test(file))) {
+        discoveredTests.push(path.join(integrationDir, file).replace(/\\/g, '/'));
+      }
+    }
+  }
+  discoveredTests.sort();
+
   if (discoveredTests.length === 0) {
     console.error(`[REAL-DB-HARNESS] ZERO_REAL_DB_TESTS_FOUND in ${realDbDir}.`);
     process.exit(1);
@@ -160,6 +175,7 @@ async function runLocalDbHarness() {
     stdio: 'inherit',
     env: {
       ...process.env,
+      VITEST_MAX_WORKERS: '1',
       VITEST_REAL_DB_RUNNER: '1',
       NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
       DATABASE_URL: databaseUrl,
@@ -186,8 +202,11 @@ export default {
     environment: 'node',
     testTimeout: 30000,
     hookTimeout: 30000,
+    fileParallelism: false,
     include: [
       'tests/integration/real-db/**/*.test.{ts,tsx}',
+      'tests/integration/p2-*-real-db.test.ts',
+      'tests/integration/req-045-*-real-db.test.ts',
     ],
     exclude: [
       '**/node_modules/**',
@@ -199,7 +218,8 @@ export default {
   },
   resolve: {
     alias: {
-      '@': path.resolve(process.cwd(), './src')
+      '@': path.resolve(process.cwd(), './src'),
+      'server-only': path.resolve(process.cwd(), './tests/mocks/server-only.ts')
     }
   }
 };

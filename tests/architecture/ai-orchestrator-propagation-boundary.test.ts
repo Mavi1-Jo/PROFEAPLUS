@@ -32,6 +32,13 @@ vi.mock("@/lib/ai-orchestration/aulaguard", () => ({
 }));
 
 import { runAiOperation } from "@/lib/ai-orchestration/run-ai-operation";
+import type { AiUsageExecutionContext } from "@/lib/ai-orchestration/types";
+
+const mockUsageContext = {
+  reservationId: "mock-prop-res",
+  planKey: "profea_plus",
+  isAdminOverride: false,
+} as unknown as AiUsageExecutionContext;
 
 describe("AI Orchestrator Propagation Boundary Architecture Test", () => {
   beforeEach(() => {
@@ -42,7 +49,7 @@ describe("AI Orchestrator Propagation Boundary Architecture Test", () => {
     const fullPrompt = "FULL_PEDAGOGICAL_PROMPT_DOCENTE_ANALISIS_2026";
     const res = await runAiOperation({
       operationKey: "style.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       prompt: fullPrompt,
       safeContext: {
@@ -74,7 +81,7 @@ describe("AI Orchestrator Propagation Boundary Architecture Test", () => {
 
     const res = await runAiOperation({
       operationKey: "style.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       prompt: "PROMPT_WITH_SCHEMA",
       responseSchema: schema,
@@ -96,7 +103,7 @@ describe("AI Orchestrator Propagation Boundary Architecture Test", () => {
     const sysInstruction = "Eres un asistente pedagógico de élite para docentes de Chile.";
     const res = await runAiOperation({
       operationKey: "style.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       prompt: "PROMPT_WITH_SYSTEM_INSTRUCTION",
       systemInstruction: sysInstruction,
@@ -117,7 +124,7 @@ describe("AI Orchestrator Propagation Boundary Architecture Test", () => {
   it("Test 4: Model propagation resolves dynamic models without transversal hardcode", async () => {
     const resFlash = await runAiOperation({
       operationKey: "reports.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       model: "gemini-3.6-flash",
       prompt: "PROMPT_FOR_FLASH",
@@ -137,7 +144,7 @@ describe("AI Orchestrator Propagation Boundary Architecture Test", () => {
 
     const resPro = await runAiOperation({
       operationKey: "reports.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       model: "gemini-3.7-flash",
       prompt: "PROMPT_FOR_PRO",
@@ -157,7 +164,7 @@ describe("AI Orchestrator Propagation Boundary Architecture Test", () => {
   it("Test 5: Reviewer chaining injects prior step output into reviewer prompt", async () => {
     const res = await runAiOperation({
       operationKey: "reports.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "reviewed",
       prompt: "ORIGINAL_INITIAL_PROMPT",
       safeContext: {
@@ -179,7 +186,7 @@ describe("AI Orchestrator Propagation Boundary Architecture Test", () => {
   it("Test 6: Validator / Finalizer chaining injects prior step outputs into finalizer", async () => {
     const res = await runAiOperation({
       operationKey: "evaluations.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "validated",
       prompt: "ORIGINAL_EVAL_PROMPT",
       safeContext: {
@@ -204,7 +211,7 @@ describe("AI Orchestrator Propagation Boundary Architecture Test", () => {
   it("Test 7: Safe context metadata and safety flags remain preserved", async () => {
     const res = await runAiOperation({
       operationKey: "style.generate",
-      userTier: "paid",
+      usageContext: mockUsageContext,
       requestedMode: "single",
       prompt: "PROMPT_WITH_SAFETY",
       safeContext: {

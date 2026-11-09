@@ -1,7 +1,8 @@
-import { getWeeklySummaries } from "@/app/actions/weekly-summary";
+import { getWeeklySummaries, getProactiveWeeklySummaryPrompt } from "@/app/actions/weekly-summary";
 import { getCurrentWeekRange } from "@/lib/week-range";
 import { GenerateWeeklySummaryButton } from "@/components/weekly-summary/generate-weekly-summary-button";
 import { WeeklySummaryCard } from "@/components/weekly-summary/weekly-summary-card";
+import { ProactiveWeeklySummaryBanner } from "@/components/weekly-summary/proactive-weekly-summary-banner";
 import { BarChart3, Info } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +12,10 @@ export default async function ResumenSemanalPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  const summaries = user ? await getWeeklySummaries() : [];
+  const [summaries, proactivePrompt] = await Promise.all([
+    user ? getWeeklySummaries() : Promise.resolve([]),
+    user ? getProactiveWeeklySummaryPrompt() : Promise.resolve(null),
+  ]);
   const { weekStart, weekEnd } = getCurrentWeekRange();
 
   const currentWeekSummary = summaries.find(
@@ -24,6 +28,11 @@ export default async function ResumenSemanalPage() {
 
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
+      {/* Proactive In-App Banner (P1-04) */}
+      {proactivePrompt && proactivePrompt.showPrompt && (
+        <ProactiveWeeklySummaryBanner prompt={proactivePrompt} />
+      )}
+
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">

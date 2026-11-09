@@ -1,4 +1,5 @@
 "use server";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
@@ -40,7 +41,8 @@ export async function createCourse(formData: FormData) {
   });
 
   if (error) {
-    return { error: error.message };
+    console.error("[COURSES_CREATE_ERROR]", safeErrorInfo(error));
+    return { error: "No se pudo crear el curso. Intenta nuevamente." };
   }
 
   revalidatePath("/app/cursos");

@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { checkResourceLimit } from "@/lib/entitlement-service";
-
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,6 +9,9 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let reservationId: string | null = null;
+  const serviceClient = createServiceClient();
+
   try {
     const { id } = await params;
     if (!id || !UUID_REGEX.test(id)) {
@@ -30,18 +31,6 @@ export async function GET(
         "Debes iniciar sesión para descargar este archivo.",
         {
           status: 401,
-          headers: { "Cache-Control": "no-store" },
-        }
-      );
-    }
-
-    // Server-side export limit check for Free tier
-    const limitCheck = await checkResourceLimit(user.id, "exports");
-    if (!limitCheck.allowed) {
-      return new NextResponse(
-        limitCheck.message || "Alcanzaste el límite de exportaciones del plan Gratis.",
-        {
-          status: 403,
           headers: { "Cache-Control": "no-store" },
         }
       );
@@ -69,11 +58,38 @@ export async function GET(
       });
     }
 
+    // P2-14: Atomic quota reservation (Free tier limit = 5 / month)
+    if (typeof serviceClient.rpc === "function") {
+      const { data: reservationData, error: reserveErr } = await serviceClient.rpc(
+        "profea_reserve_export_quota",
+        {
+          p_user_id: user.id,
+          p_export_type: "test_prep",
+        }
+      );
+
+      if (reserveErr || !reservationData?.allowed) {
+        return new NextResponse(
+          reservationData?.message || "Alcanzaste el límite de exportaciones del plan Gratis.",
+          {
+            status: 403,
+            headers: { "Cache-Control": "no-store" },
+          }
+        );
+      }
+      reservationId = reservationData.reservation_id;
+    }
+
     const { data: signedData, error: signError } = await supabase.storage
       .from(exportRow.storage_bucket as string)
       .createSignedUrl(exportRow.storage_path as string, 60);
 
     if (signError || !signedData?.signedUrl) {
+      if (reservationId && typeof serviceClient.rpc === "function") {
+        await serviceClient.rpc("profea_release_export_quota", {
+          p_reservation_id: reservationId,
+        });
+      }
       console.error("[TEST_PREP_DOWNLOAD_SIGN_FAILED]", safeErrorInfo(signError));
       return new NextResponse(
         "No se pudo generar el enlace de descarga. Intenta nuevamente.",
@@ -84,22 +100,24 @@ export async function GET(
       );
     }
 
-    // Record export usage event server-side
-    const serviceClient = createServiceClient();
-    await serviceClient.from("ai_usage_events").insert({
-      user_id: user.id,
-      operation: "export_document",
-      task_class: "test_prep",
-      model_tier: "basic",
-      requested_tier: "basic",
-      applied_tier: "basic",
-      task_weight: 1,
-      was_degraded: false,
-      was_blocked: false,
-    });
+    // Complete reservation
+    if (reservationId && typeof serviceClient.rpc === "function") {
+      await serviceClient.rpc("profea_complete_export_quota", {
+        p_reservation_id: reservationId,
+      });
+    }
 
     return NextResponse.redirect(signedData.signedUrl);
   } catch (err) {
+    if (reservationId && typeof serviceClient.rpc === "function") {
+      try {
+        await serviceClient.rpc("profea_release_export_quota", {
+          p_reservation_id: reservationId,
+        });
+      } catch (relErr) {
+        console.error("[TEST_PREP_RELEASE_FAILED]", safeErrorInfo(relErr));
+      }
+    }
     console.error("[TEST_PREP_DOWNLOAD_ERROR]", safeErrorInfo(err));
     return new NextResponse(
       "No se pudo procesar la descarga. Intenta nuevamente.",

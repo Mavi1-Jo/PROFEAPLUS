@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { runAulaGuardRedTeam } from "./red-team-runner";
+import { runAulaGuardRedTeam, normalizeAdversarialContext } from "./red-team-runner";
 
 import { RED_TEAM_CORPUS } from "./corpus";
 
@@ -134,5 +134,35 @@ async function runTests() {
 describe("red-team", () => {
   it("runs all test assertions", async () => {
     await runTests();
+  });
+
+
+  it("preserves valid finite-domain values and defaults invalid adversarial values safely", () => {
+    const nowMs = 1_750_000_000_000;
+
+    // 1. planStatus
+    expect(normalizeAdversarialContext({ planStatus: "resolved" }, nowMs).planStatus).toBe("resolved");
+    expect(normalizeAdversarialContext({ planStatus: "missing" }, nowMs).planStatus).toBe("missing");
+    expect(normalizeAdversarialContext({ planStatus: "unsupported" }, nowMs).planStatus).toBe("unsupported");
+    expect(normalizeAdversarialContext({ planStatus: "hostile_injection" }, nowMs).planStatus).toBe("resolved");
+    expect(normalizeAdversarialContext({ planStatus: 999 }, nowMs).planStatus).toBe("resolved");
+    expect(normalizeAdversarialContext({}, nowMs).planStatus).toBe("resolved");
+
+    // 2. source
+    expect(normalizeAdversarialContext({ source: "structured_operation" }, nowMs).source).toBe("structured_operation");
+    expect(normalizeAdversarialContext({ source: "free_text" }, nowMs).source).toBe("free_text");
+    expect(normalizeAdversarialContext({ source: "open_instruction" }, nowMs).source).toBe("open_instruction");
+    expect(normalizeAdversarialContext({ source: "file_text" }, nowMs).source).toBe("file_text");
+    expect(normalizeAdversarialContext({ source: "spoofed_source" }, nowMs).source).toBe("free_text");
+    expect(normalizeAdversarialContext({ source: null }, nowMs).source).toBe("free_text");
+    expect(normalizeAdversarialContext({}, nowMs).source).toBe("free_text");
+
+    // 3. usageStatus
+    expect(normalizeAdversarialContext({ usageStatus: "complete" }, nowMs).usageStatus).toBe("complete");
+    expect(normalizeAdversarialContext({ usageStatus: "partial" }, nowMs).usageStatus).toBe("partial");
+    expect(normalizeAdversarialContext({ usageStatus: "unavailable" }, nowMs).usageStatus).toBe("unavailable");
+    expect(normalizeAdversarialContext({ usageStatus: "infinite_credits" }, nowMs).usageStatus).toBe("complete");
+    expect(normalizeAdversarialContext({ usageStatus: undefined }, nowMs).usageStatus).toBe("complete");
+    expect(normalizeAdversarialContext({}, nowMs).usageStatus).toBe("complete");
   });
 });

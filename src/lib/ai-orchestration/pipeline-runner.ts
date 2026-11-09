@@ -13,7 +13,7 @@ import {
   AiOperationTrace,
   AiOperationStepTrace
 } from "./types";
-import { AiOperationKey } from "./operation-keys";
+import { AiOperationKey, isSensitiveAiOperation } from "./operation-keys";
 import { evaluateAiTierPolicy } from "./tier-policy";
 import { resolveAiModelAliasWithTrace } from "./model-alias-resolver";
 import { evaluateAiOutputQuality } from "./quality-evaluator";
@@ -203,7 +203,7 @@ export async function runAiPipeline<TOutput = unknown>(
     effectiveMode: request.requestedMode || "single", // updated below
     executedSteps: [],
     safety: {
-      prechecked: true,
+      prechecked: Boolean(request.safeContext),
       postchecked: false
     },
     estimatedCostUsd: 0,
@@ -260,15 +260,24 @@ export async function runAiPipeline<TOutput = unknown>(
   let pipelineFailed = false;
   const pipelineBlockers: string[] = [];
 
+  const meta = request.metadata as Record<string, unknown> | undefined;
+  const correlationId = (meta?.correlationId as string) || undefined;
+  const aiMode = (meta?.aiMode as "ahorro" | "standard" | "completo") || "standard";
+  const planAtExecution = (meta?.planAtExecution as "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN") || "PROFE_PLUS";
+
   telemetryEvents.push(buildAiSafeTelemetryEvent({
     eventType: "ai_operation_started",
     operationKey: request.operationKey as AiOperationKey,
     userTier: request.userTier,
     pipelineMode: effectiveMode,
+    correlationId,
+    aiMode,
+    planAtExecution,
     success: true
   }));
 
-  for (const step of plan.steps) {
+  for (let stepIndex = 0; stepIndex < plan.steps.length; stepIndex++) {
+    const step = plan.steps[stepIndex];
     let aliasRes;
     try {
       aliasRes = resolveAiModelAliasWithTrace(
@@ -306,9 +315,7 @@ export async function runAiPipeline<TOutput = unknown>(
       try {
         const opKey = request.operationKey as AiOperationKey;
         const gatewayOp = OPERATION_KEY_TO_GATEWAY_NAME[opKey] || "general";
-        const meta = request.metadata as Record<string, unknown> | undefined;
         const initialPrompt = (meta?.prompt as string) || request.safeContext?.summary || `Operación de IA: ${request.operationKey}`;
-
         let stepPrompt = initialPrompt;
         if (step.role === "reviewer" && currentOutputText) {
           stepPrompt = `Revisa, pule y optimiza el siguiente borrador pedagógico previamente generado:\n\n${currentOutputText}\n\nContexto original: ${initialPrompt}`;
@@ -316,10 +323,20 @@ export async function runAiPipeline<TOutput = unknown>(
           stepPrompt = `Finaliza y valida con máxima calidad pedagógica el siguiente contenido revisado:\n\n${currentOutputText}\n\nContexto original: ${initialPrompt}`;
         }
 
-        const targetModel =
-          (meta?.model as string) ||
-          aliasRes.selectedModel.providerModelId ||
-          "gemini-3.6-flash";
+        // Invariant (MP10/MP11): AIORCH planner-selected / alias-selected model must not become
+        // the executed Product model under LEGACY_OR_SHADOW.
+        // - Preserve explicit caller legacy model if provided in metadata.model (e.g. messages, test_prep).
+        // - Otherwise leave model undefined so the authoritative legacy gateway default (gemini-3.6-flash) executes.
+        // - aliasRes.selectedModel is preserved for planner/shadow evidence and telemetry.
+        const legacyRequestedModel =
+          typeof meta?.model === "string" && meta.model.trim() !== ""
+            ? meta.model.trim()
+            : undefined;
+
+        // Fail-safe invariant: mock/test-only model IDs must never be dispatched to a real provider in live execution
+        if (legacyRequestedModel && (legacyRequestedModel.startsWith("mock-") || legacyRequestedModel.startsWith("mock."))) {
+          throw new Error(`[AI_PIPELINE_FIREWALL] Mock model '${legacyRequestedModel}' cannot be dispatched to live provider gateway in non-dryRun mode.`);
+        }
 
         const persistMetrics =
           meta?.persistMetrics !== undefined
@@ -328,20 +345,31 @@ export async function runAiPipeline<TOutput = unknown>(
               ? false
               : true;
 
-        const gatewayRes = await runGuardedAiGateway({
-          userId: (meta?.userId as string) || "11111111-1111-4111-a111-111111111111",
-          operation: gatewayOp,
-          prompt: stepPrompt,
-          model: targetModel,
-          systemInstruction: meta?.systemInstruction as string | undefined,
-          responseSchema: meta?.responseSchema as AiGatewayJsonSchema | undefined,
-          persistMetrics,
-          safetyMetadata: {
-            safeContextApplied: true,
-            dataSafetyCheckApplied: true,
-            teacherReviewRequired: true,
-          },
-        });
+          const isSensitive = isSensitiveAiOperation(opKey);
+          const safeContextApplied = Boolean(request.safeContext);
+          const dataSafetyCheckApplied = Boolean(request.safeContext);
+          const teacherReviewRequired = isSensitive || Boolean(request.safeContext?.teacherReviewRequired);
+
+          const gatewayRes = await runGuardedAiGateway({
+            userId: (meta?.userId as string) || "11111111-1111-4111-a111-111111111111",
+            operation: gatewayOp,
+            prompt: stepPrompt,
+            model: legacyRequestedModel,
+            systemInstruction: meta?.systemInstruction as string | undefined,
+            responseSchema: meta?.responseSchema as AiGatewayJsonSchema | undefined,
+            persistMetrics,
+            correlationId,
+            aiMode,
+            pipelineMode: effectiveMode,
+            stepRole: step.role,
+            stepIndex,
+            planAtExecution,
+            safetyMetadata: {
+              safeContextApplied,
+              dataSafetyCheckApplied,
+              teacherReviewRequired,
+            },
+          });
 
         currentOutputText = gatewayRes.text;
         stepMockInputTokens = gatewayRes.metrics?.estimatedInputTokens || 100;
@@ -433,6 +461,11 @@ export async function runAiPipeline<TOutput = unknown>(
       modelKey: aliasRes.selectedModel.key,
       modelAlias: step.modelAlias,
       stepRole: step.role,
+      stepIndex,
+      correlationId,
+      aiMode,
+      planAtExecution,
+      costBasisRateClass: "standard_paid",
       inputTokens: stepMockInputTokens,
       outputTokens: stepMockOutputTokens,
       estimatedCostUsd: stepTotalCost,
@@ -485,6 +518,9 @@ export async function runAiPipeline<TOutput = unknown>(
       operationKey: request.operationKey as AiOperationKey,
       userTier: request.userTier,
       pipelineMode: effectiveMode,
+      correlationId,
+      aiMode,
+      planAtExecution,
       success: false,
       safetyBlocked: true
     }));
@@ -542,6 +578,9 @@ export async function runAiPipeline<TOutput = unknown>(
     operationKey: request.operationKey as AiOperationKey,
     userTier: request.userTier,
     pipelineMode: effectiveMode,
+    correlationId,
+    aiMode,
+    planAtExecution,
     qualityScore: qualityRes.finalQualityScore,
     qualityDecision: qualityRes.decision,
     success: qualityRes.decision === "accept" || qualityRes.decision === "accept_with_warnings"
@@ -556,7 +595,7 @@ export async function runAiPipeline<TOutput = unknown>(
     effectiveMode,
     executedSteps: stepTraces,
     safety: {
-      prechecked: true,
+      prechecked: Boolean(request.safeContext),
       postchecked: true
     },
     estimatedCostUsd: fullCostEst.estimatedCostUsd,
@@ -574,6 +613,9 @@ export async function runAiPipeline<TOutput = unknown>(
     operationKey: request.operationKey as AiOperationKey,
     userTier: request.userTier,
     pipelineMode: effectiveMode,
+    correlationId,
+    aiMode,
+    planAtExecution,
     success: isOk,
     estimatedCostUsd: fullCostEst.estimatedCostUsd,
     inputTokens: fullCostEst.estimatedInputTokens,

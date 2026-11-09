@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { loadMasterRun } from "./profea-master-run.mjs";
 
 function lower(v) { return String(v ?? "").replaceAll("\\", "/").toLowerCase().trim(); }
 function normalizeRel(p) { return String(p ?? "").replaceAll("\\", "/").replace(/^\.\//, "").toLowerCase(); }
@@ -31,7 +32,7 @@ function isSecretReadPath(v) {
   return false;
 }
 
-export function evaluateToolCall(name, args, { base = process.cwd(), roots = [], loop = null, agentName = "" } = {}) {
+export function evaluateToolCall(name, args, { base = process.cwd(), roots = [], loop = null, master = null, agentName = "" } = {}) {
   let currentLoop = loop;
   const loopStatePath = path.join(base, ".profea-loop", "state.json");
   if (!currentLoop && fs.existsSync(loopStatePath)) {
@@ -40,11 +41,14 @@ export function evaluateToolCall(name, args, { base = process.cwd(), roots = [],
     } catch {}
   }
 
+  const currentMaster = master ?? loadMasterRun(base);
+  const masterActive = !!(currentMaster?.masterRunActive && currentMaster?.ownerApproved);
+
   const loopActive = !!(currentLoop?.active && !currentLoop?.paused && !currentLoop?.terminalState);
   const task = loopActive ? currentLoop.tasks?.[currentLoop.taskCursor] ?? null : null;
 
   let approvalStatus = currentLoop?.approval?.status ?? "PENDING";
-  let approvedPlanSha = currentLoop?.approval?.planSha256 ?? currentLoop?.approval?.planSha256 ?? null;
+  let approvedPlanSha = currentLoop?.approval?.planSha256 ?? null;
   const planPath = currentLoop?.planPath ?? path.join(base, "docs/agent-loops/CURRENT_LOOP.json");
 
   if (currentLoop?.approval && fs.existsSync(planPath)) {
@@ -55,6 +59,8 @@ export function evaluateToolCall(name, args, { base = process.cwd(), roots = [],
   }
 
   const allowed = new Set((task?.allowedFiles ?? currentLoop?.allowedFiles ?? []).map(normalizeRel));
+  const masterAllowed = new Set((currentMaster?.scope?.allowedFiles ?? []).map(normalizeRel));
+  const masterWriteRoots = (currentMaster?.scope?.writeRoots ?? []).map(normalizeRel);
 
   const CONTROL_PREFIX = [".agents/", ".profea-closure/", "tools/profea-closure/", "docs/agent-governance/", "docs/agent-loops/"];
   const DYNAMIC_PLAN = "docs/agent-loops/current_loop.json";
@@ -65,7 +71,7 @@ export function evaluateToolCall(name, args, { base = process.cwd(), roots = [],
   const isOracle = (rel) => ORACLE_EXACT.has(rel);
   const writeTarget = () => String(args.TargetFile ?? args.targetFile ?? args.FilePath ?? args.filePath ?? args.path ?? args.Path ?? "");
 
-  // READ TOOLS
+  // 1. READ TOOLS
   if (["view_file", "list_dir", "find_by_name", "grep_search", "read_url_content", "read_resource"].includes(name)) {
     const paths = allArgStrings(args);
     if (paths.some(isSecretReadPath)) {
@@ -74,44 +80,83 @@ export function evaluateToolCall(name, args, { base = process.cwd(), roots = [],
     return { decision: "allow", reason: "Lectura local permitida; secretos explícitos bloqueados." };
   }
 
-  // RUN_COMMAND
+  // 2. RUN_COMMAND
   if (name === "run_command") {
     const cmd = lower(args.CommandLine ?? args.commandLine ?? args.command ?? args.Command ?? "");
     if (!cmd) return { decision: "force_ask", reason: "No se pudo determinar el comando." };
     
+    // Invariants: Always denied regardless of loop/master mode
     const denyAlways = [
       /\bgit\s+push\b.*(?:--force(?:-with-lease)?|\s-f(?:\s|$))/,
       /\bgit\s+reset\s+--hard\b/,
       /\bgit\s+clean\b[^\n]*-[a-z]*f/,
-      /\bvercel\b[^\n]*\b--prod\b/,
+      /\bvercel\b[^\n]*(?:\s|^)--prod\b/,
       /\bsupabase\b[^\n]*\b(?:projects?\s+delete|db\s+reset)\b/,
       /\brm\s+-rf\s+(?:\/|~)(?:\s|$)/,
       /\b(?:cat|type|get-content|head|tail|more|less|gc)\b[^\n]*(?:^|[\/])(?:\.env(?:$|\.[^/]+)|credentials|secrets|\.npmrc|id_rsa|[^\s\/]+\.(?:pem|key|p12|pfx))\b/i
     ];
     if (denyAlways.some((r) => r.test(cmd))) return { decision: "deny", reason: "Bloqueado: destructivo, Production o secretos." };
 
-    const approval = /^node\s+\.agents\/scripts\/profea-loop-controller\.mjs\s+approve-plan\b/.test(cmd);
-    if (approval) return { decision: "force_ask", reason: "Aprobación humana obligatoria del Goal Contract. Verifica el planSha256 mostrado antes de aceptar." };
+    // Approve plan evaluation
+    const isApprovePlan = /^node\s+\.agents\/scripts\/profea-loop-controller\.mjs\s+approve-plan\b/.test(cmd);
+    if (isApprovePlan) {
+      if (masterActive) {
+        // Subplan auto-approval within approved Master Contract
+        return { decision: "allow", reason: "Subplan auto-approved within authorized Master Contract scope." };
+      }
+      return { decision: "force_ask", reason: "Aprobación humana obligatoria del Goal Contract. Verifica el planSha256 mostrado antes de aceptar." };
+    }
 
-    // STRICT CONTROLLER-ONLY EXECUTION ENFORCEMENT:
-    // PROFEA_CONTROLLER_EXECUTION env var is NOT trusted as a tool call bypass.
-    // Direct invocation of test/build gates via tool call or child process launcher is DENIED.
-    // ONLY direct top-level node calls to profea-loop-controller.mjs or controller.mjs are ALLOWED.
+    // Checkpoint Safe Commit wrapper
+    const isSafeCommit = /^node\s+\.agents\/scripts\/profea-loop-controller\.mjs\s+checkpoint-safe-commit\b/.test(cmd) ||
+                         /^node\s+\.agents\/scripts\/profea-master-run\.mjs\s+checkpoint-safe-commit\b/.test(cmd);
+    if (isSafeCommit) {
+      return { decision: "allow", reason: "Safe checkpoint commit pre-authorized within Master Run." };
+    }
+
     const isTestOrBuildCmd = /(?:^|[\s;&|'"(])(?:npm\s+(?:run\s+(?:lint|test:types|test:local|build|test)|test)|npx\s+(?:tsc|vitest|playwright)|execFileSync|spawnSync|execSync|child_process)\b/i.test(cmd);
     const isControllerToolCall = /^node\s+(?:\.agents\/scripts\/profea-loop-controller\.mjs|tools\/profea-closure\/controller\.mjs)\b/.test(cmd);
 
-    if (isTestOrBuildCmd && !isControllerToolCall) {
-      return { decision: "deny", reason: "DIRECT_GATE_EXECUTION_DENIED: CHILD_PROCESS_GATE_BYPASS_BLOCKED. FORGED_CONTROLLER_ENV_BYPASS_BLOCKED. Use node .agents/scripts/profea-loop-controller.mjs verify." };
-    }
-
-    // Indirect Control/Closure Plane mutation check via shell script / command
+    // Indirect Control Plane mutation check via shell script / command
     const modifiesControlPlane = /(?:^|[\s;&|])(?:node\s+-e|python|py|powershell|cmd|set-content|add-content|out-file|fs\.write|copy|move|del|rm)\b.*(?:\.agents|\.profea-closure|tools\/profea-closure)/.test(cmd) ||
                                  /(?:>|>>).*?(?:\.agents|\.profea-closure|tools\/profea-closure)/.test(cmd);
     if (modifiesControlPlane && !isControllerToolCall) {
       return { decision: "deny", reason: "CONTROL_PLANE_WRITE_DENIED: Mutación indirecta del Control/Closure Plane prohibida por shell/script." };
     }
 
+    // If Master Run is active and approved, allow routine verified commands
+    if (masterActive) {
+      const safeMasterCmds = [
+        /^git\s+(?:status|rev-parse|diff|log|show)(?:\s|$)/,
+        /^git\s+branch(?:\s+(?:--show-current|-a|--all|-v|--verbose))?\s*$/,
+        /^node\s+(?:\.agents\/scripts\/profea-loop-controller\.mjs|tools\/profea-closure\/controller\.mjs|\.agents\/scripts\/profea-master-run\.mjs)\b/,
+        /^node\s+\.agents\/scripts\/profea-decision-governor\.mjs\b/,
+        /^node\s+\.agents\/scripts\/profea-handoff-state\.mjs\b/,
+        /^node\s+\.agents\/scripts\/profea-guard\.mjs\b/,
+        /^npm\s+run\s+(?:lint|test:types|test:local|build|test)(?:\s|$)/,
+        /^npx\s+(?:tsc|vitest|playwright)(?:\s|$)/
+      ];
+
+      if (safeMasterCmds.some((r) => r.test(cmd))) {
+        return { decision: "allow", reason: "Comando admitido por el Master Run." };
+      }
+
+      // Prohibit uncontrolled git mutations, foreign network mutations or dependency updates
+      if (/\bgit\s+(?:add|commit|push|pull|merge|rebase|reset|restore|clean|checkout|switch|stash|tag)\b/.test(cmd)) {
+        return { decision: "force_ask", reason: "Operación Git directa fuera del wrapper seguro: use checkpoint-safe-commit." };
+      }
+      if (/\bnpm\s+(?:install|ci|update|uninstall)\b|\b(?:npx\s+)?supabase\b|\bvercel\b|\bcurl\b|\binvoke-webrequest\b/.test(cmd)) {
+        return { decision: "force_ask", reason: "Operación de red o dependencias fuera de contrato: requiere confirmación." };
+      }
+      return { decision: "ask", reason: "Comando no catalogado en Master Run." };
+    }
+
+    // If single loop is active
     if (loopActive) {
+      if (isTestOrBuildCmd && !isControllerToolCall) {
+        return { decision: "deny", reason: "DIRECT_GATE_EXECUTION_DENIED: CHILD_PROCESS_GATE_BYPASS_BLOCKED. FORGED_CONTROLLER_ENV_BYPASS_BLOCKED. Use node .agents/scripts/profea-loop-controller.mjs verify." };
+      }
+
       const deny = [/\bgit\s+(?:add|commit|push|pull|merge|rebase|reset|restore|clean|checkout|switch|stash|tag)\b/, /\bnpm\s+(?:install|ci|update|uninstall)\b/, /\b(?:npx\s+)?supabase\b/, /\bvercel\b/, /\bgh\s+(?:pr|repo|api)\b/, /\bcurl\b|\binvoke-webrequest\b|\bstart-bitstransfer\b/, /\b(?:set-content|add-content|out-file|remove-item|copy-item|move-item|new-item)\b/, /(?:^|\s)(?:rm|del|erase|cp|mv|touch|mkdir|rmdir)\s/, /(?:^|\s)(?:node|python|python3|py)\s+(?:-e|-c)\b/, /(?:>|>>)[^=]/];
       if (deny.some((r) => r.test(cmd))) return { decision: "deny", reason: "Decision Loop activo: mutación Git/dependencias/red/shell fuera del contrato." };
 
@@ -124,11 +169,13 @@ export function evaluateToolCall(name, args, { base = process.cwd(), roots = [],
       return { decision: "deny", reason: "Decision Loop activo: comando fuera de allowlist." };
     }
 
+    // Default outside loop
     const safeOutside = [
-      /^git\s+status(?:\s|$)/, /^git\s+rev-parse(?:\s|$)/, /^git\s+diff(?:\s|$)/, /^git\s+log(?:\s|$)/, /^git\s+show(?:\s|$)/, /^git\s+branch(?:\s+(?:--show-current|-a|--all|-v|--verbose))?\s*$/,
+      /^git\s+(?:status|rev-parse|diff|log|show)(?:\s|$)/, /^git\s+branch(?:\s+(?:--show-current|-a|--all|-v|--verbose))?\s*$/,
       /^node\s+\.agents\/scripts\/profea-handoff-state\.mjs\s+(?:capture|verify)\s*$/,
       /^node\s+\.agents\/scripts\/profea-decision-governor\.mjs\s+selftest\s*$/,
       /^node\s+\.agents\/scripts\/profea-guard\.mjs\s+selftest\s*$/,
+      /^node\s+\.agents\/scripts\/profea-master-run\.mjs\b/,
       /^node\s+\.agents\/scripts\/profea-semantic-drift-test\.mjs\b/
     ];
     if (safeOutside.some((r) => r.test(cmd)) || /^node\s+(?:\.agents\/scripts\/profea-loop-controller\.mjs|tools\/profea-closure\/controller\.mjs)\b/.test(cmd)) {
@@ -140,7 +187,7 @@ export function evaluateToolCall(name, args, { base = process.cwd(), roots = [],
     return { decision: "ask", reason: "Comando no preautorizado." };
   }
 
-  // WRITE TOOLS: write_to_file, replace_file_content, multi_replace_file_content
+  // 3. WRITE TOOLS: write_to_file, replace_file_content, multi_replace_file_content
   if (["write_to_file", "replace_file_content", "multi_replace_file_content"].includes(name)) {
     const rawTarget = writeTarget();
     if (!rawTarget) return { decision: "deny", reason: "No se pudo determinar archivo destino." };
@@ -149,18 +196,36 @@ export function evaluateToolCall(name, args, { base = process.cwd(), roots = [],
     const rel = normalizeRel(path.relative(base, target));
     const normalized = lower(target);
 
-    if (/(^|\/)\.env(?:\.|$)/.test(normalized) || normalized.includes("/.git/") || normalized.endsWith("/.git") || normalized.includes("/.profea-antigravity-backup/") || normalized.includes("/.profea-loop/")) {
-      return { decision: "deny", reason: "Archivo protegido: secretos/Git/backups/estado runtime." };
+    if (/(^|\/)\.env(?:\.|$)/.test(normalized) || normalized.includes("/.git/") || normalized.endsWith("/.git") || normalized.includes("/.profea-antigravity-backup/")) {
+      return { decision: "deny", reason: "Archivo protegido: secretos/Git/backups." };
+    }
+
+    if (!masterActive && normalized.includes("/.profea-loop/")) {
+      return { decision: "deny", reason: "Archivo protegido: estado runtime fuera de Master Run." };
     }
 
     const isProductPlaneFile = rel.startsWith("src/") || rel.startsWith("tests/") || rel.startsWith("supabase/") || rel.startsWith("public/");
 
     if (isControl(rel)) {
-      if (loopActive || currentLoop?.stage_id) {
+      if (loopActive || currentLoop?.stage_id || masterActive) {
         return { decision: "deny", reason: `CONTROL_PLANE_WRITE_DENIED: ACTIVE_STAGE_TRUST_ROOT_MUTATION_BLOCKED: ${rel}` };
       }
     }
 
+    // Master Run Product Plane Writes
+    if (masterActive && isProductPlaneFile) {
+      if (normalized.includes("/supabase/migrations/") && fs.existsSync(target)) {
+        return { decision: "deny", reason: "Migración existente: edición prohibida." };
+      }
+      
+      const inMasterScope = masterAllowed.size === 0 || masterAllowed.has(rel) || masterWriteRoots.some((wr) => rel === wr || rel.startsWith(wr + "/"));
+      if (!inMasterScope) {
+        return { decision: "deny", reason: `SCOPE_EXPANSION_DENIED: Archivo ${rel} fuera de allowedFiles del Master Contract.` };
+      }
+      return { decision: "allow", reason: `Escritura admitida en ${rel} bajo Master Contract.` };
+    }
+
+    // Single Decision Loop Writes
     if (isProductPlaneFile || loopActive) {
       if (approvalStatus !== "APPROVED") {
         return { decision: "deny", reason: "OWNER_APPROVAL_REQUIRED: Goal Contract approval.status is PENDING. Explicit owner approval required before writing Product Plane." };
@@ -382,13 +447,14 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve
 if (isMain && process.argv[2] === "selftest") {
   const selftestRes = runApprovalAndGateSelftest();
   const smokeRes = runRealPendingWriteSmokeTest();
-  const combined = { ...selftestRes, ...smokeRes };
+  const secretRes = runSecretSelftest();
+  const combined = { ...selftestRes, ...smokeRes, ...secretRes };
   console.log(JSON.stringify(combined, null, 2));
-  process.exit(combined.selftest === "PASS" && combined.realPendingWriteSmokeTest === "PASS" ? 0 : 1);
+  process.exit(combined.selftest === "PASS" && combined.realPendingWriteSmokeTest === "PASS" && combined.result === "SECRET_GUARD_SELFTEST_PASS" ? 0 : 1);
 }
 
 // Intercept tool calls piped via stdin
-if (process.argv.length <= 2) {
+if (isMain && process.argv.length <= 2) {
   let raw = "";
   for await (const chunk of process.stdin) raw += chunk;
   if (raw.trim()) {

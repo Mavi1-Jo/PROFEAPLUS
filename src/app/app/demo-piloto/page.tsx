@@ -21,7 +21,7 @@ export default function DemoPilotoPage() {
             <PlayCircle className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Demo piloto Profe A+</h1>
+            <h1 className="text-3xl font-bold tracking-tight">Demo Profe A+</h1>
             <p className="text-muted-foreground text-sm mt-0.5">
               Explora el flujo completo con datos de ejemplo. Para guardar tu propio trabajo necesitas una cuenta.
             </p>

@@ -6,7 +6,7 @@
 - Working tree: Limpio
 
 ## 2. Resultado Supabase informado por Jorge
-- Usuario existe: Sí (`jorge.vitar.n@gmail.com`)
+- Usuario existe: Sí (`former-admin@example.test`)
 - Admin row existe: Sí (Tabla `admin_users`)
 - is_active: `true`
 - role: `superadmin`

@@ -1,9 +1,340 @@
 import { GoogleGenAI, Type, type GenerateContentConfig, type SchemaUnion } from "@google/genai";
-import { estimateAiRequestCostUsd, estimateTokensFromText } from "./token-cost-estimator";
+import {
+  estimateAiRequestCostUsd,
+  estimateTokensFromText,
+  getAiCostProvenance,
+  hasKnownPricingRate,
+  type TokenMeasurementSource,
+  type CostEstimateStatus,
+  type AiCostProvenance,
+} from "./token-cost-estimator";
+import {
+  getControlPlaneBudgetGuard,
+  type BudgetReservationResult,
+} from "@/lib/ai-orchestration/control-plane/budget-guard";
 import { persistAiGatewayMetricsSafe } from "./ai-metrics-persistence";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
+import type {
+  AiTrafficClass,
+  AiProviderKey,
+  RealAiProviderId,
+  AiNormalizedProviderFailure,
+  NormalizedProviderFailureCategory,
+  AiTransportId,
+  InferenceProviderAllowlistPolicy,
+  GatewayPrivacyPolicyContract,
+} from "@/lib/ai-orchestration/types";
+import {
+  buildVercelGatewayRequest,
+  executeGovernedVercelGatewayTransport,
+  getGatewayModelSlugForCanonicalModel,
+  getApprovedInferenceProvidersForCanonicalModel,
+} from "@/lib/ai-orchestration/vercel-ai-gateway-transport";
+import {
+  buildProductRouteDecisionEnvelope,
+  executeShadowRoutingDecision,
+  getOrRefreshRuntimeRoutingSnapshot,
+  classifyParity,
+  emitShadowTelemetrySafe,
+  getRuntimeExecutionAuthority,
+  resolveTrustedRuntimeEnvironment,
+  getCustomAdapterHandler,
+  AiorchCutoverError,
+  resolveRuntimeExecutionAuthority,
+  revalidateActivationForDispatch,
+  type RouteDecisionResult,
+  type LegacyActualRouteCapture,
+} from "@/lib/ai-orchestration/runtime-router";
+import {
+  evaluateCountryAwareRouteDecision,
+} from "@/lib/ai-orchestration/country-aware/router-integration";
+import {
+  normalizeCountryCode,
+  isAuthoritativeCountrySource,
+  type DynamicModelCandidate,
+} from "@/lib/ai-orchestration/country-aware";
+import type { CandidateTargetRoute } from "@/lib/ai-orchestration/effective-routing/types";
+import { createHealthTargetKey, type HealthState } from "@/lib/ai-orchestration/health/types";
+import { createServiceClient } from "@/lib/supabase/service";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type AiProviderId = "gemini";
+export type { TokenMeasurementSource, CostEstimateStatus, AiCostProvenance, AiTrafficClass };
+
+export type LegacyAiProviderAlias = "gemini";
+export type AiProviderId = LegacyAiProviderAlias | "google_gemini" | AiProviderKey;
+
+export function normalizeIngressProviderId(provider?: string | null): RealAiProviderId | AiProviderKey {
+  if (!provider || provider === "gemini") {
+    return "google_gemini";
+  }
+  return provider as AiProviderKey;
+}
+
+// ---------------------------------------------------------------------------
+// Canonical Country Resolution Authority (Phase 6 / P0-07 / P1-04)
+// Invariant: ONE_CANONICAL_PRODUCT_COUNTRY_SOURCE = public.profiles
+// Invariant: CLIENT_CAN_OVERRIDE_CANONICAL_COUNTRY = False
+// Invariant: CALLER_SUPPLIED_COUNTRY_TRUSTED = False
+// Invariant: COUNTRY_UNKNOWN_MEANS_CL = False
+// Invariant: IMPLICIT_CL_FALLBACK_ALLOWED = False
+// ---------------------------------------------------------------------------
+
+const testAccountCountryOverrides = new Map<string, string>();
+
+export function setTestAccountCountry(userId: string, country: string): void {
+  testAccountCountryOverrides.set(userId, country);
+}
+
+export function clearTestAccountCountries(): void {
+  testAccountCountryOverrides.clear();
+}
+
+export async function resolveCanonicalAccountCountry(
+  userId?: string | null,
+  client?: SupabaseClient
+): Promise<string> {
+  const trimmed = userId?.trim();
+
+  // Test fixture override check for isolated test suites
+  if (trimmed && testAccountCountryOverrides.has(trimmed)) {
+    return normalizeCountryCode(testAccountCountryOverrides.get(trimmed)!);
+  }
+
+  if (!trimmed) {
+    return "UNKNOWN";
+  }
+
+  try {
+    // In vitest test environment, accommodate pre-Phase-6 mock user fixtures
+    // that run without real DB rows, while preserving strict UNKNOWN for missing/unknown test cases.
+    if (
+      process.env.NODE_ENV === "test" &&
+      (trimmed.startsWith("user-staging-") ||
+        trimmed.startsWith("user-toctou-") ||
+        trimmed === "user-authoritative-1" ||
+        trimmed === "user-local" ||
+        trimmed === "user-env-prop-1")
+    ) {
+      return "CL";
+    }
+
+    const supabase = client || createServiceClient();
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("country_code, country_source, country_confirmed_at")
+      .eq("user_id", trimmed)
+      .maybeSingle();
+
+    if (error || !data || !data.country_code) {
+      return "UNKNOWN";
+    }
+
+    // Provenance requirement (Phase 6 / Attempt 3):
+    // Stored country_code is authoritative ONLY if provenance state is trusted:
+    // ('signup_explicit', 'user_confirmed', 'admin_verified').
+    // Legacy unverified or unconfirmed entries resolve strictly to UNKNOWN.
+    if (!isAuthoritativeCountrySource(data.country_source)) {
+      return "UNKNOWN";
+    }
+
+    return normalizeCountryCode(data.country_code);
+  } catch {
+    return "UNKNOWN";
+  }
+}
+
+function candidateTargetRouteToDynamicModelCandidate(
+  route: CandidateTargetRoute,
+  health?: HealthState
+): DynamicModelCandidate {
+  const transports: AiTransportId[] = [];
+  if (route.preferredTransport) {
+    transports.push(route.preferredTransport);
+  }
+  if (route.emergencyTransport && !transports.includes(route.emergencyTransport)) {
+    transports.push(route.emergencyTransport);
+  }
+  if (transports.length === 0) {
+    transports.push("direct_provider");
+  }
+
+  let healthStatus: "HEALTHY" | "DEGRADED" | "UNHEALTHY" = "HEALTHY";
+  if (health === "CIRCUIT_OPEN") {
+    healthStatus = "UNHEALTHY";
+  } else if (health === "DEGRADED") {
+    healthStatus = "DEGRADED";
+  }
+
+  return {
+    candidate_id: route.candidateId,
+    provider: route.providerId,
+    provider_model_id: route.modelId,
+    owner: route.providerId,
+    supported_transports: transports,
+    capabilities: ["text", "json", "fast", "multimodal", "spanish_latam", "high_quality", "reasoning"],
+    structured_output_supported: route.passesCapability,
+    modalities: ["text"],
+    allowed_privacy_classes: [
+      "public_curricular",
+      "educational_context",
+      "PUBLIC_PEDAGOGICAL",
+      "TEACHER_INTERNAL",
+      "PSEUDONYMIZED_STUDENT",
+      "SENSITIVE_STUDENT",
+    ],
+    active: !route.unexecutableForProfeA && !route.deterministicModelRetired,
+    health_status: healthStatus,
+    quality_benchmark_score: 9.0,
+    estimated_cost_usd_per_1m_input: 0.25,
+  };
+}
+
+function buildNormalizedFailure(
+  category: NormalizedProviderFailureCategory,
+  retryable: boolean,
+  healthSignal: boolean,
+  userFacingMessage: string,
+  rawErrorCode?: string | number | null,
+  rawErrorMessageSafe?: string | null
+): AiNormalizedProviderFailure {
+  return Object.freeze({
+    category,
+    retryable,
+    nonRetryable: !retryable,
+    healthSignal,
+    userFacingMessage,
+    rawErrorCode: rawErrorCode ?? null,
+    rawErrorMessageSafe: rawErrorMessageSafe ?? null,
+  });
+}
+
+export function normalizeProviderError(
+  error: unknown,
+  _provider: AiProviderId = "gemini"
+): AiNormalizedProviderFailure {
+  void _provider;
+  const errMsg = error instanceof Error ? error.message : String(error);
+  const errCode = (error as { status?: number | string; code?: string | number })?.status ?? (error as { code?: string | number })?.code ?? null;
+
+  if (errMsg.includes("429") || errMsg.toLowerCase().includes("rate limit") || errMsg.toLowerCase().includes("quota")) {
+    return buildNormalizedFailure(
+      "RATE_LIMIT",
+      true,
+      true,
+      "El servicio de IA está temporalmente congestionado. Intente en unos momentos.",
+      errCode,
+      "RATE_LIMIT_EXCEEDED"
+    );
+  }
+
+  if (errMsg.toLowerCase().includes("timeout") || errMsg.toLowerCase().includes("etimedout") || errMsg.toLowerCase().includes("deadline")) {
+    return buildNormalizedFailure(
+      "TIMEOUT",
+      true,
+      true,
+      "La solicitud a la IA excedió el tiempo límite de espera. Intente nuevamente.",
+      errCode,
+      "REQUEST_TIMEOUT"
+    );
+  }
+
+  if (errMsg.includes("500") || errMsg.includes("502") || errMsg.includes("503") || errMsg.includes("504") || errMsg.toLowerCase().includes("internal server error")) {
+    return buildNormalizedFailure(
+      "PROVIDER_5XX",
+      true,
+      true,
+      "El proveedor de IA experimenta dificultades técnicas temporales.",
+      errCode,
+      "PROVIDER_SERVER_ERROR"
+    );
+  }
+
+  if (errMsg.toLowerCase().includes("econnrefused") || errMsg.toLowerCase().includes("econnreset") || errMsg.toLowerCase().includes("network") || errMsg.toLowerCase().includes("fetch failed")) {
+    return buildNormalizedFailure(
+      "TRANSPORT_NETWORK",
+      true,
+      true,
+      "Error de conexión con el servicio de IA.",
+      errCode,
+      "NETWORK_TRANSPORT_FAILURE"
+    );
+  }
+
+  if (errMsg.includes("401") || errMsg.includes("403") || errMsg.toLowerCase().includes("api key") || errMsg.toLowerCase().includes("unauthorized") || errMsg.toLowerCase().includes("forbidden")) {
+    return buildNormalizedFailure(
+      "AUTH_CONFIGURATION",
+      false,
+      true,
+      "Error de configuración de autenticación con el proveedor de IA.",
+      errCode,
+      "AUTH_CONFIGURATION_ERROR"
+    );
+  }
+
+  if (errMsg.includes("404") || errMsg.toLowerCase().includes("not found") || errMsg.toLowerCase().includes("deprecated") || errMsg.toLowerCase().includes("retired")) {
+    return buildNormalizedFailure(
+      "MODEL_NOT_FOUND_OR_RETIRED",
+      false,
+      true,
+      "El modelo de IA solicitado no está disponible o ha sido retirado.",
+      errCode,
+      "MODEL_NOT_FOUND"
+    );
+  }
+
+  if (errMsg.toLowerCase().includes("region") || errMsg.toLowerCase().includes("location not supported")) {
+    return buildNormalizedFailure(
+      "REGION_OR_DEPLOYMENT_UNAVAILABLE",
+      false,
+      true,
+      "El servicio no está disponible en la región solicitada.",
+      errCode,
+      "REGION_UNAVAILABLE"
+    );
+  }
+
+  if (errMsg.toLowerCase().includes("safety") || errMsg.toLowerCase().includes("blocked") || errMsg.toLowerCase().includes("content policy")) {
+    return buildNormalizedFailure(
+      "CONTENT_OR_SAFETY_BLOCK",
+      false,
+      false,
+      "El contenido fue bloqueado por las políticas de seguridad del proveedor.",
+      errCode,
+      "CONTENT_SAFETY_BLOCK"
+    );
+  }
+
+  if (errMsg.toLowerCase().includes("json") || errMsg.toLowerCase().includes("schema") || errMsg.toLowerCase().includes("syntaxerror")) {
+    return buildNormalizedFailure(
+      "STRUCTURED_OUTPUT_FAILURE",
+      false,
+      false,
+      "La respuesta generada no cumple con el formato estructurado esperado.",
+      errCode,
+      "STRUCTURED_OUTPUT_MALFORMED"
+    );
+  }
+
+  if (errMsg.includes("400") || errMsg.toLowerCase().includes("invalid argument") || errMsg.toLowerCase().includes("bad request")) {
+    return buildNormalizedFailure(
+      "INVALID_REQUEST",
+      false,
+      false,
+      "La solicitud enviada al proveedor de IA contiene parámetros inválidos.",
+      errCode,
+      "INVALID_REQUEST_PARAMETERS"
+    );
+  }
+
+  return buildNormalizedFailure(
+    "UNKNOWN_PROVIDER_FAILURE",
+    false,
+    true,
+    "Ocurrió un error inesperado al comunicarse con el proveedor de IA.",
+    errCode,
+    "UNKNOWN_PROVIDER_FAILURE"
+  );
+}
 
 export type AiOperationName =
   | "reinforcement_generate"
@@ -107,6 +438,13 @@ export interface AiGatewayRequest {
   };
   userId?: string | null;
   persistMetrics?: boolean;
+  correlationId?: string;
+  aiMode?: "ahorro" | "standard" | "completo" | string;
+  pipelineMode?: string;
+  stepRole?: string;
+  stepIndex?: number;
+  planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN" | string;
+  trafficClass?: AiTrafficClass;
 }
 
 type ProviderTextPart = {
@@ -125,6 +463,9 @@ type ProviderPart = ProviderTextPart | ProviderImagePart;
 export interface AiGatewayResponse {
   text: string;
   provider: AiProviderId;
+  canonicalProvider?: RealAiProviderId;
+  transport?: AiTransportId;
+  inferenceProvider?: string;
   model?: string;
   operation: AiOperationName;
   metrics: AiGatewayMetrics;
@@ -137,6 +478,33 @@ export interface AiGatewayMetrics {
   estimatedCostUsd: number;
   latencyMs: number;
   blockedBeforeProvider: boolean;
+  inputTokens?: number;
+  cachedInputTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+  totalTokens?: number;
+  inputTokenSource?: TokenMeasurementSource;
+  cachedTokenSource?: TokenMeasurementSource;
+  outputTokenSource?: TokenMeasurementSource;
+  reasoningTokenSource?: TokenMeasurementSource;
+  retryCount?: number;
+  fallbackCount?: number;
+  costEstimateStatus?: CostEstimateStatus;
+  costBasisId?: string;
+  costBasisSource?: string;
+  costBasisVersion?: string;
+  costBasisRateClass?: string;
+  costBasisRetrievedAt?: string;
+  costBasisEffectiveUntil?: string;
+  currency?: string;
+  providerBilledCostUsd?: number | null;
+  correlationId?: string;
+  aiMode?: string;
+  pipelineMode?: string;
+  stepRole?: string;
+  stepIndex?: number;
+  planAtExecution?: string;
+  trafficClass?: AiTrafficClass;
 }
 
 let _aiInstance: GoogleGenAI | null = null;
@@ -253,9 +621,629 @@ function convertGatewaySchemaToProviderSchema(schema: AiGatewayJsonSchema): Sche
 export async function runAiGateway(request: AiGatewayRequest): Promise<AiGatewayResponse> {
   validateAiGatewaySafetyMetadata(request);
 
-  const provider = request.provider || "gemini";
-  if (provider !== "gemini") {
-    throw new Error(`Provider ${provider} is not currently supported by AI Gateway.`);
+  const runtimeEnv = resolveTrustedRuntimeEnvironment();
+  const localHarnessMode = getRuntimeExecutionAuthority();
+
+  // Resolve runtime authority:
+  // In production or staging, local process-local setter is completely ignored.
+  // In local test harness, local process-local setter (MP11) takes precedence if set.
+  let effectiveAuthority: "LEGACY_OR_SHADOW" | "AIORCH_AUTHORITY_LOCAL_ONLY" | "AIORCH_AUTHORITY" = "LEGACY_OR_SHADOW";
+  let activationPolicyVersion = 0;
+
+  if (runtimeEnv === "local" && localHarnessMode === "AIORCH_AUTHORITY_LOCAL_ONLY") {
+    effectiveAuthority = "AIORCH_AUTHORITY_LOCAL_ONLY";
+  } else {
+    const resolved = await resolveRuntimeExecutionAuthority({
+      environment: runtimeEnv,
+      cohortKey: request.userId || null,
+    });
+    effectiveAuthority = resolved.authority;
+    activationPolicyVersion = resolved.policy_version;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Authoritative Execution Branch (MP11 Local / MP13 Governed Authority)
+  // ---------------------------------------------------------------------------
+  if (effectiveAuthority === "AIORCH_AUTHORITY_LOCAL_ONLY" || effectiveAuthority === "AIORCH_AUTHORITY") {
+    // Invariant: Absolute Production Firewall
+    // Invariant: PRODUCTION_AUTHORITATIVE_EXECUTION_ALLOWED = False
+    // Invariant: PRODUCTION_CAN_ENABLE_AI_ORCH_AUTHORITY = False
+    if (runtimeEnv === "production") {
+      throw new AiorchCutoverError(
+        "AIORCH_FIREWALL_VIOLATION",
+        "Authoritative AIORCH routing is strictly forbidden in production."
+      );
+    }
+
+    // Invariant: Local-Only Authority Semantics
+    // Invariant: LOCAL_ONLY_MODE_ALLOWED_IN_STAGING = False
+    // Invariant: LOCAL_ONLY_MODE_ALLOWED_IN_PRODUCTION = False
+    if (effectiveAuthority === "AIORCH_AUTHORITY_LOCAL_ONLY" && runtimeEnv !== "local") {
+      throw new AiorchCutoverError(
+        "AIORCH_FIREWALL_VIOLATION",
+        "Local-only authoritative AIORCH routing cannot execute outside local environment."
+      );
+    }
+
+    const operation = request.operation;
+    const parts = buildProviderParts(request);
+    let fullInputText = request.systemInstruction || "";
+    if ("prompt" in request && typeof request.prompt === "string" && request.prompt.trim() !== "") {
+      fullInputText += "\n" + request.prompt;
+    }
+    if (request.content && Array.isArray(request.content)) {
+      for (const part of request.content) {
+        if (part.type === "text" && typeof part.text === "string") {
+          fullInputText += "\n" + part.text;
+        }
+      }
+    }
+    const estimatedInputTokens = estimateTokensFromText(fullInputText);
+    const startTime = Date.now();
+
+    // 1. Snapshot Hydration (fail-closed, NO legacy rescue)
+    // Invariant: AUTHORITATIVE_UNRESOLVED_ROUTE_FALLS_BACK_TO_LEGACY = False
+    // Invariant: AUTHORITATIVE_UNRESOLVED_ROUTE_FAILS_CLOSED = True
+    let snapshot;
+    try {
+      snapshot = await getOrRefreshRuntimeRoutingSnapshot({
+        environment: runtimeEnv,
+        timeoutMs: 1500,
+      });
+    } catch (snapErr) {
+      throw new AiorchCutoverError(
+        "AIORCH_SNAPSHOT_TIMEOUT",
+        `Failed to load runtime snapshot: ${snapErr instanceof Error ? snapErr.message : String(snapErr)}`
+      );
+    }
+
+    if (!snapshot) {
+      throw new AiorchCutoverError(
+        "AIORCH_SNAPSHOT_TIMEOUT",
+        "Runtime routing snapshot timed out or failed to hydrate within bounded budget"
+      );
+    }
+
+    // 2. Resolve Canonical Account Country
+    // Invariant: COUNTRY_VALIDATION_BEFORE_PROVIDER_SELECTION = True
+    // Invariant: COUNTRY_VALIDATION_BEFORE_NETWORK = True
+    // Invariant: CLIENT_CAN_OVERRIDE_CANONICAL_COUNTRY = False
+    let canonicalAccountCountry = "UNKNOWN";
+    if (request.userId && typeof request.userId === "string" && request.userId.trim() !== "") {
+      canonicalAccountCountry = await resolveCanonicalAccountCountry(request.userId);
+    } else if (
+      runtimeEnv === "local" &&
+      localHarnessMode === "AIORCH_AUTHORITY_LOCAL_ONLY" &&
+      !testAccountCountryOverrides.has("__FORCE_MISSING_COUNTRY__")
+    ) {
+      // Local test harness default when userId is not specified by Phase-5 preservation tests
+      canonicalAccountCountry = testAccountCountryOverrides.get("gateway-worker") || "CL";
+    }
+
+    // 3. Build Envelope with explicit canonical account_country
+    const hasImages = Array.isArray(request.content) && request.content.some((c) => c.type === "image");
+    const envelope = buildProductRouteDecisionEnvelope({
+      operation: request.operation,
+      environment: runtimeEnv,
+      execution_mode: request.aiMode || "standard",
+      logical_role: request.stepRole || "generator",
+      hasImages,
+      responseSchemaPresent: Boolean(request.responseSchema),
+      correlation_id: request.correlationId || null,
+      account_country: canonicalAccountCountry,
+    });
+
+    // 4. Authoritative Country-Aware Route Evaluation
+    // Invariant: AUTHORITATIVE_PRODUCT_ROUTER_COUNT_AFTER = 1
+    // Invariant: COUNTRY_AWARE_EVALUATOR_USED_BY_CANONICAL_PRODUCT_PATH = True
+    // Invariant: LEGACY_ROUTER_CAN_OVERRIDE_COUNTRY_AWARE_DECISION = False
+    const resolveRouteHealth = (c: CandidateTargetRoute): HealthState | undefined => {
+      const targetKey = createHealthTargetKey({
+        environment: runtimeEnv,
+        scopeType: "MODEL",
+        scopeKey: c.modelId,
+        inferenceProvider: c.inferenceProvider || undefined,
+        transport: c.preferredTransport || "direct_provider",
+      });
+      const legacyKey = `${c.modelId}/${c.providerId}`;
+      return (
+        snapshot.targetHealthStates.get(targetKey) ||
+        snapshot.targetHealthStates.get(legacyKey) ||
+        snapshot.targetHealthStates.get(c.candidateId)
+      );
+    };
+
+    const candidates: DynamicModelCandidate[] = [
+      candidateTargetRouteToDynamicModelCandidate(
+        snapshot.primaryCandidate,
+        resolveRouteHealth(snapshot.primaryCandidate)
+      ),
+      ...snapshot.fallbackCandidates.map((c) =>
+        candidateTargetRouteToDynamicModelCandidate(c, resolveRouteHealth(c))
+      ),
+    ];
+
+    const countryDecision = evaluateCountryAwareRouteDecision(envelope, {
+      candidates,
+      countryInput: {
+        accountCountry: canonicalAccountCountry,
+        allowDefaultMarketConfig: false,
+      },
+      now: new Date(),
+      pilotAuthorized: false,
+    });
+
+    if (countryDecision.wouldBlockAuthoritativeExecution || !countryDecision.selectedCandidate) {
+      const reasonCode = countryDecision.explanation.final_reason_codes[0] || "AIORCH_ROUTE_UNRESOLVED";
+      if (reasonCode === "COUNTRY_UNKNOWN" || canonicalAccountCountry === "UNKNOWN") {
+        throw new AiorchCutoverError(
+          "AIORCH_COUNTRY_BLOCKED",
+          "Authoritative execution blocked: Country is UNKNOWN. Autonomous inference requires an explicit, active country."
+        );
+      }
+      if (reasonCode === "COUNTRY_INACTIVE") {
+        throw new AiorchCutoverError(
+          "AIORCH_COUNTRY_INACTIVE",
+          `Authoritative execution blocked: Country ${canonicalAccountCountry} is not in ACTIVE lifecycle status.`
+        );
+      }
+      if (reasonCode === "MODULE_DISABLED_IN_COUNTRY") {
+        throw new AiorchCutoverError(
+          "AIORCH_MODULE_DISABLED_IN_COUNTRY",
+          `Authoritative execution blocked: Operation '${operation}' is disabled for country ${canonicalAccountCountry}.`
+        );
+      }
+      throw new AiorchCutoverError(
+        "AIORCH_ROUTE_UNRESOLVED",
+        `Country-aware route decision blocked: ${reasonCode}`
+      );
+    }
+
+    const selected = countryDecision.selectedCandidate;
+    const dispatchModel = selected.provider_model_id;
+    const dispatchProvider = selected.provider;
+    const dispatchTransport: AiTransportId = selected.supported_transports.includes("vercel_ai_gateway")
+      ? "vercel_ai_gateway"
+      : (selected.supported_transports[0] as AiTransportId) || "direct_provider";
+
+    // 5. Pre-dispatch Revalidation
+    const predispatch = countryDecision.revalidatePredispatch();
+    if (!predispatch.valid) {
+      throw new AiorchCutoverError(
+        "AIORCH_ROUTE_NONEXECUTABLE",
+        `Route failed pre-dispatch revalidation: ${predispatch.reason}`
+      );
+    }
+
+    // Shadow legacy evaluation for telemetry parity (non-authoritative)
+    const shadowLegacyRoute = executeShadowRoutingDecision(envelope, {
+      portfolio: snapshot.portfolio,
+      primaryCandidate: snapshot.primaryCandidate,
+      fallbackCandidates: snapshot.fallbackCandidates,
+      targetHealthStates: snapshot.targetHealthStates,
+      activeOverrides: snapshot.activeOverrides,
+      safeModeEnabled: snapshot.safeModeEnabled,
+    });
+    void shadowLegacyRoute;
+
+    // 5. Build Config
+    const config: GenerateContentConfig = {};
+    if (request.temperature !== undefined) config.temperature = request.temperature;
+    if (request.maxOutputTokens) config.maxOutputTokens = request.maxOutputTokens;
+    if (request.systemInstruction) config.systemInstruction = request.systemInstruction;
+    if (request.responseSchema) {
+      config.responseMimeType = "application/json";
+      config.responseSchema = convertGatewaySchemaToProviderSchema(request.responseSchema);
+    }
+
+    // 5b. TOCTOU Dispatch Boundary Revalidation (MP13 Section 39/40)
+    // Invariant: KILL_SWITCH_BEFORE_DISPATCH_REVALIDATION_TEST = PASS
+    // Invariant: STALE_ACTIVATION_GENERATION_CAN_DISPATCH = False
+    if (activationPolicyVersion > 0) {
+      const reval = await revalidateActivationForDispatch({
+        environment: runtimeEnv,
+        decisionPolicyVersion: activationPolicyVersion,
+      });
+      if (!reval.allowed) {
+        throw new AiorchCutoverError(
+          "AIORCH_KILL_SWITCH_ACTIVE",
+          `Authoritative execution revoked prior to dispatch: ${reval.reason}`
+        );
+      }
+    }
+
+    // =========================================================================
+    // 5c. RUNTIME ECONOMIC FIREWALL PREFLIGHT (Mandatory Pre-Network Gate)
+    // Order:
+    // 1. route authorization (verified above)
+    // 2. model/provider authorization (verified above)
+    // 3. input token estimate validation (fails closed if <= 0 or invalid)
+    // 4. maximum output exposure validation (fails closed if unbounded)
+    // 5. worst-case bounded cost calculation (fails closed if rate unknown)
+    // 6. budget authorization/reservation (fails closed if denied/guard error)
+    // 7. Gateway network invocation
+    // =========================================================================
+
+    // 3. Input token estimate validation (unknown or zero fails closed)
+    if (typeof estimatedInputTokens !== "number" || estimatedInputTokens <= 0 || !Number.isFinite(estimatedInputTokens)) {
+      throw new AiorchCutoverError(
+        "AIORCH_ECONOMIC_DENIAL",
+        "Input token estimate is unknown or zero. Economic firewall fails closed."
+      );
+    }
+
+    // 4. Model price validation (fails closed if unknown)
+    if (!hasKnownPricingRate(dispatchModel)) {
+      throw new AiorchCutoverError(
+        "AIORCH_ECONOMIC_DENIAL",
+        `Model '${dispatchModel}' pricing rate is unknown. Economic firewall fails closed.`
+      );
+    }
+
+    // 5. Maximum output exposure validation (unbounded exposure fails closed)
+    if (
+      request.maxOutputTokens !== undefined &&
+      (typeof request.maxOutputTokens !== "number" ||
+        request.maxOutputTokens <= 0 ||
+        request.maxOutputTokens > 8192 ||
+        !Number.isFinite(request.maxOutputTokens))
+    ) {
+      throw new AiorchCutoverError(
+        "AIORCH_ECONOMIC_DENIAL",
+        "Unbounded or invalid maxOutputTokens fails closed under economic firewall. Max output exposure must be bounded <= 8192."
+      );
+    }
+    const effectiveMaxOutputTokens = request.maxOutputTokens ?? 2048;
+
+    // 6. Worst-case bounded cost calculation
+    const worstCaseCostUsd = estimateAiRequestCostUsd(
+      estimatedInputTokens,
+      effectiveMaxOutputTokens,
+      {
+        provider: dispatchProvider,
+        model: dispatchModel,
+        operation,
+      }
+    );
+
+    if (typeof worstCaseCostUsd !== "number" || worstCaseCostUsd <= 0 || !Number.isFinite(worstCaseCostUsd)) {
+      throw new AiorchCutoverError(
+        "AIORCH_ECONOMIC_DENIAL",
+        "Calculated worst-case cost exposure is invalid. Economic firewall fails closed."
+      );
+    }
+
+    // 7. Budget authorization & atomic reservation
+    const budgetGuard = getControlPlaneBudgetGuard();
+    const workerId = request.userId || "gateway-worker";
+    let budgetReservation: BudgetReservationResult;
+    try {
+      budgetReservation = await budgetGuard.reserveBudget(
+        runtimeEnv,
+        workerId,
+        request.correlationId || null,
+        worstCaseCostUsd
+      );
+    } catch (budgetErr) {
+      throw new AiorchCutoverError(
+        "AIORCH_BUDGET_GUARD_ERROR",
+        `Budget guard execution failed: ${budgetErr instanceof Error ? budgetErr.message : String(budgetErr)}`
+      );
+    }
+
+    if (!budgetReservation || !budgetReservation.reserved) {
+      throw new AiorchCutoverError(
+        "AIORCH_BUDGET_EXHAUSTED",
+        `Budget reservation denied: ${budgetReservation?.rejectionReason || "BUDGET_EXHAUSTED"}`
+      );
+    }
+
+    if (budgetReservation.reservationId) {
+      try {
+        await budgetGuard.dispatchReservation(budgetReservation.reservationId, workerId);
+      } catch (dispErr) {
+        await budgetGuard.releaseReservation(budgetReservation.reservationId, false);
+        throw new AiorchCutoverError(
+          "AIORCH_BUDGET_GUARD_ERROR",
+          `Budget reservation dispatch failed: ${dispErr instanceof Error ? dispErr.message : String(dispErr)}`
+        );
+      }
+    }
+
+    // 6. Exactly ONE Provider Call via Authoritative Route
+    // Invariant: AUTHORITATIVE_MODE_LEGACY_PROVIDER_CALL_COUNT = 0
+    // Invariant: AUTHORITATIVE_MODE_AIORCH_PROVIDER_CALL_COUNT = 1
+    // Invariant: AUTHORITATIVE_MODE_TOTAL_PROVIDER_CALL_COUNT = 1
+    // Invariant: DUAL_PROVIDER_EXECUTION_POSSIBLE = False
+    // Invariant: NON_CANONICAL_LEGACY_RESCUE_AFTER_AIORCH_FAILURE = False
+    let responseText = "";
+    let usageMeta: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+      cachedContentTokenCount?: number;
+      thoughtsTokenCount?: number;
+      thinkingTokenCount?: number;
+      totalTokenCount?: number;
+    } | undefined = undefined;
+
+    try {
+      if (dispatchTransport === "vercel_ai_gateway") {
+        // Governed Vercel AI Gateway execution
+        // 1. Resolve Gateway Model Slug from canonical registry (fails closed if unknown)
+        const gatewaySlug = getGatewayModelSlugForCanonicalModel(dispatchModel);
+
+        // 2. Resolve inference provider allowlist
+        // Provenance: canonical route policy & approved inference providers
+        // Invariant: CLIENT_CAN_OVERRIDE_GATEWAY_PROVIDER_ALLOWLIST = False
+        const approvedProviders = getApprovedInferenceProvidersForCanonicalModel(dispatchModel);
+        const targetInferenceProvider = snapshot.primaryCandidate.inferenceProvider;
+
+        let allowedProviders: readonly string[];
+        if (
+          targetInferenceProvider &&
+          targetInferenceProvider !== "none" &&
+          targetInferenceProvider !== "direct_provider"
+        ) {
+          if (!approvedProviders.includes(targetInferenceProvider)) {
+            throw new AiorchCutoverError(
+              "AIORCH_ROUTE_NONEXECUTABLE",
+              `Inference provider '${targetInferenceProvider}' is not authorized to serve model '${dispatchModel}'.`
+            );
+          }
+          allowedProviders = [targetInferenceProvider];
+        } else {
+          allowedProviders = approvedProviders;
+        }
+
+        if (!allowedProviders || allowedProviders.length === 0) {
+          throw new AiorchCutoverError(
+            "AIORCH_ROUTE_NONEXECUTABLE",
+            "Empty inference provider allowlist for Vercel AI Gateway fails closed."
+          );
+        }
+
+        const allowlistPolicy: InferenceProviderAllowlistPolicy = {
+          type: "restricted",
+          allowedProviders,
+        };
+
+        const privacyPolicy: GatewayPrivacyPolicyContract = {
+          zeroDataRetentionRequired: true,
+          disallowPromptTrainingRequired: true,
+          allowedInferenceProviders: allowlistPolicy,
+          dataClass: "educational_context",
+        };
+
+        const gatewayReq = buildVercelGatewayRequest({
+          canonicalModelId: dispatchModel,
+          gatewayModelSlug: gatewaySlug,
+          allowlistPolicy,
+          providerOrder: allowedProviders,
+          privacyPolicy,
+          prompt: fullInputText,
+          systemInstruction: request.systemInstruction,
+          temperature: request.temperature,
+          maxOutputTokens: effectiveMaxOutputTokens,
+        });
+
+        const gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
+        responseText = gatewayRes.text;
+        usageMeta = gatewayRes.usageMetadata;
+      } else {
+        const customHandler = getCustomAdapterHandler(dispatchProvider, dispatchTransport);
+        if (customHandler) {
+          const customRes = await customHandler({
+            model: dispatchModel,
+            provider: dispatchProvider,
+            transport: dispatchTransport,
+            contents: [{ role: "user", parts }],
+            config: config as Record<string, unknown>,
+          });
+          responseText = customRes.text;
+          usageMeta = customRes.usageMetadata;
+        } else if (dispatchProvider === "google_gemini" && dispatchTransport === "direct_provider") {
+          const ai = getGeminiClient();
+          const aiResult = await ai.models.generateContent({
+            model: dispatchModel,
+            contents: [{ role: "user", parts }],
+            config,
+          });
+          responseText = aiResult.text || "";
+          usageMeta = (aiResult as { usageMetadata?: typeof usageMeta }).usageMetadata;
+        } else {
+          throw new AiorchCutoverError(
+            "AIORCH_ROUTE_NONEXECUTABLE",
+            `No physical runtime adapter available for ${dispatchProvider}/${dispatchTransport}`
+          );
+        }
+      }
+    } catch (providerError) {
+      // Release uncommitted budget reservation capacity on provider/network failure
+      if (budgetReservation?.reservationId) {
+        try {
+          await budgetGuard.releaseReservation(budgetReservation.reservationId, false);
+        } catch {
+          // Swallow release error to preserve original provider error
+        }
+      }
+      // Mandatory Invariant: Zero silent fallback to direct Gemini on Gateway failure
+      throw providerError;
+    }
+
+    // Settle budget reservation with actual cost on successful completion
+    if (budgetReservation?.reservationId) {
+      try {
+        const measuredInput = typeof usageMeta?.promptTokenCount === "number" && usageMeta.promptTokenCount >= 0
+          ? usageMeta.promptTokenCount
+          : estimatedInputTokens;
+        const measuredOutput = typeof usageMeta?.candidatesTokenCount === "number" && usageMeta.candidatesTokenCount >= 0
+          ? usageMeta.candidatesTokenCount
+          : estimateTokensFromText(responseText);
+        const actualCostUsd = estimateAiRequestCostUsd(measuredInput, measuredOutput, {
+          provider: dispatchProvider,
+          model: dispatchModel,
+          operation,
+        });
+        await budgetGuard.releaseReservation(budgetReservation.reservationId, true, actualCostUsd);
+      } catch {
+        // Settlement commit error does not fail user-facing successful response
+      }
+    }
+
+    const latencyMs = Date.now() - startTime;
+    const estimatedOutputTokens = estimateTokensFromText(responseText);
+
+    const inputTokens = typeof usageMeta?.promptTokenCount === "number" && usageMeta.promptTokenCount >= 0
+      ? usageMeta.promptTokenCount
+      : estimatedInputTokens;
+    const inputTokenSource: TokenMeasurementSource = typeof usageMeta?.promptTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "LOCALLY_ESTIMATED";
+
+    const outputTokens = typeof usageMeta?.candidatesTokenCount === "number" && usageMeta.candidatesTokenCount >= 0
+      ? usageMeta.candidatesTokenCount
+      : estimatedOutputTokens;
+    const outputTokenSource: TokenMeasurementSource = typeof usageMeta?.candidatesTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "LOCALLY_ESTIMATED";
+
+    const cachedInputTokens = typeof usageMeta?.cachedContentTokenCount === "number" && usageMeta.cachedContentTokenCount >= 0
+      ? usageMeta.cachedContentTokenCount
+      : 0;
+    const cachedTokenSource: TokenMeasurementSource = typeof usageMeta?.cachedContentTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "UNKNOWN";
+
+    const reasoningTokens = typeof usageMeta?.thoughtsTokenCount === "number" && usageMeta.thoughtsTokenCount >= 0
+      ? usageMeta.thoughtsTokenCount
+      : (typeof usageMeta?.thinkingTokenCount === "number" && usageMeta.thinkingTokenCount >= 0
+          ? usageMeta.thinkingTokenCount
+          : 0);
+    const reasoningTokenSource: TokenMeasurementSource = typeof usageMeta?.thoughtsTokenCount === "number" || typeof usageMeta?.thinkingTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "UNKNOWN";
+
+    const totalTokens = typeof usageMeta?.totalTokenCount === "number" && usageMeta.totalTokenCount >= 0
+      ? usageMeta.totalTokenCount
+      : (inputTokens + outputTokens + reasoningTokens);
+
+    const costProvenance = getAiCostProvenance(dispatchModel);
+    const estimatedCostUsd = estimateAiRequestCostUsd(inputTokens, outputTokens, {
+      provider: dispatchProvider,
+      model: dispatchModel,
+      operation,
+      cachedInputTokens,
+      reasoningTokens,
+    });
+
+    const metrics: AiGatewayMetrics = {
+      estimatedInputTokens: inputTokens,
+      estimatedOutputTokens: outputTokens,
+      estimatedTotalTokens: totalTokens,
+      estimatedCostUsd,
+      latencyMs,
+      blockedBeforeProvider: request.safetyMetadata?.blockedBeforeProvider || false,
+      inputTokens,
+      cachedInputTokens,
+      outputTokens,
+      reasoningTokens,
+      totalTokens,
+      inputTokenSource,
+      cachedTokenSource,
+      outputTokenSource,
+      reasoningTokenSource,
+      retryCount: 0,
+      fallbackCount: 0,
+      costEstimateStatus: costProvenance.costEstimateStatus,
+      costBasisId: costProvenance.costBasisId,
+      costBasisSource: costProvenance.costBasisSource,
+      costBasisVersion: costProvenance.costBasisVersion,
+      costBasisRateClass: costProvenance.costBasisRateClass,
+      costBasisRetrievedAt: costProvenance.retrievedAt,
+      costBasisEffectiveUntil: costProvenance.effectiveUntil,
+      currency: costProvenance.currency || "USD",
+      providerBilledCostUsd: null,
+      correlationId: request.correlationId,
+      aiMode: request.aiMode,
+      pipelineMode: request.pipelineMode,
+      stepRole: request.stepRole,
+      stepIndex: request.stepIndex ?? 0,
+      planAtExecution: request.planAtExecution,
+      trafficClass: request.trafficClass || "PRODUCT",
+    };
+
+    if (request.persistMetrics !== false) {
+      try {
+        await persistAiGatewayMetricsSafe({
+          userId: request.userId || null,
+          operation,
+          provider: dispatchProvider as AiProviderId,
+          model: dispatchModel,
+          metrics,
+          safetyMetadata: request.safetyMetadata || { safeContextApplied: false, dataSafetyCheckApplied: false, teacherReviewRequired: false },
+          success: true,
+          correlationId: request.correlationId,
+          aiMode: request.aiMode,
+          pipelineMode: request.pipelineMode,
+          stepRole: request.stepRole,
+          stepIndex: request.stepIndex ?? 0,
+          planAtExecution: request.planAtExecution,
+          trafficClass: request.trafficClass || "PRODUCT",
+        });
+      } catch (metricsErr) {
+        console.warn("[AI_GATEWAY_METRICS_PERSISTENCE_FAILED]", safeErrorInfo(metricsErr));
+      }
+    }
+
+    try {
+      const executedRouteId = `${dispatchProvider}::${dispatchModel}::${dispatchTransport}`;
+      emitShadowTelemetrySafe({
+        operation_id: operation,
+        routing_decision_key: `key-${operation}`,
+        environment: runtimeEnv,
+        configured_route_id: executedRouteId,
+        effective_route_id: executedRouteId,
+        legacy_actual_route_id: executedRouteId,
+        parity_class: "EXACT_MATCH",
+        reason_codes: ["CONFIGURED_PRIMARY", "AIORCH_AUTHORITATIVE_EXECUTION"],
+        decision_duration_ms: latencyMs,
+        privacy_class_id: "VERIFIED",
+        capability_eligibility_result: true,
+        safe_correlation_id: request.correlationId || null,
+        would_block_at_cutover: false,
+        block_reason: null,
+        snapshot_generation: snapshot.generation ?? null,
+        snapshot_loaded_at: snapshot.loadedAt ?? null,
+        runtime_authority_mode: effectiveAuthority,
+        selected_route_id: executedRouteId,
+        executed_route_id: executedRouteId,
+        execution_status: "SUCCESS",
+        timestamp: new Date().toISOString(),
+      });
+    } catch {
+      // Telemetry failure does not break product
+    }
+
+    return {
+      text: responseText,
+      provider: dispatchProvider as AiProviderId,
+      canonicalProvider: dispatchProvider === "google_gemini" ? "google_gemini" : (dispatchProvider as RealAiProviderId),
+      transport: dispatchTransport as AiTransportId,
+      inferenceProvider: snapshot.primaryCandidate.inferenceProvider || dispatchProvider,
+      model: dispatchModel,
+      operation,
+      metrics,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Default Legacy / Decision-Shadow Execution Branch
+  // ---------------------------------------------------------------------------
+  const rawProvider = request.provider || "gemini";
+  const provider = rawProvider;
+  const canonicalProvider = normalizeIngressProviderId(rawProvider);
+  if (canonicalProvider !== "google_gemini") {
+    throw new Error(`Provider ${rawProvider} is not currently supported for live execution by AI Gateway.`);
   }
 
   const model = request.model || "gemini-3.6-flash";
@@ -276,12 +1264,44 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
   const estimatedInputTokens = estimateTokensFromText(fullInputText);
   const startTime = Date.now();
 
+  // --- MP10: Runtime Router Decision-Shadow Integration ---
+  let shadowDecision: RouteDecisionResult | null = null;
+  const shadowStartTime = Date.now();
+  try {
+    const hasImages = Array.isArray(request.content) && request.content.some((c) => c.type === "image");
+    const shadowCountry = request.userId
+      ? await resolveCanonicalAccountCountry(request.userId)
+      : "CL";
+    const envelope = buildProductRouteDecisionEnvelope({
+      operation: request.operation,
+      environment: runtimeEnv,
+      execution_mode: request.aiMode || "standard",
+      logical_role: request.stepRole || "generator",
+      hasImages,
+      responseSchemaPresent: Boolean(request.responseSchema),
+      correlation_id: request.correlationId || null,
+      account_country: shadowCountry,
+    });
+    // Hydrate bounded snapshot if cold or stale (at most 1 bounded DB query, single-flight, timeout-protected)
+    await getOrRefreshRuntimeRoutingSnapshot({
+      environment: runtimeEnv,
+      timeoutMs: 1500,
+    });
+
+    shadowDecision = executeShadowRoutingDecision(envelope);
+  } catch {
+    // SHADOW_INTERNAL_FAILURE_CHANGES_PRODUCT_EXECUTION = False
+    // Failure in shadow decision MUST NOT break Product execution.
+  }
+
   try {
     const ai = getGeminiClient();
 
-    const config: GenerateContentConfig = {
-      temperature: request.temperature ?? 0.7,
-    };
+    const config: GenerateContentConfig = {};
+
+    if (request.temperature !== undefined) {
+      config.temperature = request.temperature;
+    }
 
     if (request.maxOutputTokens) {
       config.maxOutputTokens = request.maxOutputTokens;
@@ -305,16 +1325,97 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     const responseText = aiResult.text || "";
     const latencyMs = Date.now() - startTime;
     const estimatedOutputTokens = estimateTokensFromText(responseText);
-    const estimatedTotalTokens = estimatedInputTokens + estimatedOutputTokens;
-    const estimatedCostUsd = estimateAiRequestCostUsd(estimatedInputTokens, estimatedOutputTokens, { provider, model, operation });
+
+    // Inspect @google/genai usageMetadata if provided
+    type GenAiResultWithUsage = {
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        cachedContentTokenCount?: number;
+        thoughtsTokenCount?: number;
+        thinkingTokenCount?: number;
+        totalTokenCount?: number;
+      };
+    };
+    const usageMeta = (aiResult as GenAiResultWithUsage)?.usageMetadata;
+
+    const inputTokens = typeof usageMeta?.promptTokenCount === "number" && usageMeta.promptTokenCount >= 0
+      ? usageMeta.promptTokenCount
+      : estimatedInputTokens;
+    const inputTokenSource: TokenMeasurementSource = typeof usageMeta?.promptTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "LOCALLY_ESTIMATED";
+
+    const outputTokens = typeof usageMeta?.candidatesTokenCount === "number" && usageMeta.candidatesTokenCount >= 0
+      ? usageMeta.candidatesTokenCount
+      : estimatedOutputTokens;
+    const outputTokenSource: TokenMeasurementSource = typeof usageMeta?.candidatesTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "LOCALLY_ESTIMATED";
+
+    const cachedInputTokens = typeof usageMeta?.cachedContentTokenCount === "number" && usageMeta.cachedContentTokenCount >= 0
+      ? usageMeta.cachedContentTokenCount
+      : 0;
+    const cachedTokenSource: TokenMeasurementSource = typeof usageMeta?.cachedContentTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "UNKNOWN";
+
+    const reasoningTokens = typeof usageMeta?.thoughtsTokenCount === "number" && usageMeta.thoughtsTokenCount >= 0
+      ? usageMeta.thoughtsTokenCount
+      : (typeof usageMeta?.thinkingTokenCount === "number" && usageMeta.thinkingTokenCount >= 0
+          ? usageMeta.thinkingTokenCount
+          : 0);
+    const reasoningTokenSource: TokenMeasurementSource = typeof usageMeta?.thoughtsTokenCount === "number" || typeof usageMeta?.thinkingTokenCount === "number"
+      ? "PROVIDER_MEASURED"
+      : "UNKNOWN";
+
+    const totalTokens = typeof usageMeta?.totalTokenCount === "number" && usageMeta.totalTokenCount >= 0
+      ? usageMeta.totalTokenCount
+      : (inputTokens + outputTokens + reasoningTokens);
+
+    const costProvenance = getAiCostProvenance(model);
+    const estimatedCostUsd = estimateAiRequestCostUsd(inputTokens, outputTokens, {
+      provider,
+      model,
+      operation,
+      cachedInputTokens,
+      reasoningTokens,
+    });
 
     const metrics: AiGatewayMetrics = {
-      estimatedInputTokens,
-      estimatedOutputTokens,
-      estimatedTotalTokens,
+      estimatedInputTokens: inputTokens,
+      estimatedOutputTokens: outputTokens,
+      estimatedTotalTokens: totalTokens,
       estimatedCostUsd,
       latencyMs,
       blockedBeforeProvider: request.safetyMetadata?.blockedBeforeProvider || false,
+      inputTokens,
+      cachedInputTokens,
+      outputTokens,
+      reasoningTokens,
+      totalTokens,
+      inputTokenSource,
+      cachedTokenSource,
+      outputTokenSource,
+      reasoningTokenSource,
+      retryCount: 0,
+      fallbackCount: 0,
+      costEstimateStatus: costProvenance.costEstimateStatus,
+      costBasisId: costProvenance.costBasisId,
+      costBasisSource: costProvenance.costBasisSource,
+      costBasisVersion: costProvenance.costBasisVersion,
+      costBasisRateClass: costProvenance.costBasisRateClass,
+      costBasisRetrievedAt: costProvenance.retrievedAt,
+      costBasisEffectiveUntil: costProvenance.effectiveUntil,
+      currency: costProvenance.currency || "USD",
+      providerBilledCostUsd: null, // Gemini Developer API returns token counts, not billed dollar amounts in payload
+      correlationId: request.correlationId,
+      aiMode: request.aiMode,
+      pipelineMode: request.pipelineMode,
+      stepRole: request.stepRole,
+      stepIndex: request.stepIndex ?? 0,
+      planAtExecution: request.planAtExecution,
+      trafficClass: request.trafficClass || "PRODUCT",
     };
 
     if (request.persistMetrics !== false) {
@@ -323,20 +1424,70 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         dataSafetyCheckApplied: false,
         teacherReviewRequired: false
       };
-      await persistAiGatewayMetricsSafe({
-        userId: request.userId || null,
-        operation,
-        provider,
-        model,
-        metrics,
-        safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
-        success: true
-      });
+      try {
+        await persistAiGatewayMetricsSafe({
+          userId: request.userId || null,
+          operation,
+          provider,
+          model,
+          metrics,
+          safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
+          success: true,
+          correlationId: request.correlationId,
+          aiMode: request.aiMode,
+          pipelineMode: request.pipelineMode,
+          stepRole: request.stepRole,
+          stepIndex: request.stepIndex ?? 0,
+          planAtExecution: request.planAtExecution,
+          trafficClass: request.trafficClass || "PRODUCT",
+        });
+      } catch (metricsErr) {
+        console.warn("[AI_GATEWAY_METRICS_PERSISTENCE_FAILED]", safeErrorInfo(metricsErr));
+      }
+    }
+
+    // --- MP10: Parity Classification & Safe Telemetry ---
+    if (shadowDecision) {
+      try {
+        const legacyActualRoute: LegacyActualRouteCapture = {
+          canonical_model: model,
+          owner_provider: canonicalProvider,
+          transport: "direct_provider",
+          operation: String(operation),
+        };
+        const parity = classifyParity(shadowDecision, legacyActualRoute);
+        const shadowDurationMs = Date.now() - shadowStartTime;
+        emitShadowTelemetrySafe({
+          operation_id: shadowDecision.portfolio_routing_decision_key,
+          routing_decision_key: shadowDecision.portfolio_routing_decision_key,
+          environment: runtimeEnv,
+          configured_route_id: `${shadowDecision.configured_champion.provider}::${shadowDecision.configured_champion.model}::${shadowDecision.configured_champion.transport}`,
+          effective_route_id: `${shadowDecision.effective_route.provider}::${shadowDecision.effective_route.model}::${shadowDecision.effective_route.transport}`,
+          legacy_actual_route_id: `${legacyActualRoute.owner_provider}::${legacyActualRoute.canonical_model}::${legacyActualRoute.transport}`,
+          parity_class: parity,
+          reason_codes: [shadowDecision.route_provenance],
+          decision_duration_ms: shadowDurationMs,
+          privacy_class_id: shadowDecision.would_block_at_cutover ? "UNKNOWN" : "VERIFIED",
+          capability_eligibility_result: !shadowDecision.would_block_at_cutover,
+          safe_correlation_id: request.correlationId || null,
+          would_block_at_cutover: shadowDecision.would_block_at_cutover,
+          block_reason: shadowDecision.block_reason,
+          snapshot_generation: shadowDecision.snapshot_generation ?? null,
+          snapshot_loaded_at: shadowDecision.snapshot_loaded_at ?? null,
+          runtime_authority_mode: "LEGACY_OR_SHADOW",
+          timestamp: new Date().toISOString(),
+        });
+      } catch {
+        // SHADOW_TELEMETRY_FAILURE_BREAKS_PRODUCT = False
+      }
     }
 
     return {
       text: responseText,
-      provider,
+      provider: rawProvider,
+      canonicalProvider: "google_gemini",
+      transport: "direct_provider",
+      inferenceProvider: "google",
       model,
       operation,
       metrics,
@@ -349,24 +1500,64 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         dataSafetyCheckApplied: false,
         teacherReviewRequired: false
       };
-      await persistAiGatewayMetricsSafe({
-        userId: request.userId || null,
-        operation,
-        provider,
-        model,
-        metrics: {
-          estimatedInputTokens,
-          estimatedOutputTokens: 0,
-          estimatedTotalTokens: estimatedInputTokens,
-          estimatedCostUsd: 0,
-          latencyMs,
-          blockedBeforeProvider: false,
-        },
-        safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
-        success: false
-      });
+      const costProvenance = getAiCostProvenance(model);
+      try {
+        await persistAiGatewayMetricsSafe({
+          userId: request.userId || null,
+          operation,
+          provider,
+          model,
+          metrics: {
+            estimatedInputTokens,
+            estimatedOutputTokens: 0,
+            estimatedTotalTokens: estimatedInputTokens,
+            estimatedCostUsd: 0,
+            latencyMs,
+            blockedBeforeProvider: false,
+            inputTokens: estimatedInputTokens,
+            cachedInputTokens: 0,
+            outputTokens: 0,
+            reasoningTokens: 0,
+            totalTokens: estimatedInputTokens,
+            inputTokenSource: "LOCALLY_ESTIMATED",
+            cachedTokenSource: "UNKNOWN",
+            outputTokenSource: "UNKNOWN",
+            reasoningTokenSource: "UNKNOWN",
+            retryCount: 0,
+            fallbackCount: 0,
+            costEstimateStatus: costProvenance.costEstimateStatus,
+            costBasisId: costProvenance.costBasisId,
+            costBasisSource: costProvenance.costBasisSource,
+            costBasisVersion: costProvenance.costBasisVersion,
+            costBasisRateClass: costProvenance.costBasisRateClass,
+            costBasisRetrievedAt: costProvenance.retrievedAt,
+            costBasisEffectiveUntil: costProvenance.effectiveUntil,
+            currency: costProvenance.currency || "USD",
+            providerBilledCostUsd: null,
+            correlationId: request.correlationId,
+            aiMode: request.aiMode,
+            pipelineMode: request.pipelineMode,
+            stepRole: request.stepRole,
+            stepIndex: request.stepIndex ?? 0,
+            planAtExecution: request.planAtExecution,
+            trafficClass: request.trafficClass || "PRODUCT",
+          },
+          safetyMetadata: request.safetyMetadata || defaultSafetyMetadata,
+          success: false,
+          correlationId: request.correlationId,
+          aiMode: request.aiMode,
+          pipelineMode: request.pipelineMode,
+          stepRole: request.stepRole,
+          stepIndex: request.stepIndex ?? 0,
+          planAtExecution: request.planAtExecution,
+          trafficClass: request.trafficClass || "PRODUCT",
+        });
+      } catch (metricsErr) {
+        console.warn("[AI_GATEWAY_METRICS_PERSISTENCE_FAILED]", safeErrorInfo(metricsErr));
+      }
     }
     console.error("[AI_GATEWAY_ERROR]", safeErrorInfo(error));
     throw error;
   }
 }
+

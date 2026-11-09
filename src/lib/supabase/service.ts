@@ -1,8 +1,9 @@
+import "server-only";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 /**
- * Service-role client para operaciones sin sesión de usuario (webhooks, jobs).
- * No pasar por cookies ni middleware — acceso directo con service role key.
+ * Service-role client para operaciones sin sesion de usuario (webhooks, jobs).
+ * No pasar por cookies ni middleware -- acceso directo con service role key.
  */
 export function createServiceClient() {
   return createSupabaseClient(

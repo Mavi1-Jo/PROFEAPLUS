@@ -1,5 +1,5 @@
-import { AiSafeContextContract, AiOperationRequest, AiOperationMetadata } from "./types";
-import { isAiOperationKey } from "./operation-keys";
+import { AiSafeContextContract, AiOperationRequest } from "./types";
+import { isAiOperationKey, isSensitiveAiOperation } from "./operation-keys";
 
 export class AiOrchestrationError extends Error {
   constructor(message: string) {
@@ -50,7 +50,7 @@ const PROHIBITED_KEYS = [
   "studentNotes",
 ];
 
-function checkProhibitedKeys(obj: unknown, prefix = ""): string | null {
+export function checkProhibitedKeys(obj: unknown, prefix = ""): string | null {
   if (!obj || typeof obj !== "object") return null;
   if (Array.isArray(obj)) {
     for (let i = 0; i < obj.length; i++) {
@@ -110,11 +110,22 @@ export function assertAiOperationRequest<TOutput = unknown>(
     throw new AiOperationContractError("Invalid AI operation key.");
   }
 
-  if (req.teacherReviewRequired !== true) {
-    throw new AiOperationContractError("teacherReviewRequired must be true.");
+  const isSensitive = isSensitiveAiOperation(req.operationKey as string);
+  if (isSensitive) {
+    if (req.teacherReviewRequired !== true) {
+      throw new AiOperationContractError("teacherReviewRequired must be true.");
+    }
+    if (!req.safeContext) {
+      throw new AiSafeContextContractError(
+        `Safe context is required for sensitive operation: ${String(req.operationKey)}`
+      );
+    }
+    assertAiSafeContextContract(req.safeContext);
+  } else {
+    if (req.safeContext !== undefined && req.safeContext !== null) {
+      assertAiSafeContextContract(req.safeContext);
+    }
   }
-  
-  assertAiSafeContextContract(req.safeContext);
   
   if (req.metadata) {
     const meta = req.metadata as Record<string, unknown>;

@@ -1,3 +1,4 @@
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -5,10 +6,10 @@ import { execSync } from "child_process";
 import { scanTarget } from "./scan-c06-r3-artifacts-209.mjs";
 
 const ROOT_DIR = process.cwd();
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const DEV_DIR = path.join(TEMP_DIR, "profea-c06-r3-209-dev");
 const EVIDENCE_DIR = path.join(TEMP_DIR, "profea-c06-r3-209-final");
-const DESKTOP_DIR = "C:\\Users\\Jorge\\Desktop";
+const DESKTOP_DIR = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
 const RUN_ID = `run-209-${Date.now()}`;
 
 function sha256(data) {
@@ -414,9 +415,9 @@ ROTATION_REQUIRED_BEFORE_PRODUCTION=True
 - **Zero Code Mutation Post-Freeze**: VERIFIED EQUAL
 
 ## 2. PHYSICAL ARTEFACTS DELIVERED
-1. \`C:\\Users\\Jorge\\Desktop\\PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_209.zip\`
-2. \`C:\\Users\\Jorge\\Desktop\\PROFEAPLUS_C06_R3_WORKTREE_209_SANITIZED.zip\`
-3. \`C:\\Users\\Jorge\\Desktop\\profea-c06-r3-final-report-209.md\`
+1. \`Desktop/PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_209.zip\`
+2. \`Desktop/PROFEAPLUS_C06_R3_WORKTREE_209_SANITIZED.zip\`
+3. \`Desktop/profea-c06-r3-final-report-209.md\`
 `;
 
   fs.writeFileSync(path.join(EVIDENCE_DIR, "profea-c06-r3-final-report-209.md"), reportContent, "utf8");

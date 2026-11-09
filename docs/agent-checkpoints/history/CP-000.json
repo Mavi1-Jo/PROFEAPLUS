@@ -1,0 +1,36 @@
+{
+  "checkpoint_id": "CP-000",
+  "checkpoint_type": "CONTINUITY",
+  "timestamp": "2026-09-20T06:40:00Z",
+  "branch": "test/profea-master-v18",
+  "head": "29b4ca9",
+  "baseline_commit": "29b4ca9",
+  "master_phase": 0,
+  "master_phase_name": "Foundation Documents & Ledger",
+  "status": "SUPERSEDED_BY_CP-001",
+  "prompt_version": "v18",
+  "certification_stage": 12,
+  "certification_stage_status": "PASSED",
+  "migrations_count": 80,
+  "test_files_count": 227,
+  "working_tree_clean": true,
+  "untracked_preexisting": [
+    ".agents/state/",
+    ".vscode/",
+    "AE1_P0_EXCLUDED_EVIDENCE_PATHS.txt",
+    "AE1_P0_INTENDED_COMMIT_PATHS.txt",
+    "FINAL_PREPROD_NPM_AUDIT.json",
+    "PROFEAPLUS_FINAL_PREPROD_AUDIT_20360c3.zip"
+  ],
+  "safe_off": {
+    "ai_real": true,
+    "payments_real": true,
+    "production": true,
+    "external_messages": true
+  },
+  "push_prohibited": true,
+  "completed": [],
+  "in_progress": ["SOURCE_ATOM_LEDGER", "CP-000"],
+  "failures": [],
+  "next_action": "Create Source Atom Ledger (§253-254) inventorying all 20 sources"
+}

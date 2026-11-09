@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { prepareFreeTextPayloadForAi, checkFreeTextDataSafety, sanitizeFreeTextForAi } from "@/lib/ai-safety/data-safety-check";
 import type { runGuardedAiGateway } from "@/lib/ai-orchestration/aulaguard";
 import type { runWithAiCredits } from "@/lib/ai-credit-guard";
@@ -99,7 +99,11 @@ vi.mock("@/lib/ai-orchestration/aulaguard", () => ({
 }));
 
 const runWithAiCreditsMock = vi.fn(async (args: RunWithAiCreditsArgs) => {
-  const result = await args.execute();
+  const result = await args.execute({
+    reservationId: "mock-res",
+    planKey: "profea_plus",
+    isAdminOverride: false,
+  } as unknown as import("@/lib/profea-usage").AiUsageExecutionContext);
   return { result, usageInfo: null };
 });
 
@@ -107,13 +111,26 @@ vi.mock("@/lib/ai-credit-guard", () => ({
   runWithAiCredits: (args: RunWithAiCreditsArgs) => runWithAiCreditsMock(args),
 }));
 
+// Pre-load heavy action modules during test module evaluation outside timed test/hooks
+await Promise.all([
+  import("./question-bank"),
+  import("./resources"),
+  import("./quality-checks"),
+  import("./test-prep"),
+]);
+
 describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    runAiGatewayMock.mockClear();
+    runAiGatewayMock.mockReset();
     runAiGatewayMock.mockResolvedValue({
       text: JSON.stringify({ ok: true, result: "mocked" }),
     });
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+    runAiGatewayMock.mockReset();
   });
 
   describe("1. Focal Tests for Repaired Actions", () => {
@@ -347,11 +364,18 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
 
       expect(longPrompt.length).toBeGreaterThan(2000);
 
+      const mockCtx = {
+        reservationId: "mock-res",
+        planKey: "profea_plus",
+        isAdminOverride: false,
+      } as unknown as import("@/lib/profea-usage").AiUsageExecutionContext;
+
       const resultText = await generateGeminiTextForTestPrepBlueprint({
         model: "gemini-2.5-flash",
         prompt: longPrompt,
         documentId: "mock-doc-id",
-        creditMode: "standard"
+        creditMode: "standard",
+        usageCtx: mockCtx,
       });
 
       expect(resultText).toBeDefined();
@@ -376,11 +400,18 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
 
       expect(longPrompt.length).toBeGreaterThan(2000);
 
+      const mockCtx = {
+        reservationId: "mock-res",
+        planKey: "profea_plus",
+        isAdminOverride: false,
+      } as unknown as import("@/lib/profea-usage").AiUsageExecutionContext;
+
       const resultText = await generateGeminiTextForTestPrepQuestions({
         model: "gemini-2.5-flash",
         prompt: longPrompt,
         documentId: "mock-doc-id",
-        creditMode: "standard"
+        creditMode: "standard",
+        usageCtx: mockCtx,
       });
 
       expect(resultText).toBeDefined();
@@ -398,11 +429,18 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
 
       expect(payloadWithSensitiveTail.length).toBeGreaterThan(2000);
 
+      const mockCtx = {
+        reservationId: "mock-res",
+        planKey: "profea_plus",
+        isAdminOverride: false,
+      } as unknown as import("@/lib/profea-usage").AiUsageExecutionContext;
+
       await expect(generateGeminiTextForTestPrepBlueprint({
         model: "gemini-2.5-flash",
         prompt: payloadWithSensitiveTail,
         documentId: "mock-doc-id",
-        creditMode: "standard"
+        creditMode: "standard",
+        usageCtx: mockCtx,
       })).rejects.toThrow();
 
       expect(runAiGatewayMock).toHaveBeenCalledTimes(0);

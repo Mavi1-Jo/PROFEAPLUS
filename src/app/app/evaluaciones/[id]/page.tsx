@@ -6,6 +6,7 @@ import type { GradebookRow } from "@/components/evaluations/gradebook-panel";
 import { RunAlertEngineButton } from "@/components/evaluations/run-alert-engine-button";
 import { RunTaskEngineButton } from "@/components/tasks/run-task-engine-button";
 import { Button } from "@/components/ui/button";
+import { BulkGradeImportModal } from "@/components/evaluations/bulk-grade-import-modal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AlertCircle,
@@ -198,18 +199,25 @@ export default async function EvaluationDetailPage({
       {/* Roster */}
       <Card>
         <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Roster de Alumnos</CardTitle>
-          <form action={handleSync}>
-            <Button
-              type="submit"
-              variant="outline"
-              size="sm"
-              className="gap-1.5 text-xs"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Sincronizar Roster
-            </Button>
-          </form>
+          <CardTitle className="text-base">Nómina de estudiantes</CardTitle>
+          <div className="flex items-center gap-2">
+            <BulkGradeImportModal
+              evaluationId={id}
+              evaluationTitle={evalTitle}
+              courseName={course?.name}
+            />
+            <form action={handleSync}>
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-xs"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Sincronizar nómina
+              </Button>
+            </form>
+          </div>
         </CardHeader>
         <CardContent className="pt-0">
           <EvaluationRoster evaluationId={id} roster={rawRoster} />
@@ -219,7 +227,7 @@ export default async function EvaluationDetailPage({
       {/* Alertas y Pendientes */}
       <Card>
         <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Motor de alertas y pendientes</CardTitle>
+          <CardTitle className="text-base">Alertas y tareas pendientes</CardTitle>
           <div className="flex gap-2">
             <RunAlertEngineButton evaluationId={id} />
             <RunTaskEngineButton evaluationId={id} label="Generar pendientes" />
@@ -243,11 +251,16 @@ export default async function EvaluationDetailPage({
 
       {/* Gradebook */}
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader className="pb-3 flex flex-row items-center justify-between">
           <CardTitle className="text-base flex items-center gap-2">
             <BookOpen className="w-4 h-4" />
             Submissions y Libro de Notas
           </CardTitle>
+          <BulkGradeImportModal
+            evaluationId={id}
+            evaluationTitle={evalTitle}
+            courseName={course?.name}
+          />
         </CardHeader>
         <CardContent className="pt-0">
           {gradebook ? (

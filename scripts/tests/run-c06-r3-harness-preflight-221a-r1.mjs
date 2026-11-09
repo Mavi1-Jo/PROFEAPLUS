@@ -1,3 +1,4 @@
+import os from "node:os";
 import { execSync, execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
@@ -5,9 +6,9 @@ import crypto from "crypto";
 import http from "http";
 
 const ROOT_DIR = process.cwd();
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = path.join(TEMP_DIR, "profea-c06-r3-221a-r1-final");
-const REPORT_PATH = path.join(process.env.USERPROFILE || "C:\\Users\\Jorge", "Desktop", "profea-c06-r3-harness-preflight-221a-r1.md");
+const REPORT_PATH = path.join(process.env.USERPROFILE || os.homedir(), "Desktop", "profea-c06-r3-harness-preflight-221a-r1.md");
 const BASELINE_DIR = path.join(TEMP_DIR, "profea-c06-r3-221a-r1-baseline");
 
 const PROTECTED_PRODUCT_HASHES = {

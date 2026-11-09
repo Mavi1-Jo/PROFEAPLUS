@@ -1,6 +1,7 @@
 # PROFE A+ FINAL CLOSURE CONTRACT
 
 - Exactly 12 stages exist. Never create Stage 13.
+- Master Phases (MASTER_PHASE=0, 1, 2...) are operational cursors of the continuous master execution, not stages, and do not violate the 12 stages rule; Stage 12 certification remains preserved in `.profea-closure/` as historical baseline.
 - Continue current stage after failures; never create sub-stages or new versions on failure.
 - Preserve completed requirements (regression_invariant = true) unless a concrete regression exists.
 - Production is locked and untouched.

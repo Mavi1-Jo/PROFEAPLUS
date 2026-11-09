@@ -7,9 +7,6 @@ import { isAiCreditsEnforcementEnabled } from "@/lib/ai-credits-rollout";
 import { FREE_TRIAL_CREDITS } from "@/lib/plans";
 
 // ── Admin detection ──────────────────────────────────────────────────────────
-// Internal emails always resolve to "admin" plan regardless of profiles.plan.
-const INTERNAL_ADMIN_EMAILS = new Set(["jorge.vitar.n@gmail.com"]);
-
 function getEnvAllowlistEmails(): string[] {
   return (process.env.ADMIN_EMAIL_ALLOWLIST ?? "")
     .split(",")
@@ -53,7 +50,7 @@ const PLAN_TO_CREDIT_PLAN: Record<string, CreditPlanType> = {
 
 export type ResolvedUserCreditPlan = {
   planType: CreditPlanType;
-  source: "admin_internal" | "admin_env" | "admin_db" | "profile";
+  source: "admin_env" | "admin_db" | "profile";
   rawPlan: string;
   isPaid: boolean;
   isAdmin: boolean;
@@ -111,17 +108,7 @@ export async function resolveUserCreditPlan(
   if (email) {
     const normalized = email.toLowerCase();
 
-    // 1. Hardcoded internal admin (takes priority over everything)
-    if (INTERNAL_ADMIN_EMAILS.has(normalized)) {
-      return { planType: "admin", source: "admin_internal", rawPlan: "admin", isPaid: true, isAdmin: true };
-    }
-
-    // 2. ADMIN_EMAIL_ALLOWLIST env var (server bootstrap / emergency)
-    if (getEnvAllowlistEmails().includes(normalized)) {
-      return { planType: "admin", source: "admin_env", rawPlan: "admin", isPaid: true, isAdmin: true };
-    }
-
-    // 3. admin_users table (canonical DB admin list)
+    // 1. admin_users table (canonical DB admin list)
     const { data: adminRow } = await supabase
       .from("admin_users")
       .select("role, is_active")
@@ -131,6 +118,11 @@ export async function resolveUserCreditPlan(
 
     if (adminRow) {
       return { planType: "admin", source: "admin_db", rawPlan: "admin", isPaid: true, isAdmin: true };
+    }
+
+    // 2. ADMIN_EMAIL_ALLOWLIST env var (server bootstrap / emergency)
+    if (getEnvAllowlistEmails().includes(normalized)) {
+      return { planType: "admin", source: "admin_env", rawPlan: "admin", isPaid: true, isAdmin: true };
     }
   }
 

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 /**
  * M07 Monthly Planning Dedicated AI Provider Mock
  * Intercepts HTTP fetch calls to Google Generative Language API (generativelanguage.googleapis.com)
@@ -12,8 +13,11 @@
  * Does not patch or tamper with Array/Object/String global prototypes or internal product policy.
  */
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
-const EVENT_LOG_PATH = `${TEMP_DIR}\\m07-provider-mock-events.jsonl`;
+const os = require("node:os");
+const path = require("node:path");
+
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
+const EVENT_LOG_PATH = path.join(TEMP_DIR, "m07-provider-mock-events.jsonl");
 
 async function getSha256(str) {
   const { createHash } = await import("node:crypto");

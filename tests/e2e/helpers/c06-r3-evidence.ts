@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
+import os from "node:os";
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 
 export interface ActionTemplateEntry {
   operation: string;

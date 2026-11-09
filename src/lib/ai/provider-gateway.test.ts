@@ -55,8 +55,7 @@ describe("provider-gateway", () => {
     });
 
     it("rejects empty request types", () => {
-      // @ts-expect-error AiGatewayRequest requires prompt
-      const emptyRequest: AiGatewayRequest = {
+      const emptyRequest: Partial<AiGatewayRequest> = {
         operation: "general",
       };
       expect(emptyRequest).toBeDefined();
@@ -368,5 +367,72 @@ describe("provider-gateway", () => {
       expect(callArgs.config?.responseSchema).toBeUndefined();
       expect(callArgs.config?.responseMimeType).toBeUndefined();
     });
+
+    it("prefers provider usageMetadata when returned by SDK", async () => {
+      mockGenerateContent.mockResolvedValueOnce({
+        text: "response text",
+        usageMetadata: {
+          promptTokenCount: 142,
+          candidatesTokenCount: 88,
+          cachedContentTokenCount: 50,
+          thoughtsTokenCount: 12,
+          totalTokenCount: 230,
+        },
+      });
+
+      const res = await runAiGateway({
+        operation: "general",
+        prompt: "Hello world test prompt",
+        userId: "test-user-123",
+      });
+
+      expect(res.metrics.inputTokens).toBe(142);
+      expect(res.metrics.inputTokenSource).toBe("PROVIDER_MEASURED");
+      expect(res.metrics.outputTokens).toBe(88);
+      expect(res.metrics.outputTokenSource).toBe("PROVIDER_MEASURED");
+      expect(res.metrics.cachedInputTokens).toBe(50);
+      expect(res.metrics.cachedTokenSource).toBe("PROVIDER_MEASURED");
+      expect(res.metrics.reasoningTokens).toBe(12);
+      expect(res.metrics.reasoningTokenSource).toBe("PROVIDER_MEASURED");
+      expect(res.metrics.providerBilledCostUsd).toBeNull();
+      expect(res.metrics.costEstimateStatus).toBe("CONFIGURED_PRICE_ESTIMATE");
+      expect(res.metrics.costBasisId).toBe("rates:gemini-3.6-flash:standard_paid");
+      expect(res.metrics.costBasisRateClass).toBe("standard_paid");
+      expect(res.metrics.costBasisSource).toBe("https://ai.google.dev/gemini-api/docs/pricing");
+    });
+
+    it("falls back to local token estimate and labels it explicitly when usageMetadata is missing", async () => {
+      mockGenerateContent.mockResolvedValueOnce({
+        text: "response text without metadata",
+      });
+
+      const res = await runAiGateway({
+        operation: "general",
+        prompt: "Short prompt",
+      });
+
+      expect(res.metrics.inputTokenSource).toBe("LOCALLY_ESTIMATED");
+      expect(res.metrics.outputTokenSource).toBe("LOCALLY_ESTIMATED");
+      expect(res.metrics.cachedTokenSource).toBe("UNKNOWN");
+      expect(res.metrics.reasoningTokenSource).toBe("UNKNOWN");
+      expect(res.metrics.providerBilledCostUsd).toBeNull();
+      expect(res.metrics.estimatedInputTokens).toBeGreaterThan(0);
+      expect(res.metrics.estimatedOutputTokens).toBeGreaterThan(0);
+    });
+
+    it("ensures fail-soft telemetry persistence failure does not break AI response", async () => {
+      const aiMetricsModule = await import("./ai-metrics-persistence");
+      vi.mocked(aiMetricsModule.persistAiGatewayMetricsSafe).mockRejectedValueOnce(new Error("Supabase down"));
+
+      const res = await runAiGateway({
+        operation: "general",
+        prompt: "Valid prompt",
+        userId: "user-abc",
+      });
+
+      expect(res.text).toBe("mocked response");
+      expect(res.metrics).toBeDefined();
+    });
   });
 });
+

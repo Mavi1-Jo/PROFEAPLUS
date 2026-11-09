@@ -72,6 +72,7 @@ vi.mock("@/lib/supabase/service", () => ({
             is_degraded: false,
             idempotent: false,
             reason: null,
+            plan_key: "free",
           },
           error: null,
         });

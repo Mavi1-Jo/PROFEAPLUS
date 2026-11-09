@@ -16,7 +16,7 @@ Reemplazar todos los íconos standalone A+ anteriores por un nuevo ícono premiu
 
 | Archivo | Ruta | Estado |
 |---|---|---|
-| ICONO_A_PLUS.png | `C:\Users\Jorge\Downloads\ICONO_A_PLUS.png` | Localizada ✅ |
+| ICONO_A_PLUS.png | `C:\Users\<developer>\Downloads\ICONO_A_PLUS.png` | Localizada ✅ |
 
 ---
 

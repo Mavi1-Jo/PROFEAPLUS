@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { limitTextWithInfo, DATA_LIMITS } from "@/lib/data-limits";
-import { getCurrentWeekRange } from "@/lib/week-range";
+import { getCurrentWeekRange, getPreviousWeekRange, type WeekRange } from "@/lib/week-range";
 import { buildWeeklySummaryAiSafeContext } from "@/lib/ai-safety/weekly-summary-safe-context";
 import { runAiOperation } from "@/lib/ai-orchestration";
 
@@ -416,10 +416,10 @@ export async function generateWeeklySummaryNarrative(
       section: "Resumen semanal",
       action: "weekly_summary",
     },
-    execute: async () => {
+    execute: async (usageCtx) => {
       const aiResult = await runAiOperation({
         operationKey: "weekly_summary.generate",
-        userTier: "paid",
+        usageContext: usageCtx,
         prompt: safePromptContext,
         responseSchema: {
           type: "OBJECT",
@@ -533,3 +533,96 @@ export async function updateWeeklySummaryStatus(summaryId: string, status: strin
 
   revalidatePath("/app/resumen-semanal");
 }
+
+export type ProactiveWeeklySummaryPrompt = {
+  showPrompt: boolean;
+  mode: "PROACTIVE_IN_APP_PROMPT";
+  previousWeekRange: WeekRange;
+  summaryId?: string;
+  status?: string;
+  title: string;
+  message: string;
+  reviewUrl: string;
+  hasPreviousWeekActivity: boolean;
+};
+
+/**
+ * P1-04: Resumen Semanal Proactivo In-App.
+ * Strictly in-app prompt; no background daemons, no automated external delivery.
+ */
+export async function getProactiveWeeklySummaryPrompt(customRefDate?: string): Promise<ProactiveWeeklySummaryPrompt> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const refDate = customRefDate ? new Date(customRefDate) : new Date();
+  const prevRange = getPreviousWeekRange(refDate);
+
+  const emptyResult: ProactiveWeeklySummaryPrompt = {
+    showPrompt: false,
+    mode: "PROACTIVE_IN_APP_PROMPT",
+    previousWeekRange: prevRange,
+    title: "Tu resumen pedagógico de la semana anterior está listo para revisar",
+    message: "Revisa las evaluaciones y el avance de la semana anterior.",
+    reviewUrl: "/app/resumen-semanal",
+    hasPreviousWeekActivity: false,
+  };
+
+  if (!user) return emptyResult;
+
+  // 1. Check if summary for previous week already exists
+  const { data: existingSummary } = await supabase
+    .from("weekly_summaries")
+    .select("id, status, week_start, week_end")
+    .eq("user_id", user.id)
+    .eq("week_start", prevRange.weekStart)
+    .eq("week_end", prevRange.weekEnd)
+    .maybeSingle();
+
+  if (existingSummary) {
+    if (existingSummary.status === "reviewed" || existingSummary.status === "archived") {
+      // Teacher already reviewed/archived it -> no prompt
+      return {
+        ...emptyResult,
+        showPrompt: false,
+        summaryId: existingSummary.id,
+        status: existingSummary.status,
+      };
+    }
+    // Existing unreviewed summary -> show prompt!
+    return {
+      showPrompt: true,
+      mode: "PROACTIVE_IN_APP_PROMPT",
+      previousWeekRange: prevRange,
+      summaryId: existingSummary.id,
+      status: existingSummary.status,
+      title: "Tu resumen pedagógico de la semana anterior está listo para revisar",
+      message: `Semana del ${prevRange.weekStart} al ${prevRange.weekEnd}. Revisa el panorama de evaluaciones, alertas y avances pedagógicos.`,
+      reviewUrl: "/app/resumen-semanal",
+      hasPreviousWeekActivity: true,
+    };
+  }
+
+  // 2. If no summary exists yet, check if teacher has courses
+  const { count: courseCount } = await supabase
+    .from("courses")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id);
+
+  if (!courseCount || courseCount === 0) {
+    return emptyResult;
+  }
+
+  return {
+    showPrompt: true,
+    mode: "PROACTIVE_IN_APP_PROMPT",
+    previousWeekRange: prevRange,
+    status: "not_generated",
+    title: "Tu resumen pedagógico de la semana anterior está listo para revisar",
+    message: `Semana del ${prevRange.weekStart} al ${prevRange.weekEnd}. Consolida las evaluaciones, alertas y aprendizajes del periodo anterior.`,
+    reviewUrl: "/app/resumen-semanal",
+    hasPreviousWeekActivity: true,
+  };
+}
+

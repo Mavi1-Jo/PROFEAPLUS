@@ -7,11 +7,12 @@
  * Usage: node scripts/tests/c06-r3-217-verify.mjs [evidenceDir]
  */
 
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = process.argv[2] || process.env.C06_R3_EVIDENCE_DIR || path.join(TEMP_DIR, "profea-c06-r3-217-final");
 
 function sha256File(p) {

@@ -1,0 +1,36 @@
+export const HUMAN_READABLE_REASON_MAP: Record<string, string> = {
+  COUNTRY_UNKNOWN: "No existe un país operacional explícito para esta cuenta.",
+  COUNTRY_INACTIVE: "Profe A+ no está activo en este país.",
+  COUNTRY_DRAFT: "Profe A+ está en fase borrador en este país.",
+  COUNTRY_SUSPENDED: "Profe A+ se encuentra suspendido en este país.",
+  MODULE_DISABLED: "Este módulo no está habilitado en el país.",
+  MODULE_DISABLED_IN_COUNTRY: "Este módulo no está habilitado en el país.",
+  OPERATION_DISABLED_IN_COUNTRY: "Esta operación no está habilitada en el país.",
+  COUNTRY_MODEL_DENIED: "Este modelo no está autorizado para este país.",
+  COUNTRY_NOT_ALLOWED: "Este modelo no está autorizado para este país.",
+  PRIVACY_DENIED: "El modelo no cumple la política de privacidad para estos datos.",
+  PRIVACY_NOT_ALLOWED: "El modelo no cumple la política de privacidad para estos datos.",
+  CAPABILITY_MISSING: "El modelo carece de las capacidades requeridas para esta tarea.",
+  TRANSPORT_UNAVAILABLE: "No existe un transporte certificado para este modelo.",
+  TRANSPORT_NOT_ALLOWED: "El transporte solicitado no está permitido.",
+  CIRCUIT_OPEN: "El modelo/proveedor está temporalmente fuera de servicio.",
+  PROVIDER_CIRCUIT_OPEN: "El modelo/proveedor está temporalmente fuera de servicio.",
+  MODEL_UNHEALTHY: "El modelo presenta fallas de disponibilidad.",
+  HEALTH_DEGRADED: "El modelo presenta degradación de salud.",
+  MANUAL_OVERRIDE_APPLIED: "Un administrador seleccionó manualmente este modelo.",
+  MANUAL_OVERRIDE_EXPIRED: "La anulación manual ha expirado; restaurando modo automático.",
+  MANUAL_OVERRIDE_REJECTED: "La anulación manual no cumple los filtros de elegibilidad obligatorios.",
+  MANUAL_OVERRIDE_REJECTED_HARD_POLICY: "La anulación manual viola una política de seguridad o privacidad obligatoria.",
+  LOWER_RANK: "Otro modelo obtuvo una mejor evaluación global.",
+  LOWER_SCORE: "Otro modelo obtuvo una mejor evaluación global.",
+  SELECTED: "Mejor alternativa elegible.",
+  SELECTED_BEST_ELIGIBLE: "Mejor alternativa elegible.",
+  SAFETY_VIOLATION: "Filtro de seguridad docente activado.",
+  TIER_RESTRICTED: "Modelo restringido para el nivel de suscripción actual.",
+  PREDISPATCH_VALIDATION_FAILED: "Fallo en la validación previa al envío.",
+  RETURN_TO_AUTO: "Restauración de enrutamiento automático.",
+};
+
+export function translateReasonCode(code: string): string {
+  return HUMAN_READABLE_REASON_MAP[code] || code;
+}

@@ -1,10 +1,11 @@
+import os from "node:os";
 import { spawnSync, execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 
 const ROOT_DIR = process.cwd();
-const EVIDENCE_DIR = process.env.C06_R3_EVIDENCE_DIR || path.join(process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp", "profea-c06-r3-206");
+const EVIDENCE_DIR = process.env.C06_R3_EVIDENCE_DIR || path.join(process.env.TEMP || os.tmpdir(), "profea-c06-r3-206");
 
 if (!fs.existsSync(EVIDENCE_DIR)) {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
@@ -388,7 +389,7 @@ function main() {
     }
 
     // 8. Generate Final Reports & ZIPs
-    const desktopDir = "C:\\Users\\Jorge\\Desktop";
+    const desktopDir = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
     const evidenceZipPath = path.join(desktopDir, "PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_206.zip");
     const worktreeZipPath = path.join(desktopDir, "PROFEAPLUS_C06_R3_WORKTREE_206_SANITIZED.zip");
     const finalReportDesktopPath = path.join(desktopDir, "profea-c06-r3-final-report-206.md");
@@ -400,7 +401,7 @@ function main() {
     ], { encoding: "utf8", shell: false });
 
     // Extract & Verify Evidence ZIP
-    const zipExtractDir = path.join(process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp", "evidence-zip-verification-206-extract");
+    const zipExtractDir = path.join(process.env.TEMP || os.tmpdir(), "evidence-zip-verification-206-extract");
     if (fs.existsSync(zipExtractDir)) fs.rmSync(zipExtractDir, { recursive: true, force: true });
     fs.mkdirSync(zipExtractDir, { recursive: true });
 
@@ -471,7 +472,7 @@ function main() {
     ], { encoding: "utf8", shell: false });
 
     // Generate Worktree ZIP
-    const tempWorktreeStaging = path.join(process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp", "worktree-staging-206");
+    const tempWorktreeStaging = path.join(process.env.TEMP || os.tmpdir(), "worktree-staging-206");
     if (fs.existsSync(tempWorktreeStaging)) fs.rmSync(tempWorktreeStaging, { recursive: true, force: true });
     fs.mkdirSync(tempWorktreeStaging, { recursive: true });
 
@@ -638,7 +639,7 @@ NEXT_ACTION=C06-R3-206-BLOCKERS-MUST-BE-RESOLVED
 \`\`\`
 `;
     fs.writeFileSync(path.join(EVIDENCE_DIR, "final-report-206.md"), diagReport, "utf8");
-    fs.writeFileSync(path.join("C:\\Users\\Jorge\\Desktop", "profea-c06-r3-final-report-206.md"), diagReport, "utf8");
+    fs.writeFileSync(path.join(process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop"), "profea-c06-r3-final-report-206.md"), diagReport, "utf8");
     process.exit(1);
   }
 }

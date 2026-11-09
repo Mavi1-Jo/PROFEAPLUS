@@ -1,6 +1,7 @@
 "use server";
 
 import { getGradingGraph } from "@/lib/ai/graph/grading/workflow";
+import type { EvaluationResult } from "@/lib/ai/graph/grading/state";
 import { createClient } from "@/lib/supabase/server";
 
 import { runWithProfeaUsage } from "@/lib/profea-usage";
@@ -330,8 +331,7 @@ export async function* runGradingAgent(
         await graph.updateState(
           config,
           { humanFeedback: safeHumanFeedback },
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          "corrector" as any,
+          "corrector",
         );
       } else {
         yield {
@@ -353,36 +353,47 @@ export async function* runGradingAgent(
       idempotencyKey: options?.idempotencyKey,
       execute: async () => {
         return await graph.stream(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          isResuming ? null : (initialParams as any),
+          isResuming ? null : (initialParams as Parameters<typeof graph.stream>[0]),
           { ...config, streamMode: "updates" },
         );
       },
     });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sanitizeDraft = (draft: any) => {
-      if (!draft) return draft;
-      if (typeof draft === "string") {
-        return filterAiOutputPedagogicalSafety(draft).safeText;
-      }
-      if (typeof draft === "object") {
-        const copy = { ...draft };
-        if (typeof copy.feedback_for_student === "string") {
-          const res = filterAiOutputPedagogicalSafety(copy.feedback_for_student);
-          copy.feedback_for_student = res.safeText;
-          if (res.blocked) {
-            copy.safety_blocked = true;
-            copy.safety_message = res.teacherMessage;
-          }
+    const sanitizeDraft = (
+      draft: unknown
+    ): (EvaluationResult & { safety_blocked?: boolean; safety_message?: string; summary?: string }) | null => {
+      if (!draft || typeof draft !== "object") return null;
+      const d = draft as Record<string, unknown>;
+
+      let feedback = typeof d.feedback_for_student === "string" ? d.feedback_for_student : "";
+      let safetyBlocked: boolean | undefined = undefined;
+      let safetyMessage: string | undefined = undefined;
+      if (feedback) {
+        const res = filterAiOutputPedagogicalSafety(feedback);
+        feedback = res.safeText;
+        if (res.blocked) {
+          safetyBlocked = true;
+          safetyMessage = res.teacherMessage;
         }
-        if (typeof copy.summary === "string") {
-          const res = filterAiOutputPedagogicalSafety(copy.summary);
-          copy.summary = res.safeText;
-        }
-        return copy;
       }
-      return draft;
+
+      let summary: string | undefined = undefined;
+      if (typeof d.summary === "string") {
+        summary = filterAiOutputPedagogicalSafety(d.summary).safeText;
+      }
+
+      const result: EvaluationResult & { safety_blocked?: boolean; safety_message?: string; summary?: string } = {
+        suggested_grade: typeof d.suggested_grade === "string" ? d.suggested_grade : "",
+        justification: typeof d.justification === "string" ? d.justification : "",
+        strengths: Array.isArray(d.strengths) ? d.strengths.filter((s): s is string => typeof s === "string") : [],
+        improvements: Array.isArray(d.improvements) ? d.improvements.filter((s): s is string => typeof s === "string") : [],
+        feedback_for_student: feedback,
+        ...(safetyBlocked !== undefined ? { safety_blocked: safetyBlocked } : {}),
+        ...(safetyMessage !== undefined ? { safety_message: safetyMessage } : {}),
+        ...(summary !== undefined ? { summary } : {}),
+      };
+
+      return result;
     };
 
     for await (const event of events) {

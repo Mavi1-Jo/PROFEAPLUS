@@ -40,7 +40,7 @@ export function RunAlertEngineButton({ evaluationId }: RunAlertEngineButtonProps
     try {
       const result = await runAlertEngineForEvaluation(evaluationId);
       toast.success(
-        `Motor de alertas ejecutado: ${result.alertsCreated} nuevas, ${result.alertsExisting} existentes, ${result.alertsResolved} resueltas`
+        `Alertas actualizadas: ${result.alertsCreated} nuevas, ${result.alertsExisting} existentes, ${result.alertsResolved} resueltas`
       );
       router.refresh();
     } catch (err) {

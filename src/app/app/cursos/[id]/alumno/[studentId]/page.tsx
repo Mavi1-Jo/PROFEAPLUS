@@ -9,6 +9,9 @@ import { Markdown } from "@/components/ui/markdown";
 import { EditStudentModal } from "@/components/courses/edit-student-modal";
 import { DeleteStudentButton } from "@/components/courses/delete-student-button";
 import { StudentHistoryTimeline } from "@/components/students/student-history-timeline";
+import { GuardianConsentModal } from "@/components/students/guardian-consent-modal";
+import { getStudentEvidencePortfolio } from "@/app/actions/evidence-center";
+import { StudentEvidenceCenter } from "@/components/students/student-evidence-center";
 
 export default async function StudentProfilePage({
   params,
@@ -27,8 +30,11 @@ export default async function StudentProfilePage({
 
   if (!student) notFound();
 
-  const history = await getStudentHistory(studentId);
-  const memory = await getStudentMemory(studentId);
+  const [history, memory, portfolioRes] = await Promise.all([
+    getStudentHistory(studentId),
+    getStudentMemory(studentId),
+    getStudentEvidencePortfolio(studentId),
+  ]);
 
   const content = memory?.content_json;
 
@@ -44,7 +50,14 @@ export default async function StudentProfilePage({
             <h1 className="text-3xl font-bold tracking-tight">
               {student.first_name} {student.last_name || ""}
             </h1>
-            <div className="flex gap-0.5 mt-1">
+            <div className="flex items-center gap-1.5 mt-1">
+              <GuardianConsentModal
+                studentId={studentId}
+                studentName={student.first_name}
+                guardianName={student.guardian_name}
+                guardianPhone={student.guardian_phone}
+                initialConsentStatus={student.guardian_consent_status}
+              />
               <EditStudentModal student={student} />
               <DeleteStudentButton
                 studentId={studentId}
@@ -52,7 +65,25 @@ export default async function StudentProfilePage({
               />
             </div>
           </div>
-          <p className="text-muted-foreground mt-1">
+          <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mt-1.5">
+            {student.guardian_name && (
+              <span>Apoderado: <strong className="text-foreground">{student.guardian_name}</strong></span>
+            )}
+            {student.guardian_phone && (
+              <span>Tel: <strong className="text-foreground">{student.guardian_phone}</strong></span>
+            )}
+            <span>
+              Consentimiento:{" "}
+              <strong className={
+                student.guardian_consent_status === "GRANTED" ? "text-emerald-600 font-semibold" :
+                student.guardian_consent_status === "REVOKED" ? "text-red-600 font-semibold" :
+                "text-amber-600 font-semibold"
+              }>
+                {student.guardian_consent_status === "GRANTED" ? "Autorizado" : student.guardian_consent_status === "REVOKED" ? "Revocado" : "Pendiente"}
+              </strong>
+            </span>
+          </div>
+          <p className="text-muted-foreground mt-1 text-sm">
             Notas del profesor: {student.notes || "Sin observaciones iniciales."}
           </p>
         </div>
@@ -124,6 +155,19 @@ export default async function StudentProfilePage({
           />
         </div>
       </div>
+
+      {/* P1-03: Evidence Center & Longitudinal Portfolio */}
+      {portfolioRes.success && portfolioRes.portfolio && (
+        <StudentEvidenceCenter
+          studentId={studentId}
+          courseId={courseId}
+          studentName={[student.first_name, student.last_name].filter(Boolean).join(" ")}
+          courseName={student.courses?.name || "Curso"}
+          initialPortfolio={portfolioRes.portfolio}
+          initialAlerts={portfolioRes.alerts || []}
+          initialItems={portfolioRes.items || []}
+        />
+      )}
     </div>
   );
 }

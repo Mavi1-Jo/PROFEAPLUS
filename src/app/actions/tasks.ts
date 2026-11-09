@@ -124,6 +124,12 @@ const ALERT_TASK_MAP: Record<
     title: "Cerrar evaluación incompleta",
     recommendedNextStep: "Revisar alertas pendientes antes de cerrar.",
   },
+  multi_factor_risk: {
+    taskType: "contact_guardian",
+    priority: "high",
+    title: "Coordinar acompañamiento pedagógico",
+    recommendedNextStep: "Revisar situación de rendimiento y asistencia y acordar apoyo.",
+  },
 };
 
 // ─── runTaskEngineFromAlerts ─────────────────────────────────────────────────
@@ -377,3 +383,73 @@ export async function createManualTask(input: CreateManualTaskInput) {
   revalidatePath("/app/pendientes");
   return { success: true };
 }
+
+// ─── createTaskFromAlert ───────────────────────────────────────────────────
+
+export async function createTaskFromAlert(
+  alertId: string
+): Promise<{ taskId: string; isExisting: boolean }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("No autenticado");
+
+  const { data: alert, error: alertErr } = await supabase
+    .from("alerts")
+    .select(
+      "id, alert_type, severity, title, description, recommended_action, course_id, student_id, evaluation_id, evaluation_student_id, system_event_id"
+    )
+    .eq("id", alertId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (alertErr || !alert) throw new Error("Alerta no encontrada");
+
+  const mapping = ALERT_TASK_MAP[alert.alert_type] ?? {
+    taskType: "manual",
+    priority:
+      alert.severity === "critical"
+        ? "urgent"
+        : alert.severity === "warning"
+        ? "high"
+        : "medium",
+    title: `Seguimiento: ${alert.title}`,
+    recommendedNextStep:
+      alert.recommended_action ??
+      "Revisar situación y definir acción formativa.",
+  };
+
+  const dedupeKey = `task_from_alert:${alertId}`;
+  const result = await upsertTask(supabase, {
+    userId: user.id,
+    alertId: alert.id,
+    dedupeKey,
+    taskType: mapping.taskType,
+    priority: mapping.priority,
+    title: mapping.title,
+    description: alert.description ?? undefined,
+    recommendedNextStep: mapping.recommendedNextStep,
+    courseId: alert.course_id,
+    studentId: alert.student_id,
+    evaluationId: alert.evaluation_id,
+    evaluationStudentId: alert.evaluation_student_id,
+    systemEventId: alert.system_event_id,
+  });
+
+  const { data: createdTask } = await supabase
+    .from("teacher_tasks")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("dedupe_key", dedupeKey)
+    .single();
+
+  revalidatePath("/app/alertas");
+  revalidatePath("/app/pendientes");
+
+  return {
+    taskId: (createdTask as { id: string } | null)?.id ?? "",
+    isExisting: result === "active" || result === "closed",
+  };
+}
+

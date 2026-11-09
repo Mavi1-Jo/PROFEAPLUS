@@ -63,9 +63,40 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
-vi.mock("@/lib/ai-orchestration/aulaguard", () => ({
-  runGuardedAiGateway: vi.fn(async ({ operation }: { operation: string }) => {
-    if (operation === "monthly_planning_generate_materials") {
+vi.mock("@/lib/ai-orchestration", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    runAiOperation: vi.fn(async (input: { operationKey: string }) => {
+      if (input.operationKey === "monthly_planning.generate_materials") {
+        return {
+          text: JSON.stringify({
+            materials: [
+              { material_type: "week_plan", title: "Plan Semanal 1", content_text: "Contenido del plan" },
+              { material_type: "guide", title: "Guía Docente 1", content_text: "Guía docente" },
+            ],
+          }),
+          metrics: { latencyMs: 150 },
+        };
+      }
+      return {
+        text: JSON.stringify({
+          weeks: [
+            { week_number: 1, week_label: "Semana 1: Introducción", proposed_objectives: "O1", proposed_content: "C1", proposed_activities: "A1" },
+            { week_number: 2, week_label: "Semana 2: Profundización", proposed_objectives: "O2", proposed_content: "C2", proposed_activities: "A2" },
+            { week_number: 3, week_label: "Semana 3: Aplicación", proposed_objectives: "O3", proposed_content: "C3", proposed_activities: "A3" },
+            { week_number: 4, week_label: "Semana 4: Evaluación", proposed_objectives: "O4", proposed_content: "C4", proposed_activities: "A4" },
+          ],
+        }),
+        metrics: { latencyMs: 120 },
+      };
+    }),
+  };
+});
+
+vi.mock("@/lib/ai-orchestration/run-ai-operation", () => ({
+  runAiOperation: vi.fn(async (input: { operationKey: string }) => {
+    if (input.operationKey === "monthly_planning.generate_materials") {
       return {
         text: JSON.stringify({
           materials: [

@@ -140,7 +140,7 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
           href="/app/demo-piloto"
           className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
         >
-          <span>▷</span> Ver ejemplo en el demo piloto
+          <span>▷</span> Ver ejemplo en la demo
         </a>
       </div>
     );

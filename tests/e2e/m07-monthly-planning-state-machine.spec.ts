@@ -6,6 +6,7 @@ import fs from "fs";
 import crypto from "crypto";
 import { createClient, Session } from "@supabase/supabase-js";
 import { Client } from "pg";
+import os from "node:os";
 import { getSupabaseConfig, SupabaseConfig } from "./helpers/c06-r3-local-fixture";
 import {
   LEGAL_TERMS_VERSION,
@@ -14,7 +15,7 @@ import {
 } from "@/lib/legal/legal-versions";
 
 const ROOT_DIR = process.cwd();
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVENT_LOG_PATH = path.join(TEMP_DIR, "m07-provider-mock-events.jsonl");
 
 function killProcessTree(pid?: number) {

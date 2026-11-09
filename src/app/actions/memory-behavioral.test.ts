@@ -21,7 +21,7 @@ function makeSupabaseStub(authCallback?: () => void): SupabaseClient {
       return queryChain;
     },
   };
-  return {
+  const client: unknown = {
     auth: {
       getUser: async () => {
         authCallback?.();
@@ -29,7 +29,8 @@ function makeSupabaseStub(authCallback?: () => void): SupabaseClient {
       },
     },
     from: () => queryChain,
-  } as unknown as SupabaseClient;
+  };
+  return client as SupabaseClient;
 }
 
 /** Minimal safe-context result for tests — no PII detected. */
@@ -77,7 +78,7 @@ describe("Memory Behavioral Guard", () => {
       runWithProfeaUsage: (async (i: any) => {
         limitCalled++;
         return { result: await i.execute() };
-      }) as any,
+      }) as Parameters<typeof __setMemoryDeps>[0]["runWithProfeaUsage"],
       buildMemoryAiSafeContext: () => {
         buildSafeContextCalled++;
         return safeContextStub;
@@ -126,13 +127,13 @@ describe("Memory Behavioral Guard", () => {
         limitCalled++;
         callOrder.push("limits");
         return { result: await i.execute() };
-      }) as any,
+      }) as Parameters<typeof __setMemoryDeps>[0]["runWithProfeaUsage"],
       buildMemoryAiSafeContext: () => {
         buildSafeContextCalled++;
         callOrder.push("safeContext");
         return safeContextStub;
       },
-      getStudentHistory: async () => ({
+      getStudentHistory: (async () => ({
         success: true,
         events: [
           {
@@ -145,7 +146,10 @@ describe("Memory Behavioral Guard", () => {
             status: "sent",
           },
         ],
-      }) as any,
+        documents: [],
+        assessments: [],
+        messages: [],
+      })) as NonNullable<Parameters<typeof __setMemoryDeps>[0]["getStudentHistory"]>,
       runAiGateway: async () => {
         gatewayCalled++;
         callOrder.push("gateway");

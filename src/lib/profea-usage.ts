@@ -130,6 +130,63 @@ export function isValidIdempotencyKey(key: unknown): key is string {
   return /^[a-zA-Z0-9_-]+$/.test(key);
 }
 
+import type { AiUsageExecutionContext } from "@/lib/ai-orchestration/types";
+export type { AiUsageExecutionContext };
+
+function createTrustedUsageExecutionContext(
+  planKey: string | undefined | null,
+  reservationId: string,
+  isAdminOverride = false
+): AiUsageExecutionContext {
+  if (planKey === "free") {
+    return {
+      reservationId,
+      planKey: "free",
+      isAdminOverride: false,
+    } as AiUsageExecutionContext;
+  }
+  if (planKey === "profea_plus") {
+    return {
+      reservationId,
+      planKey: "profea_plus",
+      isAdminOverride: false,
+    } as AiUsageExecutionContext;
+  }
+  if (planKey === "admin" || isAdminOverride) {
+    return {
+      reservationId,
+      planKey: "admin",
+      isAdminOverride: true,
+    } as AiUsageExecutionContext;
+  }
+  throw new Error(`[profea-usage] Unknown or invalid plan_key: ${planKey}`);
+}
+
+export async function requireAdminAiExecutionContext(
+  userId?: string
+): Promise<AiUsageExecutionContext> {
+  if (!userId) {
+    throw new Error("Usuario no autenticado");
+  }
+  const supabase = createServiceClient();
+  const { data: adminRecord, error } = await supabase
+    .from("admin_users")
+    .select("is_active")
+    .eq("auth_user_id", userId)
+    .maybeSingle();
+
+  if (error || !adminRecord?.is_active) {
+    throw new Error("Acceso denegado: se requieren permisos de administrador.");
+  }
+
+  const reservationId = `admin-diag-${crypto.randomUUID()}`;
+  return {
+    reservationId,
+    planKey: "admin",
+    isAdminOverride: true,
+  } as AiUsageExecutionContext;
+}
+
 export type RunWithProfeaUsageResult<T> = {
   result: T;
   credits: {
@@ -153,7 +210,7 @@ export async function runWithProfeaUsage<T>(input: {
   idempotencyKey?: string;
   mode?: CreditMode;
   metadata?: Record<string, unknown>;
-  execute: () => Promise<T>;
+  execute: (ctx: AiUsageExecutionContext) => Promise<T>;
 }): Promise<RunWithProfeaUsageResult<T>> {
   const { userId, operationType, legacyEventType, execute } = input;
 
@@ -232,12 +289,19 @@ export async function runWithProfeaUsage<T>(input: {
   const appliedTier = (reserveData.applied_tier || taskDef.defaultTier) as ModelTier;
   const isDegraded = Boolean(reserveData.is_degraded);
 
+  // Derive trusted usage execution context directly from atomic reservation
+  const usageContext = createTrustedUsageExecutionContext(
+    reserveData.plan_key,
+    reservationId,
+    Boolean(reserveData.is_admin_override)
+  );
+
   // 8. EJECUTAR IA (EXACTLY ONCE)
-  console.info(`[profea-usage] Ejecutando: ${operationType} | Tier: ${appliedTier} | Degraded: ${isDegraded}`);
+  console.info(`[profea-usage] Ejecutando: ${operationType} | Tier: ${appliedTier} | Degraded: ${isDegraded} | Plan: ${usageContext.planKey}`);
   
   let result: T;
   try {
-    result = await execute();
+    result = await execute(usageContext);
   } catch (error) {
     // Si el proveedor de IA falla (ej. 429), actualizamos la reserva existente a failed/released
     const { error: cleanupError } = await supabase.from("ai_usage_events").update({

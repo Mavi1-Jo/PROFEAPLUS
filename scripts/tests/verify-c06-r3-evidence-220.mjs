@@ -1,3 +1,4 @@
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -11,12 +12,12 @@ import {
   validateBuilderCommandResults,
 } from "./build-c06-r3-evidence-220.mjs";
 
-const DESKTOP_DIR = path.join(process.env.USERPROFILE || "C:\\Users\\Jorge", "Desktop");
+const DESKTOP_DIR = path.join(process.env.USERPROFILE || os.homedir(), "Desktop");
 const EVIDENCE_ZIP_PATH = path.join(DESKTOP_DIR, "PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_220.zip");
 const WORKTREE_ZIP_PATH = path.join(DESKTOP_DIR, "PROFEAPLUS_C06_R3_WORKTREE_220_SANITIZED.zip");
 const REPORT_PATH = path.join(DESKTOP_DIR, "profea-c06-r3-final-report-220.md");
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EXTRACT_EVIDENCE_DIR = path.join(TEMP_DIR, "profea-c06-r3-220-verifier-evidence");
 const EXTRACT_WORKTREE_DIR = path.join(TEMP_DIR, "profea-c06-r3-220-verifier-worktree");
 

@@ -180,7 +180,7 @@ Documentar:
 3. URL de la página
 4. Acción que se intentó ejecutar
 
-Enviar reporte a: maviinnovaition@gmail.com
+Enviar reporte a: docente.piloto@example.invalid
 
 ---
 

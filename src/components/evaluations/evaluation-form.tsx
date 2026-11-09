@@ -95,7 +95,7 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
       });
       const n = result.studentCount;
       toast.success(
-        `Evaluación creada con ${n} alumno${n !== 1 ? "s" : ""} en el roster`
+        `Evaluación creada con ${n} estudiante${n !== 1 ? "s" : ""} en la nómina del curso`
       );
       setTitle("");
       setSubject("");
@@ -125,8 +125,8 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
           Nueva Evaluación Grupal
         </CardTitle>
         <CardDescription>
-          Al crear la evaluación, se genera automáticamente el roster con todos
-          los alumnos del curso seleccionado.
+          Al crear la evaluación, se genera automáticamente la nómina con todos
+          los estudiantes del curso seleccionado.
         </CardDescription>
 
         {initialContext && (
@@ -161,7 +161,9 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
               <Label htmlFor="ev-type">Tipo</Label>
               <Select value={assessmentType} onValueChange={(v) => setAssessmentType(v ?? "test")}>
                 <SelectTrigger id="ev-type">
-                  <SelectValue />
+                  <SelectValue>
+                    {ASSESSMENT_TYPES.find((t) => t.value === assessmentType)?.label || "Prueba"}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {ASSESSMENT_TYPES.map((t) => (
@@ -229,7 +231,7 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
             ) : (
               <>
                 <ClipboardList className="w-4 h-4" />
-                Crear Evaluación con Roster
+                Crear evaluación con la nómina del curso
               </>
             )}
           </Button>

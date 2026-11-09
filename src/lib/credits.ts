@@ -105,17 +105,8 @@ export interface CreditRechargeResult {
 // CreditError — error tipado del motor de créditos
 // ============================================================
 
-export class CreditError extends Error {
-  code: string;
-  details?: unknown;
-
-  constructor(code: string, message: string, details?: unknown) {
-    super(message);
-    this.name = "CreditError";
-    this.code = code;
-    this.details = details;
-  }
-}
+import { CreditError } from "./credits-error";
+export { CreditError };
 
 const KNOWN_CODES = [
   "INSUFFICIENT_CREDITS",

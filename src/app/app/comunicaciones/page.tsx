@@ -67,7 +67,14 @@ type MessageRow = {
   students: { first_name: string; last_name: string } | null;
 };
 
-export default async function ComunicacionesPage() {
+export default async function ComunicacionesPage(props: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>> | Record<string, string | string[] | undefined>;
+}) {
+  const searchParams = props.searchParams ? await Promise.resolve(props.searchParams) : {};
+  const initialCourseId = typeof searchParams.course_id === "string" ? searchParams.course_id : undefined;
+  const initialStudentId = typeof searchParams.student_id === "string" ? searchParams.student_id : undefined;
+  const initialMotive = typeof searchParams.motive === "string" ? searchParams.motive : undefined;
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -78,8 +85,8 @@ export default async function ComunicacionesPage() {
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <MessageCircle className="w-8 h-8" /> Mensajes a apoderados
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+          <MessageCircle className="w-7 h-7 sm:w-8 sm:h-8" /> Mensajes a apoderados
         </h1>
         <p className="text-muted-foreground mt-2">
           Redacta mensajes claros y profesionales para apoderados, usando borradores editables antes de enviarlos.
@@ -115,7 +122,12 @@ export default async function ComunicacionesPage() {
           </CardContent>
         </Card>
       ) : (
-        <MessageWizard courses={courses} />
+        <MessageWizard
+          courses={courses}
+          initialCourseId={initialCourseId}
+          initialStudentId={initialStudentId}
+          initialMotive={initialMotive}
+        />
       )}
 
       {/* Message History */}

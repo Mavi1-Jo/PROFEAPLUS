@@ -24,7 +24,7 @@ Ejecutar un QA funcional completo en STAGING/Preview de la aplicación Profe A+ 
 - **Planes Aula/Avanza/Potencia**: Ya no se muestran al usuario no autenticado.
 
 ## 5. QA login
-- **Login exitoso**: Iniciado sesión usando la cuenta `jorge.vitar.n@gmail.com`.
+- **Login exitoso**: Iniciado sesión usando la cuenta `former-admin@example.test`.
 - **Sesión persistente**: Sesión se mantiene tras navegar.
 - **Sidebar visible**: Sidebar a la izquierda, completamente operativa.
 - **Logout visible**: Accesible desde la barra lateral inferior.

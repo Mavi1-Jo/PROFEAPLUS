@@ -40,13 +40,35 @@ export async function POST(req: Request) {
     const client = getMercadoPagoClient();
     const preapproval = new PreApproval(client);
 
-    // 3. Execute remote MercadoPago cancellation FIRST
-    const mpResponse = await preapproval.update({
-      id: preapprovalId,
-      body: {
-        status: "cancelled",
-      },
-    });
+    // Idempotent early return if already cancelled locally
+    if (subscriptionRow.mp_status === "cancelled") {
+      return NextResponse.json({ success: true, result: { alreadyCancelled: true } });
+    }
+
+    // 3. Execute remote MercadoPago cancellation FIRST (with convergence handling if already cancelled remotely)
+    let mpResponse: { last_modified?: string | number; next_payment_date?: string | number; status?: string } | undefined;
+    try {
+      mpResponse = await preapproval.update({
+        id: preapprovalId,
+        body: {
+          status: "cancelled",
+        },
+      });
+    } catch (mpError: unknown) {
+      // Remote call failed. If remote preapproval is ALREADY cancelled (e.g. earlier retry where local write failed),
+      // verify remote state and proceed to converge local state.
+      try {
+        const currentRemote = await preapproval.get({ id: preapprovalId });
+        if (currentRemote && currentRemote.status === "cancelled") {
+          console.info("[MP Cancel] Preapproval ya estaba cancelado remotamente; convergiendo estado local.");
+          mpResponse = currentRemote;
+        } else {
+          throw mpError;
+        }
+      } catch {
+        throw mpError;
+      }
+    }
 
     // 4. Execute single local atomic RPC to synchronize subscription, profile, and entitlement
     const { data: syncResult, error: syncError } = await supabase.rpc(
@@ -57,8 +79,8 @@ export async function POST(req: Request) {
         p_mp_external_reference: subscriptionRow.mp_external_reference,
         p_mp_status: "cancelled",
         p_mp_plan: subscriptionRow.mp_plan || "profeaplus",
-        p_provider_updated_at: mpResponse?.last_modified || new Date().toISOString(),
-        p_current_period_end: mpResponse?.next_payment_date || null,
+        p_provider_updated_at: mpResponse?.last_modified ? new Date(mpResponse.last_modified).toISOString() : new Date().toISOString(),
+        p_current_period_end: mpResponse?.next_payment_date ? new Date(mpResponse.next_payment_date).toISOString() : null,
         p_metadata: {
           cancelled_by: user.id,
           cancelled_at: new Date().toISOString(),

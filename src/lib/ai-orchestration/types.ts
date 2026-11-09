@@ -34,13 +34,120 @@ export type AiRiskLevel =
   | "high"
   | "critical";
 
-export type AiProviderKey =
-  | "google_gemini"
-  | "openai"
-  | "deepseek"
-  | "anthropic"
-  | "custom_openai_compatible"
-  | "mock_provider";
+export const REAL_AI_PROVIDER_IDS = [
+  "google_gemini",
+  "openai",
+  "anthropic",
+  "mistral",
+  "alibaba_qwen",
+  "minimax",
+  "deepseek",
+  "xai",
+  "cohere",
+  "moonshot",
+  "zai",
+] as const;
+
+export type RealAiProviderId = (typeof REAL_AI_PROVIDER_IDS)[number];
+export type ModelOwnerId = RealAiProviderId;
+
+export type CanonicalModelId = string;
+export type ExactModelVersion = string;
+export type GatewayModelSlug = string;
+
+export type InferenceProviderId = string;
+export function isValidInferenceProviderId(id: string): boolean {
+  return typeof id === "string" && /^[a-z0-9_-]{2,64}$/.test(id);
+}
+
+export const REAL_TRANSPORT_IDS = [
+  "direct_provider",
+  "vercel_ai_gateway",
+] as const;
+
+export type AiTransportId = (typeof REAL_TRANSPORT_IDS)[number];
+
+export function isRealTransportId(id: string): id is AiTransportId {
+  return (REAL_TRANSPORT_IDS as readonly string[]).includes(id);
+}
+
+export const AI_TRANSPORT_APPLICATION_AUTH_MODES = [
+  "vercel_oidc",
+  "vercel_gateway_api_key",
+  "direct_provider_credential",
+] as const;
+
+export type AiTransportApplicationAuthMode = (typeof AI_TRANSPORT_APPLICATION_AUTH_MODES)[number];
+
+export const AI_TRANSPORT_UPSTREAM_CREDENTIAL_TYPES = [
+  "vercel_system",
+  "byok",
+  "unknown",
+] as const;
+
+export type AiTransportUpstreamCredentialType = (typeof AI_TRANSPORT_UPSTREAM_CREDENTIAL_TYPES)[number];
+
+export interface InferenceProviderAllowlistPolicy {
+  readonly type: "unrestricted" | "restricted";
+  readonly allowedProviders?: readonly InferenceProviderId[];
+}
+
+export function isInferenceProviderAllowed(
+  policy: InferenceProviderAllowlistPolicy,
+  providerId: InferenceProviderId
+): boolean {
+  if (policy.type === "unrestricted") {
+    return true;
+  }
+  if (policy.type === "restricted") {
+    if (!policy.allowedProviders || policy.allowedProviders.length === 0) {
+      // Empty allowlist fails closed. Does NOT mean route anywhere.
+      return false;
+    }
+    return policy.allowedProviders.includes(providerId);
+  }
+  return false;
+}
+
+export interface GatewayPrivacyPolicyContract {
+  readonly zeroDataRetentionRequired: boolean;
+  readonly disallowPromptTrainingRequired: boolean;
+  readonly allowedInferenceProviders: InferenceProviderAllowlistPolicy;
+  readonly dataClass: AiDataSensitivityClass;
+  readonly providerRegion?: string | null;
+}
+
+export const AI_ADAPTER_PROTOCOLS = [
+  "gemini_sdk",
+  "openai_compatible",
+  "anthropic_native",
+  "cohere_native",
+  "mock",
+] as const;
+
+export type AiAdapterProtocol = (typeof AI_ADAPTER_PROTOCOLS)[number];
+
+export const TEST_ONLY_AI_PROVIDER_IDS = [
+  "mock_provider",
+] as const;
+
+export type TestOnlyAiProviderId = (typeof TEST_ONLY_AI_PROVIDER_IDS)[number];
+
+export const CANONICAL_AI_PROVIDERS = [
+  ...REAL_AI_PROVIDER_IDS,
+  ...TEST_ONLY_AI_PROVIDER_IDS,
+  "custom_openai_compatible",
+] as const;
+
+export type AiProviderKey = RealAiProviderId | TestOnlyAiProviderId | "custom_openai_compatible";
+
+export function isRealAiProviderId(key: string): key is RealAiProviderId {
+  return (REAL_AI_PROVIDER_IDS as readonly string[]).includes(key);
+}
+
+export function isTestOnlyAiProviderId(key: string): key is TestOnlyAiProviderId {
+  return (TEST_ONLY_AI_PROVIDER_IDS as readonly string[]).includes(key);
+}
 
 export type AiModelAlias =
   | "budget_text_current"
@@ -57,6 +164,14 @@ export type AiModelStability =
   | "deprecated"
   | "blocked"
   | "fallback_only";
+
+export type AiTrafficClass =
+  | "PRODUCT"
+  | "BENCHMARK"
+  | "SHADOW"
+  | "CANARY"
+  | "ADMIN_DIAGNOSTIC"
+  | "TEST";
 
 export type AiModelCapability =
   | "text"
@@ -86,6 +201,11 @@ export interface AiProviderDefinition {
   readonly key: AiProviderKey;
   readonly displayName: string;
   readonly enabled: boolean;
+  readonly isTestOnly?: boolean;
+  readonly isProductEnabled?: boolean;
+  readonly transportImplemented?: boolean;
+  readonly protocol?: AiAdapterProtocol;
+  readonly defaultTransport?: AiTransportId;
   readonly envKeyName: string;
   readonly baseUrlEnvKeyName?: string;
   readonly supportsOpenAiCompatibleApi: boolean;
@@ -131,12 +251,16 @@ export interface AiModelAliasDefinition {
 
 export interface AiOperationMetadata {
   readonly requestId?: string;
+  readonly correlationId?: string;
   readonly userIdHash?: string;
   readonly institutionIdHash?: string;
   readonly courseIdHash?: string;
   readonly sourceModule?: string;
   readonly uiMode?: "rapido" | "recomendado" | "avanzado";
+  readonly aiMode?: "ahorro" | "standard" | "completo";
+  readonly planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
   readonly locale?: "es-CL" | "es-LATAM" | "en-US";
+  readonly [key: string]: unknown;
 }
 
 export interface AiSafeContextContract {
@@ -150,14 +274,25 @@ export interface AiSafeContextContract {
   readonly blockedSensitiveDataTypes?: readonly string[];
 }
 
+declare const trustedAiUsageContextBrand: unique symbol;
+
+export interface AiUsageExecutionContext {
+  readonly [trustedAiUsageContextBrand]: true;
+  readonly reservationId: string;
+  readonly planKey: "free" | "profea_plus" | "admin";
+  readonly isAdminOverride: boolean;
+}
+
 export interface AiOperationRequest<TOutput = unknown> {
   readonly operationKey: string;
-  readonly userTier: AiUserTier;
-  readonly safeContext: AiSafeContextContract;
+  readonly usageContext: AiUsageExecutionContext;
+  readonly userTier?: never;
+  readonly planAtExecution?: never;
+  readonly safeContext?: AiSafeContextContract;
   readonly requestedMode?: AiPipelineMode;
   readonly requestedModelAlias?: AiModelAlias;
   readonly outputSchemaName?: string;
-  readonly teacherReviewRequired: true;
+  readonly teacherReviewRequired?: boolean;
   readonly metadata?: AiOperationMetadata;
   readonly dryRun?: boolean;
 }
@@ -196,6 +331,7 @@ export interface AiOperationTrace {
   readonly selectedModelKey?: string;
   readonly telemetryEvents?: readonly AiSafeTelemetryEvent[];
   readonly qualityScore?: number;
+  readonly planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
   readonly success: boolean;
 }
 
@@ -240,8 +376,21 @@ export interface AiPipelineStepResult {
   readonly errorCode?: string;
 }
 
+export interface AiPipelineInternalRequest<TOutput = unknown> {
+  readonly operationKey: string;
+  readonly userTier: AiUserTier;
+  readonly usageContext?: AiUsageExecutionContext;
+  readonly safeContext?: AiSafeContextContract;
+  readonly requestedMode?: AiPipelineMode;
+  readonly requestedModelAlias?: AiModelAlias;
+  readonly outputSchemaName?: string;
+  readonly teacherReviewRequired?: boolean;
+  readonly metadata?: AiOperationMetadata;
+  readonly dryRun?: boolean;
+}
+
 export interface AiPipelineRunnerInput<TOutput = unknown> {
-  readonly request: AiOperationRequest<TOutput>;
+  readonly request: AiPipelineInternalRequest<TOutput>;
   readonly forceMockOutputText?: string;
 }
 
@@ -516,11 +665,34 @@ export interface AiSafeTelemetryEvent {
   readonly modelKey?: string;
   readonly modelAlias?: AiModelAlias;
   readonly stepRole?: AiStepRole;
+  readonly stepIndex?: number;
+
+  readonly correlationId?: string;
+  readonly aiMode?: "ahorro" | "standard" | "completo";
+  readonly planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
 
   readonly inputTokens?: number;
+  readonly cachedInputTokens?: number;
   readonly outputTokens?: number;
+  readonly reasoningTokens?: number;
+  readonly totalTokens?: number;
+
+  readonly inputTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly cachedTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly outputTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly reasoningTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+
   readonly estimatedCostUsd?: number;
+  readonly costEstimateStatus?: "CONFIGURED_PRICE_ESTIMATE" | "PROVIDER_REPORTED" | "UNKNOWN";
+  readonly costBasisId?: string;
+  readonly costBasisSource?: string;
+  readonly costBasisVersion?: string;
+  readonly costBasisRateClass?: string;
+  readonly providerBilledCostUsd?: number | null;
+
   readonly latencyMs?: number;
+  readonly retryCount?: number;
+  readonly fallbackCount?: number;
 
   readonly success: boolean;
   readonly safetyBlocked: boolean;
@@ -547,10 +719,35 @@ export interface AiTelemetryBuildInput {
   readonly modelKey?: string;
   readonly modelAlias?: AiModelAlias;
   readonly stepRole?: AiStepRole;
+  readonly stepIndex?: number;
+
+  readonly correlationId?: string;
+  readonly aiMode?: "ahorro" | "standard" | "completo";
+  readonly planAtExecution?: "GRATIS" | "PROFE_PLUS" | "NONCOMMERCIAL_ADMIN";
+
   readonly inputTokens?: number;
+  readonly cachedInputTokens?: number;
   readonly outputTokens?: number;
+  readonly reasoningTokens?: number;
+  readonly totalTokens?: number;
+
+  readonly inputTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly cachedTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly outputTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+  readonly reasoningTokenSource?: "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+
   readonly estimatedCostUsd?: number;
+  readonly costEstimateStatus?: "CONFIGURED_PRICE_ESTIMATE" | "PROVIDER_REPORTED" | "UNKNOWN";
+  readonly costBasisId?: string;
+  readonly costBasisSource?: string;
+  readonly costBasisVersion?: string;
+  readonly costBasisRateClass?: string;
+  readonly providerBilledCostUsd?: number | null;
+
   readonly latencyMs?: number;
+  readonly retryCount?: number;
+  readonly fallbackCount?: number;
+
   readonly success: boolean;
   readonly safetyBlocked?: boolean;
   readonly qualityScore?: number;
@@ -562,6 +759,7 @@ export interface AiTelemetryBuildInput {
   readonly outputTextForHashOnly?: string;
   readonly metadata?: Record<string, unknown>;
 }
+
 
 export type AiBenchmarkDatasetId =
   | "core_monthly_benchmark_v1"
@@ -748,6 +946,180 @@ export interface AiProviderAdapterInput {
   readonly runtime?: AiProviderRealExecutionRuntime;
 }
 
+export type DeploymentScope = "global" | "regional" | "sovereign" | "unknown";
+export type ProviderRegion = "global" | "unknown" | string;
+export type EndpointClass = "public_api" | "dedicated_endpoint" | "vpc_private" | "unknown";
+
+export interface AiDeploymentDescriptor {
+  readonly providerId: AiProviderKey;
+  readonly providerRevision?: string | null;
+  readonly modelId: string;
+  readonly exactModelVersion?: string | null;
+  readonly deploymentScope: DeploymentScope;
+  readonly providerRegion: ProviderRegion;
+  readonly endpointClass: EndpointClass;
+  readonly trafficClass: AiTrafficClass;
+  readonly transportId?: AiTransportId | null;
+  readonly inferenceProvider?: InferenceProviderId | null;
+}
+
+export function createAiDeploymentDescriptor(input: {
+  readonly providerId: AiProviderKey | "gemini";
+  readonly modelId: string;
+  readonly providerRevision?: string | null;
+  readonly exactModelVersion?: string | null;
+  readonly deploymentScope?: DeploymentScope;
+  readonly providerRegion?: ProviderRegion;
+  readonly endpointClass?: EndpointClass;
+  readonly trafficClass?: AiTrafficClass;
+  readonly transportId?: AiTransportId | null;
+  readonly inferenceProvider?: InferenceProviderId | null;
+}): AiDeploymentDescriptor {
+  const normalizedProviderId: AiProviderKey =
+    input.providerId === "gemini" ? "google_gemini" : input.providerId;
+  return {
+    providerId: normalizedProviderId,
+    providerRevision: input.providerRevision ?? null,
+    modelId: input.modelId,
+    exactModelVersion: input.exactModelVersion ?? null,
+    deploymentScope: input.deploymentScope ?? "unknown",
+    providerRegion: input.providerRegion ?? "unknown",
+    endpointClass: input.endpointClass ?? "unknown",
+    trafficClass: input.trafficClass ?? "PRODUCT",
+    transportId: input.transportId ?? "direct_provider",
+    inferenceProvider: input.inferenceProvider ?? (normalizedProviderId === "google_gemini" ? "google" : null),
+  };
+}
+
+export const NORMALIZED_PROVIDER_FAILURE_CATEGORIES = [
+  "AUTH_CONFIGURATION",
+  "RATE_LIMIT",
+  "TIMEOUT",
+  "PROVIDER_5XX",
+  "TRANSPORT_NETWORK",
+  "MODEL_NOT_FOUND_OR_RETIRED",
+  "REGION_OR_DEPLOYMENT_UNAVAILABLE",
+  "INVALID_REQUEST",
+  "STRUCTURED_OUTPUT_FAILURE",
+  "CONTENT_OR_SAFETY_BLOCK",
+  "UNKNOWN_PROVIDER_FAILURE",
+] as const;
+
+export type NormalizedProviderFailureCategory = (typeof NORMALIZED_PROVIDER_FAILURE_CATEGORIES)[number];
+
+export interface AiNormalizedProviderFailure {
+  readonly category: NormalizedProviderFailureCategory;
+  readonly retryable: boolean;
+  readonly nonRetryable: boolean;
+  readonly healthSignal: boolean;
+  readonly userFacingMessage: string;
+  readonly rawErrorCode?: string | number | null;
+  readonly rawErrorMessageSafe?: string | null;
+}
+
+export const ALLOWLISTED_SAFE_PROVIDER_METADATA_KEYS = [
+  "providerRequestId",
+  "finishReason",
+  "modelVersion",
+  "rateLimitClass",
+  "serviceTier",
+  "cacheStatus",
+  "systemFingerprint",
+  "transportId",
+  "selectedInferenceProvider",
+  "attemptedInferenceProviders",
+  "upstreamCredentialType",
+  "routingReason",
+  "gatewayRequestId",
+  "zdrEnforced",
+] as const;
+
+export type SafeProviderMetadataKey = (typeof ALLOWLISTED_SAFE_PROVIDER_METADATA_KEYS)[number];
+
+export interface AiSafeProviderMetadata {
+  readonly providerRequestId?: string | null;
+  readonly finishReason?: "stop" | "max_tokens" | "safety" | "unknown" | string | null;
+  readonly modelVersion?: string | null;
+  readonly rateLimitClass?: string | null;
+  readonly serviceTier?: string | null;
+  readonly cacheStatus?: "hit" | "miss" | "unsupported" | string | null;
+  readonly systemFingerprint?: string | null;
+  readonly transportId?: AiTransportId | string | null;
+  readonly selectedInferenceProvider?: string | null;
+  readonly attemptedInferenceProviders?: string | null;
+  readonly upstreamCredentialType?: AiTransportUpstreamCredentialType | string | null;
+  readonly routingReason?: string | null;
+  readonly gatewayRequestId?: string | null;
+  readonly zdrEnforced?: boolean | null;
+}
+
+const FORBIDDEN_METADATA_KEY_OR_VALUE_REGEX =
+  /(authorization|bearer|api[_-]?key|cookie|header|request[_-]?body|response[_-]?body|prompt|student|attachment|stack|password|secret|token)/i;
+
+export function sanitizeProviderMetadata(
+  rawInput?: Record<string, unknown> | null
+): AiSafeProviderMetadata {
+  if (!rawInput || typeof rawInput !== "object") {
+    return Object.freeze({});
+  }
+
+  const clean: Record<string, string | number | boolean | null> = {};
+
+  for (const [key, value] of Object.entries(rawInput)) {
+    if (!(ALLOWLISTED_SAFE_PROVIDER_METADATA_KEYS as readonly string[]).includes(key)) {
+      continue;
+    }
+
+    if (FORBIDDEN_METADATA_KEY_OR_VALUE_REGEX.test(key)) {
+      continue;
+    }
+
+    if (value !== null && typeof value === "object") {
+      continue;
+    }
+
+    if (typeof value === "string") {
+      if (FORBIDDEN_METADATA_KEY_OR_VALUE_REGEX.test(value)) {
+        continue;
+      }
+      clean[key] = value;
+    } else if (typeof value === "number" || typeof value === "boolean" || value === null) {
+      clean[key] = value;
+    }
+  }
+
+  return Object.freeze(clean as AiSafeProviderMetadata);
+}
+
+export type TokenMeasurementSource = "PROVIDER_MEASURED" | "LOCALLY_ESTIMATED" | "UNKNOWN";
+
+export interface AiNormalizedTokenUsage {
+  readonly inputTokens: number;
+  readonly cachedInputTokens: number;
+  readonly outputTokens: number;
+  readonly reasoningTokens: number;
+  readonly totalTokens: number;
+  readonly inputTokenSource: TokenMeasurementSource;
+  readonly cachedTokenSource: TokenMeasurementSource;
+  readonly outputTokenSource: TokenMeasurementSource;
+  readonly reasoningTokenSource: TokenMeasurementSource;
+}
+
+export interface AiNormalizedProviderResult<TOutput = unknown> {
+  readonly provider: RealAiProviderId;
+  readonly modelId: string;
+  readonly deployment?: AiDeploymentDescriptor;
+  readonly transportId?: AiTransportId;
+  readonly inferenceProvider?: InferenceProviderId;
+  readonly text: string;
+  readonly parsedOutput?: TOutput | null;
+  readonly usage: AiNormalizedTokenUsage;
+  readonly latencyMs: number;
+  readonly providerRequestId?: string | null;
+  readonly finishReason?: "stop" | "max_tokens" | "safety" | "unknown";
+  readonly safeMetadata?: AiSafeProviderMetadata;
+}
+
 export interface AiProviderAdapterOutput {
   readonly provider: AiProviderKey;
   readonly modelKey: string;
@@ -759,6 +1131,13 @@ export interface AiProviderAdapterOutput {
   readonly estimatedInputTokens: number;
   readonly estimatedOutputTokens: number;
   readonly warnings: readonly string[];
+  readonly usage?: AiNormalizedTokenUsage;
+  readonly deployment?: AiDeploymentDescriptor;
+  readonly transportId?: AiTransportId;
+  readonly inferenceProvider?: InferenceProviderId;
+  readonly providerRequestId?: string | null;
+  readonly finishReason?: "stop" | "max_tokens" | "safety" | "unknown";
+  readonly safeMetadata?: AiSafeProviderMetadata;
 }
 
 export interface AiProviderAdapterResult {
@@ -767,6 +1146,7 @@ export interface AiProviderAdapterResult {
   readonly errorCode?: AiProviderAdapterErrorCode;
   readonly errorMessage?: string;
   readonly warnings: readonly string[];
+  readonly failure?: AiNormalizedProviderFailure;
 }
 
 export interface AiProviderAdapterDefinition {
@@ -775,7 +1155,7 @@ export interface AiProviderAdapterDefinition {
   readonly status: AiProviderAdapterStatus;
   readonly supportedModelKeys: readonly string[];
   readonly supportedAliases: readonly AiModelAlias[];
-  readonly supportsRealExecution: false;
+  readonly supportsRealExecution: boolean;
   readonly notes: string;
 }
 

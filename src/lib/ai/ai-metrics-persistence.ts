@@ -1,6 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
-import type { AiProviderId, AiOperationName, AiGatewayMetrics } from "./provider-gateway";
+import type { AiProviderId, AiOperationName, AiGatewayMetrics, AiTrafficClass } from "./provider-gateway";
 
 export interface PersistAiGatewayMetricsInput {
   userId?: string | null;
@@ -16,6 +16,13 @@ export interface PersistAiGatewayMetricsInput {
   };
   success: boolean;
   errorCode?: string | null;
+  correlationId?: string | null;
+  aiMode?: string | null;
+  pipelineMode?: string | null;
+  stepRole?: string | null;
+  stepIndex?: number | null;
+  planAtExecution?: string | null;
+  trafficClass?: AiTrafficClass;
 }
 
 export async function persistAiGatewayMetricsSafe(
@@ -28,7 +35,7 @@ export async function persistAiGatewayMetricsSafe(
     const latencyMs = Math.max(0, input.metrics.latencyMs || 0);
     const estimatedCostUsd = Math.max(0, input.metrics.estimatedCostUsd || 0);
 
-    const supabase = await createClient();
+    const supabase = createServiceClient();
     
     // Si no hay userId válido, no persistimos. Es best-effort.
     if (!input.userId) {
@@ -50,7 +57,31 @@ export async function persistAiGatewayMetricsSafe(
       teacher_review_required: input.safetyMetadata.teacherReviewRequired,
       blocked_before_provider: input.safetyMetadata.blockedBeforeProvider || false,
       success: input.success,
-      error_code: input.errorCode
+      error_code: input.errorCode,
+      cached_input_tokens: Math.max(0, input.metrics.cachedInputTokens || 0),
+      reasoning_tokens: Math.max(0, input.metrics.reasoningTokens || 0),
+      input_token_source: input.metrics.inputTokenSource || null,
+      cached_token_source: input.metrics.cachedTokenSource || null,
+      output_token_source: input.metrics.outputTokenSource || null,
+      reasoning_token_source: input.metrics.reasoningTokenSource || null,
+      retry_count: Math.max(0, input.metrics.retryCount || 0),
+      fallback_count: Math.max(0, input.metrics.fallbackCount || 0),
+      cost_estimate_status: input.metrics.costEstimateStatus || null,
+      cost_basis_id: input.metrics.costBasisId || null,
+      cost_basis_source: input.metrics.costBasisSource || null,
+      cost_basis_version: input.metrics.costBasisVersion || null,
+      cost_basis_rate_class: input.metrics.costBasisRateClass || "standard_paid",
+      cost_basis_retrieved_at: input.metrics.costBasisRetrievedAt || null,
+      cost_basis_effective_until: input.metrics.costBasisEffectiveUntil || null,
+      currency: input.metrics.currency || "USD",
+      provider_billed_cost_usd: input.metrics.providerBilledCostUsd ?? null,
+      correlation_id: input.correlationId || input.metrics.correlationId || null,
+      ai_mode: input.aiMode || input.metrics.aiMode || null,
+      pipeline_mode: input.pipelineMode || input.metrics.pipelineMode || null,
+      step_role: input.stepRole || input.metrics.stepRole || null,
+      step_index: input.stepIndex ?? input.metrics.stepIndex ?? 0,
+      plan_at_execution: input.planAtExecution || input.metrics.planAtExecution || null,
+      traffic_class: input.trafficClass || input.metrics.trafficClass || "PRODUCT",
     });
 
     if (error) {

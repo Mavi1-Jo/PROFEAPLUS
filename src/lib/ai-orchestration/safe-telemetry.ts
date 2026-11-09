@@ -91,10 +91,29 @@ export function buildAiSafeTelemetryEvent(
     modelKey: input.modelKey,
     modelAlias: input.modelAlias,
     stepRole: input.stepRole,
+    stepIndex: input.stepIndex,
+    correlationId: input.correlationId,
+    aiMode: input.aiMode,
+    planAtExecution: input.planAtExecution,
     inputTokens: input.inputTokens,
+    cachedInputTokens: input.cachedInputTokens,
     outputTokens: input.outputTokens,
+    reasoningTokens: input.reasoningTokens,
+    totalTokens: input.totalTokens,
+    inputTokenSource: input.inputTokenSource,
+    cachedTokenSource: input.cachedTokenSource,
+    outputTokenSource: input.outputTokenSource,
+    reasoningTokenSource: input.reasoningTokenSource,
     estimatedCostUsd: input.estimatedCostUsd,
+    costEstimateStatus: input.costEstimateStatus,
+    costBasisId: input.costBasisId,
+    costBasisSource: input.costBasisSource,
+    costBasisVersion: input.costBasisVersion,
+    costBasisRateClass: input.costBasisRateClass,
+    providerBilledCostUsd: input.providerBilledCostUsd ?? null,
     latencyMs: input.latencyMs,
+    retryCount: input.retryCount ?? 0,
+    fallbackCount: input.fallbackCount ?? 0,
     success: input.success,
     safetyBlocked: input.safetyBlocked ?? false,
     qualityScore: input.qualityScore,
@@ -142,14 +161,29 @@ export function validateAiSafeTelemetryEvent(
   if (event.inputTokens !== undefined && event.inputTokens < 0) {
     errors.push("inputTokens cannot be negative");
   }
+  if (event.cachedInputTokens !== undefined && event.cachedInputTokens < 0) {
+    errors.push("cachedInputTokens cannot be negative");
+  }
   if (event.outputTokens !== undefined && event.outputTokens < 0) {
     errors.push("outputTokens cannot be negative");
+  }
+  if (event.reasoningTokens !== undefined && event.reasoningTokens < 0) {
+    errors.push("reasoningTokens cannot be negative");
+  }
+  if (event.totalTokens !== undefined && event.totalTokens < 0) {
+    errors.push("totalTokens cannot be negative");
   }
   if (event.estimatedCostUsd !== undefined && event.estimatedCostUsd < 0) {
     errors.push("estimatedCostUsd cannot be negative");
   }
   if (event.latencyMs !== undefined && event.latencyMs < 0) {
     errors.push("latencyMs cannot be negative");
+  }
+  if (event.retryCount !== undefined && event.retryCount < 0) {
+    errors.push("retryCount cannot be negative");
+  }
+  if (event.fallbackCount !== undefined && event.fallbackCount < 0) {
+    errors.push("fallbackCount cannot be negative");
   }
   
   if (event.qualityScore !== undefined && (event.qualityScore < 0 || event.qualityScore > 100)) {
@@ -183,6 +217,7 @@ export function validateAiSafeTelemetryEvent(
 
   return errors;
 }
+
 
 /**
  * Persist a safe operational telemetry event to public.ai_operational_telemetry.
@@ -231,7 +266,7 @@ export async function recordAiTelemetry(
         : null,
       retry_count: 0,
       environment: process.env.VERCEL_ENV ?? "unknown",
-      correlation_id: null,
+      correlation_id: event.correlationId || (event.metadata?.correlationId as string) || null,
       owner_id_hash: null,
     };
 

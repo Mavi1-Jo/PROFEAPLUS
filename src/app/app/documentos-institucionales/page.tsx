@@ -49,8 +49,8 @@ export default async function InstitutionalDocumentsPage() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <BookOpen className="w-8 h-8" /> Documentos escolares
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight flex items-center gap-2">
+          <BookOpen className="w-7 h-7 sm:w-8 sm:h-8" /> Documentos escolares
         </h1>
         <p className="text-muted-foreground mt-2">
           Crea y gestiona documentos escolares para reuniones, UTP, coordinación interna y seguimiento pedagógico.

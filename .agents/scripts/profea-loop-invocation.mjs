@@ -1,11 +1,27 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { loadMasterRun } from "./profea-master-run.mjs";
 
 let raw = "";
 for await (const chunk of process.stdin) raw += chunk;
 const input = raw.trim() ? JSON.parse(raw) : {};
 const workspace = path.resolve(String((input.workspacePaths ?? [])[0] ?? process.cwd()));
+
+// 1. MASTER RUN INVOCATION CONTEXT
+const masterRun = loadMasterRun(workspace);
+if (masterRun && masterRun.masterRunActive) {
+  let msg;
+  if (masterRun.resumedFromCheckpoint) {
+    msg = `PROFEA MASTER RUN RESUMED. masterRunId=${masterRun.masterRunId}; status=${masterRun.masterRunStatus}; phase=${masterRun.currentPhase}/${masterRun.totalPhases}; task=${masterRun.currentTask}; nextAction=${masterRun.nextAction}; RESUME_FROM_CHECKPOINT=true; DO_NOT_REPLAN_COMPLETED_WORK=true. Resuming exact cursor without reapproval.`;
+  } else {
+    msg = `PROFEA MASTER RUN ACTIVE. masterRunId=${masterRun.masterRunId}; status=${masterRun.masterRunStatus}; phase=${masterRun.currentPhase}/${masterRun.totalPhases}; task=${masterRun.currentTask}; nextAction=${masterRun.nextAction}; contractHash=${masterRun.masterContractHash || 'NONE'}; lastCheckpoint=${masterRun.lastCheckpoint?.checkpointId || 'none'}. Single initial approval granted by owner. Continuous phase auto-advance and progress watchdog active.`;
+  }
+  process.stdout.write(JSON.stringify({ injectSteps: [{ ephemeralMessage: msg }] }));
+  process.exit(0);
+}
+
+// 2. LEGACY SINGLE DECISION LOOP INVOCATION CONTEXT
 const statePath = path.join(workspace, ".profea-loop", "state.json");
 if (!fs.existsSync(statePath)) { process.stdout.write(JSON.stringify({ injectSteps: [] })); process.exit(0); }
 

@@ -31,8 +31,13 @@ import {
   FileQuestion,
   LogIn,
   Brain,
+  Cpu,
   PanelLeftClose,
   PanelLeft,
+  Zap,
+  Globe,
+  Calendar,
+  Share2,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
@@ -98,6 +103,7 @@ const mainGroups: NavGroup[] = [
     title: "Seguimiento",
     items: [
       { name: "Alertas", href: "/app/alertas", icon: Bell },
+      { name: "Automatizaciones", href: "/app/automatizaciones", icon: Zap },
       { name: "Tareas pendientes", href: "/app/pendientes", icon: ListTodo },
       { name: "Apoyo a estudiantes", href: "/app/reforzamiento", icon: HeartHandshake },
       { name: "Resumen semanal", href: "/app/resumen-semanal", icon: CalendarCheck },
@@ -108,6 +114,7 @@ const mainGroups: NavGroup[] = [
     title: "Planificación",
     items: [
       { name: "Planificación mensual", href: "/app/planificacion-mensual", icon: CalendarDays },
+      { name: "Calendario escolar", href: "/app/calendario", icon: Calendar },
     ],
   },
   {
@@ -133,6 +140,8 @@ const mainGroups: NavGroup[] = [
     title: "Configuración",
     items: [
       { name: "Mi estilo de redacción", href: "/app/estilo", icon: PenTool },
+      { name: "País y localización", href: "/app/configuracion/pais", icon: Globe },
+      { name: "Integraciones (LMS)", href: "/app/configuracion/integraciones", icon: Share2 },
       { name: "Plan y facturación", href: "/app/billing", icon: CreditCard },
     ],
   },
@@ -142,6 +151,7 @@ const adminGroup: NavGroup = {
   id: "administracion",
   title: "Administración",
   items: [
+    { name: "Orquestación IA", href: "/app/admin/aiorch", icon: Cpu },
     { name: "Diagnóstico IA", href: "/app/admin/ai-diagnostics", icon: Brain },
     { name: "Configuración interna", href: "/app/admin/configuracion", icon: Settings2 },
     { name: "Uso y métricas", href: "/app/admin/usage", icon: BarChart2 },
@@ -201,17 +211,71 @@ export function AppSidebar({
     }
   }
 
-  function isActive(href: string, exact?: boolean) {
-    if (exact) return pathname === href;
-    return pathname === href || pathname.startsWith(href + "/");
+  const allGroups = isAdmin ? [...mainGroups, adminGroup] : mainGroups;
+
+  // Determine exactly ONE active leaf destination across the entire navigation tree
+  const singleActiveHref = (() => {
+    if (pathname === "/app") return "/app";
+
+    const allItems: NavItem[] = [
+      { name: "Inicio", href: "/app", icon: LayoutDashboard, exact: true },
+      ...allGroups.flatMap((g) => g.items),
+      { name: "Demo", href: "/app/demo-piloto", icon: PlayCircle },
+    ];
+
+    let bestMatch: NavItem | null = null;
+    for (const item of allItems) {
+      const isMatch = item.exact
+        ? pathname === item.href
+        : pathname === item.href || pathname.startsWith(item.href + "/");
+      if (isMatch) {
+        if (!bestMatch || item.href.length > bestMatch.href.length) {
+          bestMatch = item;
+        }
+      }
+    }
+    return bestMatch?.href ?? null;
+  })();
+
+  function isActive(href: string) {
+    return singleActiveHref === href;
   }
 
   function isGroupActive(group: NavGroup) {
-    return group.items.some((item) => isActive(item.href, item.exact));
+    return group.items.some((item) => item.href === singleActiveHref);
+  }
+
+  // Scoped manual toggles on current route
+  const [manualToggles, setManualToggles] = useState<{
+    pathname: string | null;
+    toggles: Partial<Record<NavigationGroupId, boolean>>;
+  }>({
+    pathname: null,
+    toggles: {},
+  });
+
+  const currentRouteToggles = manualToggles.pathname === pathname ? manualToggles.toggles : {};
+
+  function isGroupExpanded(group: NavGroup): boolean {
+    if (typeof currentRouteToggles[group.id] === "boolean") {
+      return currentRouteToggles[group.id]!;
+    }
+    if (isGroupActive(group)) {
+      return true;
+    }
+    return expandedGroups[group.id] ?? true;
   }
 
   function handleGroupToggle(groupId: NavigationGroupId) {
-    const newValue = !expandedGroups[groupId];
+    const group = allGroups.find((g) => g.id === groupId);
+    const currentlyExpanded = group ? isGroupExpanded(group) : (expandedGroups[groupId] ?? true);
+    const newValue = !currentlyExpanded;
+
+    setManualToggles({
+      pathname,
+      toggles: { ...currentRouteToggles, [groupId]: newValue },
+    });
+
     const newGroups = { ...expandedGroups, [groupId]: newValue };
     setExpandedGroups(newGroups);
 
@@ -223,8 +287,6 @@ export function AppSidebar({
       writeLocalPrefs(newGroups);
     }
   }
-
-  const allGroups = isAdmin ? [...mainGroups, adminGroup] : mainGroups;
 
   return (
     <>
@@ -251,7 +313,7 @@ export function AppSidebar({
                 href="/app"
                 className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
                   pathname === "/app"
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-primary/10 text-primary font-semibold"
                     : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                 }`}
               >
@@ -263,7 +325,7 @@ export function AppSidebar({
             {/* Grupos colapsables */}
             <div className="flex-1 px-3 space-y-0.5">
               {allGroups.map((group) => {
-                const isExpanded = expandedGroups[group.id] ?? true;
+                const isExpanded = isGroupExpanded(group);
                 const groupActive = isGroupActive(group);
                 const isAdminSection = group.id === "administracion";
 
@@ -285,7 +347,7 @@ export function AppSidebar({
                           isAdminSection
                             ? "text-amber-600 dark:text-amber-400"
                             : groupActive
-                            ? "text-primary/70"
+                            ? "text-muted-foreground/80 font-medium"
                             : "text-muted-foreground/60"
                         }`}
                       >
@@ -315,7 +377,7 @@ export function AppSidebar({
                       <div className="overflow-hidden">
                         <div className="space-y-0.5 pt-0.5 pb-1">
                           {group.items.map((item) => {
-                            const active = isActive(item.href, item.exact);
+                            const active = isActive(item.href);
                             return (
                               <Link
                                 key={`${group.id}-${item.name}`}
@@ -350,7 +412,7 @@ export function AppSidebar({
                 }`}
               >
                 <PlayCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>Demo piloto</span>
+                <span>Demo</span>
               </Link>
               <Link
                 href="/conoce-profea"

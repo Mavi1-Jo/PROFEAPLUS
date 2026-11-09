@@ -5,9 +5,12 @@ import { PLANS, CANONICAL_PRICING_POLICY } from "@/lib/plans";
 import { PreApproval } from "mercadopago";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import {
+  getMercadoPagoEnvironment,
+  isMercadoPagoStagingEnabled,
   isMercadoPagoConfiguredForStaging,
-  assertMercadoPagoNotProduction,
+  checkMercadoPagoProductionReadiness,
 } from "@/lib/mercadopago/config";
+import { resolveCanonicalAppOrigin } from "@/lib/env";
 
 export async function POST(req?: NextRequest) {
   try {
@@ -36,13 +39,29 @@ export async function POST(req?: NextRequest) {
     }
 
     // Security & Environment guards
-    if (!isMercadoPagoConfiguredForStaging()) {
-      return NextResponse.json({
-        error: "MercadoPago STAGING no está configurado todavía."
-      }, { status: 400 });
-    }
+    const stagingRequested = isMercadoPagoStagingEnabled();
+    const env = getMercadoPagoEnvironment();
 
-    assertMercadoPagoNotProduction();
+    if (stagingRequested) {
+      if (!isMercadoPagoConfiguredForStaging()) {
+        return NextResponse.json({
+          error: "MercadoPago STAGING no está configurado todavía."
+        }, { status: 400 });
+      }
+    } else {
+      if (env === "production") {
+        const readiness = checkMercadoPagoProductionReadiness();
+        if (!readiness.ok) {
+          return NextResponse.json({
+            error: "MercadoPago no está configurado para producción todavía."
+          }, { status: 400 });
+        }
+      } else {
+        return NextResponse.json({
+          error: "MercadoPago STAGING no está configurado todavía."
+        }, { status: 400 });
+      }
+    }
 
     if (!PLANS["profeaplus"]) {
       return NextResponse.json({ error: "Plan no configurado." }, { status: 500 });
@@ -52,22 +71,28 @@ export async function POST(req?: NextRequest) {
     const client = getMercadoPagoClient();
     const preapproval = new PreApproval(client);
 
-    const appUrl = process.env.APP_URL;
-    if (!appUrl) {
-      console.error("[MP_CHECKOUT_STAGING] APP_URL no configurada.");
+    let appUrl: string;
+    try {
+      appUrl = resolveCanonicalAppOrigin();
+    } catch (originError) {
+      console.error("[MP_CHECKOUT] Error resolviendo canonical app origin:", safeErrorInfo(originError));
       return NextResponse.json({ error: "Error de configuración." }, { status: 500 });
     }
 
-    const externalReference = `${user.id}__profeaplus__staging`;
+    const isStaging = env !== "production";
+    const externalReference = `${user.id}__profeaplus${isStaging ? "__staging" : ""}`;
+    const reason = isStaging
+      ? "Profe A+ STAGING — Acceso Mensual"
+      : "Profe A+ — Acceso Mensual";
 
     const result = await preapproval.create({
       body: {
-        reason: `Profe A+ STAGING — Acceso Mensual`,
+        reason,
         auto_recurring: {
           frequency: 1,
           frequency_type: "months",
           transaction_amount: priceConfig.monthlyAmount, // Canonical CLP 22000
-          currency_id: priceConfig.currency,
+          currency_id: priceConfig.currency, // Canonical CLP
         },
         back_url: `${appUrl}/app/billing?mp_status=returned`,
         external_reference: externalReference,
@@ -76,7 +101,7 @@ export async function POST(req?: NextRequest) {
       },
     });
 
-    // We MUST modify local subscription table in STAGING before redirecting.
+    // We MUST modify local subscription table before redirecting.
     // Bind checkout to user to avoid blind inserts in webhook.
     const { error: bindingError } = await supabase
       .from("subscriptions")
@@ -93,11 +118,11 @@ export async function POST(req?: NextRequest) {
           payer_email: user.email,
         }
       }, {
-        onConflict: "mp_preapproval_id"
+        onConflict: "user_id"
       });
 
     if (bindingError) {
-      console.error("[MP Checkout STAGING] Error persistiendo binding local:", safeErrorInfo(bindingError));
+      console.error("[MP Checkout] Error persistiendo binding local:", safeErrorInfo(bindingError));
 
       // Intentar cancelar el preapproval para evitar orfandad
       try {
@@ -105,19 +130,19 @@ export async function POST(req?: NextRequest) {
           id: result.id!,
           body: { status: "cancelled" }
         });
-        console.info("[MP Checkout STAGING] Preapproval cancelado correctamente tras fallo de binding.");
+        console.info("[MP Checkout] Preapproval cancelado correctamente tras fallo de binding.");
       } catch (cancelError) {
-        console.error("[MP Checkout STAGING] ORPHANED_MP_PREAPPROVAL: No se pudo cancelar el preapproval:", safeErrorInfo(cancelError));
+        console.error("[MP Checkout] ORPHANED_MP_PREAPPROVAL: No se pudo cancelar el preapproval:", safeErrorInfo(cancelError));
       }
 
       return NextResponse.json({ error: "No se pudo iniciar el proceso de pago seguro." }, { status: 500 });
     }
 
-    console.info("[MP Checkout STAGING] Binding local exitoso.");
+    console.info("[MP Checkout] Binding local exitoso.");
 
     return NextResponse.json({ url: result.init_point });
   } catch (error: unknown) {
-    console.error("Error al crear checkout MercadoPago STAGING:", safeErrorInfo(error));
-    return NextResponse.json({ error: "Error al iniciar el pago en STAGING." }, { status: 500 });
+    console.error("Error al crear checkout MercadoPago:", safeErrorInfo(error));
+    return NextResponse.json({ error: "Error al iniciar el pago." }, { status: 500 });
   }
 }

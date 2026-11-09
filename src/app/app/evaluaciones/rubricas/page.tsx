@@ -1,7 +1,7 @@
 import { getRubrics } from "@/app/actions/rubrics";
 import { AlertCircle, Library, Plus } from "lucide-react";
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 
 export const dynamic = "force-dynamic";
 

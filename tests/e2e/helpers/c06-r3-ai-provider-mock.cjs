@@ -13,8 +13,9 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const os = require("node:os");
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_DIR = process.env.C06_R3_EVIDENCE_DIR || path.join(TEMP_DIR, "profea-c06-r3-221c-r2-final");
 const providerLogPath = path.join(EVIDENCE_DIR, "ai-provider-events-220.jsonl");
 const providerWindowPath = path.join(EVIDENCE_DIR, "active-provider-window-220.json");

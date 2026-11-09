@@ -1,10 +1,11 @@
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { fileURLToPath } from "url";
 
-const EVIDENCE_DIR = process.argv[2] || process.env.C06_R3_EVIDENCE_DIR || path.join(process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp", "profea-c06-r3-220-final");
-const WORKTREE_STAGING_DIR = process.argv[3] || path.join(process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp", "profea-c06-r3-220-worktree-staging");
+const EVIDENCE_DIR = process.argv[2] || process.env.C06_R3_EVIDENCE_DIR || path.join(process.env.TEMP || os.tmpdir(), "profea-c06-r3-220-final");
+const WORKTREE_STAGING_DIR = process.argv[3] || path.join(process.env.TEMP || os.tmpdir(), "profea-c06-r3-220-worktree-staging");
 
 const TEXT_FILE_EXTENSIONS = new Set([
   ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",

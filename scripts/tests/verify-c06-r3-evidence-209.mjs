@@ -1,12 +1,13 @@
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { execSync } from "child_process";
 import { scanTarget } from "./scan-c06-r3-artifacts-209.mjs";
 
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const VERIFY_DIR = path.join(TEMP_DIR, "profea-c06-r3-209-verify");
-const DESKTOP_DIR = "C:\\Users\\Jorge\\Desktop";
+const DESKTOP_DIR = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
 
 const EVIDENCE_ZIP = path.join(DESKTOP_DIR, "PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_209.zip");
 const WORKTREE_ZIP = path.join(DESKTOP_DIR, "PROFEAPLUS_C06_R3_WORKTREE_209_SANITIZED.zip");

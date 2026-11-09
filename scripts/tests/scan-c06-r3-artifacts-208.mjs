@@ -1,9 +1,10 @@
+import os from "node:os";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 
 const ROOT_DIR = process.cwd();
-const TEMP_DIR = process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp";
+const TEMP_DIR = process.env.TEMP || os.tmpdir();
 const EVIDENCE_208_DIR = path.join(TEMP_DIR, "profea-c06-r3-208");
 const VERIFY_208_DIR = path.join(TEMP_DIR, "profea-c06-r3-208-verify");
 

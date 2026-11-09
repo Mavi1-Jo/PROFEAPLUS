@@ -1,10 +1,11 @@
+import os from "node:os";
 import { spawnSync, execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 
 const ROOT_DIR = process.cwd();
-const EVIDENCE_DIR = process.env.C06_R3_EVIDENCE_DIR || path.join(process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp", "profea-c06-r3-205");
+const EVIDENCE_DIR = process.env.C06_R3_EVIDENCE_DIR || path.join(process.env.TEMP || os.tmpdir(), "profea-c06-r3-205");
 
 if (!fs.existsSync(EVIDENCE_DIR)) {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
@@ -252,7 +253,7 @@ function main() {
   fs.writeFileSync(path.join(EVIDENCE_DIR, "secret-scan-205.txt"), scanReport, "utf8");
 
   // 9. Generate Final Reports & ZIPs
-  const desktopDir = "C:\\Users\\Jorge\\Desktop";
+  const desktopDir = process.env.DESKTOP_DIR || path.join(os.homedir(), "Desktop");
   const evidenceZipPath = path.join(desktopDir, "PROFEAPLUS_C06_R3_REAL_PLAYWRIGHT_EVIDENCE_205.zip");
   const worktreeZipPath = path.join(desktopDir, "PROFEAPLUS_C06_R3_WORKTREE_205_SANITIZED.zip");
   const finalReportDesktopPath = path.join(desktopDir, "profea-c06-r3-final-report-205.md");
@@ -264,7 +265,7 @@ function main() {
   ], { encoding: "utf8", shell: false });
 
   // Generate Worktree ZIP using powershell git archive / exclusion list
-  const tempWorktreeStaging = path.join(process.env.TEMP || "C:\\Users\\Jorge\\AppData\\Local\\Temp", "worktree-staging-205");
+  const tempWorktreeStaging = path.join(process.env.TEMP || os.tmpdir(), "worktree-staging-205");
   if (fs.existsSync(tempWorktreeStaging)) fs.rmSync(tempWorktreeStaging, { recursive: true, force: true });
   fs.mkdirSync(tempWorktreeStaging, { recursive: true });
 

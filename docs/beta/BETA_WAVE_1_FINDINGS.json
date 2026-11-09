@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProfeAPlus_BetaWave1_Findings",
+  "description": "Plantilla estructurada para el registro de hallazgos verificados de la Beta Wave 1. Vacía hasta la ejecución real con docentes.",
+  "metadata": {
+    "wave": 1,
+    "environment": "staging-v2",
+    "status": "NOT_STARTED",
+    "executionDate": null,
+    "betaInfrastructurePrepared": true,
+    "betaAccountsProvisioned": 4,
+    "betaAccountsAssignedToRealHumans": 0,
+    "realTeachersUsed": false,
+    "realStudentPiiUsed": false,
+    "productionTouched": false
+  },
+  "waveMetrics": {
+    "betaParticipants": 0,
+    "coreTasksAttempted": 0,
+    "coreTasksCompleted": 0,
+    "coreTasksCompletedUnassisted": 0,
+    "coreTaskCompletionRate": "NOT_MEASURED",
+    "coreTaskUnassistedCompletionRate": "NOT_MEASURED",
+    "flowBuilderCompletionRate": "NOT_MEASURED",
+    "flowBuilderUnassistedCompletionRate": "NOT_MEASURED",
+    "weeklyUseIntent": "NOT_MEASURED",
+    "medianSelfReportedTimeSaved": "NOT_MEASURED",
+    "betaNpsSample": "NOT_MEASURED",
+    "blockerFindings": "NOT_MEASURED",
+    "highFindings": "NOT_MEASURED",
+    "mediumFindings": "NOT_MEASURED",
+    "lowFindings": "NOT_MEASURED",
+    "polishFindings": "NOT_MEASURED",
+    "featureRequests": "NOT_MEASURED",
+    "securityIncidents": 0,
+    "productionCrossover": false
+  },
+  "participants": [],
+  "findings": []
+}
