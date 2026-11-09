@@ -71,7 +71,7 @@ describe("R8.1: Repository, Docs & Toolchain Hygiene Certification", () => {
     expect(fs.existsSync(ciPath)).toBe(true);
 
     const ciContent = fs.readFileSync(ciPath, "utf8");
-    expect(ciContent).toContain('node-version: "20.18.0"');
+    expect(ciContent).toContain('node-version: "24"');
     expect(ciContent).toContain("npm ci");
     expect(ciContent).toContain("npm run test:types");
     expect(ciContent).toContain("npm run lint");
@@ -87,12 +87,12 @@ describe("R8.1: Repository, Docs & Toolchain Hygiene Certification", () => {
   });
 
   // ── H-08: Node Version Pin ─────────────────────────────────────────────
-  it("H-08: verifies .nvmrc is pinned to 20.18.0", () => {
+  it("H-08: verifies .nvmrc matches the Node 24 major version", () => {
     const nvmrcPath = path.join(process.cwd(), ".nvmrc");
     expect(fs.existsSync(nvmrcPath)).toBe(true);
 
     const raw = fs.readFileSync(nvmrcPath, "utf8");
-    expect(raw.trim()).toBe("20.18.0");
+    expect(raw.trim()).toBe("24");
     expect(raw).not.toContain("`n");
   });
 
