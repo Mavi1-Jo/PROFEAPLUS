@@ -1354,7 +1354,11 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       });
 
       const gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
-      responseText = gatewayRes.text;
+      let cleanedText = gatewayRes.text.trim();
+      if (request.responseSchema) {
+        cleanedText = cleanedText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      }
+      responseText = cleanedText;
       usageMeta = gatewayRes.usageMetadata;
       actualTransport = "vercel_ai_gateway";
       actualInferenceProvider = gatewayRes.selectedInferenceProvider || "google";
