@@ -9,7 +9,8 @@ import {
   RealAiProviderId,
   AiDataSensitivityClass,
 } from "./types";
-export { resolveGatewayAuthToken } from "./country-aware/dynamic-model-universe";
+import { resolveGatewayAuthToken } from "./country-aware/dynamic-model-universe";
+export { resolveGatewayAuthToken };
 
 // ============================================================================
 // Canonical Gateway Model Catalog & Inference Provider Authority
