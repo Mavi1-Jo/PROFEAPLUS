@@ -115,4 +115,6 @@ AUDIT_HANDOFF_*.zip
 AUDIT_HANDOFF_*.sha256.txt
 AIORCH_GOLD_PILOT_HUMAN_REVIEW_PRIVATE*
 
+# Paquetes y carpetas locales de entrega/certificación
+PROFE_A_ENTREGA_FINAL_CERTIFICADA_20260929/
 

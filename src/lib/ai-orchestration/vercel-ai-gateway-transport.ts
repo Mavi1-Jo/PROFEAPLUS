@@ -9,7 +9,7 @@ import {
   RealAiProviderId,
   AiDataSensitivityClass,
 } from "./types";
-import { resolveGatewayAuthToken } from "./country-aware/dynamic-model-universe";
+export { resolveGatewayAuthToken } from "./country-aware/dynamic-model-universe";
 
 // ============================================================================
 // Canonical Gateway Model Catalog & Inference Provider Authority
@@ -377,11 +377,12 @@ export function isProductionOrStagingGatewayEnvironment(): boolean {
 export async function executeGovernedVercelGatewayTransport(
   request: VercelGatewayPreparedRequest
 ): Promise<GatewayTransportHandlerResult> {
-  // 1. Absolute Production/Staging Firewall
-  if (isProductionOrStagingGatewayEnvironment()) {
+  // 1. Production/Staging Firewall (enforces closed unless ENABLE_VERCEL_AI_GATEWAY=true)
+  const isGatewayExplicitlyEnabled = process.env.ENABLE_VERCEL_AI_GATEWAY === "true";
+  if (isProductionOrStagingGatewayEnvironment() && !isGatewayExplicitlyEnabled) {
     throw new VercelGatewayTransportError(
       "GATEWAY_FIREWALL_VIOLATION",
-      "Vercel AI Gateway execution is strictly disabled in production and staging environments."
+      "Vercel AI Gateway execution is strictly disabled in production and staging environments unless ENABLE_VERCEL_AI_GATEWAY=true."
     );
   }
 
