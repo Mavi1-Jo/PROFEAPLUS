@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
@@ -72,27 +72,43 @@ function mapAuthError(msg?: string, code?: string): string {
 // LOGIN
 
 export async function login(formData: FormData) {
-  const email = (formData.get("email") as string)?.trim();
-  const password = formData.get("password") as string;
-  const preventRedirect = formData.get("preventRedirect") === "true";
+  try {
+    const email = (formData.get("email") as string)?.trim();
+    const password = formData.get("password") as string;
+    const preventRedirect = formData.get("preventRedirect") === "true";
 
-  if (!email || !password) {
-    return { error: "Email y contrasena son requeridos." };
+    if (!email || !password) {
+      return { error: "Email y contraseña son requeridos." };
+    }
+
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      console.error("[AUTH_CONFIG_ERROR] Missing Supabase env vars", {
+        hasUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+        hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      });
+      return { error: "Faltan variables de Supabase en el servidor." };
+    }
+
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (error) {
+      console.error("[AUTH_LOGIN_ERROR]", safeAuthDebug(error));
+      return { error: mapAuthError(error.message, error.code) };
+    }
+
+    if (preventRedirect) {
+      return { success: true };
+    }
+
+    redirect("/app");
+  } catch (err: unknown) {
+    if (typeof err === "object" && err !== null && "digest" in err && typeof (err as any).digest === "string" && (err as any).digest.startsWith("NEXT_REDIRECT")) {
+      throw err;
+    }
+    console.error("[AUTH_LOGIN_UNCAUGHT_ERROR]", safeAuthDebug(err));
+    return { error: "Ocurrió un error inesperado al iniciar sesión. Intenta nuevamente." };
   }
-
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
-
-  if (error) {
-    console.error("[AUTH_LOGIN_ERROR]", safeAuthDebug(error));
-    return { error: mapAuthError(error.message, error.code) };
-  }
-
-  if (preventRedirect) {
-    return { success: true };
-  }
-
-  redirect("/app");
 }
 
 // SIGNUP
@@ -101,89 +117,100 @@ export async function login(formData: FormData) {
 // React state is UX only; FormData values are the authoritative server evidence.
 
 export async function signup(formData: FormData) {
-  const email = (formData.get("email") as string)?.trim();
-  const password = formData.get("password") as string;
-  const confirmPassword = formData.get("confirmPassword") as string;
-  const preventRedirect = formData.get("preventRedirect") === "true";
+  try {
+    const email = (formData.get("email") as string)?.trim();
+    const password = formData.get("password") as string;
+    const confirmPassword = formData.get("confirmPassword") as string;
+    const preventRedirect = formData.get("preventRedirect") === "true";
 
-  // R2: Server-side independent validation of explicit legal acceptance values
-  // Accepts both canonical and form-connected equivalents
-  const termsAccepted =
-    formData.get("termsAccepted") === "true" ||
-    formData.get("terms") === "true" ||
-    formData.get("terms") === "on";
-  const privacyAccepted =
-    formData.get("privacyAccepted") === "true" ||
-    formData.get("privacy") === "true" ||
-    formData.get("privacy") === "on";
-  const teacherResponsibilityAccepted =
-    formData.get("teacherResponsibilityAccepted") === "true" ||
-    formData.get("teacherResponsibility") === "true" ||
-    formData.get("responsibility") === "true" ||
-    formData.get("responsibility") === "on";
+    // R2: Server-side independent validation of explicit legal acceptance values
+    // Accepts both canonical and form-connected equivalents
+    const termsAccepted =
+      formData.get("termsAccepted") === "true" ||
+      formData.get("terms") === "true" ||
+      formData.get("terms") === "on";
+    const privacyAccepted =
+      formData.get("privacyAccepted") === "true" ||
+      formData.get("privacy") === "true" ||
+      formData.get("privacy") === "on";
+    const teacherResponsibilityAccepted =
+      formData.get("teacherResponsibilityAccepted") === "true" ||
+      formData.get("teacherResponsibility") === "true" ||
+      formData.get("responsibility") === "true" ||
+      formData.get("responsibility") === "on";
 
-  if (!email || !password) {
-    return { error: "Email y contrasena son requeridos." };
-  }
-  if (password.length < 8) {
-    return { error: "La contrasena debe tener al menos 8 caracteres." };
-  }
-  if (password !== confirmPassword) {
-    return { error: "Las contrasenass no coinciden." };
-  }
-
-  // Server validates all three explicitly -- no reliance on React state
-  if (!termsAccepted) {
-    return { error: "Debes aceptar los Terminos y Condiciones para continuar." };
-  }
-  if (!privacyAccepted) {
-    return { error: "Debes aceptar la Politica de Privacidad para continuar." };
-  }
-  if (!teacherResponsibilityAccepted) {
-    return { error: "Debes aceptar la Declaracion de Responsabilidad Docente para continuar." };
-  }
-
-  const origin = getOrigin();
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: `${origin}/auth/callback?next=/app`,
-    },
-  });
-
-  if (error) {
-    console.error("[AUTH_SIGNUP_ERROR]", safeAuthDebug(error));
-    return { error: mapAuthError(error.message, error.code) };
-  }
-
-  // R2: Write canonical legal acceptances if user session exists immediately.
-  // If email confirmation is required, canonical acceptance will be written
-  // via reacceptance flow after the user logs in for the first time.
-  // account may exist; canonical acceptance absent; guard blocks protected functionality.
-  if (data.user && data.session) {
-    try {
-      await recordAllCanonicalLegalAcceptances(data.user.id, "signup");
-    } catch (writeErr) {
-      // Do NOT delete auth user automatically.
-      // account may exist; canonical acceptance absent; guard blocks protected.
-      // reacceptance flow remains available.
-      console.error("[SIGNUP_CANONICAL_WRITE_FAILED]", writeErr instanceof Error ? writeErr.message : "unknown");
-      // Do not surface internal error -- still signal canonical write incomplete
-      return { info: "confirm_email" as const, canonicalPending: true };
+    if (!email || !password) {
+      return { error: "Email y contrasena son requeridos." };
     }
-  }
+    if (password.length < 8) {
+      return { error: "La contrasena debe tener al menos 8 caracteres." };
+    }
+    if (password !== confirmPassword) {
+      return { error: "Las contrasenas no coinciden." };
+    }
 
-  if (!data.session) {
-    return { info: "confirm_email" as const };
-  }
+    // Server validates all three explicitly -- no reliance on React state
+    if (!termsAccepted) {
+      return { error: "Debes aceptar los Terminos y Condiciones para continuar." };
+    }
+    if (!privacyAccepted) {
+      return { error: "Debes aceptar la Politica de Privacidad para continuar." };
+    }
+    if (!teacherResponsibilityAccepted) {
+      return { error: "Debes aceptar la Declaracion de Responsabilidad Docente para continuar." };
+    }
 
-  if (preventRedirect) {
-    return { success: true };
-  }
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      console.error("[AUTH_CONFIG_ERROR] Missing Supabase env vars", {
+        hasUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+        hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      });
+      return { error: "Faltan variables de Supabase en el servidor." };
+    }
 
-  redirect("/app");
+    const origin = getOrigin();
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: `${origin}/auth/callback?next=/app`,
+      },
+    });
+
+    if (error) {
+      console.error("[AUTH_SIGNUP_ERROR]", safeAuthDebug(error));
+      return { error: mapAuthError(error.message, error.code) };
+    }
+
+    // R2: Write canonical legal acceptances if user session exists immediately.
+    // If email confirmation is required, canonical acceptance will be written
+    // via reacceptance flow after the user logs in for the first time.
+    if (data.user && data.session) {
+      try {
+        await recordAllCanonicalLegalAcceptances(data.user.id, "signup");
+      } catch (writeErr) {
+        console.error("[SIGNUP_CANONICAL_WRITE_FAILED]", writeErr instanceof Error ? writeErr.message : "unknown");
+        return { info: "confirm_email" as const, canonicalPending: true };
+      }
+    }
+
+    if (!data.session) {
+      return { info: "confirm_email" as const };
+    }
+
+    if (preventRedirect) {
+      return { success: true };
+    }
+
+    redirect("/app");
+  } catch (err: unknown) {
+    if (typeof err === "object" && err !== null && "digest" in err && typeof (err as any).digest === "string" && (err as any).digest.startsWith("NEXT_REDIRECT")) {
+      throw err;
+    }
+    console.error("[AUTH_SIGNUP_UNCAUGHT_ERROR]", safeAuthDebug(err));
+    return { error: "Ocurrió un error inesperado al registrar la cuenta. Intenta nuevamente." };
+  }
 }
 
 // REENVIO DE CONFIRMACION

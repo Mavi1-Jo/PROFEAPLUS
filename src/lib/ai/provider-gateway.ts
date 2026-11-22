@@ -29,6 +29,7 @@ import {
   executeGovernedVercelGatewayTransport,
   getGatewayModelSlugForCanonicalModel,
   getApprovedInferenceProvidersForCanonicalModel,
+  resolveGatewayAuthToken,
 } from "@/lib/ai-orchestration/vercel-ai-gateway-transport";
 import {
   buildProductRouteDecisionEnvelope,
@@ -1295,38 +1296,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
   }
 
   try {
-    const ai = getGeminiClient();
-
-    const config: GenerateContentConfig = {};
-
-    if (request.temperature !== undefined) {
-      config.temperature = request.temperature;
-    }
-
-    if (request.maxOutputTokens) {
-      config.maxOutputTokens = request.maxOutputTokens;
-    }
-
-    if (request.systemInstruction) {
-      config.systemInstruction = request.systemInstruction;
-    }
-
-    if (request.responseSchema) {
-      config.responseMimeType = "application/json";
-      config.responseSchema = convertGatewaySchemaToProviderSchema(request.responseSchema);
-    }
-
-    const aiResult = await ai.models.generateContent({
-      model,
-      contents: [{ role: "user", parts }],
-      config,
-    });
-
-    const responseText = aiResult.text || "";
-    const latencyMs = Date.now() - startTime;
-    const estimatedOutputTokens = estimateTokensFromText(responseText);
-
-    // Inspect @google/genai usageMetadata if provided
+    let responseText = "";
     type GenAiResultWithUsage = {
       usageMetadata?: {
         promptTokenCount?: number;
@@ -1337,7 +1307,91 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         totalTokenCount?: number;
       };
     };
-    const usageMeta = (aiResult as GenAiResultWithUsage)?.usageMetadata;
+    let usageMeta: GenAiResultWithUsage["usageMetadata"] = undefined;
+    let actualTransport: AiTransportId = "direct_provider";
+    let actualInferenceProvider = "google";
+
+    const gatewayAuth = resolveGatewayAuthToken();
+    const isGatewayEnabled = process.env.ENABLE_VERCEL_AI_GATEWAY === "true";
+
+    if (isGatewayEnabled && gatewayAuth.authPresent) {
+      let gatewaySlug: string;
+      try {
+        gatewaySlug = getGatewayModelSlugForCanonicalModel(model);
+      } catch {
+        gatewaySlug = model.startsWith("google/") ? model : `google/${model}`;
+      }
+
+      let approvedProviders: readonly string[];
+      try {
+        approvedProviders = getApprovedInferenceProvidersForCanonicalModel(model);
+      } catch {
+        approvedProviders = ["google", "vertex"];
+      }
+
+      const allowlistPolicy: InferenceProviderAllowlistPolicy = {
+        type: "restricted",
+        allowedProviders: approvedProviders,
+      };
+
+      const privacyPolicy: GatewayPrivacyPolicyContract = {
+        zeroDataRetentionRequired: false,
+        disallowPromptTrainingRequired: false,
+        allowedInferenceProviders: allowlistPolicy,
+        dataClass: "educational_context",
+      };
+
+      const gatewayReq = buildVercelGatewayRequest({
+        canonicalModelId: model,
+        gatewayModelSlug: gatewaySlug,
+        allowlistPolicy,
+        providerOrder: approvedProviders,
+        privacyPolicy,
+        prompt: fullInputText,
+        systemInstruction: request.systemInstruction,
+        temperature: request.temperature,
+        maxOutputTokens: request.maxOutputTokens,
+      });
+
+      const gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
+      responseText = gatewayRes.text;
+      usageMeta = gatewayRes.usageMetadata;
+      actualTransport = "vercel_ai_gateway";
+      actualInferenceProvider = gatewayRes.selectedInferenceProvider || "google";
+    } else {
+      const ai = getGeminiClient();
+
+      const config: GenerateContentConfig = {};
+
+      if (request.temperature !== undefined) {
+        config.temperature = request.temperature;
+      }
+
+      if (request.maxOutputTokens) {
+        config.maxOutputTokens = request.maxOutputTokens;
+      }
+
+      if (request.systemInstruction) {
+        config.systemInstruction = request.systemInstruction;
+      }
+
+      if (request.responseSchema) {
+        config.responseMimeType = "application/json";
+        config.responseSchema = convertGatewaySchemaToProviderSchema(request.responseSchema);
+      }
+
+      const aiResult = await ai.models.generateContent({
+        model,
+        contents: [{ role: "user", parts }],
+        config,
+      });
+
+      responseText = aiResult.text || "";
+      usageMeta = (aiResult as GenAiResultWithUsage)?.usageMetadata;
+    }
+
+    const latencyMs = Date.now() - startTime;
+    const estimatedOutputTokens = estimateTokensFromText(responseText);
 
     const inputTokens = typeof usageMeta?.promptTokenCount === "number" && usageMeta.promptTokenCount >= 0
       ? usageMeta.promptTokenCount
@@ -1486,8 +1540,8 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       text: responseText,
       provider: rawProvider,
       canonicalProvider: "google_gemini",
-      transport: "direct_provider",
-      inferenceProvider: "google",
+      transport: actualTransport,
+      inferenceProvider: actualInferenceProvider,
       model,
       operation,
       metrics,
