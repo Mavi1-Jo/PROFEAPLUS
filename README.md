@@ -66,7 +66,7 @@ npx tsc --noEmit  # Verificación de tipos TypeScript
 ```
 
 ---
-
+ 
 ## Documentación técnica
 
 | Documento | Descripción |
