@@ -577,15 +577,38 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
         },
       });
 
-      const parsed = JSON.parse(aiResult.text ?? "{}") as {
-        title: string;
-        summary: string;
-        ai_narrative: string;
-        suggested_actions: Array<{ action: string; description: string }>;
-      };
+      let parsed: {
+        title?: string;
+        summary?: string;
+        ai_narrative?: string;
+        suggested_actions?: Array<{ action: string; description: string }>;
+      } = {};
+      try {
+        parsed = JSON.parse(aiResult.text ?? "{}");
+      } catch {
+        const raw = aiResult.text ?? "";
+        const fenceMatch = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+        const candidate = fenceMatch ? fenceMatch[1].trim() : raw;
+        const start = candidate.indexOf("{");
+        const end = candidate.lastIndexOf("}");
+        if (start !== -1 && end !== -1 && end > start) {
+          try {
+            parsed = JSON.parse(candidate.slice(start, end + 1));
+          } catch {
+            parsed = {};
+          }
+        }
+      }
 
-      const summaryInfo = limitTextWithInfo(parsed.summary, DATA_LIMITS.reinforcementSummary);
-      const narrativeInfo = limitTextWithInfo(parsed.ai_narrative, DATA_LIMITS.reinforcementNarrative);
+      const title =
+        typeof parsed.title === "string" && parsed.title.trim() !== ""
+          ? parsed.title.trim()
+          : `Plan de Reforzamiento: ${input.subject || "General"}`;
+      const summaryInfo = limitTextWithInfo(
+        parsed.summary || "Actividades de reforzamiento pedagógico propuestas para el estudiante.",
+        DATA_LIMITS.reinforcementSummary
+      );
+      const narrativeInfo = limitTextWithInfo(parsed.ai_narrative || "", DATA_LIMITS.reinforcementNarrative);
 
       const { data: saved, error: insertError } = await supabase
         .from("reinforcement_suggestions")
@@ -595,10 +618,10 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
           student_id: input.studentId ?? null,
           evaluation_id: input.evaluationId ?? null,
           alert_id: input.alertId ?? null,
-          title: parsed.title,
+          title,
           summary: summaryInfo.value,
           ai_narrative: narrativeInfo.value,
-          suggested_actions: compactArray(parsed.suggested_actions ?? [], DATA_LIMITS.reinforcementActionsCount),
+          suggested_actions: compactArray(Array.isArray(parsed.suggested_actions) ? parsed.suggested_actions : [], DATA_LIMITS.reinforcementActionsCount),
           evidence_json: {
             summary: evidence.summary,
             alert_ids: evidence.alerts.slice(0, 5).map((a) => a.id),

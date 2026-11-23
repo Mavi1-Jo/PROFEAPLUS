@@ -165,6 +165,7 @@ export interface VercelGatewayRequestBuilderInput {
   readonly temperature?: number;
   readonly maxOutputTokens?: number;
   readonly tags?: Record<string, string>;
+  readonly responseFormat?: { readonly type: "json_object" } | Record<string, unknown>;
 }
 
 export interface VercelGatewayPreparedRequest {
@@ -194,6 +195,7 @@ export interface VercelGatewayPreparedRequest {
   readonly systemInstruction?: string;
   readonly temperature?: number;
   readonly maxOutputTokens?: number;
+  readonly responseFormat?: { readonly type: "json_object" } | Record<string, unknown>;
 }
 
 export function buildVercelGatewayRequest(
@@ -321,6 +323,7 @@ export function buildVercelGatewayRequest(
     systemInstruction: input.systemInstruction,
     temperature: input.temperature,
     maxOutputTokens: input.maxOutputTokens,
+    responseFormat: input.responseFormat,
   });
 }
 
@@ -493,6 +496,7 @@ export async function executeGovernedVercelGatewayTransport(
 
   if (request.temperature !== undefined) payload.temperature = request.temperature;
   if (request.maxOutputTokens !== undefined) payload.max_tokens = request.maxOutputTokens;
+  if (request.responseFormat) payload.response_format = request.responseFormat;
 
   let response: Response;
   try {

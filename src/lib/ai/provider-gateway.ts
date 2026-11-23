@@ -619,6 +619,43 @@ function convertGatewaySchemaToProviderSchema(schema: AiGatewayJsonSchema): Sche
   throw new Error("Unsupported schema type");
 }
 
+export function extractCleanJsonPayload(text: string): string {
+  const trimmed = text.trim();
+  try {
+    JSON.parse(trimmed);
+    return trimmed;
+  } catch {
+    // continue to extract
+  }
+
+  // 1. Check for code fences ```json ... ``` or ``` ... ``` anywhere in text
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    const candidate = fenceMatch[1].trim();
+    try {
+      JSON.parse(candidate);
+      return candidate;
+    } catch {
+      // continue
+    }
+  }
+
+  // 2. Fallback: extract substring between first '{' and last '}'
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start !== -1 && end !== -1 && end > start) {
+    const candidate = trimmed.slice(start, end + 1);
+    try {
+      JSON.parse(candidate);
+      return candidate;
+    } catch {
+      return candidate;
+    }
+  }
+
+  return trimmed;
+}
+
 export async function runAiGateway(request: AiGatewayRequest): Promise<AiGatewayResponse> {
   validateAiGatewaySafetyMetadata(request);
 
@@ -1362,12 +1399,13 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         systemInstruction: request.systemInstruction,
         temperature: request.temperature,
         maxOutputTokens: request.maxOutputTokens,
+        responseFormat: request.responseSchema ? { type: "json_object" } : undefined,
       });
 
       const gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
       let cleanedText = gatewayRes.text.trim();
       if (request.responseSchema) {
-        cleanedText = cleanedText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+        cleanedText = extractCleanJsonPayload(gatewayRes.text);
       }
       responseText = cleanedText;
       usageMeta = gatewayRes.usageMetadata;
