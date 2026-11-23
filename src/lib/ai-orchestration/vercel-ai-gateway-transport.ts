@@ -427,7 +427,6 @@ export async function executeGovernedVercelGatewayTransport(
   }
 
   // 4. Gateway Authentication Firewall (fails closed before any network execution)
-  const auth = resolveGatewayAuthToken();
   const authHeader =
     request.headers?.["Authorization"] ||
     (auth.authPresent && auth.token ? `Bearer ${auth.token}` : null);
