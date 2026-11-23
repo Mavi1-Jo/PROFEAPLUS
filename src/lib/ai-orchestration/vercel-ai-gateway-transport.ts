@@ -378,12 +378,16 @@ export function isProductionOrStagingGatewayEnvironment(): boolean {
 export async function executeGovernedVercelGatewayTransport(
   request: VercelGatewayPreparedRequest
 ): Promise<GatewayTransportHandlerResult> {
-  // 1. Production/Staging Firewall (enforces closed unless ENABLE_VERCEL_AI_GATEWAY=true)
-  const isGatewayExplicitlyEnabled = process.env.ENABLE_VERCEL_AI_GATEWAY === "true";
+  // 1. Production/Staging Firewall (enforces closed unless AI Gateway key present or ENABLE_VERCEL_AI_GATEWAY=true)
+  const auth = resolveGatewayAuthToken();
+  const isGatewayExplicitlyEnabled =
+    process.env.ENABLE_VERCEL_AI_GATEWAY === "true" ||
+    process.env.ENABLE_VERCEL_AI_GATEWAY === "1" ||
+    Boolean(auth.authPresent);
   if (isProductionOrStagingGatewayEnvironment() && !isGatewayExplicitlyEnabled) {
     throw new VercelGatewayTransportError(
       "GATEWAY_FIREWALL_VIOLATION",
-      "Vercel AI Gateway execution is strictly disabled in production and staging environments unless ENABLE_VERCEL_AI_GATEWAY=true."
+      "Vercel AI Gateway execution is strictly disabled in production and staging environments unless AI_GATEWAY_API_KEY is configured or ENABLE_VERCEL_AI_GATEWAY=true."
     );
   }
 

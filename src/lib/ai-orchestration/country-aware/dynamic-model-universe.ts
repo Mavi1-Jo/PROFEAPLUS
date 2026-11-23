@@ -716,7 +716,12 @@ export interface GatewayAuthResolution {
 }
 
 export function resolveGatewayAuthToken(): GatewayAuthResolution {
-  const apiKey = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
+  const apiKey =
+    process.env.AI_GATEWAY_API_KEY ||
+    process.env.VERCEL_AI_GATEWAY_API_KEY ||
+    process.env.AI_GATEWAY_KEY ||
+    process.env.VERCEL_AI_GATEWAY_KEY ||
+    process.env.AI_GATEWAY_TOKEN;
   if (apiKey && apiKey.trim().length > 0) {
     return {
       authPresent: true,

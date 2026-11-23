@@ -1312,7 +1312,18 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     let actualInferenceProvider = "google";
 
     const gatewayAuth = resolveGatewayAuthToken();
-    const isGatewayEnabled = process.env.ENABLE_VERCEL_AI_GATEWAY === "true";
+    const isGatewayEnabled =
+      process.env.ENABLE_VERCEL_AI_GATEWAY === "true" ||
+      process.env.ENABLE_VERCEL_AI_GATEWAY === "1" ||
+      Boolean(gatewayAuth.authPresent);
+
+    console.log("[AI_GATEWAY_ROUTING_DECISION]", {
+      selectedPath: isGatewayEnabled && gatewayAuth.authPresent ? "VERCEL_AI_GATEWAY" : "DIRECT_GEMINI_FALLBACK",
+      authPresent: gatewayAuth.authPresent,
+      authType: gatewayAuth.authType,
+      hasGatewayKey: Boolean(gatewayAuth.token),
+      enableFlag: process.env.ENABLE_VERCEL_AI_GATEWAY,
+    });
 
     if (isGatewayEnabled && gatewayAuth.authPresent) {
       let gatewaySlug: string;
