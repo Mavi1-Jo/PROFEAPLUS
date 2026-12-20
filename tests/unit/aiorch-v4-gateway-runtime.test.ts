@@ -821,7 +821,7 @@ describe("PROFE A+ Phase 5: AIORCH V4 Canonical Product Gateway Runtime & Cost F
 
       try {
         await expect(executeVercelGatewayTransport(req)).rejects.toThrowError(
-          /Vercel AI Gateway execution is strictly disabled in production and staging/
+          /Missing required Gateway authentication fails closed/
         );
       } finally {
         (process.env as Record<string, string | undefined>).NODE_ENV = origNodeEnv;
