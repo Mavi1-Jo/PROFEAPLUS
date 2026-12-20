@@ -103,7 +103,7 @@ export async function login(formData: FormData) {
 
     redirect("/app");
   } catch (err: unknown) {
-    if (typeof err === "object" && err !== null && "digest" in err && typeof (err as any).digest === "string" && (err as any).digest.startsWith("NEXT_REDIRECT")) {
+    if (typeof err === "object" && err !== null && "digest" in err && typeof err.digest === "string" && err.digest.startsWith("NEXT_REDIRECT")) {
       throw err;
     }
     console.error("[AUTH_LOGIN_UNCAUGHT_ERROR]", safeAuthDebug(err));
@@ -205,7 +205,7 @@ export async function signup(formData: FormData) {
 
     redirect("/app");
   } catch (err: unknown) {
-    if (typeof err === "object" && err !== null && "digest" in err && typeof (err as any).digest === "string" && (err as any).digest.startsWith("NEXT_REDIRECT")) {
+    if (typeof err === "object" && err !== null && "digest" in err && typeof err.digest === "string" && err.digest.startsWith("NEXT_REDIRECT")) {
       throw err;
     }
     console.error("[AUTH_SIGNUP_UNCAUGHT_ERROR]", safeAuthDebug(err));
