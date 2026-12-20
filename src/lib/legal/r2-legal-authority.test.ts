@@ -15,7 +15,7 @@
  * - Section 9: Existing user missing canonical acceptance -> routed to reacceptance, no redirect loop
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -207,11 +207,19 @@ describe("R2.1 -- Defect D: No raw DB errors exposed to client", () => {
 describe("R2.1 -- Signup Form Physical Contract and Server Validation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // signup() verifies these env vars before reaching the (mocked) Supabase client.
+    // Dummy values keep the test independent of the machine / CI environment.
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "test-anon-key");
     mockSignUp.mockResolvedValue({
       data: { user: makeUser("new-signup-user"), session: { access_token: "tok" } },
       error: null,
     });
     mockRecordAllCanonical.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("SIGNUP_TERMS_FIELD_CONNECTED=true: missing terms -> rejected, signUp not called", async () => {
