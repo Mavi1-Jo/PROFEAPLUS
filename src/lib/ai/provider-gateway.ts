@@ -656,6 +656,68 @@ export function extractCleanJsonPayload(text: string): string {
   return trimmed;
 }
 
+export class AiGatewayInvalidOutputError extends Error {
+  readonly code = "AI_OUTPUT_SCHEMA_INVALID";
+  constructor(message: string) {
+    super(message);
+    this.name = "AiGatewayInvalidOutputError";
+  }
+}
+
+function validateJsonValueAgainstSchema(value: unknown, schema: AiGatewayJsonSchema, path: string): string | null {
+  const type = schema.type.toLowerCase();
+  if (type === "object") {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return `${path}: expected object`;
+    const record = value as Record<string, unknown>;
+    const objectSchema = schema as Extract<AiGatewayJsonSchema, { type: "object" | "OBJECT" }>;
+    for (const key of objectSchema.required ?? []) {
+      if (record[key] === undefined || record[key] === null) return `${path}.${key}: required field missing`;
+    }
+    for (const [key, child] of Object.entries(objectSchema.properties ?? {})) {
+      if (record[key] === undefined || record[key] === null) continue;
+      const err = validateJsonValueAgainstSchema(record[key], child, `${path}.${key}`);
+      if (err) return err;
+    }
+    return null;
+  }
+  if (type === "array") {
+    if (!Array.isArray(value)) return `${path}: expected array`;
+    const arraySchema = schema as Extract<AiGatewayJsonSchema, { type: "array" | "ARRAY" }>;
+    for (let i = 0; i < value.length; i++) {
+      const err = validateJsonValueAgainstSchema(value[i], arraySchema.items, `${path}[${i}]`);
+      if (err) return err;
+    }
+    return null;
+  }
+  if (type === "string") {
+    if (typeof value !== "string") return `${path}: expected string`;
+    const allowed = (schema as { enum?: string[] }).enum;
+    if (allowed && !allowed.includes(value)) return `${path}: value not in enum`;
+    return null;
+  }
+  if (type === "number") return typeof value === "number" && Number.isFinite(value) ? null : `${path}: expected number`;
+  if (type === "integer") return Number.isInteger(value) ? null : `${path}: expected integer`;
+  if (type === "boolean") return typeof value === "boolean" ? null : `${path}: expected boolean`;
+  return null;
+}
+
+/**
+ * PROFEA-720: fail closed when a structured AI response is not valid JSON or does not
+ * satisfy the requested schema (invalid JSON, truncation, missing required fields, wrong types).
+ * Prevents invalid output from reaching callers that persist it. The error message never
+ * includes the model output.
+ */
+export function assertAiJsonMatchesSchema(text: string, schema: AiGatewayJsonSchema): void {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new AiGatewayInvalidOutputError("AI structured output is not valid JSON (possibly truncated).");
+  }
+  const err = validateJsonValueAgainstSchema(parsed, schema, "$");
+  if (err) throw new AiGatewayInvalidOutputError(`AI structured output does not match the requested schema: ${err}`);
+}
+
 export async function runAiGateway(request: AiGatewayRequest): Promise<AiGatewayResponse> {
   validateAiGatewaySafetyMetadata(request);
 
@@ -1095,6 +1157,9 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
           );
         }
       }
+      if (request.responseSchema) {
+        assertAiJsonMatchesSchema(responseText, request.responseSchema);
+      }
     } catch (providerError) {
       // Release uncommitted budget reservation capacity on provider/network failure
       if (budgetReservation?.reservationId) {
@@ -1441,6 +1506,10 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
 
       responseText = aiResult.text || "";
       usageMeta = (aiResult as GenAiResultWithUsage)?.usageMetadata;
+    }
+
+    if (request.responseSchema) {
+      assertAiJsonMatchesSchema(responseText, request.responseSchema);
     }
 
     const latencyMs = Date.now() - startTime;
