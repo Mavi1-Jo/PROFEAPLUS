@@ -13,6 +13,14 @@ const PUBLIC_PATHS = [
   "/reaceptar-terminos",
 ];
 
+// PROFEA-689/690: the fictional demo (static data, no private queries, no AI) is the only
+// /app route reachable without a session. Exact match: sub-paths and lookalikes stay private (H-19).
+const PUBLIC_DEMO_PATH = "/app/demo-piloto";
+
+function isPublicDemoPath(pathname: string): boolean {
+  return pathname === PUBLIC_DEMO_PATH || pathname === PUBLIC_DEMO_PATH + "/";
+}
+
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
@@ -56,7 +64,7 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Network-level /app authentication defense (H-19)
-  if (!user && (pathname === "/app" || pathname.startsWith("/app/"))) {
+  if (!user && !isPublicDemoPath(pathname) && (pathname === "/app" || pathname.startsWith("/app/"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return createRedirectResponse(url, supabaseResponse);
