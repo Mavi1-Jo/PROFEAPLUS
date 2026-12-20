@@ -244,12 +244,12 @@ describe("AIORCH MP02G — Vercel AI Gateway Transport Foundation", () => {
         })
       ).toThrow();
 
-      // 6. Production authority remains blocked
+      // 6. Missing auth fails closed in production (gate removed, PROFEA-716)
       const origNodeEnv = process.env.NODE_ENV;
       try {
         (process.env as Record<string, string | undefined>).NODE_ENV = "production";
         await expect(executeVercelGatewayTransport(unauthReq)).rejects.toThrowError(
-          /Vercel AI Gateway execution is strictly disabled in production and staging/
+          /Missing required Gateway authentication fails closed/
         );
       } finally {
         (process.env as Record<string, string | undefined>).NODE_ENV = origNodeEnv;

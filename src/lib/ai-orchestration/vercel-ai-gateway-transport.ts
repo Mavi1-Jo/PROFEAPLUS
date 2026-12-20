@@ -88,7 +88,6 @@ export type VercelGatewayTransportErrorCode =
   | "GATEWAY_PROVIDER_ESCAPE_DETECTED"
   | "CROSS_MODEL_FALLBACK_FORBIDDEN"
   | "PRIVACY_PROVIDER_INELIGIBLE"
-  | "GATEWAY_FIREWALL_VIOLATION"
   | "GATEWAY_EXECUTION_DEFERRED"
   | "GATEWAY_EXECUTION_FAILED"
   | "MISSING_GATEWAY_AUTH"
@@ -364,36 +363,9 @@ export function hasGatewayTestHandler(): boolean {
   return activeGatewayTestHandler !== null;
 }
 
-export function isProductionOrStagingGatewayEnvironment(): boolean {
-  const nodeEnv = (process.env.NODE_ENV || "").toLowerCase();
-  const vercelEnv = (process.env.VERCEL_ENV || "").toLowerCase();
-  const appEnv = (process.env.NEXT_PUBLIC_APP_ENV || process.env.APP_ENV || "").toLowerCase();
-
-  if (nodeEnv === "production" || vercelEnv === "production" || vercelEnv === "staging" || vercelEnv === "preview") {
-    return true;
-  }
-  if (appEnv === "production" || appEnv === "staging") {
-    return true;
-  }
-  return false;
-}
-
 export async function executeGovernedVercelGatewayTransport(
   request: VercelGatewayPreparedRequest
 ): Promise<GatewayTransportHandlerResult> {
-  // 1. Production/Staging Firewall (enforces closed unless AI Gateway key present or ENABLE_VERCEL_AI_GATEWAY=true)
-  const auth = resolveGatewayAuthToken();
-  const isGatewayExplicitlyEnabled =
-    process.env.ENABLE_VERCEL_AI_GATEWAY === "true" ||
-    process.env.ENABLE_VERCEL_AI_GATEWAY === "1" ||
-    Boolean(auth.authPresent);
-  if (isProductionOrStagingGatewayEnvironment() && !isGatewayExplicitlyEnabled) {
-    throw new VercelGatewayTransportError(
-      "GATEWAY_FIREWALL_VIOLATION",
-      "Vercel AI Gateway execution is strictly disabled in production and staging environments unless AI_GATEWAY_API_KEY is configured or ENABLE_VERCEL_AI_GATEWAY=true."
-    );
-  }
-
   // 2. Governed Allowlist Verification
   const allowed = request.providerOptions.gateway.only;
   if (!allowed || allowed.length === 0) {
@@ -430,6 +402,7 @@ export async function executeGovernedVercelGatewayTransport(
   }
 
   // 4. Gateway Authentication Firewall (fails closed before any network execution)
+  const auth = resolveGatewayAuthToken();
   const authHeader =
     request.headers?.["Authorization"] ||
     (auth.authPresent && auth.token ? `Bearer ${auth.token}` : null);
