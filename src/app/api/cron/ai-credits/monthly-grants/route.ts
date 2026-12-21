@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runMonthlyAiCreditGrants } from "@/lib/ai-credits-monthly-grants";
+import { timingSafeStringEqual } from "@/lib/timing-safe-equal";
 
 // Vercel Cron: runs on GET. Manual invocation uses POST.
 // Both methods share the same auth logic.
@@ -19,7 +20,7 @@ function authenticate(req: NextRequest): NextResponse | null {
     ? authHeader.slice(7)
     : null;
 
-  if (!token || token !== cronSecret) {
+  if (!token || !timingSafeStringEqual(token, cronSecret)) {
     return NextResponse.json(
       { ok: false, error: "unauthorized" },
       { status: 401 }
