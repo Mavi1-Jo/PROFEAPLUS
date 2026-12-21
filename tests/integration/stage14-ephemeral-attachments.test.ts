@@ -53,8 +53,11 @@ vi.mock("@/lib/ai/graph/grading/workflow", () => ({
 
 let mockPipelineResult: any = null;
 let mockPipelineError: any = null;
+let pipelineCalls = 0;
+let courseIsOwned = true;
 vi.mock("@/lib/multimodal/private-attachment-pipeline", () => ({
   processPrivateAttachments: async () => {
+    pipelineCalls++;
     if (mockPipelineError) {
       throw mockPipelineError;
     }
@@ -89,7 +92,7 @@ describe("STAGE 14: Active Attachment Flow -> EPHEMERAL ONLY Suite", () => {
             eq: (col: string, val: any) => ({
               eq: (col2: string, val2: any) => ({
                 maybeSingle: async () => {
-                  if (tableName === "courses") return { data: { id: courseAId, user_id: teacherA.id, name: "Matemáticas" }, error: null };
+                  if (tableName === "courses") return { data: !courseIsOwned ? null : { id: courseAId, user_id: teacherA.id, name: "Matemáticas" }, error: null };
                   if (tableName === "students") return { data: { id: studentAId, user_id: teacherA.id, course_id: courseAId }, error: null };
                   return { data: null, error: null };
                 },
@@ -136,6 +139,8 @@ describe("STAGE 14: Active Attachment Flow -> EPHEMERAL ONLY Suite", () => {
     usageCalls = 0;
     mockPipelineResult = null;
     mockPipelineError = null;
+    pipelineCalls = 0;
+    courseIsOwned = true;
     setGlobalMockSupabase(createTestSupabase);
   });
 
@@ -291,6 +296,27 @@ describe("STAGE 14: Active Attachment Flow -> EPHEMERAL ONLY Suite", () => {
     // Verify zero queries to private_grading_attachments
     const pgaQueries = dbTableQueries.filter((q) => q.table === "private_grading_attachments");
     expect(pgaQueries.length).toBe(0);
+  });
+
+  it("F2. foreign course is rejected before any attachment byte is extracted or usage is consumed", async () => {
+    courseIsOwned = false;
+
+    const stream = runGradingAgent("thread-s14-f2", {
+      title: "Curso ajeno",
+      courseId: courseAId,
+      attachments: [{ bytes: new Uint8Array([1, 2, 3]), mimeType: "application/pdf", filename: "ajeno.pdf" }],
+    });
+
+    const chunks = [];
+    for await (const chunk of stream) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks[0].error).toBe("No pudimos procesar los adjuntos de forma segura.");
+    expect(pipelineCalls).toBe(0);
+    expect(usageCalls).toBe(0);
+    expect(capturedGraphInput).toBeNull();
+    expect(storageOperations.length).toBe(0);
   });
 
   it("G. unsafe/invalid attachment still fails closed", async () => {

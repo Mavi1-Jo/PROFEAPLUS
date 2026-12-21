@@ -9,6 +9,7 @@ import {
   LEGAL_PRIVACY_VERSION,
   LEGAL_TEACHER_RESPONSIBILITY_VERSION,
 } from "@/lib/legal/legal-versions";
+import { seedCanonicalLegal } from "./helpers/seed-legal";
 
 const TEST_PORT = 3956;
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
@@ -112,6 +113,8 @@ async function setupTestDatabase() {
     email_confirm: true,
     user_metadata: legalMeta,
   });
+
+  await seedCanonicalLegal(DB_URL, [TEACHER_A_ID, TEACHER_B_ID]);
   if (errB) throw new Error(`Failed to create Teacher B: ${errB.message}`);
 
   // Entitlements: Teacher A has profea_plus (unlimited), Teacher B is free (30 cap)
