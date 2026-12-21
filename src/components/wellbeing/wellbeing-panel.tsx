@@ -127,6 +127,14 @@ export function WellbeingPanel({ students, observations }: { students: StudentOp
               </CardHeader>
               <CardContent className="space-y-3">
                 <p className="text-sm whitespace-pre-wrap">{o.description}</p>
+                {o.referral_draft && (o.status === "derivada" || o.status === "cerrada") && (
+                  <div className="border-t pt-3 text-sm">
+                    <p className="font-medium">
+                      {o.status === "derivada" ? "Derivación aprobada" : "Derivación registrada"} · {TARGETS.find(([v]) => v === o.referral_to)?.[1] ?? o.referral_to}
+                    </p>
+                    <p className="whitespace-pre-wrap">{o.referral_draft}</p>
+                  </div>
+                )}
                 {(o.status === "registrada" || o.status === "derivacion_borrador") && (
                   <div className="space-y-2 border-t pt-3">
                     <Label>Borrador de derivación (redáctalo tú; requiere tu aprobación)</Label>

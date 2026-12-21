@@ -153,7 +153,9 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
               <Label htmlFor="ev-course">Curso *</Label>
               <Select value={courseId} onValueChange={(v) => setCourseId(v ?? "")}>
                 <SelectTrigger id="ev-course">
-                  <SelectValue placeholder="Selecciona un curso" />
+                  <SelectValue placeholder="Selecciona un curso">
+                    {courses.find((c) => c.id === courseId)?.name}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {courses.map((c) => (
