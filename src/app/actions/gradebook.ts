@@ -326,7 +326,7 @@ export async function upsertGradebookEntry(input: UpsertGradebookInput) {
         p_evaluation_id: input.evaluationId,
         p_course_id: input.courseId,
         p_student_id: input.studentId,
-        p_submission_id: input.submissionId ?? null,
+        p_assessment_submission_id: input.submissionId ?? null,
         p_grade_numeric: input.gradeNumeric ?? null,
         p_grade_text: input.gradeText ?? null,
         p_weight: input.weight ?? 1.0,
