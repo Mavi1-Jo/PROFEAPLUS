@@ -211,7 +211,17 @@ export async function saveMessage(params: {
 
 export async function deleteMessage(id: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from("messages").delete().eq("id", id);
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) throw new Error("Unauthorized");
+
+  // Defensa en profundidad: RLS (messages_manage_own) ya limita el borrado al
+  // dueño, pero se filtra también por user_id para no depender de una sola capa.
+  const { error } = await supabase
+    .from("messages")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
 
   if (error) throw new Error(error.message);
 
