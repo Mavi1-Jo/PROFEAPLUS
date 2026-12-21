@@ -26,6 +26,9 @@ import { createEvaluationWithRoster } from "@/app/actions/evaluations";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { CurriculumOaPicker } from "@/components/curriculum/curriculum-oa-picker";
+import { extractOaCodes } from "@/lib/curriculum/oa-codes";
+import type { LearningObjective } from "@/lib/curriculum/curriculum-engine-types";
 
 interface Course {
   id: string;
@@ -75,6 +78,8 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
   const [assessmentNumber, setAssessmentNumber] = useState("");
   const [assessmentType, setAssessmentType] = useState("test");
   const [scheduledDate, setScheduledDate] = useState("");
+  const [oaText, setOaText] = useState("");
+  const [selectedOas, setSelectedOas] = useState<LearningObjective[]>([]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -92,6 +97,7 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
         assessmentNumber: assessmentNumber || undefined,
         assessmentType,
         scheduledDate: scheduledDate || undefined,
+        oaCodes: extractOaCodes(selectedOas, oaText),
       });
       const n = result.studentCount;
       toast.success(
@@ -101,6 +107,8 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
       setSubject("");
       setAssessmentNumber("");
       setScheduledDate("");
+      setOaText("");
+      setSelectedOas([]);
       setCourseId("");
       router.refresh();
     } catch (err) {
@@ -206,6 +214,17 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
               />
             </div>
           </div>
+
+          <CurriculumOaPicker
+            id="ev-oa-picker"
+            subject={subject}
+            level={courses.find((c) => c.id === courseId)?.level ?? undefined}
+            value={oaText}
+            onChange={(text, oas) => {
+              setOaText(text);
+              setSelectedOas(oas ? [...oas] : []);
+            }}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="ev-date">Fecha Programada</Label>

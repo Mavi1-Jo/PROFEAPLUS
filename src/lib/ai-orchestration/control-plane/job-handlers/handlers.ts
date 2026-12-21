@@ -102,8 +102,9 @@ export function createMarketMetadataRefreshHandler(
         entriesParsed: evidenceItems.length,
         processedAt: context.now.toISOString(),
       },
-      actualCostUsd: 0.01,
-      isCostAccurate: true,
+      // PROFEA-944: fixture sintetico, sin llamada real a proveedor => costo real 0, nunca "exacto".
+      actualCostUsd: 0,
+      isCostAccurate: false,
     };
   };
 }
@@ -118,7 +119,13 @@ export function createBenchmarkHandler(): GovernedJobHandler {
     const benchmarkType = context.jobClass;
     const targetModel = context.jobKey;
 
-    // Deterministic synthetic evaluation result without real provider calls
+    // PROFEA-944 (AIORCH-01/03): resultado SINTETICO. Se clasifica como SIM, no entra al registro
+    // real de costos (actualCostUsd = 0, isCostAccurate = false) y no habilita promociones.
+    const simulatedCostUsd = context.jobClass === "BENCHMARK_MICRO_EVENT"
+      ? 0.05
+      : context.jobClass === "BENCHMARK_WEEKLY_CHALLENGER"
+      ? 0.20
+      : 0.50;
     return {
       status: "SUCCESS",
       resultMetadata: {
@@ -126,18 +133,21 @@ export function createBenchmarkHandler(): GovernedJobHandler {
         benchmarkType,
         targetModel,
         evaluatedAt: context.now.toISOString(),
-        qualityScore: 0.94,
-        safetyScore: 0.99,
-        latencyP95Ms: 380,
-        sampleCount: 50,
+        // Clasificacion de evidencia: SIM | ESTIMADO | NO_EVALUABLE | REAL
+        measurementClass: "SIM",
+        evidenceStatus: "NO_EVALUABLE",
+        isRealMeasurement: false,
+        promotionEligible: false,
+        pedagogicalQualityAccredited: false,
+        fixtureQualityScore: 0.94,
+        fixtureSafetyScore: 0.99,
+        fixtureLatencyP95Ms: 380,
+        fixtureSampleCount: 50,
+        simulatedCostUsd,
         promotionReady: false, // Invariant: PROMOTION_READY_AUTO_ACTIVATES = false
       },
-      actualCostUsd: context.jobClass === "BENCHMARK_MICRO_EVENT"
-        ? 0.05
-        : context.jobClass === "BENCHMARK_WEEKLY_CHALLENGER"
-        ? 0.20
-        : 0.50,
-      isCostAccurate: true,
+      actualCostUsd: 0,
+      isCostAccurate: false,
     };
   };
 }
@@ -171,16 +181,20 @@ export function createChangeImpactHandler(
 
     return {
       status: "SUCCESS",
+      // PROFEA-944 (AIORCH-02): sin puente de datos no hay linea base ni muestras => NO_EVALUABLE
+      // (nunca HEALTHY). No habilita promocion ni reversion permanente.
       resultMetadata: {
-        changeImpactEvaluated: true,
+        changeImpactEvaluated: false,
         impactId,
-        evaluationStatus: "HEALTHY",
+        evaluationStatus: "NO_EVALUABLE",
+        measurementClass: "SIM",
+        isRealMeasurement: false,
         regressionDetected: false,
         rollbackRecommended: false,
         autoRollbackExecuted: false,
       },
       actualCostUsd: 0,
-      isCostAccurate: true,
+      isCostAccurate: false,
     };
   };
 }
