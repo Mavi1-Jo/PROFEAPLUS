@@ -56,13 +56,12 @@ describe('PROFEA-706 consentimiento', () => {
     );
     expect(r.ok && r.metadata.status).toBe('GOVERNANCE_BLOCKED');
   });
-  it('GAP: sin consentRecords el adaptador NO verifica consentimiento (abre WHATSAPP como borrador)', async () => {
+  it('sin consentRecords el adaptador bloquea canales externos (fail-closed)', async () => {
     const r = await executeCommunicationActionCommit(
       supabase, principal, 'communication.draft_course_message',
       { course_id: 'c1', template_id: 'MF01', channel: 'WHATSAPP' }, 's2',
     );
-    // Comportamiento actual: solo borrador (no envía), pero omite el chequeo.
-    expect(r.ok && r.metadata.status).toBe('DRAFT_CREATED');
+    expect(r.ok && r.metadata.status).toBe('GOVERNANCE_BLOCKED');
   });
 });
 
@@ -90,13 +89,13 @@ describe('PROFEA-706 horarios de silencio y frecuencia', () => {
     const b = evaluateQuietHours(new Date('2026-12-21T01:00:00Z'), { ...quiet, timezone: 'Asia/Tokyo' });
     expect(a.within_quiet_hours).toBe(b.within_quiet_hours); // misma respuesta sin importar timezone
   });
-  it('GAP: DISCARD_WITH_WARNING en el adaptador se reporta como QUEUED, no como descartado', async () => {
+  it('DISCARD_WITH_WARNING en el adaptador se reporta como bloqueado, no como QUEUED', async () => {
     const r = await executeCommunicationActionCommit(
       supabase, principal, 'communication.draft_course_message',
       { course_id: 'c1', template_id: 'MF01', channel: 'IN_APP' }, 's3',
       { targetSendTime: '2026-09-20T23:30:00Z', quietHours: { ...quiet, on_quiet: 'DISCARD_WITH_WARNING' } },
     );
-    expect(r.ok && r.metadata.status).toBe('QUEUED');
+    expect(r.ok && r.metadata.status).toBe('GOVERNANCE_BLOCKED');
   });
   const cap: FrequencyCapPolicy = {
     enabled: true, max_per_window: 3, window_hours: 24,
