@@ -142,7 +142,7 @@ describe("PROFEA-20 — biblioteca de rúbricas (Postgres real)", () => {
     expect(same.data.title).toBe("Editada");
   });
 
-  it("archivar bloquea la edición y el borrado; un borrador sí se elimina", async () => {
+  it("borrador se elimina; no se archiva directo; una activa se archiva y queda inmutable", async () => {
     currentSupabaseClient = clientTeacherA;
     const archivedId = (await createRubric("Para archivar", criteria)).id!;
     const draftId = (await createRubric("Borrador", criteria)).id!;
@@ -152,14 +152,14 @@ describe("PROFEA-20 — biblioteca de rúbricas (Postgres real)", () => {
     const gone = await (adminClient as any).from("teacher_rubrics").select("id").eq("id", draftId);
     expect(gone.data).toHaveLength(0);
 
-    const probe = await clientTeacherA
-      .from("teacher_rubrics")
-      .update({ status: "archived", archived_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq("id", archivedId)
-      .select()
-      .single();
-    expect(JSON.stringify(probe.error)).toBe("null");
-    await adminClient.from("teacher_rubrics").update({ status: "draft", archived_at: null } as never).eq("id", archivedId);
+    // Regla de BD: un borrador no puede archivarse directamente (draft -> archived inválido).
+    await expect(archiveRubric(archivedId)).rejects.toThrow();
+    const stillDraft = await (adminClient as any).from("teacher_rubrics").select("status").eq("id", archivedId).single();
+    expect(stillDraft.data.status).toBe("draft");
+
+    // La UI actual no ofrece activar rúbricas; se activa por service role para ejercitar el archivado.
+    const act = await (adminClient as any).from("teacher_rubrics").update({ status: "active" }).eq("id", archivedId);
+    expect(act.error).toBeNull();
     await archiveRubric(archivedId);
     const row = await (adminClient as any).from("teacher_rubrics").select("status").eq("id", archivedId).single();
     expect(row.data.status).toBe("archived");
