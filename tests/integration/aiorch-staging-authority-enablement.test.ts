@@ -73,7 +73,26 @@ import {
   refreshRuntimeRoutingSnapshot,
   resetSnapshotRefreshFailureState,
 } from "@/lib/ai-orchestration/runtime-router/snapshot-store";
+import {
+  registerGatewayTestHandler,
+  clearGatewayTestHandlers,
+} from "@/lib/ai-orchestration/vercel-ai-gateway-transport";
 import type { CandidateTargetRoute } from "@/lib/ai-orchestration/effective-routing/types";
+
+
+// Gateway-only (owner decision): in staging/production the legacy path runs through the
+// Vercel AI Gateway transport. Uses the transport's official test hook; no network call.
+function installGatewayTransportMock() {
+  // Dummy, non-secret value only so the Gateway path is selected.
+  process.env.AI_GATEWAY_API_KEY = "test-dummy-gateway-credential";
+  const fn = vi.fn().mockResolvedValue({
+    text: "[MOCK_GATEWAY_RESPONSE] model=gemini-3.6-flash",
+    usageMetadata: { promptTokenCount: 15, candidatesTokenCount: 25, cachedContentTokenCount: 0, thoughtsTokenCount: 0, totalTokenCount: 40 },
+    selectedInferenceProvider: "google",
+  });
+  registerGatewayTestHandler(fn);
+  return fn;
+}
 
 const candidateStaging: CandidateTargetRoute = {
   candidateId: "cand-champion-staging",
@@ -131,6 +150,7 @@ describe("STAGING-AUTHORITY-ENABLEMENT-REPAIR-01 Suite", () => {
 
   afterEach(() => {
     process.env = originalEnv;
+    clearGatewayTestHandlers();
     resetRuntimeExecutionAuthority();
     clearCustomAdapterHandlers();
     RuntimeActivationPolicyStore.resetInstance();
@@ -184,11 +204,13 @@ describe("STAGING-AUTHORITY-ENABLEMENT-REPAIR-01 Suite", () => {
         userId: "user-staging-safe-off",
       };
 
+      const gatewayMock = installGatewayTransportMock();
       const res = await runAiGateway(req);
 
-      // Legacy direct provider path must be executed
-      expect(res.text).toBe("[MOCK_GEMINI_RESPONSE] model=gemini-3.6-flash");
-      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+      // Legacy path in staging is Gateway-only: exactly one Gateway call, zero direct Gemini calls
+      expect(res.text).toBe("[MOCK_GATEWAY_RESPONSE] model=gemini-3.6-flash");
+      expect(gatewayMock).toHaveBeenCalledTimes(1);
+      expect(mockGenerateContent).toHaveBeenCalledTimes(0);
       // Authoritative custom adapter must NOT be called
       expect(fakeAdapterCallCount).toBe(0);
     });
@@ -265,11 +287,13 @@ describe("STAGING-AUTHORITY-ENABLEMENT-REPAIR-01 Suite", () => {
         userId: excludedUserId,
       };
 
+      const gatewayMock = installGatewayTransportMock();
       const res = await runAiGateway(req);
 
-      // Must execute legacy path
-      expect(res.text).toBe("[MOCK_GEMINI_RESPONSE] model=gemini-3.6-flash");
-      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+      // Must execute the legacy path, which in staging is Gateway-only
+      expect(res.text).toBe("[MOCK_GATEWAY_RESPONSE] model=gemini-3.6-flash");
+      expect(gatewayMock).toHaveBeenCalledTimes(1);
+      expect(mockGenerateContent).toHaveBeenCalledTimes(0);
       expect(fakeAdapterCallCount).toBe(0);
     });
   });
@@ -294,11 +318,13 @@ describe("STAGING-AUTHORITY-ENABLEMENT-REPAIR-01 Suite", () => {
         userId: "user-staging-killed",
       };
 
+      const gatewayMock = installGatewayTransportMock();
       const res = await runAiGateway(req);
 
-      // Authoritative execution impossible; falls back to legacy
-      expect(res.text).toBe("[MOCK_GEMINI_RESPONSE] model=gemini-3.6-flash");
-      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+      // Authoritative execution impossible; falls back to the legacy path (Gateway-only in staging)
+      expect(res.text).toBe("[MOCK_GATEWAY_RESPONSE] model=gemini-3.6-flash");
+      expect(gatewayMock).toHaveBeenCalledTimes(1);
+      expect(mockGenerateContent).toHaveBeenCalledTimes(0);
       expect(fakeAdapterCallCount).toBe(0);
     });
   });

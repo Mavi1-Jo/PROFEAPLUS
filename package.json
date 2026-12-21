@@ -14,6 +14,7 @@
     "test": "npm run test:types && npm run test:local",
     "test:types": "tsc --noEmit",
     "test:local": "vitest run",
+    "test:gateway-only": "vitest run --config vitest.gateway-only.config.ts",
     "test:real-db": "node scripts/test-real-db-local.mjs",
     "smoke:ai-metrics:preview": "playwright test tests/e2e/ai-metrics-preview.smoke.spec.ts",
     "ai:gemini:smoke:dry": "tsx scripts/ai/gemini-manual-smoke.ts --mode dry-run"
