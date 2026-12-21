@@ -90,6 +90,7 @@ const mainGroups: NavGroup[] = [
       { name: "Automatizaciones", href: "/app/automatizaciones", icon: Zap },
       { name: "Tareas pendientes", href: "/app/pendientes", icon: ListTodo },
       { name: "Apoyo a estudiantes", href: "/app/reforzamiento", icon: HeartHandshake },
+      { name: "Convivencia escolar", href: "/app/convivencia", icon: HeartHandshake },
       { name: "Resumen semanal", href: "/app/resumen-semanal", icon: CalendarCheck },
     ],
   },
@@ -115,6 +116,7 @@ const mainGroups: NavGroup[] = [
     title: "Comunicaciones",
     items: [
       { name: "Mensajes a apoderados", href: "/app/comunicaciones", icon: MessageSquare },
+      { name: "Reuniones de apoderados", href: "/app/reuniones", icon: Users },
       { name: "Informes de estudiantes", href: "/app/informes", icon: FileText },
       { name: "Revisor pedagógico", href: "/app/revision-pedagogica", icon: ShieldCheck },
     ],

@@ -43,10 +43,10 @@ describe("PROFEA-708 convivencia y derivacion (contrato actual)", () => {
     expect(meta.retryable).toBe(false);
   });
 
-  it("BRECHA CONOCIDA: derivacion DEFERRED_V2 sin servicio de dominio (alcance multirrol pendiente del Owner)", () => {
+  it("el servicio de dominio existe; la accion de automatizacion sigue DEFERRED_V2 (alcance multirrol pendiente del Owner)", () => {
     const meta = getActionMetadata("wellbeing.create_referral")!;
     expect(meta.V1_status).toBe("DEFERRED_V2");
     expect(meta.current_source_support).toBe("NONE");
-    expect(existsSync("src/lib/domains/wellbeing/wellbeing-service.ts")).toBe(false);
+    expect(existsSync("src/lib/domains/wellbeing/wellbeing-service.ts")).toBe(true);
   });
 });
