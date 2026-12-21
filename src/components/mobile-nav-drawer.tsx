@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { updateNavigationGroupPreference } from "@/app/actions/navigation-preferences";
 import type { NavigationGroupId } from "@/lib/navigation";
 import { mergeWithDefaults } from "@/lib/navigation";
@@ -155,6 +156,8 @@ export function MobileNavDrawer({
 }: MobileNavDrawerProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // PROFEA-945: guests get the access notice (with cancel) instead of a direct redirect to /login.
+  const [gatedFeature, setGatedFeature] = useState<string | null>(null);
 
   const [expandedGroups, setExpandedGroups] = useState<Record<NavigationGroupId, boolean>>(() => {
     if (!isAuthenticated && typeof window !== "undefined") {
@@ -375,7 +378,13 @@ export function MobileNavDrawer({
                                 <Link
                                   key={`mobile-${group.id}-${item.name}`}
                                   href={item.href}
-                                  onClick={() => setOpen(false)}
+                                  onClick={(event) => {
+                                    setOpen(false);
+                                    if (!isAuthenticated) {
+                                      event.preventDefault();
+                                      setGatedFeature(item.name);
+                                    }
+                                  }}
                                   className={`flex items-center gap-2.5 pl-7 pr-3 py-2 rounded-md text-sm transition-all min-h-10 ${
                                     active
                                       ? "bg-primary/10 text-primary font-medium"
@@ -435,6 +444,15 @@ export function MobileNavDrawer({
             </div>
           </nav>
         </div>
+      )}
+      {gatedFeature && (
+        <AuthRequiredDialog
+          open
+          onOpenChange={(next) => {
+            if (!next) setGatedFeature(null);
+          }}
+          featureName={gatedFeature}
+        />
       )}
     </>
   );
