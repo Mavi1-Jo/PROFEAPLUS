@@ -58,6 +58,7 @@ import type { CandidateTargetRoute } from "@/lib/ai-orchestration/effective-rout
 import { createHealthTargetKey, type HealthState } from "@/lib/ai-orchestration/health/types";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CHEAPEST_GEMINI_MODEL, isDegradedQuotaTierActive } from "@/lib/ai/degraded-tier-context";
 
 export type { TokenMeasurementSource, CostEstimateStatus, AiCostProvenance, AiTrafficClass };
 
@@ -1374,7 +1375,8 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     throw new Error(`Provider ${rawProvider} is not currently supported for live execution by AI Gateway.`);
   }
 
-  const model = request.model || "gemini-3.6-flash";
+  // PROFEA-726: nivel de cuota degradado => modelo mas barato disponible.
+  const model = isDegradedQuotaTierActive() ? CHEAPEST_GEMINI_MODEL : (request.model || "gemini-3.6-flash");
   const operation = request.operation;
   const parts = buildProviderParts(request);
 

@@ -131,6 +131,7 @@ export function isValidIdempotencyKey(key: unknown): key is string {
 }
 
 import type { AiUsageExecutionContext } from "@/lib/ai-orchestration/types";
+import { runWithQuotaTier } from "@/lib/ai/degraded-tier-context";
 export type { AiUsageExecutionContext };
 
 function createTrustedUsageExecutionContext(
@@ -301,7 +302,7 @@ export async function runWithProfeaUsage<T>(input: {
   
   let result: T;
   try {
-    result = await execute(usageContext);
+    result = await runWithQuotaTier(isDegraded || appliedTier === "basic", () => execute(usageContext));
   } catch (error) {
     // Si el proveedor de IA falla (ej. 429), actualizamos la reserva existente a failed/released
     const { error: cleanupError } = await supabase.from("ai_usage_events").update({
