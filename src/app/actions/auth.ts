@@ -29,6 +29,10 @@ function safeAuthDebug(error: unknown) {
   };
 }
 
+// Mensaje publico generico: el diagnostico saneado queda solo en logs del operador.
+const AUTH_UNAVAILABLE_MESSAGE =
+  "El servicio de autenticacion no esta disponible por ahora. Intenta nuevamente en unos minutos.";
+
 function mapAuthError(msg?: string, code?: string): string {
   const m = msg?.toLowerCase() || "";
   const c = code?.toLowerCase() || "";
@@ -58,15 +62,15 @@ function mapAuthError(msg?: string, code?: string): string {
     return "No hay sesion activa. Por favor inicia sesion.";
 
   if (m.includes("signup disabled") || m.includes("provider disabled"))
-    return "El inicio de sesion por correo no esta habilitado en Supabase.";
+    return "El registro o inicio de sesion por correo no esta disponible por ahora. Intenta mas tarde.";
 
   if (m.includes("invalid api key") || m.includes("project not found"))
-    return "Hay un problema de configuracion de autenticacion. Revisa las variables de Supabase en Vercel.";
+    return AUTH_UNAVAILABLE_MESSAGE;
 
   if (m.includes("failed to fetch") || m.includes("network") || m.includes("fetch failed"))
     return "No se pudo conectar con el servicio de autenticacion. Intenta nuevamente.";
 
-  return `Error de autenticacion (ref: ${c || "unknown"}). Revisa Vercel Logs con la etiqueta [AUTH_ERROR].`;
+  return "No pudimos completar la solicitud de autenticacion. Intenta nuevamente en unos minutos.";
 }
 
 // LOGIN
@@ -86,7 +90,7 @@ export async function login(formData: FormData) {
         hasUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
         hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       });
-      return { error: "Faltan variables de Supabase en el servidor." };
+      return { error: AUTH_UNAVAILABLE_MESSAGE };
     }
 
     const supabase = await createClient();
@@ -165,7 +169,7 @@ export async function signup(formData: FormData) {
         hasUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
         hasAnonKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       });
-      return { error: "Faltan variables de Supabase en el servidor." };
+      return { error: AUTH_UNAVAILABLE_MESSAGE };
     }
 
     const origin = getOrigin();
