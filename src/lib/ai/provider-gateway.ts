@@ -58,6 +58,8 @@ import type { CandidateTargetRoute } from "@/lib/ai-orchestration/effective-rout
 import { createHealthTargetKey, type HealthState } from "@/lib/ai-orchestration/health/types";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { runLegacyRouteControls } from "@/lib/ai/legacy-route-controls";
+import { CHEAPEST_GEMINI_MODEL, isDegradedQuotaTierActive } from "@/lib/ai/degraded-tier-context";
 
 export type { TokenMeasurementSource, CostEstimateStatus, AiCostProvenance, AiTrafficClass };
 
@@ -1374,7 +1376,8 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
     throw new Error(`Provider ${rawProvider} is not currently supported for live execution by AI Gateway.`);
   }
 
-  const model = request.model || "gemini-3.6-flash";
+  // PROFEA-726: nivel de cuota degradado => modelo mas barato disponible.
+  const model = isDegradedQuotaTierActive() ? CHEAPEST_GEMINI_MODEL : (request.model || "gemini-3.6-flash");
   const operation = request.operation;
   const parts = buildProviderParts(request);
 
@@ -1495,7 +1498,33 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
           .map((part) => ({ mimeType: part.inlineData.mimeType, data: part.inlineData.data })),
       });
 
-      const gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
+      // PROFEA-717/718: firewall economico + pais + reserva de presupuesto antes de la red.
+      const legacyControls = await runLegacyRouteControls({
+        operation,
+        model,
+        provider,
+        userId: request.userId,
+        correlationId: request.correlationId,
+        runtimeEnv,
+        estimatedInputTokens,
+        maxOutputTokens: request.maxOutputTokens,
+        resolveCountry: (uid) => resolveCanonicalAccountCountry(uid),
+      });
+      let gatewayRes: Awaited<ReturnType<typeof executeGovernedVercelGatewayTransport>>;
+      try {
+        gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
+      } catch (gatewayErr) {
+        await legacyControls.settle(false);
+        throw gatewayErr;
+      }
+      await legacyControls.settle(
+        true,
+        estimateAiRequestCostUsd(
+          gatewayRes.usageMetadata?.promptTokenCount ?? estimatedInputTokens,
+          gatewayRes.usageMetadata?.candidatesTokenCount ?? 0,
+          { provider, model, operation }
+        )
+      );
       let cleanedText = gatewayRes.text.trim();
       if (request.responseSchema) {
         cleanedText = extractCleanJsonPayload(gatewayRes.text);
