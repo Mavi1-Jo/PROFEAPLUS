@@ -108,11 +108,14 @@ describe("PROFEA-22 — registros de evaluación asistida (Postgres real, SAFE_O
     const ev = await (adminClient as any).from("evaluations").insert({ user_id: teacherAId, course_id: courseId, title: "Eval A", max_score: 10 }).select("id").single();
     expect(ev.error).toBeNull();
     evaluationId = ev.data.id;
+    const es = await (adminClient as any).from("evaluation_students").insert({ user_id: teacherAId, evaluation_id: evaluationId, student_id: studentId, course_id: courseId });
+    expect(es.error).toBeNull();
   });
 
   afterAll(async () => {
     await cleanupGrading();
     if (adminClient && teacherAId) {
+      await (adminClient as any).from("evaluation_students").delete().eq("user_id", teacherAId);
       await (adminClient as any).from("evaluations").delete().eq("user_id", teacherAId);
       await (adminClient as any).from("students").delete().eq("user_id", teacherAId);
       await (adminClient as any).from("courses").delete().eq("user_id", teacherAId);
@@ -137,7 +140,7 @@ describe("PROFEA-22 — registros de evaluación asistida (Postgres real, SAFE_O
   it("crea un borrador propio sin aprobar y lo lista/lee", async () => {
     currentSupabaseClient = clientTeacherA;
     const res = await createGradingRecord(draftInput());
-    expect(res.ok).toBe(true);
+    expect(JSON.stringify(res)).toContain('"ok":true');
     if (!res.ok) return;
     expect(res.data.status).toBe("draft");
     expect(res.data.user_id).toBe(teacherAId);
