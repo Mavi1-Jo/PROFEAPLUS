@@ -9,6 +9,7 @@ import {
   LEGAL_PRIVACY_VERSION,
   LEGAL_TEACHER_RESPONSIBILITY_VERSION,
 } from "@/lib/legal/legal-versions";
+import { seedCanonicalLegal } from "./helpers/seed-legal";
 
 const TEST_PORT = 3963;
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
@@ -94,6 +95,8 @@ test.beforeAll(async ({ browser }) => {
     email_confirm: true,
     user_metadata: legalMeta,
   });
+
+  await seedCanonicalLegal(DB_URL, [TEACHER_ID]);
 
   // Seed Entitlement (Profe A+ active)
   await pg.query(`

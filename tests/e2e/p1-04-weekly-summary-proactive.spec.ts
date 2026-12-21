@@ -10,6 +10,7 @@ import {
   LEGAL_PRIVACY_VERSION,
   LEGAL_TEACHER_RESPONSIBILITY_VERSION,
 } from "@/lib/legal/legal-versions";
+import { seedCanonicalLegal } from "./helpers/seed-legal";
 
 const TEST_PORT = 3960;
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
@@ -95,6 +96,8 @@ test.beforeAll(async ({ browser }) => {
     email_confirm: true,
     user_metadata: legalMeta,
   });
+
+  await seedCanonicalLegal(DB_URL, [TEACHER_ID]);
 
   // Seed Entitlement
   await pg.query(`
@@ -202,10 +205,10 @@ test.describe("P1-04: Proactive In-App Weekly Summary Prompt E2E", () => {
     await expect(banner).toBeVisible();
     await expect(banner.locator("text=Tu resumen pedagógico de la semana anterior está listo para revisar")).toBeVisible();
     await expect(banner.getByText("In-App", { exact: true })).toBeVisible();
-    await expect(banner.locator("text=Recordatorio in-app proactivo (PROACTIVE_IN_APP_PROMPT)")).toBeVisible();
+    await expect(banner.locator("text=Recordatorio dentro de Profe A+. Nada se enviará sin tu aprobación.")).toBeVisible();
 
     // Verify safe-off assertion: no automated external delivery claims
-    await expect(banner.locator("text=sin envíos externos ni background daemons")).toBeVisible();
+    await expect(banner.getByText("PROACTIVE_IN_APP_PROMPT")).toHaveCount(0);
     await expect(banner.locator('a:has-text("Revisar Resumen")')).toBeVisible();
 
     await context.close();
