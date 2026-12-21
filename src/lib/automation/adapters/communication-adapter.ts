@@ -65,9 +65,10 @@ export async function executeCommunicationActionCommit(
 
   try {
     // 2. Perform governance checks per §186
-    // 2a. Consent check (if consent records provided)
-    if (governanceOverrides?.consentRecords) {
-      const consentRes = validateChannelConsent(channel, governanceOverrides.consentRecords);
+    // 2a. Consent check. Fail-closed: without consent records, channels that
+    // require consent are treated as having none (PROFEA-706).
+    {
+      const consentRes = validateChannelConsent(channel, governanceOverrides?.consentRecords ?? []);
       if (!consentRes.allowed) {
         const blockedId = `blocked_${Date.now()}`;
         const commitData = buildCommitDataForAction(actionType, blockedId);
@@ -109,6 +110,22 @@ export async function executeCommunicationActionCommit(
       ? new Date(governanceOverrides.targetSendTime)
       : new Date();
     const quietRes = evaluateQuietHours(targetSendDate, governanceOverrides?.quietHours);
+
+    // 2d. Discard policy: a message dropped during quiet hours is not queued.
+    if (quietRes.within_quiet_hours && governanceOverrides?.quietHours?.on_quiet === 'DISCARD_WITH_WARNING') {
+      const blockedId = `blocked_quiet_${Date.now()}`;
+      const commitData = buildCommitDataForAction(actionType, blockedId);
+      return {
+        ok: true,
+        data: commitData,
+        metadata: {
+          ...commitData,
+          status: 'GOVERNANCE_BLOCKED',
+          channel,
+          governance_note: quietRes.message || 'Dropped during quiet hours',
+        },
+      };
+    }
 
     // 3. Generate preview / record payload
     const generatedId = `msg_auto_${principal.teacher_id}_${stepId || Date.now()}`;

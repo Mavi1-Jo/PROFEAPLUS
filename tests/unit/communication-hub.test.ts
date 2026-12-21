@@ -105,12 +105,14 @@ describe('Communication Hub Governance Service', () => {
     });
 
     it('should detect overnight quiet hours and reschedule to quiet_end', () => {
-      const lateNight = new Date('2026-09-20T23:30:00Z');
+      // 02:00Z = 23:00 en Santiago (UTC-3, horario de verano desde sept 2026)
+      const lateNight = new Date('2026-09-21T02:00:00Z');
       const result = evaluateQuietHours(lateNight, policy);
       expect(result.within_quiet_hours).toBe(true);
       expect(result.block_reason).toBe('QUIET_HOURS_ACTIVE');
       const rescheduled = new Date(result.scheduled_send_time);
-      expect(rescheduled.getUTCHours()).toBe(7);
+      // 07:00 Santiago = 10:00Z
+      expect(rescheduled.getUTCHours()).toBe(10);
       expect(rescheduled.getUTCMinutes()).toBe(0);
     });
 
@@ -260,7 +262,7 @@ describe('Communication Hub Governance Service', () => {
         rawInput,
         'step_3',
         {
-          targetSendTime: '2026-09-20T23:30:00Z',
+          targetSendTime: '2026-09-21T02:00:00Z',
           quietHours: {
             enabled: true,
             quiet_start: '22:00',
