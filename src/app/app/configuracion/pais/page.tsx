@@ -3,6 +3,8 @@ import { CountryPackSelector } from "@/components/country-pack/country-pack-sele
 import { Globe, Info } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
+import { AccountCountryConfirm } from "@/components/account/account-country-confirm";
+import { getAccountCountryStatus } from "@/app/actions/account-country";
 
 export const metadata = {
   title: "País y Localización Regional — Profe A+",
@@ -17,6 +19,7 @@ export default async function PaisConfiguracionPage() {
   } = await supabase.auth.getUser();
 
   const { activePack, isConfirmed, availablePacks } = await getTeacherCountryPack();
+  const accountCountry = user ? await getAccountCountryStatus() : null;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -40,6 +43,13 @@ export default async function PaisConfiguracionPage() {
             o inicia sesión para fijar tu país y aplicar automáticamente las escalas en tus cursos y evaluaciones.
           </p>
         </div>
+      )}
+
+      {accountCountry && (
+        <AccountCountryConfirm
+          initialCountry={accountCountry.countryCode}
+          isUserConfirmed={accountCountry.isUserConfirmed}
+        />
       )}
 
       <CountryPackSelector

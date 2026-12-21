@@ -7,6 +7,8 @@ import { getNavigationPreferences } from "@/app/actions/navigation-preferences";
 import { createClient } from "@/lib/supabase/server";
 import { getCanonicalLegalAcceptanceStatus } from "@/lib/legal/canonical-legal-writer";
 import { redirect } from "next/navigation";
+import { AccountCountryConfirm } from "@/components/account/account-country-confirm";
+import { describeAccountCountry } from "@/lib/auth/account-country";
 
 /**
  * R2 -- /app layout with server-side canonical legal gate.
@@ -30,6 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     data: { user },
   } = await supabase.auth.getUser();
 
+  let countryStatus: ReturnType<typeof describeAccountCountry> | null = null;
   if (user) {
     // Canonical DB is the authority -- NOT user_metadata
     // Fail closed on unexpected DB error (throw, not redirect-as-acceptance)
@@ -38,6 +41,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
     if (!status.ok) {
       redirect("/reaceptar-terminos");
+    }
+
+    // PROFEA-717/718: the AI country control needs a confirmed country; show a banner until the user confirms it.
+    // Fail soft: a lookup problem must never break the app shell (the banner just does not show).
+    try {
+      const { data: profileCountry } = await supabase
+        .from("profiles")
+        .select("country_code, country_source")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      countryStatus = describeAccountCountry(profileCountry);
+    } catch {
+      countryStatus = null;
     }
   }
 
@@ -66,6 +82,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
         <div className="flex-1 p-4 md:p-6">
           <UnauthenticatedSessionNotice isAuthenticated={!!adminAccess.email} />
+          {countryStatus && !countryStatus.isUserConfirmed && (
+            <AccountCountryConfirm
+              compact
+              initialCountry={countryStatus.countryCode}
+              isUserConfirmed={false}
+            />
+          )}
           {children}
         </div>
       </main>
