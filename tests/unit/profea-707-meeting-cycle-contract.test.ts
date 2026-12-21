@@ -33,12 +33,12 @@ describe("PROFEA-707 ciclo de reunion de apoderados (contrato actual)", () => {
     ]);
   });
 
-  it("BRECHA CONOCIDA: las acciones de reunion siguen DEFERRED_V2 sin servicio de dominio", () => {
+  it("el servicio de dominio existe; las acciones de automatizacion siguen DEFERRED_V2 (cableado pendiente)", () => {
     for (const t of ["meeting.generate_summary", "meeting.schedule_followup"]) {
       const meta = getActionMetadata(t)!;
       expect(meta.V1_status).toBe("DEFERRED_V2");
       expect(meta.current_source_support).toBe("NONE");
     }
-    expect(existsSync("src/lib/domains/meetings/meeting-service.ts")).toBe(false);
+    expect(existsSync("src/lib/domains/meetings/meeting-service.ts")).toBe(true);
   });
 });
