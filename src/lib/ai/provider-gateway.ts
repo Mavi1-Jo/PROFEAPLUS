@@ -1145,6 +1145,10 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
           systemInstruction: request.systemInstruction,
           temperature: request.temperature,
           maxOutputTokens: effectiveMaxOutputTokens,
+          // Never drop authorized images silently (PROFEA-719): ephemeral inline parts
+          images: parts
+            .filter((part): part is ProviderImagePart => "inlineData" in part)
+            .map((part) => ({ mimeType: part.inlineData.mimeType, data: part.inlineData.data })),
         });
 
         const gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
