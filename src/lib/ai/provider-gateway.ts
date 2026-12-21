@@ -508,6 +508,27 @@ export interface AiGatewayMetrics {
   trafficClass?: AiTrafficClass;
 }
 
+/**
+ * Direct Gemini (non-Gateway) execution is a development-only fallback.
+ * Allowed only in the local runtime (never staging/production), and only when
+ * running under test or with AI_DIRECT_GEMINI_FALLBACK=true.
+ * AI_DIRECT_GEMINI_FALLBACK=false force-disables it (used to prove Gateway coverage).
+ */
+export function isDirectGeminiFallbackAllowed(): boolean {
+  if (resolveTrustedRuntimeEnvironment() !== "local") return false;
+  const flag = process.env.AI_DIRECT_GEMINI_FALLBACK;
+  if (flag === "false") return false;
+  return flag === "true" || process.env.NODE_ENV === "test";
+}
+
+export class AiGatewayDirectFallbackDisabledError extends Error {
+  readonly code = "AI_GATEWAY_REQUIRED";
+  constructor() {
+    super("Vercel AI Gateway authentication is required: direct Gemini fallback is disabled outside local development.");
+    this.name = "AiGatewayDirectFallbackDisabledError";
+  }
+}
+
 let _aiInstance: GoogleGenAI | null = null;
 function getGeminiClient(): GoogleGenAI {
   if (!_aiInstance) {
@@ -1465,6 +1486,9 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         temperature: request.temperature,
         maxOutputTokens: request.maxOutputTokens,
         responseFormat: request.responseSchema ? { type: "json_object" } : undefined,
+        images: parts
+          .filter((part): part is ProviderImagePart => "inlineData" in part)
+          .map((part) => ({ mimeType: part.inlineData.mimeType, data: part.inlineData.data })),
       });
 
       const gatewayRes = await executeGovernedVercelGatewayTransport(gatewayReq);
@@ -1477,6 +1501,9 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       actualTransport = "vercel_ai_gateway";
       actualInferenceProvider = gatewayRes.selectedInferenceProvider || "google";
     } else {
+      if (!isDirectGeminiFallbackAllowed()) {
+        throw new AiGatewayDirectFallbackDisabledError();
+      }
       const ai = getGeminiClient();
 
       const config: GenerateContentConfig = {};

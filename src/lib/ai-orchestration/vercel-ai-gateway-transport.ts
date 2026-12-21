@@ -30,6 +30,14 @@ export const CANONICAL_GATEWAY_MODEL_CATALOG: Readonly<Record<string, CanonicalG
     ownerProvider: "google_gemini",
     approvedInferenceProviders: ["google", "vertex"],
   },
+  // Used by product code (report graph) and priced in token-cost-estimator; same owner and
+  // approved inference providers as gemini-3.6-flash. Required for Gateway-only execution.
+  "gemini-3.7-flash": {
+    canonicalModelId: "gemini-3.7-flash",
+    gatewayModelSlug: "google/gemini-3.7-flash",
+    ownerProvider: "google_gemini",
+    approvedInferenceProviders: ["google", "vertex"],
+  },
   "gemini-2.5-flash": {
     canonicalModelId: "gemini-2.5-flash",
     gatewayModelSlug: "google/gemini-2.5-flash",
@@ -165,6 +173,8 @@ export interface VercelGatewayRequestBuilderInput {
   readonly maxOutputTokens?: number;
   readonly tags?: Record<string, string>;
   readonly responseFormat?: { readonly type: "json_object" } | Record<string, unknown>;
+  /** Ephemeral image inputs (base64). Sent inline to the Gateway; never persisted. */
+  readonly images?: readonly GatewayImageInput[];
 }
 
 export interface VercelGatewayPreparedRequest {
@@ -195,6 +205,13 @@ export interface VercelGatewayPreparedRequest {
   readonly temperature?: number;
   readonly maxOutputTokens?: number;
   readonly responseFormat?: { readonly type: "json_object" } | Record<string, unknown>;
+  /** Ephemeral image inputs (base64). Sent inline to the Gateway; never persisted. */
+  readonly images?: readonly GatewayImageInput[];
+}
+
+export interface GatewayImageInput {
+  readonly mimeType: string;
+  readonly data: string;
 }
 
 export function buildVercelGatewayRequest(
@@ -323,6 +340,7 @@ export function buildVercelGatewayRequest(
     temperature: input.temperature,
     maxOutputTokens: input.maxOutputTokens,
     responseFormat: input.responseFormat,
+    images: input.images && input.images.length > 0 ? Object.freeze([...input.images]) : undefined,
   });
 }
 
@@ -445,11 +463,22 @@ export async function executeGovernedVercelGatewayTransport(
     ...request.headers,
   };
 
-  const messages: Array<{ role: string; content: string }> = [];
+  const messages: Array<{ role: string; content: string | Array<Record<string, unknown>> }> = [];
   if (request.systemInstruction) {
     messages.push({ role: "system", content: request.systemInstruction });
   }
-  if (request.prompt) {
+  if (request.images && request.images.length > 0) {
+    // OpenAI-compatible multimodal content parts (ephemeral inline data URIs)
+    const userContent: Array<Record<string, unknown>> = [];
+    if (request.prompt) userContent.push({ type: "text", text: request.prompt });
+    for (const image of request.images) {
+      userContent.push({
+        type: "image_url",
+        image_url: { url: `data:${image.mimeType};base64,${image.data}` },
+      });
+    }
+    messages.push({ role: "user", content: userContent });
+  } else if (request.prompt) {
     messages.push({ role: "user", content: request.prompt });
   }
 
@@ -568,13 +597,24 @@ export async function executeGovernedVercelGatewayTransport(
 
   // 9. Extract usage metadata
   const rawUsage = data.usage as
-    | { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number }
+    | {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        total_tokens?: number;
+        prompt_tokens_details?: { cached_tokens?: number };
+        completion_tokens_details?: { reasoning_tokens?: number };
+      }
     | undefined;
+  const cachedTokens = rawUsage?.prompt_tokens_details?.cached_tokens;
+  const reasoningTokens = rawUsage?.completion_tokens_details?.reasoning_tokens;
   const usageMetadata = rawUsage
     ? {
         promptTokenCount: rawUsage.prompt_tokens,
         candidatesTokenCount: rawUsage.completion_tokens,
         totalTokenCount: rawUsage.total_tokens,
+        // Only reported when the Gateway provides them (OpenAI-compatible usage details)
+        ...(typeof cachedTokens === "number" ? { cachedContentTokenCount: cachedTokens } : {}),
+        ...(typeof reasoningTokens === "number" ? { thoughtsTokenCount: reasoningTokens } : {}),
       }
     : undefined;
 

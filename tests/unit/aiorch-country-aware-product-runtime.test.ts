@@ -375,21 +375,45 @@ describe("Phase 6 Product Runtime: Canonical Country-Aware Routing", () => {
     // Invariant: AIORCH_PRODUCTION_AUTHORITY_HARD_BLOCK = True
     // Mock environment as production
     const origEnv = process.env.NODE_ENV;
+    const origKey = process.env.AI_GATEWAY_API_KEY;
     (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+    // Gateway-only (owner decision): production legacy path runs through the AI Gateway.
+    // Dummy, non-secret value only so the Gateway path is selected; no network call is made.
+    process.env.AI_GATEWAY_API_KEY = "test-dummy-gateway-credential";
+    registerGatewayTestHandler(async () => ({
+      text: "Production Gateway mock response",
+      selectedInferenceProvider: "google",
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20 },
+    }));
 
     try {
       // In production, effective authority is resolved from cutover authority
       // If authority evaluates to authoritative in production, it throws AIORCH_FIREWALL_VIOLATION
+      const res = await runAiGateway({
+        userId: "prod-user",
+        operation: "monthly_planning_generate_materials",
+        prompt: "Production request test",
+        safetyMetadata: { safeContextApplied: true, dataSafetyCheckApplied: true, teacherReviewRequired: true },
+      });
+      // Falls through to safe LEGACY_OR_SHADOW (Gateway-only), never AIORCH; no direct Gemini call
+      expect(res.text).toBe("Production Gateway mock response");
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+
+      // Without Gateway credentials, production fails closed instead of using direct Gemini
+      delete process.env.AI_GATEWAY_API_KEY;
       await expect(
         runAiGateway({
           userId: "prod-user",
           operation: "monthly_planning_generate_materials",
-          prompt: "Production request test",
+          prompt: "Production request test without gateway auth",
           safetyMetadata: { safeContextApplied: true, dataSafetyCheckApplied: true, teacherReviewRequired: true },
         })
-      ).resolves.toBeDefined(); // Falls through to safe LEGACY_OR_SHADOW, never AIORCH
+      ).rejects.toThrow(/AI Gateway/i);
+      expect(mockGenerateContent).not.toHaveBeenCalled();
     } finally {
       (process.env as Record<string, string | undefined>).NODE_ENV = origEnv;
+      if (origKey === undefined) delete process.env.AI_GATEWAY_API_KEY;
+      else process.env.AI_GATEWAY_API_KEY = origKey;
     }
   });
 });
