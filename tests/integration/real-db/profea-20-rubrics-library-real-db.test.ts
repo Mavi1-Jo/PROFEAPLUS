@@ -152,6 +152,14 @@ describe("PROFEA-20 — biblioteca de rúbricas (Postgres real)", () => {
     const gone = await (adminClient as any).from("teacher_rubrics").select("id").eq("id", draftId);
     expect(gone.data).toHaveLength(0);
 
+    const probe = await clientTeacherA
+      .from("teacher_rubrics")
+      .update({ status: "archived", archived_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+      .eq("id", archivedId)
+      .select()
+      .single();
+    expect(JSON.stringify(probe.error)).toBe("null");
+    await adminClient.from("teacher_rubrics").update({ status: "draft", archived_at: null } as never).eq("id", archivedId);
     await archiveRubric(archivedId);
     const row = await (adminClient as any).from("teacher_rubrics").select("status").eq("id", archivedId).single();
     expect(row.data.status).toBe("archived");
