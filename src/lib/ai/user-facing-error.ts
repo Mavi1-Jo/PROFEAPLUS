@@ -28,6 +28,14 @@ export function isRecoverableInfraError(error: unknown): boolean {
 export function mapUserFacingError(error: unknown): string {
   const msg = (error instanceof Error && typeof error.message === "string" ? error.message : String(error ?? "")).toLowerCase();
 
+  // Country not authoritative / not available (PROFEA-717/718): actionable message, no technical terms.
+  if (msg.includes("aiorch_country_blocked") || msg.includes("country is unknown")) {
+    return "Para usar la IA necesitamos confirmar tu país. Confírmalo en Configuración > País (/app/configuracion/pais) y vuelve a intentar.";
+  }
+  if (msg.includes("aiorch_country_inactive") || msg.includes("aiorch_module_disabled_in_country")) {
+    return "La IA todavía no está disponible para el país de tu cuenta. Puedes revisar o corregir tu país en Configuración > País (/app/configuracion/pais).";
+  }
+
   // Gateway errors (429, etc)
   if (msg.includes("429") || msg.includes("quota") || msg.includes("too many requests")) {
     return "Se alcanzó el límite temporal de IA. Intenta nuevamente en unos minutos.";
