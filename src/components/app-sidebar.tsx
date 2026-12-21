@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { updateNavigationGroupPreference } from "@/app/actions/navigation-preferences";
 import type { NavigationGroupId } from "@/lib/navigation";
 import { mergeWithDefaults } from "@/lib/navigation";
@@ -171,6 +172,8 @@ export function AppSidebar({
   initialExpandedGroups,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  // PROFEA-945: guests get the access notice (with cancel) instead of a direct redirect to /login.
+  const [gatedFeature, setGatedFeature] = useState<string | null>(null);
 
   const [expandedGroups, setExpandedGroups] = useState<
     Record<NavigationGroupId, boolean>
@@ -382,6 +385,12 @@ export function AppSidebar({
                               <Link
                                 key={`${group.id}-${item.name}`}
                                 href={item.href}
+                                onClick={(event) => {
+                                  if (!isAuthenticated) {
+                                    event.preventDefault();
+                                    setGatedFeature(item.name);
+                                  }
+                                }}
                                 className={`flex items-center gap-2.5 pl-6 pr-3 py-1.5 rounded-md text-sm transition-all ${
                                   active
                                     ? "bg-primary/10 text-primary font-medium"
@@ -438,6 +447,16 @@ export function AppSidebar({
           </nav>
         </div>
       </aside>
+
+      {gatedFeature && (
+        <AuthRequiredDialog
+          open
+          onOpenChange={(next) => {
+            if (!next) setGatedFeature(null);
+          }}
+          featureName={gatedFeature}
+        />
+      )}
 
       {/* ── Floating Toggle Button (visible when sidebar is collapsed) ── */}
       {isCollapsed && (
