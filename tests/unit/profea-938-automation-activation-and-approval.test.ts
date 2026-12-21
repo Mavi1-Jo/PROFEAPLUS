@@ -14,6 +14,7 @@ import {
   createOrActivateAutomationDefinition,
   updateAutomationDefinitionStatus,
   getAutomationCatalog,
+  isApprovalWaitMissingForTemplate,
 } from "@/lib/domains/automation/automation-service";
 
 // PROFEA-938 AUT-02 / AUT-04: synthetic fixtures, mocked database, no network, no real messages.
@@ -27,7 +28,7 @@ const restricted = templates.filter((t) => !passesFilter(t));
 type Row = Record<string, unknown>;
 
 /** Minimal chainable fake of the Supabase client used by the service. */
-function makeSupabase(opts: { existingVersionSteps?: Array<{ action_type: string }> | null; currentVersionId?: string | null } = {}) {
+function makeSupabase(opts: { existingVersionSteps?: Array<{ action_type: string }> | null; currentVersionId?: string | null; templateId?: string } = {}) {
   const definitionUpdates: Row[] = [];
   const chain = (result: unknown) => {
     const c: Record<string, unknown> = {};
@@ -54,7 +55,7 @@ function makeSupabase(opts: { existingVersionSteps?: Array<{ action_type: string
       }
       if (table === "automation_definition_versions") {
         return {
-          select: () => chain({ data: opts.existingVersionSteps === undefined ? null : { action_steps: opts.existingVersionSteps }, error: null }),
+          select: () => chain({ data: opts.existingVersionSteps === undefined ? null : { action_steps: opts.existingVersionSteps, template_id: opts.templateId ?? null }, error: null }),
           insert: () => ({ select: () => ({ single: async () => ({ data: { id: "ver-new" }, error: null }) }) }),
         };
       }
@@ -71,11 +72,30 @@ describe("PROFEA-938 AUT-02 universe of templates", () => {
     expect(restricted).toHaveLength(23);
   });
 
-  it("the catalog agrees with the filter: only admitted templates are E2E_EXECUTABLE (passing the filter is not certification)", () => {
+  it("the catalog agrees with the filter except RF05, held back until real approval waiting exists (passing the filter is not certification)", () => {
     const catalog = getAutomationCatalog();
     expect(catalog).toHaveLength(29);
     const executable = catalog.filter((c) => c.executability === "E2E_EXECUTABLE").map((c) => c.id).sort();
-    expect(executable).toEqual(admitted.map((t) => t.template_id).sort());
+    expect(executable).toEqual(admitted.map((t) => t.template_id).filter((id) => id !== "RF05").sort());
+    expect(catalog.find((c) => c.id === "RF05")).toMatchObject({ executability: "PARTIAL" });
+  });
+
+  it("RF05 (event-driven + ALWAYS_HUMAN_APPROVAL) is the only admitted template without an approval wait", () => {
+    expect(admitted.filter(isApprovalWaitMissingForTemplate).map((t) => t.template_id)).toEqual(["RF05"]);
+  });
+
+  it("RF05 cannot be activated by create (explicit or omitted status) nor by reactivation, but may be saved as DRAFT/PAUSED", async () => {
+    for (const params of [{ templateId: "RF05", status: "ENABLED" as const }, { templateId: "RF05" }]) {
+      const { supabase, definitionUpdates } = makeSupabase();
+      await expect(createOrActivateAutomationDefinition(supabase, "t1", params)).rejects.toThrow(/aprobación humana/);
+      expect(definitionUpdates).toHaveLength(0);
+    }
+    const { supabase } = makeSupabase();
+    await expect(createOrActivateAutomationDefinition(supabase, "t1", { templateId: "RF05", status: "DRAFT" })).resolves.toMatchObject({ status: "DRAFT" });
+
+    const reactivation = makeSupabase({ existingVersionSteps: [{ action_type: "alert.create_teacher_alert" }], templateId: "RF05" });
+    await expect(updateAutomationDefinitionStatus(reactivation.supabase, "t1", "def1", "ENABLED")).rejects.toThrow(/aprobación humana/);
+    expect(reactivation.definitionUpdates).toHaveLength(0);
   });
 });
 

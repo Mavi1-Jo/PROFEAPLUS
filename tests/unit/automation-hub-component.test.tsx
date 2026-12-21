@@ -101,7 +101,7 @@ describe("Automation Hub UI Components", () => {
     expect(screen.getByTestId("template-card-MF06")).toBeTruthy();
   });
 
-  it("toggles filter to only show executable templates (6 total)", () => {
+  it("toggles filter to only show executable templates (5 total; RF05 pending approval wait)", () => {
     render(
       <AutomationHubClient
         initialCatalog={catalog}
@@ -115,11 +115,11 @@ describe("Automation Hub UI Components", () => {
     const toggleBtn = screen.getByTestId("filter-executable-toggle");
     fireEvent.click(toggleBtn);
 
-    // 6 executable cards must be present
+    // 5 executable cards must be present (PROFEA-938: RF05 held back until real approval waiting exists)
     expect(screen.getByTestId("template-card-MF04")).toBeTruthy();
     expect(screen.getByTestId("template-card-MF06")).toBeTruthy();
     expect(screen.getByTestId("template-card-MF07")).toBeTruthy();
-    expect(screen.getByTestId("template-card-RF05")).toBeTruthy();
+    expect(screen.queryByTestId("template-card-RF05")).toBeNull();
     expect(screen.getByTestId("template-card-RF12")).toBeTruthy();
     expect(screen.getByTestId("template-card-RF14")).toBeTruthy();
 

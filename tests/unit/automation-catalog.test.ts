@@ -32,19 +32,22 @@ describe("Automation Hub Catalog & Domain Service", () => {
     }
   });
 
-  it("accurately classifies executability: 6 E2E, 11 Partial, 12 Contract-Only", () => {
+  it("accurately classifies executability: 5 E2E, 12 Partial (incl. RF05 pending approval wait), 12 Contract-Only", () => {
     const catalog = getAutomationCatalog();
 
     const executable = catalog.filter((c) => c.executability === "E2E_EXECUTABLE");
     const partial = catalog.filter((c) => c.executability === "PARTIAL");
     const contractOnly = catalog.filter((c) => c.executability === "CONTRACT_ONLY");
 
-    expect(executable.length).toBe(6);
-    expect(partial.length).toBe(11);
+    // PROFEA-938 (Owner decision 2026-12-21): RF05 is event-driven with mandatory human approval and the
+    // engine has no approval wait yet, so it is no longer activable (PARTIAL) until that exists.
+    expect(executable.length).toBe(5);
+    expect(partial.length).toBe(12);
     expect(contractOnly.length).toBe(12);
 
     const executableIds = executable.map((c) => c.id).sort();
-    expect(executableIds).toEqual(["MF04", "MF06", "MF07", "RF05", "RF12", "RF14"].sort());
+    expect(executableIds).toEqual(["MF04", "MF06", "MF07", "RF12", "RF14"].sort());
+    expect(partial.map((c) => c.id)).toContain("RF05");
 
     // Non-executable items must have a blockerReason explaining why they cannot execute
     for (const p of partial) {
