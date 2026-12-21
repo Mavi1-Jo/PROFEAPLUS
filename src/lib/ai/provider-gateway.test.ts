@@ -322,6 +322,8 @@ describe("provider-gateway", () => {
     });
 
     it("passes converted schema and mimeType when responseSchema is provided", async () => {
+      // PROFEA-720: structured output is validated fail-closed, so the mocked provider returns conforming JSON.
+      mockGenerateContent.mockResolvedValueOnce({ text: JSON.stringify({ name: "mock" }) });
       await runAiGateway({
         operation: "general",
         prompt: "test",
