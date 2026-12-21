@@ -135,13 +135,24 @@ describe("PROFEA-14 — creación de planificación mensual con documento (base 
     expect(seenByB ?? []).toHaveLength(0);
   });
 
-  it("crea el plan sin documento cuando no se entrega ninguno", async () => {
-    currentSupabaseClient = clientA;
+  it("crea el plan sin documento cuando no se entrega ninguno (otro docente)", async () => {
+    currentSupabaseClient = clientB;
     const res = await createMonthlyPlanWithDocument({ ...basePlan, month_year: "2026-09" }, null);
     expect(res.ok).toBe(true);
     if (!res.ok || !res.data) return;
+    const { data: plan } = await (adminClient as any).from("monthly_plans").select("user_id, status").eq("id", res.data.id).single();
+    expect(plan).toMatchObject({ user_id: teacherBId, status: "draft" });
     const { data: docs } = await (adminClient as any).from("monthly_plan_documents").select("id").eq("plan_id", res.data.id);
     expect(docs ?? []).toHaveLength(0);
+  });
+
+  it("el plan Gratis permite una planificación por mes: la segunda falla sin dejar filas", async () => {
+    currentSupabaseClient = clientA;
+    const before = await (adminClient as any).from("monthly_plans").select("id", { count: "exact", head: true }).eq("user_id", teacherAId);
+    const res = await createMonthlyPlanWithDocument({ ...basePlan, month_year: "2026-11" }, null);
+    expect(res.ok).toBe(false);
+    const after = await (adminClient as any).from("monthly_plans").select("id", { count: "exact", head: true }).eq("user_id", teacherAId);
+    expect(after.count).toBe(before.count);
   });
 
   it("rechaza entradas inválidas sin crear nada", async () => {
