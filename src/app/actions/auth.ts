@@ -191,7 +191,11 @@ export async function signup(formData: FormData) {
 
     // PROFEA-717/718: country from the Vercel IP header, recorded server-side (never via client metadata).
     if (data.user) {
-      await recordSignupIpCountry(data.user.id, resolveIpCountryFromHeaders(await headers()));
+      try {
+        await recordSignupIpCountry(data.user.id, resolveIpCountryFromHeaders(await headers()));
+      } catch {
+        // Never block signup: the country simply stays unconfirmed (fail-closed).
+      }
     }
 
     // R2: Write canonical legal acceptances if user session exists immediately.
