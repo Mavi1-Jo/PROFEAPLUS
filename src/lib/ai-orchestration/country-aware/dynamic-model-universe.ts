@@ -705,6 +705,14 @@ export function validateGatewayRoutingInvariants(request: {
 // 10. AI Gateway Auth Preflight (Zero Secret Value Printed)
 // ============================================================================
 
+export const GATEWAY_API_KEY_ALIASES = [
+  "AI_GATEWAY_API_KEY",
+  "VERCEL_AI_GATEWAY_API_KEY",
+  "AI_GATEWAY_KEY",
+  "VERCEL_AI_GATEWAY_KEY",
+  "AI_GATEWAY_TOKEN",
+] as const;
+
 export const AUTH_PRECEDENCE_ORDER = "AI_GATEWAY_API_KEY -> VERCEL_OIDC_TOKEN -> FAIL_CLOSED" as const;
 
 export interface GatewayAuthResolution {
@@ -716,12 +724,11 @@ export interface GatewayAuthResolution {
 }
 
 export function resolveGatewayAuthToken(): GatewayAuthResolution {
-  const apiKey =
-    process.env.AI_GATEWAY_API_KEY ||
-    process.env.VERCEL_AI_GATEWAY_API_KEY ||
-    process.env.AI_GATEWAY_KEY ||
-    process.env.VERCEL_AI_GATEWAY_KEY ||
-    process.env.AI_GATEWAY_TOKEN;
+  // Orden documentado de alias (el primero con valor no vacio gana). Un alias en blanco
+  // no debe enmascarar a uno valido posterior.
+  const apiKey = GATEWAY_API_KEY_ALIASES.map((name) => process.env[name]?.trim()).find(
+    (v): v is string => Boolean(v && v.length > 0),
+  );
   if (apiKey && apiKey.trim().length > 0) {
     return {
       authPresent: true,
