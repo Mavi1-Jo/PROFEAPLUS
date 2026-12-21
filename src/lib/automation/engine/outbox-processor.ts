@@ -146,6 +146,8 @@ export async function processOutboxEventRecord(
 
     // 5. Execute action steps (P1 supports alert.create_teacher_alert)
     const actionSteps = (version.action_steps as ActionStepDefinition[]) || [];
+    // PROFEA-938 (AUT-01): a failed or unsupported step must never end as a COMPLETED execution.
+    let executionFailed = false;
     for (const step of actionSteps) {
       if (step.action_type === 'alert.create_teacher_alert') {
         const stepInputs = (step.input_mapping as Record<string, unknown>) || {};
@@ -196,6 +198,7 @@ export async function processOutboxEventRecord(
             context_hash: 'failed',
             failure_metadata: { error: commitRes.error },
           });
+          executionFailed = true;
         }
       } else if (step.action_type.startsWith('communication.')) {
         const stepInputs = (step.input_mapping as Record<string, unknown>) || {};
@@ -244,6 +247,7 @@ export async function processOutboxEventRecord(
             context_hash: 'failed',
             failure_metadata: { error: commitRes.error },
           });
+          executionFailed = true;
         }
       } else if (step.action_type === 'task.create_teacher_task') {
         const stepInputs = (step.input_mapping as Record<string, unknown>) || {};
@@ -291,15 +295,32 @@ export async function processOutboxEventRecord(
             context_hash: 'failed',
             failure_metadata: { error: commitRes.error },
           });
+          executionFailed = true;
         }
+      } else {
+        // Unsupported action type: record explicit failed evidence, never skip silently.
+        await supabase.from('automation_execution_steps').insert({
+          execution_id: executionId,
+          step_id: step.step_id,
+          action_type: step.action_type,
+          action_version: step.action_version,
+          status: 'FAILED',
+          attempt: 1,
+          input_hash: 'failed',
+          context_hash: 'failed',
+          failure_metadata: { error: 'UNSUPPORTED_ACTION_TYPE' },
+        });
+        executionFailed = true;
       }
+      if (executionFailed) break; // stop at the first failed step: no further side effects
     }
 
-    // Complete execution
+    // Complete execution: COMPLETED only when every step produced integral evidence.
+    const finalStatus = executionFailed ? 'FAILED' : 'COMPLETED';
     await supabase
       .from('automation_executions')
       .update({
-        status: 'COMPLETED',
+        status: finalStatus,
         completed_at: new Date().toISOString(),
       })
       .eq('execution_id', executionId);
@@ -307,7 +328,7 @@ export async function processOutboxEventRecord(
     result.executions.push({
       executionId,
       definitionId: def.id,
-      status: 'COMPLETED',
+      status: finalStatus,
       alertsCreated,
     });
   }
