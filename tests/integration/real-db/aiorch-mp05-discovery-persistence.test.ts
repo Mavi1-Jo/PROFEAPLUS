@@ -647,20 +647,17 @@ describe("AIORCH-ECO-MP05 Real-DB: Market Discovery, Privacy Approvals & Cost Le
     expect(evalAfterReapproval.eligible).toBe(true);
   });
 
-  it("9. Section 19 & Blocker C: proves development $5 budget isolation and unseeded staging/production fail-closed", async () => {
+  it("9. Section 19 & Blocker C: proves development $5 budget isolation, production USD 100 policy and unseeded staging fail-closed", async () => {
     // 1. Local environment resolves to $5.00
     const localBudget = await costRepo.getAiOrchSelfBudgetState("local");
     expect(localBudget.monthlyBudgetUsd).toBe(5.0);
     expect(localBudget.policyConfigured).toBe(true);
 
-    // 2. Production environment lookup has NO policy ($5 does NOT cross environments)
+    // 2. Production environment: Owner-approved policy (2026-12-21) USD 100/month, alert at 80%.
+    // The $5 development budget still does NOT cross environments.
     const prodBudget = await costRepo.getAiOrchSelfBudgetState("production");
-    expect(prodBudget.monthlyBudgetUsd).toBeNull();
-    expect(prodBudget.policyConfigured).toBe(false);
-    expect(prodBudget.budgetState).toBe("UNKNOWN");
-    // Invariant: Missing budget policy in production fails closed for automation, does NOT mean unlimited!
-    expect(prodBudget.isOptimizationAllowed).toBe(false);
-    expect(prodBudget.isProductTrafficAffected).toBe(false);
+    expect(prodBudget.monthlyBudgetUsd).toBe(100);
+    expect(prodBudget.policyConfigured).toBe(true);
 
     // 3. Staging environment lookup has NO policy
     const stagingBudget = await costRepo.getAiOrchSelfBudgetState("staging");
