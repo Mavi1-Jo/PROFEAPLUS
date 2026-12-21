@@ -107,6 +107,76 @@ export interface QuietHoursCheckResult {
  * Evaluates whether current time or proposed dispatch falls within recipient quiet hours.
  * If within quiet hours, computes the next safe dispatch window slot or blocks per policy.
  */
+interface ZonedParts {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+  readonly hour: number;
+  readonly minute: number;
+  readonly second: number;
+  readonly dayOfWeek: number;
+}
+
+const WEEKDAYS: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+/** Wall-clock parts of an instant in an IANA timezone. Falls back to UTC if the zone is invalid. */
+function getZonedParts(date: Date, timeZone: string | undefined): ZonedParts {
+  let fmt: Intl.DateTimeFormat;
+  try {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone || 'UTC',
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+      weekday: 'short',
+    });
+  } catch {
+    fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC',
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+      weekday: 'short',
+    });
+  }
+  const map: Record<string, string> = {};
+  for (const part of fmt.formatToParts(date)) map[part.type] = part.value;
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+    day: Number(map.day),
+    hour: Number(map.hour) % 24,
+    minute: Number(map.minute),
+    second: Number(map.second),
+    dayOfWeek: WEEKDAYS[map.weekday] ?? 0,
+  };
+}
+
+/** Offset (ms) of the timezone from UTC at a given instant. */
+function zoneOffsetMs(date: Date, timeZone: string | undefined): number {
+  const p = getZonedParts(date, timeZone);
+  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return asUtc - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/** UTC instant for a local wall-clock time in the timezone (DST-aware, two-pass). */
+function zonedWallTimeToUtc(
+  year: number, month: number, day: number, hour: number, minute: number, timeZone: string | undefined,
+): Date {
+  const naive = Date.UTC(year, month - 1, day, hour, minute, 0);
+  let guess = new Date(naive - zoneOffsetMs(new Date(naive), timeZone));
+  guess = new Date(naive - zoneOffsetMs(guess, timeZone));
+  return guess;
+}
+
 export function evaluateQuietHours(
   proposedSendTime: Date,
   policy?: QuietHoursPolicy,
@@ -118,9 +188,11 @@ export function evaluateQuietHours(
     };
   }
 
-  // Check if day applies
-  const dayOfWeek = proposedSendTime.getUTCDay();
-  if (policy.applicable_days.length > 0 && !policy.applicable_days.includes(dayOfWeek)) {
+  // Quiet hours are expressed in the recipient/policy timezone, not UTC (PROFEA-706).
+  const local = getZonedParts(proposedSendTime, policy.timezone);
+
+  // Check if day applies (local day of week)
+  if (policy.applicable_days.length > 0 && !policy.applicable_days.includes(local.dayOfWeek)) {
     return {
       within_quiet_hours: false,
       scheduled_send_time: proposedSendTime.toISOString(),
@@ -131,10 +203,7 @@ export function evaluateQuietHours(
   const [startHour, startMinute] = policy.quiet_start.split(':').map(Number);
   const [endHour, endMinute] = policy.quiet_end.split(':').map(Number);
 
-  const currentHour = proposedSendTime.getUTCHours();
-  const currentMinute = proposedSendTime.getUTCMinutes();
-  const currentMinutesTotal = currentHour * 60 + currentMinute;
-
+  const currentMinutesTotal = local.hour * 60 + local.minute;
   const startMinutesTotal = startHour * 60 + startMinute;
   const endMinutesTotal = endHour * 60 + endMinute;
 
@@ -157,11 +226,13 @@ export function evaluateQuietHours(
       };
     }
 
-    // Queue until open window
-    const nextAllowed = new Date(proposedSendTime);
-    nextAllowed.setUTCHours(endHour, endMinute, 0, 0);
+    // Queue until the local quiet_end (today if still ahead, otherwise tomorrow)
+    let nextAllowed = zonedWallTimeToUtc(local.year, local.month, local.day, endHour, endMinute, policy.timezone);
     if (nextAllowed.getTime() <= proposedSendTime.getTime()) {
-      nextAllowed.setUTCDate(nextAllowed.getUTCDate() + 1);
+      const tomorrow = new Date(Date.UTC(local.year, local.month - 1, local.day + 1));
+      nextAllowed = zonedWallTimeToUtc(
+        tomorrow.getUTCFullYear(), tomorrow.getUTCMonth() + 1, tomorrow.getUTCDate(), endHour, endMinute, policy.timezone,
+      );
     }
     return {
       within_quiet_hours: true,
