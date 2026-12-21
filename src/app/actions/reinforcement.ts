@@ -1,4 +1,5 @@
 "use server";
+import { parseReinforcementAiOutput } from "@/lib/ai/reinforcement-output";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { evaluateDataAvailability, type DataAvailabilityStatus } from "@/lib/data-availability";
@@ -577,38 +578,15 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
         },
       });
 
-      let parsed: {
-        title?: string;
-        summary?: string;
-        ai_narrative?: string;
-        suggested_actions?: Array<{ action: string; description: string }>;
-      } = {};
-      try {
-        parsed = JSON.parse(aiResult.text ?? "{}");
-      } catch {
-        const raw = aiResult.text ?? "";
-        const fenceMatch = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-        const candidate = fenceMatch ? fenceMatch[1].trim() : raw;
-        const start = candidate.indexOf("{");
-        const end = candidate.lastIndexOf("}");
-        if (start !== -1 && end !== -1 && end > start) {
-          try {
-            parsed = JSON.parse(candidate.slice(start, end + 1));
-          } catch {
-            parsed = {};
-          }
-        }
-      }
+      // PROFEA-721: fail closed on invalid/truncated/incomplete AI output (nothing is persisted).
+      const parsed = parseReinforcementAiOutput(aiResult.text);
 
-      const title =
-        typeof parsed.title === "string" && parsed.title.trim() !== ""
-          ? parsed.title.trim()
-          : `Plan de Reforzamiento: ${input.subject || "General"}`;
+      const title = parsed.title;
       const summaryInfo = limitTextWithInfo(
-        parsed.summary || "Actividades de reforzamiento pedagógico propuestas para el estudiante.",
+        parsed.summary,
         DATA_LIMITS.reinforcementSummary
       );
-      const narrativeInfo = limitTextWithInfo(parsed.ai_narrative || "", DATA_LIMITS.reinforcementNarrative);
+      const narrativeInfo = limitTextWithInfo(parsed.ai_narrative, DATA_LIMITS.reinforcementNarrative);
 
       const { data: saved, error: insertError } = await supabase
         .from("reinforcement_suggestions")
@@ -621,7 +599,7 @@ Responde con un JSON válido siguiendo el esquema exacto.`;
           title,
           summary: summaryInfo.value,
           ai_narrative: narrativeInfo.value,
-          suggested_actions: compactArray(Array.isArray(parsed.suggested_actions) ? parsed.suggested_actions : [], DATA_LIMITS.reinforcementActionsCount),
+          suggested_actions: compactArray(parsed.suggested_actions, DATA_LIMITS.reinforcementActionsCount),
           evidence_json: {
             summary: evidence.summary,
             alert_ids: evidence.alerts.slice(0, 5).map((a) => a.id),
