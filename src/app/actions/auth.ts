@@ -2,6 +2,8 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { recordSignupIpCountry, resolveIpCountryFromHeaders } from "@/lib/auth/signup-country";
 import { resolveCanonicalAppOrigin } from "@/lib/env";
 import { recordAllCanonicalLegalAcceptances } from "@/lib/legal/canonical-legal-writer";
 
@@ -185,6 +187,11 @@ export async function signup(formData: FormData) {
     if (error) {
       console.error("[AUTH_SIGNUP_ERROR]", safeAuthDebug(error));
       return { error: mapAuthError(error.message, error.code) };
+    }
+
+    // PROFEA-717/718: country from the Vercel IP header, recorded server-side (never via client metadata).
+    if (data.user) {
+      await recordSignupIpCountry(data.user.id, resolveIpCountryFromHeaders(await headers()));
     }
 
     // R2: Write canonical legal acceptances if user session exists immediately.

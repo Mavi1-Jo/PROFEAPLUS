@@ -35,6 +35,9 @@ export const COUNTRY_SOURCE_DOMAIN = Object.freeze([
   "user_confirmed",
   "admin_verified",
   "legacy_unverified",
+  // PROFEA-717/718 (Owner decision 2026-12-21): country inferred from the Vercel edge
+  // geolocation header (x-vercel-ip-country) at signup, written server-side only.
+  "ip_geolocation",
 ] as const);
 export type CountrySource = (typeof COUNTRY_SOURCE_DOMAIN)[number];
 
@@ -42,6 +45,7 @@ export const AUTHORITATIVE_COUNTRY_SOURCES = Object.freeze([
   "signup_explicit",
   "user_confirmed",
   "admin_verified",
+  "ip_geolocation",
 ] as const);
 
 export const NONAUTHORITATIVE_COUNTRY_SOURCES = Object.freeze([
