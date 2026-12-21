@@ -279,15 +279,17 @@ export async function createOrActivateAutomationDefinition(
   }
 
   // Fail-closed verification: check if template actions are executable
+  // PROFEA-938 (AUT-02): the filter applies to the EFFECTIVE status. An omitted status defaults to
+  // ENABLED, so it must be checked exactly like an explicit 'ENABLED'.
+  const desiredStatus = params.status || 'ENABLED';
   const actions = template.action_steps.map((s) => s.action_type);
   const missingActions = actions.filter((a) => !EXECUTABLE_ACTION_TYPES.has(a));
-  if (missingActions.length > 0 && params.status === 'ENABLED') {
+  if (missingActions.length > 0 && desiredStatus === 'ENABLED') {
     throw new Error(
       `No se puede activar el template '${params.templateId}' porque contiene acciones no integradas en el motor: ${missingActions.join(', ')}`
     );
   }
 
-  const desiredStatus = params.status || 'ENABLED';
   const effectiveApproval = params.approvalPreference || template.approval_preference;
 
   // Check if an existing definition exists for this template & teacher
@@ -408,6 +410,26 @@ export async function updateAutomationDefinitionStatus(
 
     if (!def || !def.current_version_id) {
       throw new Error('No se puede habilitar una automatización sin versión activa.');
+    }
+
+    // PROFEA-938 (AUT-02): reactivating (PAUSED/DRAFT -> ENABLED) must re-apply the executable-actions
+    // filter to the current version, otherwise a definition saved as PAUSED/DRAFT bypasses it.
+    const { data: version } = await supabase
+      .from('automation_definition_versions')
+      .select('action_steps')
+      .eq('id', def.current_version_id)
+      .single();
+    const steps = (version?.action_steps as Array<{ action_type?: string }> | null) || null;
+    if (!steps) {
+      throw new Error('No se puede habilitar una automatización cuya versión activa no se pudo verificar.');
+    }
+    const blocked = steps
+      .map((st) => st.action_type || '')
+      .filter((a) => !EXECUTABLE_ACTION_TYPES.has(a));
+    if (blocked.length > 0) {
+      throw new Error(
+        `No se puede habilitar la automatización porque contiene acciones no integradas en el motor: ${blocked.join(', ')}`
+      );
     }
   }
 
