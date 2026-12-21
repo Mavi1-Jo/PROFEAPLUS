@@ -18,6 +18,19 @@ const EXECUTABLE_ACTION_TYPES = new Set([
   'task.create_teacher_task',
 ]);
 
+/**
+ * PROFEA-938 (Owner decision 2026-12-21, option b): until a real approval wait exists for
+ * event-driven flows, a template that is NOT manual and requires ALWAYS_HUMAN_APPROVAL cannot be
+ * activated, because the outbox engine would execute it without any human approval (today: RF05).
+ * Manual templates (MF07, RF14) are never executed by events and keep their approval at commit time.
+ */
+export function isApprovalWaitMissingForTemplate(template: FlowTemplate): boolean {
+  return (
+    template.trigger_config.trigger_type !== 'MANUAL' &&
+    template.approval_preference === 'ALWAYS_HUMAN_APPROVAL'
+  );
+}
+
 export interface AutomationCatalogItem {
   id: string;
   technicalCode: string;
@@ -176,6 +189,9 @@ export function getAutomationCatalog(): AutomationCatalogItem[] {
         executability = 'PARTIAL';
         blockerReason = 'Flujo disponible próximamente en Profe A+';
       }
+    } else if (isApprovalWaitMissingForTemplate(t)) {
+      executability = 'PARTIAL';
+      blockerReason = 'Este flujo necesita tu aprobación antes de actuar. Disponible próximamente en Profe A+';
     }
 
     const actionsDescription = actions.map((a) => ACTION_LABELS[a] || a).join(' → ');
@@ -287,6 +303,12 @@ export async function createOrActivateAutomationDefinition(
   if (missingActions.length > 0 && desiredStatus === 'ENABLED') {
     throw new Error(
       `No se puede activar el template '${params.templateId}' porque contiene acciones no integradas en el motor: ${missingActions.join(', ')}`
+    );
+  }
+
+  if (desiredStatus === 'ENABLED' && isApprovalWaitMissingForTemplate(template)) {
+    throw new Error(
+      `No se puede activar el template '${params.templateId}' porque requiere aprobación humana y el motor aún no espera esa aprobación en flujos por evento.`
     );
   }
 
@@ -416,9 +438,15 @@ export async function updateAutomationDefinitionStatus(
     // filter to the current version, otherwise a definition saved as PAUSED/DRAFT bypasses it.
     const { data: version } = await supabase
       .from('automation_definition_versions')
-      .select('action_steps')
+      .select('action_steps, template_id')
       .eq('id', def.current_version_id)
       .single();
+    const versionTemplate = version?.template_id ? FLOW_TEMPLATE_REGISTRY[version.template_id as string] : undefined;
+    if (versionTemplate && isApprovalWaitMissingForTemplate(versionTemplate)) {
+      throw new Error(
+        `No se puede habilitar la automatización '${versionTemplate.template_id}' porque requiere aprobación humana y el motor aún no espera esa aprobación en flujos por evento.`
+      );
+    }
     const steps = (version?.action_steps as Array<{ action_type?: string }> | null) || null;
     if (!steps) {
       throw new Error('No se puede habilitar una automatización cuya versión activa no se pudo verificar.');

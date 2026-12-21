@@ -43,7 +43,9 @@ const DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const TEACHER_A = "00000000-0000-4000-a004-000000000041";
 const TEACHER_B = "00000000-0000-4000-a004-000000000042";
 
-const EXECUTABLE_TEMPLATES = ["MF04", "MF06", "MF07", "RF05", "RF12", "RF14"] as const;
+// PROFEA-938 (Owner decision 2026-12-21): RF05 (event-driven + ALWAYS_HUMAN_APPROVAL) is not activable
+// until the engine waits for real human approval; it keeps a dedicated rejection test below.
+const EXECUTABLE_TEMPLATES = ["MF04", "MF06", "MF07", "RF12", "RF14"] as const;
 
 describe("P0-04 — Hard Certification of 6 Executable Flow Templates", () => {
   const adminClient = createClient(API_URL, SERVICE_ROLE_KEY, {
@@ -172,15 +174,25 @@ describe("P0-04 — Hard Certification of 6 Executable Flow Templates", () => {
     });
   }
 
-  it("Matrix Guard: Exactly 6 templates are E2E_EXECUTABLE, 11 PARTIAL, 12 CONTRACT_ONLY", () => {
+  it("RF05 cannot be activated (create or reactivate) until the engine waits for human approval", async () => {
+    await expect(
+      createOrActivateAutomationDefinition(adminClient, TEACHER_A, { templateId: "RF05", status: "ENABLED" })
+    ).rejects.toThrow(/aprobación humana/);
+    await expect(
+      createOrActivateAutomationDefinition(adminClient, TEACHER_A, { templateId: "RF05" })
+    ).rejects.toThrow(/aprobación humana/);
+  });
+
+  it("Matrix Guard: Exactly 5 templates are E2E_EXECUTABLE, 12 PARTIAL (incl. RF05), 12 CONTRACT_ONLY", () => {
     const catalog = getAutomationCatalog();
     const exec = catalog.filter((c) => c.executability === "E2E_EXECUTABLE");
     const partial = catalog.filter((c) => c.executability === "PARTIAL");
     const contract = catalog.filter((c) => c.executability === "CONTRACT_ONLY");
 
     expect(exec.map((c) => c.id).sort()).toEqual([...EXECUTABLE_TEMPLATES].sort());
-    expect(exec.length).toBe(6);
-    expect(partial.length).toBe(11);
+    expect(exec.length).toBe(5);
+    expect(partial.length).toBe(12);
+    expect(partial.map((c) => c.id)).toContain("RF05");
     expect(contract.length).toBe(12);
   });
 });
