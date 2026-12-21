@@ -284,4 +284,30 @@ describe("POST /api/payments/webhook", () => {
       p_provider_payment_id: "pay-dup",
     }));
   });
+
+  // PROFEA-943: eventos aprobados sin monto o moneda se rechazan (no se sustituyen por el canon).
+  it.each([
+    ["monto ausente", { currency_id: "CLP" }],
+    ["moneda ausente", { transaction_amount: 22000 }],
+    ["monto nulo", { transaction_amount: null, currency_id: "CLP" }],
+  ])("rechaza factura aprobada con %s sin aplicar entitlement", async (_label, fields) => {
+    mockInvoiceGet.mockResolvedValueOnce({
+      id: "inv-missing",
+      preapproval_id: "preapp-missing",
+      ...fields,
+      payment: { id: "pay-missing", status: "approved", status_detail: "accredited" },
+    });
+    const req = new Request("http://localhost/api/payments/webhook?type=subscription_authorized_payment&data.id=inv-missing", { method: "POST" });
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    expect(mockSupabase.rpc).not.toHaveBeenCalledWith("apply_verified_mp_payment_entitlement", expect.anything());
+  });
+
+  it("rechaza pago directo aprobado sin monto ni moneda", async () => {
+    mockPaymentGet.mockResolvedValueOnce({ id: "pay-x", status: "approved", external_reference: "user__profeaplus" });
+    const req = new Request("http://localhost/api/payments/webhook?type=payment&data.id=pay-x", { method: "POST" });
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    expect(mockSupabase.rpc).not.toHaveBeenCalledWith("apply_verified_mp_payment_entitlement", expect.anything());
+  });
 });
