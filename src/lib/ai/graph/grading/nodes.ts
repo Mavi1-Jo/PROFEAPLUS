@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RunnableConfig } from "@langchain/core/runnables";
 import { GradingStateAnnotation, RubricCriteria } from "./state";
 import { GEMINI_GRADING_MODEL } from "../../models";
 import { runGuardedAiGateway as runAiGateway } from "@/lib/ai-orchestration/aulaguard";
@@ -86,11 +87,17 @@ const GRADING_SAFETY_METADATA = {
   teacherReviewRequired: true,
 } as const;
 
+// PROFEA-963: sin userId el Gateway no registra el costo de la llamada.
+function getUserId(config?: RunnableConfig): string | undefined {
+  const userId = config?.configurable?.userId;
+  return typeof userId === "string" ? userId : undefined;
+}
+
 // ---------------------------------------------------------------------------
 // 1. EVALUADOR INICIAL
 // Prompt basado en: PROFEAPLUS prompts/v1/grading.json (system_instructions + prompt_template)
 // ---------------------------------------------------------------------------
-export async function evaluatorNode(state: typeof GradingStateAnnotation.State) {
+export async function evaluatorNode(state: typeof GradingStateAnnotation.State, config?: RunnableConfig) {
   const rubricInstructions = buildRubricInstructions(state.rubricCriteria);
 
   const textPrompt = `Eres un asistente de evaluación educativa chilena. Tu tarea es evaluar la respuesta o el archivo adjunto de un alumno de forma justa y constructiva, proporcionando una justificación clara basada en criterios pedagógicos y retroalimentación diferenciada para el estudiante.
@@ -119,6 +126,7 @@ REGLAS:
     responseSchema: evaluationGatewaySchema,
     temperature: 0.3,
     safetyMetadata: GRADING_SAFETY_METADATA,
+    userId: getUserId(config),
   };
 
   const response = await runAiGateway(request);
@@ -130,7 +138,7 @@ REGLAS:
 // ---------------------------------------------------------------------------
 // 2. REVISOR
 // ---------------------------------------------------------------------------
-export async function reviewerNode(state: typeof GradingStateAnnotation.State) {
+export async function reviewerNode(state: typeof GradingStateAnnotation.State, config?: RunnableConfig) {
   const rubricInstructions = buildRubricInstructions(state.rubricCriteria);
 
   const prompt = `Eres un Profesor Jefe Revisor experimentado en el sistema educativo. Tu rol es auditar borradores de evaluación para garantizar justicia y coherencia pedagógica.
@@ -159,6 +167,7 @@ INSTRUCCIONES DE REVISIÓN:
     responseSchema: reviewGatewaySchema,
     temperature: 0.4,
     safetyMetadata: GRADING_SAFETY_METADATA,
+    userId: getUserId(config),
   };
 
   const response = await runAiGateway(request);
@@ -173,7 +182,7 @@ INSTRUCCIONES DE REVISIÓN:
 // ---------------------------------------------------------------------------
 // 3. CORRECTOR
 // ---------------------------------------------------------------------------
-export async function correctorNode(state: typeof GradingStateAnnotation.State) {
+export async function correctorNode(state: typeof GradingStateAnnotation.State, config?: RunnableConfig) {
   const rubricInstructions = buildRubricInstructions(state.rubricCriteria);
 
   const isHuman = !!state.humanFeedback;
@@ -205,6 +214,7 @@ INSTRUCCIONES:
     responseSchema: evaluationGatewaySchema,
     temperature: 0.4,
     safetyMetadata: GRADING_SAFETY_METADATA,
+    userId: getUserId(config),
   };
 
   const response = await runAiGateway(request);
@@ -221,7 +231,7 @@ INSTRUCCIONES:
 // ---------------------------------------------------------------------------
 // 4. MAESTRO FINAL
 // ---------------------------------------------------------------------------
-export async function finalMasterNode(state: typeof GradingStateAnnotation.State) {
+export async function finalMasterNode(state: typeof GradingStateAnnotation.State, config?: RunnableConfig) {
   const prompt = `Eres el Revisor Maestro del sistema de evaluación educativa chilena. Tu único trabajo es pulir la redacción final de una evaluación ya aprobada.
 
 Borrador Final Aprobado:
@@ -241,6 +251,7 @@ INSTRUCCIONES:
     responseSchema: evaluationGatewaySchema,
     temperature: 0.4,
     safetyMetadata: GRADING_SAFETY_METADATA,
+    userId: getUserId(config),
   };
 
   const response = await runAiGateway(request);
