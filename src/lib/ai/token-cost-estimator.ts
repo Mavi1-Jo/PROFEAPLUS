@@ -51,15 +51,16 @@ export const PRICING_RATES: Record<string, { inputPer1M: number; cachedInputPer1
   "gemini-3.6-flash": { inputPer1M: 0.75, cachedInputPer1M: 0.075, outputPer1M: 3.75 }, // Introductory through 2026-12-31
   "gemini-3.7-flash": { inputPer1M: 0.75, cachedInputPer1M: 0.075, outputPer1M: 3.75 }, // Introductory through 2026-12-31
   // Historical & Multi-model canonical catalog lookup entries
-  "gemini-2.5-flash": { inputPer1M: 0.075, cachedInputPer1M: 0.01875, outputPer1M: 0.3 },
-  "gemini-2.5-pro": { inputPer1M: 1.25, cachedInputPer1M: 0.3125, outputPer1M: 5.00 },
+  // PROFEA-964: gemini-2.5-* y deepseek-r1 segun el catalogo del AI Gateway (2026-12-22, tramo base).
+  "gemini-2.5-flash": { inputPer1M: 0.30, cachedInputPer1M: 0.03, outputPer1M: 2.50 },
+  "gemini-2.5-pro": { inputPer1M: 1.25, cachedInputPer1M: 0.125, outputPer1M: 10.00 },
   "gemini-1.5-flash": { inputPer1M: 0.075, cachedInputPer1M: 0.01875, outputPer1M: 0.3 },
   "gpt-4o": { inputPer1M: 2.50, cachedInputPer1M: 1.25, outputPer1M: 10.00 },
   "gpt-4o-mini": { inputPer1M: 0.15, cachedInputPer1M: 0.075, outputPer1M: 0.60 },
   "claude-3-5-sonnet": { inputPer1M: 3.00, cachedInputPer1M: 0.30, outputPer1M: 15.00 },
   "claude-3-5-haiku": { inputPer1M: 0.80, cachedInputPer1M: 0.08, outputPer1M: 4.00 },
   "deepseek-chat": { inputPer1M: 0.14, cachedInputPer1M: 0.014, outputPer1M: 0.28 },
-  "deepseek-r1": { inputPer1M: 0.55, cachedInputPer1M: 0.14, outputPer1M: 2.19 },
+  "deepseek-r1": { inputPer1M: 1.35, cachedInputPer1M: 1.35, outputPer1M: 5.40 },
   "default": { inputPer1M: 0.1, cachedInputPer1M: 0.025, outputPer1M: 0.5 },
 };
 

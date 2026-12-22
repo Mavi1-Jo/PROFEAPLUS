@@ -31,10 +31,10 @@ describe("AI Orchestration Unit Contracts", () => {
         operation: "general",
       });
       expect(cost).toBeGreaterThan(0);
-      // 1000 input tokens = (1000 / 1000000) * 0.075 = 0.000075
-      // 500 output tokens = (500 / 1000000) * 0.3 = 0.00015
-      // total = 0.000225
-      expect(cost).toBe(0.000225);
+      // 1000 input tokens = (1000 / 1000000) * 0.30 = 0.0003
+      // 500 output tokens = (500 / 1000000) * 2.50 = 0.00125
+      // total = 0.00155
+      expect(cost).toBe(0.00155);
     });
 
     it("falls back to default positive pricing for unknown models", () => {
