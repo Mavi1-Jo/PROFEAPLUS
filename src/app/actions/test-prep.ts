@@ -3633,7 +3633,8 @@ export async function exportTestPrepDocumentDocx(
       .replace(/[-:T]/g, "")
       .slice(0, 12);
     const versionSuffix = version === "student" ? "-estudiante" : "-docente";
-    const filename = `preparacion-prueba-${slug}${versionSuffix}-${ts}.docx`;
+    // sufijo unico: la marca de tiempo llega al minuto y Storage no sobrescribe
+    const filename = `preparacion-prueba-${slug}${versionSuffix}-${ts}-${crypto.randomBytes(3).toString("hex")}.docx`;
     const storagePath = `${user.id}/${documentId}/${filename}`;
 
     const { error: uploadError } = await supabase.storage
@@ -3766,7 +3767,8 @@ export async function exportTestPrepDocumentPdf(
       .replace(/[-:T]/g, "")
       .slice(0, 12);
     const versionSuffix = version === "student" ? "-estudiante" : "-docente";
-    const filename = `preparacion-prueba-${slug}${versionSuffix}-${ts}.pdf`;
+    // sufijo unico: la marca de tiempo llega al minuto y Storage no sobrescribe
+    const filename = `preparacion-prueba-${slug}${versionSuffix}-${ts}-${crypto.randomBytes(3).toString("hex")}.pdf`;
     const storagePath = `${user.id}/${documentId}/${filename}`;
 
     const { error: uploadError } = await supabase.storage
@@ -3883,49 +3885,33 @@ export async function createTestPrepShareLink(input: {
       };
     }
 
+    // PROFEA-19: el enlace publico es para estudiantes; nunca puede apuntar a la version docente
+    // (lleva la clave de respuestas).
     let exportId: string;
 
     if (input.exportId) {
       const { data: exp, error: expError } = await supabase
         .from("test_prep_exports")
-        .select("id, status")
+        .select("id, status, storage_path")
         .eq("id", input.exportId)
         .eq("document_id", input.documentId)
         .eq("user_id", user.id)
         .is("deleted_at", null)
         .single();
 
-      if (expError || !exp || exp.status !== "ready") {
+      if (expError || !exp || exp.status !== "ready" || !/-estudiante-\d{12}(-[0-9a-f]{6})?\.docx$/.test(String(exp.storage_path))) {
         return {
           ok: false,
           error:
-            "El DOCX indicado no está disponible. Genera un DOCX antes de crear un link.",
+            "El DOCX indicado no está disponible para estudiantes. Crea el link sin elegir un archivo.",
           code: "EXPORT_NOT_READY",
         };
       }
       exportId = exp.id as string;
     } else {
-      const { data: latestExp, error: latestError } = await supabase
-        .from("test_prep_exports")
-        .select("id, status")
-        .eq("document_id", input.documentId)
-        .eq("user_id", user.id)
-        .eq("format", "docx")
-        .eq("status", "ready")
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .single();
-
-      if (latestError || !latestExp) {
-        return {
-          ok: false,
-          error:
-            "Primero genera un DOCX antes de crear un link para estudiantes.",
-          code: "NO_EXPORT_READY",
-        };
-      }
-      exportId = latestExp.id as string;
+      const studentExport = await exportTestPrepDocumentDocx(input.documentId, "student");
+      if (!studentExport.ok) return studentExport;
+      exportId = studentExport.data.exportId;
     }
 
     const token = createShareToken();
