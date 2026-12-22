@@ -16,6 +16,7 @@ vi.mock("@/app/actions/grading", () => ({
 }));
 vi.mock("@/app/actions/grading-persistence", () => ({
   createGradingRecord: (p: unknown) => createRecord(p),
+  updateGradingReview: async () => ({ ok: true }),
 }));
 vi.mock("@/app/actions/assessments", () => ({
   saveAssessment: (p: unknown) => saveAssessment(p),
