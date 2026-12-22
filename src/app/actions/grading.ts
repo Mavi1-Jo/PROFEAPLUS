@@ -160,7 +160,8 @@ export async function* runGradingAgent(
       return;
     }
 
-    const config = { configurable: { thread_id: threadId } };
+    // PROFEA-963: el userId de la sesión asocia el costo de cada llamada al docente.
+    const config = { configurable: { thread_id: threadId, userId: user.id } };
     const graph = await getGradingGraph();
 
     let stateSnapshot = await graph.getState(config);

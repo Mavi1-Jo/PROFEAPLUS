@@ -1,6 +1,7 @@
 "use server";
 
 import { createGradingRecord, listGradingRecords } from "./grading-persistence";
+import { parseGradeInput } from "@/lib/grading/grade-input";
 
 export interface Assessment {
   id: string;
@@ -42,8 +43,6 @@ export async function saveAssessment(params: {
 }): Promise<{ success: true; id?: string }> {
   if (!params.studentId) throw new Error("Un alumno es requerido para guardar");
 
-  const numericScore = parseFloat(params.finalGrade);
-
   const result = await createGradingRecord({
     courseId: params.courseId,
     studentId: params.studentId,
@@ -52,7 +51,7 @@ export async function saveAssessment(params: {
     inputType: params.title || "Evaluación general",
     teacherInstructions: params.inputText,
     aiDraftFeedback: JSON.stringify(params.aiSuggestionJson),
-    suggestedScore: isNaN(numericScore) ? null : numericScore,
+    suggestedScore: parseGradeInput(params.finalGrade),
   });
 
   if (!result.ok) {
