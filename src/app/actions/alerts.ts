@@ -389,47 +389,119 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
   }
 
   // ── Rule 4: pending_review ───────────────────────────────────────────────
+  const rule4DedupeKeys = roster
+    .map((es) => {
+      const entry = entryMap.get(es.id);
+      return entry ? `pending_review:${entry.id}` : null;
+    })
+    .filter((k): k is string => k !== null);
+
+  let existingRule4Alerts: Array<{ id: string; dedupe_key: string; status: string }> = [];
+  if (rule4DedupeKeys.length > 0) {
+    const { data } = await supabase
+      .from("alerts")
+      .select("id, dedupe_key, status")
+      .eq("user_id", user.id)
+      .in("dedupe_key", rule4DedupeKeys);
+    existingRule4Alerts = data || [];
+  }
+
+  const rule4AlertsMap = new Map(existingRule4Alerts.map(a => [a.dedupe_key, a]));
+
+  const newRule4Alerts: Record<string, unknown>[] = [];
+  const reopenRule4AlertIds: string[] = [];
+  const resolveRule4AlertIds: string[] = [];
+  const newRule4Events: Record<string, unknown>[] = [];
+
   for (const es of roster) {
     const entry = entryMap.get(es.id);
     if (!entry) continue;
 
     const dedupeKey = `pending_review:${entry.id}`;
+    const existingAlert = rule4AlertsMap.get(dedupeKey);
+
     if (entry.status === "pending_review") {
-      const alertResult = await upsertAlert(supabase, {
-        userId: user.id,
-        dedupeKey,
-        alertType: "pending_review",
-        severity: "info",
-        title: "Corrección pendiente de revisión",
-        description: "La nota está en estado 'En revisión' y aún no se ha publicado.",
-        recommendedAction: "Revisar la corrección y publicar o devolver a borrador.",
-        courseId,
-        studentId: es.student_id,
-        evaluationId,
-        evaluationStudentId: es.id,
-        gradebookEntryId: entry.id,
-      });
-      if (alertResult === "active") {
-        alertsExisting++;
+      if (existingAlert) {
+        if (existingAlert.status === "open" || existingAlert.status === "in_progress") {
+          alertsExisting++;
+        } else {
+          reopenRule4AlertIds.push(existingAlert.id);
+          newRule4Events.push({
+            user_id: user.id,
+            event_type: "pending_review",
+            severity: "info",
+            title: "Corrección pendiente de revisión",
+            course_id: courseId,
+            student_id: es.student_id,
+            evaluation_id: evaluationId,
+            evaluation_student_id: es.id,
+            gradebook_entry_id: entry.id,
+          });
+          alertsCreated++;
+        }
       } else {
-        const evtId = await insertSystemEvent(supabase, {
-          userId: user.id,
-          eventType: "pending_review",
+        newRule4Alerts.push({
+          user_id: user.id,
+          dedupe_key: dedupeKey,
+          alert_type: "pending_review",
+          severity: "info",
+          status: "open",
+          title: "Corrección pendiente de revisión",
+          description: "La nota está en estado 'En revisión' y aún no se ha publicado.",
+          recommended_action: "Revisar la corrección y publicar o devolver a borrador.",
+          course_id: courseId,
+          student_id: es.student_id,
+          evaluation_id: evaluationId,
+          evaluation_student_id: es.id,
+          gradebook_entry_id: entry.id,
+        });
+        newRule4Events.push({
+          user_id: user.id,
+          event_type: "pending_review",
           severity: "info",
           title: "Corrección pendiente de revisión",
-          courseId,
-          studentId: es.student_id,
-          evaluationId,
-          evaluationStudentId: es.id,
-          gradebookEntryId: entry.id,
+          course_id: courseId,
+          student_id: es.student_id,
+          evaluation_id: evaluationId,
+          evaluation_student_id: es.id,
+          gradebook_entry_id: entry.id,
         });
-        if (evtId) eventsCreated++;
         alertsCreated++;
       }
     } else {
-      const resolved = await resolveStaleAlert(supabase, user.id, dedupeKey);
-      if (resolved) alertsResolved++;
+      if (existingAlert && (existingAlert.status === "open" || existingAlert.status === "in_progress")) {
+        resolveRule4AlertIds.push(existingAlert.id);
+        alertsResolved++;
+      }
     }
+  }
+
+  if (newRule4Alerts.length > 0) {
+    await supabase.from("alerts").insert(newRule4Alerts);
+  }
+  if (reopenRule4AlertIds.length > 0) {
+    await supabase
+      .from("alerts")
+      .update({
+        status: "open",
+        resolved_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .in("id", reopenRule4AlertIds);
+  }
+  if (resolveRule4AlertIds.length > 0) {
+    await supabase
+      .from("alerts")
+      .update({
+        status: "resolved",
+        resolved_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .in("id", resolveRule4AlertIds);
+  }
+  if (newRule4Events.length > 0) {
+    const { data } = await supabase.from("system_events").insert(newRule4Events).select("id");
+    eventsCreated += data?.length || 0;
   }
 
   // ── Rule 5: evaluation_incomplete ────────────────────────────────────────
