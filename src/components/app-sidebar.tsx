@@ -135,7 +135,7 @@ const mainGroups: NavGroup[] = [
       { name: "Mensajes a apoderados", href: "/app/comunicaciones", icon: MessageSquare },
       { name: "Reuniones de apoderados", href: "/app/reuniones", icon: Users },
       { name: "Informes de estudiantes", href: "/app/informes", icon: FileText },
-      { name: "Revisor pedagógico", href: "/app/revision-pedagogica", icon: ShieldCheck },
+      { name: "Asistente de redacción docente", href: "/app/revision-pedagogica", icon: ShieldCheck },
     ],
   },
   {
