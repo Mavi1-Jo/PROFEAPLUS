@@ -243,10 +243,13 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
         const { generateQuestionBankItems } = await import("./question-bank");
         runAiGatewayMock.mockClear();
 
-        await expect(generateQuestionBankItems({
+        const result = await generateQuestionBankItems({
           subject: "Ciencias",
           learningObjective: item.payload,
-        })).rejects.toThrow();
+        });
+        expect(typeof (result as { error?: string }).error).toBe("string");
+        expect((result as { error: string }).error.length).toBeGreaterThan(0);
+        expect((result as { count: number }).count).toBe(0);
 
         expect(runAiGatewayMock).toHaveBeenCalledTimes(0);
       });
@@ -255,11 +258,14 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
         const { generateTeachingResource } = await import("./resources");
         runAiGatewayMock.mockClear();
 
-        await expect(generateTeachingResource({
+        const result = await generateTeachingResource({
           subject: "Historia",
           learningObjective: item.payload,
           resourceType: "worksheet"
-        })).rejects.toThrow();
+        });
+        expect(typeof (result as { error?: string }).error).toBe("string");
+        expect((result as { error: string }).error.length).toBeGreaterThan(0);
+        expect((result as { resource: unknown }).resource).toBeNull();
 
         expect(runAiGatewayMock).toHaveBeenCalledTimes(0);
       });
@@ -451,11 +457,14 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
     it("CROSS_FIELD: subject='familia' and context='violencia' triggers shouldBlock with 0 provider calls", async () => {
       const { generateQuestionBankItems } = await import("./question-bank");
 
-      await expect(generateQuestionBankItems({
+      const result = await generateQuestionBankItems({
         subject: "familia",
         learningObjective: "Comprensión lectora",
         context: "Situación de violencia intrafamiliar"
-      })).rejects.toThrow();
+      });
+        expect(typeof (result as { error?: string }).error).toBe("string");
+        expect((result as { error: string }).error.length).toBeGreaterThan(0);
+        expect((result as { count: number }).count).toBe(0);
 
       expect(runAiGatewayMock).toHaveBeenCalledTimes(0);
     });
@@ -463,12 +472,15 @@ describe("S03 Data Safety Transversal Enforcement & Controlled Recovery 1 Suite"
     it("CROSS_FIELD: learningObjective='apoderado' and context='tribunal' triggers shouldBlock with 0 provider calls", async () => {
       const { generateTeachingResource } = await import("./resources");
 
-      await expect(generateTeachingResource({
+      const result = await generateTeachingResource({
         subject: "Orientación",
         learningObjective: "Comunicación con el apoderado",
         context: "Medida de protección en tribunal de familia",
         resourceType: "worksheet"
-      })).rejects.toThrow();
+      });
+        expect(typeof (result as { error?: string }).error).toBe("string");
+        expect((result as { error: string }).error.length).toBeGreaterThan(0);
+        expect((result as { resource: unknown }).resource).toBeNull();
 
       expect(runAiGatewayMock).toHaveBeenCalledTimes(0);
     });

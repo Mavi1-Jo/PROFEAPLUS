@@ -8,6 +8,7 @@ import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
 import { prepareFreeTextPayloadForAi } from "@/lib/ai-safety/data-safety-check";
+import { toAiActionErrorMessage } from "@/lib/ai/action-error";
 
 export type TeachingResource = {
   id: string;
@@ -189,7 +190,7 @@ export async function deleteTeachingResource(id: string) {
   revalidatePath("/app/recursos");
 }
 
-export async function generateTeachingResource(input: {
+async function generateTeachingResourceCore(input: {
   courseId?: string | null;
   studentId?: string | null;
   subject?: string | null;
@@ -361,4 +362,14 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
   revalidatePath("/app/recursos");
 
   return { resource: inserted };
+}
+
+export async function generateTeachingResource(input: Parameters<typeof generateTeachingResourceCore>[0]) {
+  try {
+    return await generateTeachingResourceCore(input);
+  } catch (err) {
+    const message = toAiActionErrorMessage(err);
+    if (message === null) throw err;
+    return { resource: null, error: message };
+  }
 }

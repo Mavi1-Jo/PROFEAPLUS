@@ -136,7 +136,7 @@ describe("S06-RX — Server Actions Cross-Tenant Security Suite", () => {
     let rejected = false;
     let errMsg = "";
     try {
-      await generateTeachingResource({
+      const result = await generateTeachingResource({
         courseId: courseB, // Foreign Teacher B course
         studentId: studentA,
         learningObjective: "Álgebra Lineal",
@@ -144,6 +144,11 @@ describe("S06-RX — Server Actions Cross-Tenant Security Suite", () => {
         level: "Secundaria",
         resourceType: "activity"
       });
+      // PROFEA-955: los errores esperados se devuelven como { error } (no se lanzan)
+      if ("error" in result && result.error) {
+        rejected = true;
+        errMsg = result.error;
+      }
     } catch (err: unknown) {
       rejected = true;
       errMsg = err instanceof Error ? err.message : String(err);
@@ -160,12 +165,17 @@ describe("S06-RX — Server Actions Cross-Tenant Security Suite", () => {
     let rejected = false;
     let errMsg = "";
     try {
-      await generateQuestionBankItems({
+      const result = await generateQuestionBankItems({
         courseId: courseB, // Foreign Teacher B course
         learningObjective: "Geometría",
         subject: "Matemáticas",
         level: "Secundaria"
       });
+      // PROFEA-955: los errores esperados se devuelven como { error } (no se lanzan)
+      if ("error" in result && result.error) {
+        rejected = true;
+        errMsg = result.error;
+      }
     } catch (err: unknown) {
       rejected = true;
       errMsg = err instanceof Error ? err.message : String(err);

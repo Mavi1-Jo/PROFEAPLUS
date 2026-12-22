@@ -398,13 +398,15 @@ describe("S06 — Multi-Tenant Relational Isolation Suite", () => {
   test("SERVER ACTION: generateTeachingResource with foreign/blocked content safely rejected with safe message", async () => {
     let thrownError: Error | null = null;
     try {
-      await generateTeachingResource({
+      const result = await generateTeachingResource({
         subject: "Matemáticas",
         level: "8vo Básico",
         learningObjective: "OA 01",
         resourceType: "guide",
         context: "RUT 12.345.678-9 y teléfono +56912345678" // PII / unsafe content
       });
+      // PROFEA-955: los errores esperados se devuelven como { error } (no se lanzan)
+      if ("error" in result && result.error) thrownError = new Error(result.error);
     } catch (e) {
       thrownError = e as Error;
     }
@@ -420,7 +422,7 @@ describe("S06 — Multi-Tenant Relational Isolation Suite", () => {
   test("SERVER ACTION: generateQuestionBankItems with blocked/unsafe content safely rejected", async () => {
     let thrownError: Error | null = null;
     try {
-      await generateQuestionBankItems({
+      const result = await generateQuestionBankItems({
         subject: "Historia",
         level: "1ro Medio",
         learningObjective: "OA 03",
@@ -430,6 +432,8 @@ describe("S06 — Multi-Tenant Relational Isolation Suite", () => {
         count: 2,
         context: "Datos de contacto: correo@profesor.cl con clave secreta"
       });
+      // PROFEA-955: los errores esperados se devuelven como { error } (no se lanzan)
+      if ("error" in result && result.error) thrownError = new Error(result.error);
     } catch (e) {
       thrownError = e as Error;
     }

@@ -38,6 +38,8 @@ export interface CurriculumOaPickerProps {
   placeholder?: string;
   maxLength?: number;
   className?: string;
+  /** Texto de ayuda del ingreso libre (por defecto promete conservar el texto tal cual). */
+  manualHelperText?: string;
 }
 
 const SUBJECT_OPTIONS: { value: SubjectArea; label: string }[] = [
@@ -77,6 +79,7 @@ export function CurriculumOaPicker({
   placeholder = "Ej: Fortalecer lectura inicial y comprensión de textos breves.",
   maxLength = 2000,
   className = "",
+  manualHelperText = "Ingreso libre: escribe o pega tus propios objetivos pedagógicos. Se conservarán exactamente como los redactes.",
 }: CurriculumOaPickerProps) {
   const [mode, setMode] = useState<"suggested" | "manual">("suggested");
   const [userSubject, setUserSubject] = useState<SubjectArea | "" | null>(null);
@@ -346,7 +349,7 @@ export function CurriculumOaPicker({
         <div className="flex items-center gap-2 p-2 rounded-md bg-muted/40 text-xs text-muted-foreground">
           <Info className="w-3.5 h-3.5 shrink-0 text-primary" />
           <span>
-            Ingreso libre: escribe o pega tus propios objetivos pedagógicos. Se conservarán exactamente como los redactes.
+            {manualHelperText}
           </span>
         </div>
       )}

@@ -219,6 +219,7 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
 
           <CurriculumOaPicker
             id="ev-oa-picker"
+            manualHelperText={'Ingreso libre: escribe tus objetivos. Los códigos "OA nn" que incluyas (por ejemplo "OA 04") quedan asociados a la evaluación y se muestran en ella; el resto del texto no se guarda.'}
             subject={subject}
             level={courses.find((c) => c.id === courseId)?.level ?? undefined}
             value={oaText}

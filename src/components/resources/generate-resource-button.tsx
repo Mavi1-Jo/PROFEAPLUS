@@ -122,6 +122,10 @@ export function GenerateResourceButton({ courses = [] }: GenerateResourceButtonP
         creditMode: selectedMode,
         idempotencyKey: currentKey,
       });
+      if ("error" in result && result.error) {
+        toast.error(result.error);
+        return;
+      }
       toast.success(`Recurso "${result.resource?.title}" generado con IA`);
       idempotencyKeyRef.current = null;
       lastPayloadRef.current = null;

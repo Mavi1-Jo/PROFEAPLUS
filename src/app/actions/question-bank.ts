@@ -8,6 +8,7 @@ import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
 import { prepareFreeTextPayloadForAi } from "@/lib/ai-safety/data-safety-check";
+import { toAiActionErrorMessage } from "@/lib/ai/action-error";
 
 export type QuestionBankItem = {
   id: string;
@@ -182,7 +183,7 @@ export async function deleteQuestionBankItem(id: string) {
   revalidatePath("/app/banco-preguntas");
 }
 
-export async function generateQuestionBankItems(input: {
+async function generateQuestionBankItemsCore(input: {
   courseId?: string | null;
   subject?: string | null;
   level?: string | null;
@@ -359,4 +360,14 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
   revalidatePath("/app/banco-preguntas");
 
   return result;
+}
+
+export async function generateQuestionBankItems(input: Parameters<typeof generateQuestionBankItemsCore>[0]) {
+  try {
+    return await generateQuestionBankItemsCore(input);
+  } catch (err) {
+    const message = toAiActionErrorMessage(err);
+    if (message === null) throw err;
+    return { inserted: [], count: 0, error: message };
+  }
 }
