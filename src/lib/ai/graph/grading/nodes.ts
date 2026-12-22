@@ -75,6 +75,10 @@ ${criteriaList}
 El puntaje total máximo es: ${totalPoints} puntos.`;
 }
 
+// PROFEA-962: el libro de notas guarda un número de 1,0 a 7,0.
+const GRADE_FORMAT_RULE =
+  'En "suggested_grade" escribe solo la nota en escala chilena de 1.0 a 7.0, como número (por ejemplo "5.5"), sin texto ni fracciones. Si hay puntaje, detállalo en la justificación junto con cómo lo convertiste a nota.';
+
 // Constant safety metadata for sensitive grading_feedback operation
 const GRADING_SAFETY_METADATA = {
   safeContextApplied: true,
@@ -105,7 +109,8 @@ REGLAS:
 2. La retroalimentación debe ser empática y motivadora.
 3. Identifica al menos 2 fortalezas y 2 áreas de mejora.
 4. Si hay rúbrica, la justificación debe referirse a los criterios específicos.
-5. Asigna la nota considerando el nivel real del trabajo, sin ser excesivamente permisivo ni punitivo.`;
+5. Asigna la nota considerando el nivel real del trabajo, sin ser excesivamente permisivo ni punitivo.
+6. ${GRADE_FORMAT_RULE}`;
 
   const request: AiGatewayRequest = {
     operation: "grading_feedback",
@@ -190,7 +195,8 @@ INSTRUCCIONES:
 2. Si el feedback pide ajustar la nota, ajústala y actualiza la justificación acorde.
 3. Mantén la coherencia entre nota, fortalezas, mejoras y retroalimentación.
 4. La retroalimentación al alumno debe seguir siendo empática y en segunda persona.
-5. No ignores ningún punto del feedback; cada observación debe reflejarse en el resultado.`;
+5. No ignores ningún punto del feedback; cada observación debe reflejarse en el resultado.
+6. ${GRADE_FORMAT_RULE}`;
 
   const request: AiGatewayRequest = {
     operation: "grading_feedback",

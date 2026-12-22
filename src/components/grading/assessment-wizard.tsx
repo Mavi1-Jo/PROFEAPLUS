@@ -13,6 +13,7 @@ import { runGradingAgent, approveAndSyncGradingAction } from "@/app/actions/grad
 import { createGradingRecord } from "@/app/actions/grading-persistence";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
+import { parseGradeInput, prefillGradeInput } from "@/lib/grading/grade-input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isAuthError } from "@/lib/auth-errors";
 import { AI_TRUNCATION_MARKER, DATA_LIMITS } from "@/lib/data-limits";
@@ -290,7 +291,7 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
 
         if (status === "completed") {
           setSuggestion(draft ?? null);
-          setFinalGrade(draft?.suggested_grade || "");
+          setFinalGrade(prefillGradeInput(draft?.suggested_grade ?? ""));
           setStep(4);
           setLoading(false);
           toast.success("¡Evaluación finalizada!");
@@ -352,7 +353,7 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
 
         if (status === "completed") {
           setSuggestion(draft ?? null);
-          setFinalGrade(draft?.suggested_grade || "");
+          setFinalGrade(prefillGradeInput(draft?.suggested_grade ?? ""));
           setStep(4);
           toast.success("¡Evaluación finalizada!");
           idempotencyKeyRef.current = null;
@@ -378,9 +379,13 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
   async function handleRegisterInGradebook() {
     if (!requireAuth()) return;
     if (!suggestion || !studentId || !targetEvaluationId) return;
+    const gradeNum = parseGradeInput(finalGrade);
+    if (gradeNum === null) {
+      toast.error("Escribe la nota final como número, por ejemplo 5,5.");
+      return;
+    }
     setRegistering(true);
     try {
-      const gradeNum = finalGrade ? parseFloat(finalGrade) : 0;
       let recId = currentGradingRecordId;
       if (!recId) {
         const created = await createGradingRecord({
@@ -432,6 +437,10 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
     }
     if (!targetEvaluationId) {
       toast.error("Selecciona una evaluación antes de guardar.");
+      return;
+    }
+    if (finalGrade.trim() !== "" && parseGradeInput(finalGrade) === null) {
+      toast.error("Escribe la nota final como número, por ejemplo 5,5.");
       return;
     }
     setSaving(true);
@@ -815,14 +824,22 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
           <CardContent className="space-y-6">
             <div className="flex items-center gap-4 p-4 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg border border-emerald-200 dark:border-emerald-900">
               <div>
-                <Label className="text-xs text-emerald-800 dark:text-emerald-300 uppercase tracking-wider font-semibold">
+                <Label htmlFor="final-grade" className="text-xs text-emerald-800 dark:text-emerald-300 uppercase tracking-wider font-semibold">
                   Calificación Final Aprobada
                 </Label>
                 <Input
+                  id="final-grade"
                   className="w-24 mt-1 font-bold text-lg"
                   value={finalGrade}
                   onChange={(e) => setFinalGrade(e.target.value)}
                 />
+                {parseGradeInput(finalGrade) === null && (
+                  <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                    {finalGrade.trim() === "" && suggestion.suggested_grade
+                      ? `La IA sugirió: «${suggestion.suggested_grade}». Escribe la nota final como número, por ejemplo 5,5.`
+                      : "Escribe solo el número, por ejemplo 5,5."}
+                  </p>
+                )}
               </div>
             </div>
 
