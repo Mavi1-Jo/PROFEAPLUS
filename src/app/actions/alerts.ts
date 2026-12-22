@@ -25,33 +25,20 @@ export interface AlertSummary {
   byType: Record<string, number>;
 }
 
+
 // ─── helpers ────────────────────────────────────────────────────────────────
 
-// Resolves a stale alert when its triggering condition no longer exists.
-// Covers open AND in_progress so a teacher-acknowledged alert is still auto-resolved.
-async function resolveStaleAlert(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+function processStaleAlert(
   userId: string,
-  dedupeKey: string
+  dedupeKey: string,
+  existingAlertsMap: Map<string, { id: string; status: string; alertType?: string }>,
+  alertIdsToResolve: string[]
 ) {
-  const { data: existing } = await supabase
-    .from("alerts")
-    .select("id, status")
-    .eq("user_id", userId)
-    .eq("dedupe_key", dedupeKey)
-    .single();
-
-  const status = (existing as { id: string; status: string } | null)?.status;
-  if (existing && (status === "open" || status === "in_progress")) {
-    await supabase
-      .from("alerts")
-      .update({
-        status: "resolved",
-        resolved_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", (existing as { id: string }).id)
-      .eq("user_id", userId);
+  const existing = existingAlertsMap.get(dedupeKey);
+  if (existing && (existing.status === "open" || existing.status === "in_progress")) {
+    alertIdsToResolve.push(existing.id);
+    // update state so we don't resolve it again
+    existing.status = "resolved";
     return true;
   }
   return false;
@@ -74,41 +61,24 @@ interface UpsertAlertInput {
   systemEventId?: string | null;
 }
 
-// Returns:
-//   "active"  — alert already exists and is open/in_progress; no new system_event needed
-//   "created" — alert was new or was reopened from resolved/dismissed; system_event already created by caller
-async function upsertAlert(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  input: UpsertAlertInput
-): Promise<"created" | "active"> {
-  const { data: existing } = await supabase
-    .from("alerts")
-    .select("id, status")
-    .eq("user_id", input.userId)
-    .eq("dedupe_key", input.dedupeKey)
-    .single();
+function processUpsertAlert(
+  input: UpsertAlertInput,
+  existingAlertsMap: Map<string, { id: string; status: string; alertType?: string }>,
+  alertsToInsert: Record<string, unknown>[],
+  alertIdsToUpdate: string[]
+): "created" | "active" {
+  const existing = existingAlertsMap.get(input.dedupeKey);
 
   if (existing) {
-    const status = (existing as { id: string; status: string }).status;
-    if (status === "open" || status === "in_progress") {
-      // Condition persists and alert is already active — no duplicate event needed.
+    if (existing.status === "open" || existing.status === "in_progress") {
       return "active";
     }
-    // Condition reappeared after being resolved/dismissed → reopen alert.
-    // Counts as "created" so caller emits a new system_event for the re-occurrence.
-    await supabase
-      .from("alerts")
-      .update({
-        status: "open",
-        resolved_at: null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", (existing as { id: string }).id)
-      .eq("user_id", input.userId);
+    alertIdsToUpdate.push(existing.id);
+    existing.status = "open"; // local map update
     return "created";
   }
 
-  const row: Record<string, unknown> = {
+  alertsToInsert.push({
     user_id: input.userId,
     dedupe_key: input.dedupeKey,
     alert_type: input.alertType,
@@ -124,17 +94,15 @@ async function upsertAlert(
     assessment_submission_id: input.assessmentSubmissionId ?? null,
     gradebook_entry_id: input.gradebookEntryId ?? null,
     system_event_id: input.systemEventId ?? null,
-  };
+  });
 
-  const { error } = await supabase.from("alerts").insert(row);
-  if (error && !error.message.includes("duplicate key")) {
-    throw new Error(error.message);
-  }
+  // To avoid duplicate insertions in the same run if the same dedupe key is hit twice
+  existingAlertsMap.set(input.dedupeKey, { id: "temp-" + input.dedupeKey, status: "open", alertType: input.alertType });
+
   return "created";
 }
 
-async function insertSystemEvent(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+function processInsertSystemEvent(
   input: {
     userId: string;
     eventType: string;
@@ -147,31 +115,27 @@ async function insertSystemEvent(
     evaluationStudentId?: string | null;
     assessmentSubmissionId?: string | null;
     gradebookEntryId?: string | null;
-  }
-): Promise<string | null> {
-  const { data, error } = await supabase
-    .from("system_events")
-    .insert({
-      user_id: input.userId,
-      event_type: input.eventType,
-      severity: input.severity,
-      title: input.title,
-      description: input.description ?? null,
-      course_id: input.courseId ?? null,
-      student_id: input.studentId ?? null,
-      evaluation_id: input.evaluationId ?? null,
-      evaluation_student_id: input.evaluationStudentId ?? null,
-      assessment_submission_id: input.assessmentSubmissionId ?? null,
-      gradebook_entry_id: input.gradebookEntryId ?? null,
-    })
-    .select("id")
-    .single();
-
-  if (error) return null;
-  return (data as { id: string } | null)?.id ?? null;
+  },
+  eventsToInsert: Record<string, unknown>[]
+) {
+  eventsToInsert.push({
+    user_id: input.userId,
+    event_type: input.eventType,
+    severity: input.severity,
+    title: input.title,
+    description: input.description ?? null,
+    course_id: input.courseId ?? null,
+    student_id: input.studentId ?? null,
+    evaluation_id: input.evaluationId ?? null,
+    evaluation_student_id: input.evaluationStudentId ?? null,
+    assessment_submission_id: input.assessmentSubmissionId ?? null,
+    gradebook_entry_id: input.gradebookEntryId ?? null,
+  });
+  return true;
 }
 
 // ─── main engine ────────────────────────────────────────────────────────────
+
 
 export async function runAlertEngineForEvaluation(evaluationId: string): Promise<{
   eventsCreated: number;
@@ -243,10 +207,27 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
     (entries ?? []).map((e: EntryRow) => [e.evaluation_student_id, e])
   );
 
+
+  const { data: existingAlerts } = await supabase
+    .from("alerts")
+    .select("id, status, dedupe_key, alert_type")
+    .eq("user_id", user.id)
+    .eq("evaluation_id", evaluationId);
+
+  const existingAlertsMap = new Map<string, { id: string; status: string; alertType?: string }>(
+    (existingAlerts ?? []).map((a: { id: string; status: string; dedupe_key: string; alert_type: string }) => [a.dedupe_key, { id: a.id, status: a.status, alertType: a.alert_type }])
+  );
+
   let eventsCreated = 0;
   let alertsCreated = 0;
   let alertsExisting = 0;
   let alertsResolved = 0;
+
+  const alertsToInsert: Record<string, unknown>[] = [];
+  const alertIdsToUpdate: string[] = [];
+  const alertIdsToResolve: string[] = [];
+  const eventsToInsert: Record<string, unknown>[] = [];
+
 
   // Pattern used in every rule:
   //   1. Call upsertAlert first — it checks DB and returns "active" or "created".
@@ -257,7 +238,7 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
   for (const es of roster) {
     const dedupeKey = `student_absent:${es.id}`;
     if (es.attendance_status === "absent") {
-      const alertResult = await upsertAlert(supabase, {
+      const alertResult = processUpsertAlert( {
         userId: user.id,
         dedupeKey,
         alertType: "student_absent",
@@ -269,11 +250,11 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
         studentId: es.student_id,
         evaluationId,
         evaluationStudentId: es.id,
-      });
+      }, existingAlertsMap, alertsToInsert, alertIdsToUpdate);
       if (alertResult === "active") {
         alertsExisting++;
       } else {
-        const evtId = await insertSystemEvent(supabase, {
+        const evtId = processInsertSystemEvent( {
           userId: user.id,
           eventType: "student_absent",
           severity: "warning",
@@ -283,12 +264,12 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
           studentId: es.student_id,
           evaluationId,
           evaluationStudentId: es.id,
-        });
+      }, eventsToInsert);
         if (evtId) eventsCreated++;
         alertsCreated++;
       }
     } else {
-      const resolved = await resolveStaleAlert(supabase, user.id, dedupeKey);
+      const resolved = processStaleAlert(user.id, dedupeKey, existingAlertsMap, alertIdsToResolve);
       if (resolved) alertsResolved++;
     }
   }
@@ -300,7 +281,7 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
 
     const dedupeKey = `missing_submission:${sub.id}`;
     if (sub.submission_status === "missing") {
-      const alertResult = await upsertAlert(supabase, {
+      const alertResult = processUpsertAlert( {
         userId: user.id,
         dedupeKey,
         alertType: "missing_submission",
@@ -313,11 +294,11 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
         evaluationId,
         evaluationStudentId: es.id,
         assessmentSubmissionId: sub.id,
-      });
+      }, existingAlertsMap, alertsToInsert, alertIdsToUpdate);
       if (alertResult === "active") {
         alertsExisting++;
       } else {
-        const evtId = await insertSystemEvent(supabase, {
+        const evtId = processInsertSystemEvent( {
           userId: user.id,
           eventType: "missing_submission",
           severity: "warning",
@@ -327,12 +308,12 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
           evaluationId,
           evaluationStudentId: es.id,
           assessmentSubmissionId: sub.id,
-        });
+      }, eventsToInsert);
         if (evtId) eventsCreated++;
         alertsCreated++;
       }
     } else {
-      const resolved = await resolveStaleAlert(supabase, user.id, dedupeKey);
+      const resolved = processStaleAlert(user.id, dedupeKey, existingAlertsMap, alertIdsToResolve);
       if (resolved) alertsResolved++;
     }
   }
@@ -349,7 +330,7 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
       (!entry || (entry.grade_numeric == null && !entry.grade_text && entry.status !== "published"));
 
     if (needsGrade) {
-      const alertResult = await upsertAlert(supabase, {
+      const alertResult = processUpsertAlert( {
         userId: user.id,
         dedupeKey,
         alertType: "pending_grade",
@@ -363,11 +344,11 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
         evaluationStudentId: es.id,
         assessmentSubmissionId: sub?.id ?? null,
         gradebookEntryId: entry?.id ?? null,
-      });
+      }, existingAlertsMap, alertsToInsert, alertIdsToUpdate);
       if (alertResult === "active") {
         alertsExisting++;
       } else {
-        const evtId = await insertSystemEvent(supabase, {
+        const evtId = processInsertSystemEvent( {
           userId: user.id,
           eventType: "pending_grade",
           severity: "warning",
@@ -378,12 +359,12 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
           evaluationStudentId: es.id,
           assessmentSubmissionId: sub?.id ?? null,
           gradebookEntryId: entry?.id ?? null,
-        });
+      }, eventsToInsert);
         if (evtId) eventsCreated++;
         alertsCreated++;
       }
     } else {
-      const resolved = await resolveStaleAlert(supabase, user.id, dedupeKey);
+      const resolved = processStaleAlert(user.id, dedupeKey, existingAlertsMap, alertIdsToResolve);
       if (resolved) alertsResolved++;
     }
   }
@@ -395,7 +376,7 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
 
     const dedupeKey = `pending_review:${entry.id}`;
     if (entry.status === "pending_review") {
-      const alertResult = await upsertAlert(supabase, {
+      const alertResult = processUpsertAlert( {
         userId: user.id,
         dedupeKey,
         alertType: "pending_review",
@@ -408,11 +389,11 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
         evaluationId,
         evaluationStudentId: es.id,
         gradebookEntryId: entry.id,
-      });
+      }, existingAlertsMap, alertsToInsert, alertIdsToUpdate);
       if (alertResult === "active") {
         alertsExisting++;
       } else {
-        const evtId = await insertSystemEvent(supabase, {
+        const evtId = processInsertSystemEvent( {
           userId: user.id,
           eventType: "pending_review",
           severity: "info",
@@ -422,12 +403,12 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
           evaluationId,
           evaluationStudentId: es.id,
           gradebookEntryId: entry.id,
-        });
+      }, eventsToInsert);
         if (evtId) eventsCreated++;
         alertsCreated++;
       }
     } else {
-      const resolved = await resolveStaleAlert(supabase, user.id, dedupeKey);
+      const resolved = processStaleAlert(user.id, dedupeKey, existingAlertsMap, alertIdsToResolve);
       if (resolved) alertsResolved++;
     }
   }
@@ -435,19 +416,22 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
   // ── Rule 5: evaluation_incomplete ────────────────────────────────────────
   // Include both open and in_progress so that teacher-acknowledged child alerts
   // still keep the parent evaluation_incomplete alert active.
-  const dedupeKeyEval = `evaluation_incomplete:${evaluationId}`;
-  const { data: activeChildAlerts } = await supabase
-    .from("alerts")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("evaluation_id", evaluationId)
-    .in("status", ["open", "in_progress"])
-    .in("alert_type", ["student_absent", "missing_submission", "pending_grade", "pending_review"]);
 
-  const hasActiveChildAlerts = (activeChildAlerts ?? []).length > 0;
+  const dedupeKeyEval = `evaluation_incomplete:${evaluationId}`;
+
+  let hasActiveChildAlerts = false;
+  const childAlertTypes = ["student_absent", "missing_submission", "pending_grade", "pending_review"];
+
+  for (const alert of existingAlertsMap.values()) {
+    if ((alert.status === "open" || alert.status === "in_progress") && alert.alertType && childAlertTypes.includes(alert.alertType)) {
+      hasActiveChildAlerts = true;
+      break;
+    }
+  }
+
 
   if (hasActiveChildAlerts) {
-    const alertResult = await upsertAlert(supabase, {
+    const alertResult = processUpsertAlert( {
       userId: user.id,
       dedupeKey: dedupeKeyEval,
       alertType: "evaluation_incomplete",
@@ -457,28 +441,67 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
       recommendedAction: "Revisar los alumnos pendientes antes de cerrar la evaluación.",
       courseId,
       evaluationId,
-    });
+    }, existingAlertsMap, alertsToInsert, alertIdsToUpdate);
     if (alertResult === "active") {
       alertsExisting++;
     } else {
-      const evtId = await insertSystemEvent(supabase, {
+      const evtId = processInsertSystemEvent( {
         userId: user.id,
         eventType: "evaluation_incomplete",
         severity: "warning",
         title: "Evaluación incompleta",
         courseId,
         evaluationId,
-      });
+      }, eventsToInsert);
       if (evtId) eventsCreated++;
       alertsCreated++;
     }
   } else {
-    const resolved = await resolveStaleAlert(supabase, user.id, dedupeKeyEval);
+    const resolved = processStaleAlert(user.id, dedupeKeyEval, existingAlertsMap, alertIdsToResolve);
     if (resolved) alertsResolved++;
+  }
+
+
+  if (alertsToInsert.length > 0) {
+    const { error } = await supabase.from("alerts").insert(alertsToInsert);
+    if (error && !error.message.includes("duplicate key")) {
+      throw new Error(error.message);
+    }
+  }
+
+  if (alertIdsToUpdate.length > 0) {
+    // Supabase JS doesn't easily support bulk update with different values, but we are updating them all to the same values
+    const { error } = await supabase
+      .from("alerts")
+      .update({
+        status: "open",
+        resolved_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .in("id", alertIdsToUpdate);
+    if (error) throw new Error(error.message);
+  }
+
+  if (alertIdsToResolve.length > 0) {
+    const { error } = await supabase
+      .from("alerts")
+      .update({
+        status: "resolved",
+        resolved_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .in("id", alertIdsToResolve);
+    if (error) throw new Error(error.message);
+  }
+
+  if (eventsToInsert.length > 0) {
+    const { error } = await supabase.from("system_events").insert(eventsToInsert);
+    if (error) throw new Error(error.message);
   }
 
   revalidatePath(`/app/evaluaciones/${evaluationId}`);
   revalidatePath("/app/alertas");
+
 
   return { eventsCreated, alertsCreated, alertsExisting, alertsResolved };
 }
