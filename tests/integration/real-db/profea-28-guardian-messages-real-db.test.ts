@@ -240,14 +240,19 @@ describe("PROFEA-28 — mensajes a apoderados (Postgres real, IA simulada)", () 
   it("generar con curso/alumno de otro docente no filtra sus datos al prompt de IA", async () => {
     currentSupabaseClient = clientTeacherA;
     await generateMessage({ courseId, studentId: studentIds[0], messageType: "aviso", tone: "neutral", context: null });
-    // control: con su propio curso, el docente A sí incluye la etiqueta del curso en el contexto
-    expect(aiCalls.lastPrompt).toContain("Curso Secreto Alfa");
+    // control: con su propio alumno el contexto seguro incluye un alias anonimizado (nunca el nombre real)
+    expect(aiCalls.lastPrompt).toContain("- Estudiante: Estudiante");
+    expect(aiCalls.lastPrompt).not.toContain("Curso Secreto Alfa");
+    expect(aiCalls.lastPrompt).not.toContain("Uno");
 
     currentSupabaseClient = clientTeacherB;
     aiCalls.lastPrompt = "";
     const before = aiCalls.count;
     await generateMessage({ courseId, studentId: studentIds[0], messageType: "aviso", tone: "neutral", context: null });
     expect(aiCalls.count).toBe(before + 1);
+    // B no puede leer el alumno ni el curso de A: no hay alias de estudiante ni etiqueta de curso
+    expect(aiCalls.lastPrompt).not.toContain("- Estudiante:");
+    expect(aiCalls.lastPrompt).not.toContain("- Curso:");
     expect(aiCalls.lastPrompt).not.toContain("Curso Secreto Alfa");
     expect(aiCalls.lastPrompt).not.toContain(studentIds[0]);
     expect(aiCalls.lastPrompt).not.toContain(courseId);
