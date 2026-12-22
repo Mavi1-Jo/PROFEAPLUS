@@ -6,6 +6,7 @@ import {
   approvePedagogicalReport,
   deletePedagogicalReportDraft,
 } from "./reports-persistence";
+import { REPORT_TYPE_LABELS } from "@/lib/report-pdf";
 
 export interface Document {
   id: string;
@@ -43,7 +44,7 @@ export async function saveDocument(params: {
     courseId: params.courseId,
     studentId: params.studentId,
     reportType: params.docType,
-    title: `Informe ${params.docType}`,
+    title: REPORT_TYPE_LABELS[params.docType] ?? "Informe Pedagógico",
     aiDraftContent: params.outputText,
   });
 

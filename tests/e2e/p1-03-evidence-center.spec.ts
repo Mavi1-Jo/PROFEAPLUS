@@ -232,7 +232,7 @@ test.describe("P1-03: Evidence Center & Longitudinal Portfolio E2E", () => {
     await page.goto(`${BASE_URL}/app/cursos/${COURSE_ID}/alumno/${STUDENT_ID}`, { waitUntil: "networkidle" });
 
     // Header & guard check
-    await expect(page.locator("text=Portafolio Longitudinal & Centro de Evidencias")).toBeVisible();
+    await expect(page.getByText("Hoja de vida", { exact: true })).toBeVisible();
     await expect(page.locator("text=Uso pedagógico docente exclusivo. No expone portal ni vista de apoderado ni estudiante.")).toBeVisible();
 
     // Summary KPIs check
@@ -343,7 +343,7 @@ test.describe("P1-03: Evidence Center & Longitudinal Portfolio E2E", () => {
     await page.goto(`${BASE_URL}/app/cursos/${COURSE_ID}/alumno/${STUDENT_ID}`, { waitUntil: "networkidle" });
 
     // Assert key cards and buttons fit mobile view without horizontal scrolling breaks
-    await expect(page.locator("text=Portafolio Longitudinal & Centro de Evidencias")).toBeVisible();
+    await expect(page.getByText("Hoja de vida", { exact: true })).toBeVisible();
     await expect(page.locator('button:has-text("Registrar Evidencia")')).toBeVisible();
     await expect(page.locator("text=Evaluación: Prueba Lectura Comprensiva")).toBeVisible();
 
