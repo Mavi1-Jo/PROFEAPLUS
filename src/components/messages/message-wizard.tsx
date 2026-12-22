@@ -11,6 +11,7 @@ import { saveMessage, generateMessage } from "@/app/actions/messages";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
+import { mapUserFacingError } from "@/lib/ai/user-facing-error";
 import { SafeModeNotice } from "@/components/ai-safety/safe-mode-notice";
 import { WhatsAppDeepLinkButton } from "@/components/messages/whatsapp-deeplink-button";
 
@@ -152,7 +153,8 @@ export function MessageWizard({ courses, initialCourseId, initialStudentId, init
         setAuthDialogOpen(true);
         return;
       }
-      toast.error(e instanceof Error ? e.message : "Error de conexión al generar el mensaje.");
+      // Mensaje amigable: en producción el texto técnico del servidor llega enmascarado o en inglés.
+      toast.error(mapUserFacingError(e));
     } finally {
       setLoading(false);
     }
