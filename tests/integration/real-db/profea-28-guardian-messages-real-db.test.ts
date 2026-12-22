@@ -61,14 +61,15 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
-const aiCalls = vi.hoisted(() => ({ count: 0 }));
+const aiCalls = vi.hoisted(() => ({ count: 0, lastPrompt: "" }));
 
 vi.mock("@/lib/ai-orchestration", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
-    runAiOperation: vi.fn(async () => {
+    runAiOperation: vi.fn(async (input: { prompt?: string }) => {
       aiCalls.count++;
+      aiCalls.lastPrompt = String(input?.prompt ?? "");
       return {
         text: JSON.stringify({ subject: "Aviso de reunión", body: "Estimado apoderado, le invitamos a reunión.", call_to_action: "Confirmar asistencia" }),
         metrics: { latencyMs: 100 },
@@ -127,7 +128,7 @@ describe("PROFEA-28 — mensajes a apoderados (Postgres real, IA simulada)", () 
     clientTeacherA.auth.getUser = async () => ({ data: { user: { id: teacherAId } }, error: null });
     clientTeacherB.auth.getUser = async () => ({ data: { user: { id: teacherBId } }, error: null });
 
-    const course = await (adminClient as any).from("courses").insert({ user_id: teacherAId, name: "Curso A", level: "1" }).select("id").single();
+    const course = await (adminClient as any).from("courses").insert({ user_id: teacherAId, name: "Curso Secreto Alfa", level: "1" }).select("id").single();
     expect(course.error).toBeNull();
     courseId = course.data.id;
     for (const n of ["Uno", "Dos"]) {
@@ -234,5 +235,28 @@ describe("PROFEA-28 — mensajes a apoderados (Postgres real, IA simulada)", () 
     expect(intact.data.draft_status).toBe("draft");
     expect(intact.data.edited_text).toBeNull();
     expect(intact.data.whatsapp_opened_at).toBeNull();
+  });
+
+  it("generar con curso/alumno de otro docente no filtra sus datos al prompt de IA", async () => {
+    currentSupabaseClient = clientTeacherA;
+    await generateMessage({ courseId, studentId: studentIds[0], messageType: "aviso", tone: "neutral", context: null });
+    // control: con su propio alumno el contexto seguro incluye un alias anonimizado (nunca el nombre real)
+    expect(aiCalls.lastPrompt).toContain("- Estudiante: Estudiante");
+    expect(aiCalls.lastPrompt).not.toContain("Curso Secreto Alfa");
+    expect(aiCalls.lastPrompt).not.toContain("Uno");
+
+    currentSupabaseClient = clientTeacherB;
+    aiCalls.lastPrompt = "";
+    const before = aiCalls.count;
+    await generateMessage({ courseId, studentId: studentIds[0], messageType: "aviso", tone: "neutral", context: null });
+    expect(aiCalls.count).toBe(before + 1);
+    // B no puede leer el alumno ni el curso de A: no hay alias de estudiante ni etiqueta de curso
+    expect(aiCalls.lastPrompt).not.toContain("- Estudiante:");
+    expect(aiCalls.lastPrompt).not.toContain("- Curso:");
+    expect(aiCalls.lastPrompt).not.toContain("Curso Secreto Alfa");
+    expect(aiCalls.lastPrompt).not.toContain(studentIds[0]);
+    expect(aiCalls.lastPrompt).not.toContain(courseId);
+    const stored = await (adminClient as any).from("messages").select("id").eq("user_id", teacherBId);
+    expect(stored.data).toHaveLength(0);
   });
 });
