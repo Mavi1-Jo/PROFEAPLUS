@@ -1530,6 +1530,8 @@ export async function generateGeminiTextForTestPrepBlueprint(args: {
 export async function generateGeminiTextForTestPrepQuestions(args: {
   model: string;
   prompt: string;
+  /** Instrucciones de seguridad propias de Profe A+, agregadas despues del filtro de datos. */
+  trustedSafetySuffix?: string;
   documentId: string;
   creditMode: TestPrepCreditMode;
   usageCtx: import("@/lib/profea-usage").AiUsageExecutionContext;
@@ -1547,10 +1549,13 @@ export async function generateGeminiTextForTestPrepQuestions(args: {
 
   try {
     const runAiOperation = await getRunAiOperation();
+    const finalPrompt = args.trustedSafetySuffix
+      ? `${safetyPrep.sanitizedFields.prompt}\n\n${args.trustedSafetySuffix}`
+      : safetyPrep.sanitizedFields.prompt;
     const aiResult = await runAiOperation({
       operationKey: "test_prep.generate_document",
       usageContext: args.usageCtx,
-      prompt: safetyPrep.sanitizedFields.prompt,
+      prompt: finalPrompt,
       model: args.model,
       responseSchema: questionsSchema,
       safeContext: {
@@ -1558,7 +1563,7 @@ export async function generateGeminiTextForTestPrepQuestions(args: {
         safetyVersion: "1.0",
         sourceModule: "test_prep",
         teacherReviewRequired: true,
-        summary: safetyPrep.sanitizedFields.prompt,
+        summary: finalPrompt,
       },
       metadata: {
         userId: args.userId ?? null,
@@ -3289,7 +3294,10 @@ export async function generateTestPrepQuestions(
       creditMode,
       monthlyContext,
       reinfContext,
-    }) + "\n\n" + safeContext.safePromptContext;
+    });
+    // Las instrucciones de seguridad son texto propio de Profe A+ (mencionan "calificacion final",
+    // "promocion", "sancion"): se agregan DESPUES del filtro de datos para que no se bloqueen a si mismas.
+    const trustedSafetySuffix = safeContext.safePromptContext;
 
     console.info("[test-prep] TEST_PREP_GENERATE_QUESTIONS_CONTEXT_READY", {
       code: "TEST_PREP_GENERATE_QUESTIONS_CONTEXT_READY",
@@ -3316,6 +3324,7 @@ export async function generateTestPrepQuestions(
         const aiText = await generateGeminiTextForTestPrepQuestions({
           model: questionsModel,
           prompt,
+          trustedSafetySuffix,
           documentId,
           creditMode,
           usageCtx,
