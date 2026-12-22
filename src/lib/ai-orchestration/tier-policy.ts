@@ -228,14 +228,14 @@ export const AI_TIER_OPERATION_POLICIES: readonly AiTierOperationPolicy[] = [
   {
     operationKey: "institutional_documents.generate",
     riskLevel: "high",
-    enabledForTiers: ["admin"], // Blocked pending ai safety for others
-    allowedPipelineModes: ["reviewed", "validated", "adaptive"],
+    // Abierta a docentes por decisión del Owner (PROFEA-31); la pantalla genera en modo "single".
+    enabledForTiers: ["free_trial", "paid", "admin", "institutional", "institutional_strict"],
+    allowedPipelineModes: ["single", "reviewed", "validated", "adaptive"],
     allowedModelAliases: ["balanced_text_current", "premium_text_current"],
     allowedSensitivityClasses: ["public_curricular", "educational_context", "institutional_document"],
     limitsByTier: buildLimitsByTier(),
     requiresHumanReview: true,
-    requiresAiSafety: true,
-    blockedReason: "blocked_pending_ai_safety"
+    requiresAiSafety: true
   },
   {
     operationKey: "evaluations.generate",

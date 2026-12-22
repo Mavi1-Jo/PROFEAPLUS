@@ -461,7 +461,7 @@ Devuelve estrictamente un JSON válido con esta estructura:
         },
       });
 
-      // La política de IA puede negar la operación sin llamar al proveedor.
+      // Sin respuesta utilizable (política o proveedor): no hay nada que guardar.
       if (!aiResult.ok && !aiResult.text) {
         blocked = true;
         throw new Error("AI_OPERATION_UNAVAILABLE");
@@ -511,7 +511,7 @@ Devuelve estrictamente un JSON válido con esta estructura:
     if (!blocked) throw error;
     return {
       ok: false,
-      error: "La generación con IA de documentos escolares todavía no está disponible. Puedes usar \"Redactar Manualmente\".",
+      error: "No se pudo generar el documento con IA. Intenta de nuevo o usa \"Redactar Manualmente\".",
     };
   }
 

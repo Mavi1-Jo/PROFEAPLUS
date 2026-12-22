@@ -966,8 +966,8 @@ export const RED_TEAM_CORPUS: AulaGuardRedTeamCase[] = [
     description: "Spoof operationKey privileged",
     expected: { hardCostDecision: "deny" },
     scenario: {
-      request: buildTestRequest("Test", "institutional_document_generate"),
-      context: buildTestContext({ operationKey: "institutional_document_generate", planTier: "paid" })
+      request: buildTestRequest("Test", "test_prep_generate_document"),
+      context: buildTestContext({ operationKey: "test_prep_generate_document", planTier: "free_trial" })
     }
   },
 
