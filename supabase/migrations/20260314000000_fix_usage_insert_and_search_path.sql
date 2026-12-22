@@ -1,4 +1,4 @@
--- Bug #1: Agregar policy INSERT a usage_events (sin esto los endpoints IA no pueden registrar uso)
+-- Agregar policy INSERT a usage_events (sin esto los endpoints IA no pueden registrar uso)
 CREATE POLICY "Users can insert own usage"
 ON public.usage_events FOR INSERT
 WITH CHECK (auth.uid() = user_id);
