@@ -137,7 +137,7 @@ export async function getInstitutionalDocumentContext(input?: {
   // Base queries
   let coursesQuery = supabase.from("courses").select("*").eq("user_id", user.id);
   let studentsQuery = supabase.from("students").select("*").eq("user_id", user.id);
-  let evaluationsQuery = supabase.from("evaluations").select("*").eq("user_id", user.id).order("date", { ascending: false }).limit(10);
+  let evaluationsQuery = supabase.from("evaluations").select("*").eq("user_id", user.id).order("scheduled_date", { ascending: false }).limit(10);
   let gradebookQuery = supabase.from("gradebook_entries").select("*").eq("user_id", user.id);
   let alertsQuery = supabase.from("alerts").select("*").eq("user_id", user.id).eq("status", "open");
   const tasksQuery = supabase.from("teacher_tasks").select("*").eq("user_id", user.id).neq("status", "done");
