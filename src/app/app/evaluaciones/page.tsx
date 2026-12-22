@@ -138,6 +138,11 @@ export default async function EvaluacionesPage(props: {
                           {" • "}
                           {TYPE_LABELS[ev.assessment_type] ?? ev.assessment_type}
                         </p>
+                        {ev.objective_text && (
+                          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                            Objetivo: {ev.objective_text}
+                          </p>
+                        )}
                         {ev.oa_codes.length > 0 && (
                           <p className="text-xs text-muted-foreground mt-0.5">
                             Objetivos de aprendizaje: {ev.oa_codes.join(", ")}

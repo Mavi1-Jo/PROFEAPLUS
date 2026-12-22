@@ -12,6 +12,8 @@ export interface CreateEvaluationInput {
   assessmentType?: string;
   scheduledDate?: string;
   oaCodes?: string[];
+  /** Objetivo de aprendizaje redactado por el profesor (texto libre, max 2000). */
+  objectiveText?: string;
   rubricId?: string;
 }
 
@@ -60,6 +62,7 @@ export async function createEvaluation(input: CreateEvaluationInput) {
       assessment_type: input.assessmentType || "test",
       scheduled_date: input.scheduledDate || null,
       oa_codes: input.oaCodes ?? [],
+      objective_text: input.objectiveText?.trim().slice(0, 2000) || null,
       rubric_id: input.rubricId || null,
     })
     .select()
@@ -97,6 +100,7 @@ export async function createEvaluationWithRoster(input: CreateEvaluationInput) {
       assessment_type: input.assessmentType || "test",
       scheduled_date: input.scheduledDate || null,
       oa_codes: input.oaCodes ?? [],
+      objective_text: input.objectiveText?.trim().slice(0, 2000) || null,
       rubric_id: input.rubricId || null,
     })
     .select()
@@ -144,7 +148,7 @@ export async function getEvaluations(courseId?: string) {
     .from("evaluations")
     .select(`
       id, title, subject, assessment_number, assessment_type,
-      scheduled_date, status, created_at, oa_codes,
+      scheduled_date, status, created_at, oa_codes, objective_text,
       courses:course_id (id, name),
       evaluation_students (id, attendance_status, submission_status)
     `)
@@ -174,6 +178,7 @@ export async function getEvaluations(courseId?: string) {
       assessment_number: ev.assessment_number as string | null,
       assessment_type: ev.assessment_type as string,
       oa_codes: (Array.isArray(ev.oa_codes) ? (ev.oa_codes as unknown[]).filter((c): c is string => typeof c === "string") : []) as string[],
+      objective_text: (ev.objective_text as string | null) ?? null,
       scheduled_date: ev.scheduled_date as string | null,
       status: ev.status as string,
       created_at: ev.created_at as string,
