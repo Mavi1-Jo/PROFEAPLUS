@@ -101,6 +101,13 @@ export type VercelGatewayTransportErrorCode =
   | "MISSING_GATEWAY_AUTH"
   | "GATEWAY_MODEL_MISMATCH";
 
+/**
+ * Tiempo maximo de espera por una llamada al Gateway (la respuesta no es en streaming).
+ * 15 s abortaba generaciones largas (p. ej. el paquete semanal de planificacion mensual,
+ * 3 materiales en una sola llamada). 55 s deja margen bajo el limite de 60 s de la funcion.
+ */
+export const VERCEL_GATEWAY_REQUEST_TIMEOUT_MS = 55_000;
+
 export class VercelGatewayTransportError extends Error {
   readonly code: VercelGatewayTransportErrorCode;
   readonly details?: Record<string, unknown>;
@@ -450,8 +457,7 @@ export async function executeGovernedVercelGatewayTransport(
 
   // 6. Network Invocation via fetch (with timeout / abort controller)
   const controller = new AbortController();
-  const timeoutMs = 15000;
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), VERCEL_GATEWAY_REQUEST_TIMEOUT_MS);
 
   const endpointUrl =
     process.env.VERCEL_AI_GATEWAY_BASE_URL ||
