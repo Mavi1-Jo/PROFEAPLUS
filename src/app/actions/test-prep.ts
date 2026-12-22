@@ -1509,6 +1509,10 @@ export async function generateGeminiTextForTestPrepBlueprint(args: {
 }): Promise<string> {
   const safetyPrep = prepareFreeTextPayloadForAi({ prompt: args.prompt });
   if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
+    console.error("[test-prep] TEST_PREP_AI_PROMPT_BLOCKED_BY_DATA_SAFETY", {
+      code: "TEST_PREP_AI_PROMPT_BLOCKED_BY_DATA_SAFETY",
+      blockedReason: safetyPrep.blockedReason ?? "unknown",
+    });
     throw new Error(safetyPrep.teacherMessage ?? "Contenido no permitido por políticas de seguridad de datos.");
   }
 
@@ -1534,6 +1538,10 @@ export async function generateGeminiTextForTestPrepQuestions(args: {
 }): Promise<string> {
   const safetyPrep = prepareFreeTextPayloadForAi({ prompt: args.prompt });
   if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
+    console.error("[test-prep] TEST_PREP_AI_PROMPT_BLOCKED_BY_DATA_SAFETY", {
+      code: "TEST_PREP_AI_PROMPT_BLOCKED_BY_DATA_SAFETY",
+      blockedReason: safetyPrep.blockedReason ?? "unknown",
+    });
     throw new Error(safetyPrep.teacherMessage ?? "Contenido no permitido por políticas de seguridad de datos.");
   }
 
