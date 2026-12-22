@@ -90,11 +90,20 @@ export async function GET(
         "profea_reserve_export_quota",
         {
           p_user_id: user.id,
-          p_export_type: "institutional_document",
+          p_resource_type: "institutional_document",
         }
       );
 
-      if (reserveErr || !reservationData?.allowed) {
+      // Un fallo de la reserva no es un límite alcanzado.
+      if (reserveErr) {
+        console.error("[EXPORT_QUOTA_RESERVE_FAILED]", safeErrorInfo(reserveErr));
+        return new NextResponse("No se pudo generar el archivo. Intenta nuevamente.", {
+          status: 500,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
+
+      if (!reservationData?.allowed) {
         return new NextResponse(
           reservationData?.message || "Alcanzaste el límite de exportaciones del plan Gratis.",
           {
