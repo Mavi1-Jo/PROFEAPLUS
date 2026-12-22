@@ -408,6 +408,7 @@ REGLAS ESTRICTAS:
 - Lenguaje formal, profesional, empático y pedagógico profesional.
 - No diagnostiques clínicamente a estudiantes.
 - No incluyas nombres completos reales si no se te dan explícitamente; usa placeholders si es necesario.
+- Del sistema solo recibes cantidades: no conoces nombres, fechas, estados ni resultados de evaluaciones, reforzamientos u otros registros. No los inventes ni los supongas. Si el documento los necesita y el docente no los escribió, deja un espacio para completar, como [nombre de la evaluación] o [fecha].
 
 Devuelve estrictamente un JSON válido con esta estructura:
 {
