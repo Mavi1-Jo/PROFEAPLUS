@@ -45,12 +45,12 @@ async function runTests() {
   });
   assertEqual(res4.allowed, true, "free_trial can use reports.generate");
 
-  // 5. free_trial no puede usar institutional_documents.generate.
+  // 5. free_trial puede usar institutional_documents.generate (PROFEA-31).
   const res5 = evaluateAiTierPolicy({
     userTier: "free_trial",
     operationKey: "institutional_documents.generate"
   });
-  assertEqual(res5.allowed, false, "free_trial should NOT use institutional_documents.generate");
+  assertEqual(res5.allowed, true, "free_trial can use institutional_documents.generate");
 
   // 6. free_trial puede usar evaluations.analyze_results.
   const res6 = evaluateAiTierPolicy({
@@ -168,11 +168,11 @@ async function runTests() {
 
   // 22. listAllowedOperationsForTier no incluye operations bloqueadas.
   const allowedForFree = listAllowedOperationsForTier("free_trial");
-  assertEqual(allowedForFree.includes("institutional_documents.generate"), false, "Free trial should not have institutional_documents.generate");
+  assertEqual(allowedForFree.includes("institutional_documents.generate"), true, "Free trial should have institutional_documents.generate");
 
-  // 23. listBlockedOperationsForTier incluye institutional_documents.generate para free_trial.
+  // 23. listBlockedOperationsForTier no incluye institutional_documents.generate para free_trial.
   const blockedForFree = listBlockedOperationsForTier("free_trial");
-  assertEqual(blockedForFree.includes("institutional_documents.generate"), true, "Free trial should block institutional_documents.generate");
+  assertEqual(blockedForFree.includes("institutional_documents.generate"), false, "Free trial should not block institutional_documents.generate");
 
   // 24. assertAiTierPolicyAllowed no lanza para operación permitida.
   assertAiTierPolicyAllowed({

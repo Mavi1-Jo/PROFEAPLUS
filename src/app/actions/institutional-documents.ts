@@ -419,7 +419,8 @@ Devuelve estrictamente un JSON válido con esta estructura:
   "risk_level": "low|medium|high"
 }${modeSuffix}`;
 
-  const { result: inserted } = await runWithAiCredits({
+  let blocked = false;
+  const run = runWithAiCredits({
     userId: user.id,
     operationType: "generate_institutional_document",
     legacyEventType: "generate_institutional_document",
@@ -460,6 +461,12 @@ Devuelve estrictamente un JSON válido con esta estructura:
         },
       });
 
+      // Sin respuesta utilizable (política o proveedor): no hay nada que guardar.
+      if (!aiResult.ok && !aiResult.text) {
+        blocked = true;
+        throw new Error("AI_OPERATION_UNAVAILABLE");
+      }
+
       const parsed = JSON.parse(aiResult.text ?? "{}");
 
       const validRiskLevels = ["low", "medium", "high"];
@@ -496,6 +503,17 @@ Devuelve estrictamente un JSON válido con esta estructura:
       return saved;
     },
   });
+
+  let inserted;
+  try {
+    ({ result: inserted } = await run);
+  } catch (error) {
+    if (!blocked) throw error;
+    return {
+      ok: false,
+      error: "No se pudo generar el documento con IA. Intenta de nuevo o usa \"Redactar Manualmente\".",
+    };
+  }
 
   revalidatePath("/app/documentos-institucionales");
 

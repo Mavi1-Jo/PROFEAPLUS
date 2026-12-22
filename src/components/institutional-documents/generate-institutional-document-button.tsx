@@ -126,7 +126,7 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
     const currentKey = idempotencyKeyRef.current;
 
     try {
-      await generateInstitutionalDocument({
+      const result = await generateInstitutionalDocument({
         documentType: documentType as InstitutionalDocumentType,
         courseId: courseId === "none" ? null : courseId,
         studentId: null,
@@ -136,6 +136,10 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
         creditMode: selectedMode,
         idempotencyKey: currentKey,
       });
+      if ("error" in result && result.error) {
+        toast.error(result.error);
+        return;
+      }
       toast.success("Documento generado con IA exitosamente");
       idempotencyKeyRef.current = null;
       lastPayloadRef.current = null;
