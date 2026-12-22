@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,9 @@ const SOURCE_TYPES = [
 
 export function QualityCheckForm({ courses = [] }: QualityCheckFormProps) {
   const router = useRouter();
+  // Misma clave al reintentar el mismo texto, para no contar el uso dos veces.
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const lastPayloadRef = useRef<string | null>(null);
   const { isAuthenticated, isLoading } = useAuth();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [open, setOpen] = useState(false);
@@ -55,12 +58,19 @@ export function QualityCheckForm({ courses = [] }: QualityCheckFormProps) {
     setLoading(true);
     try {
       const formData = new FormData(e.currentTarget);
+      const payload = JSON.stringify([...formData.entries()]);
+      if (!idempotencyKeyRef.current || lastPayloadRef.current !== payload) {
+        idempotencyKeyRef.current = crypto.randomUUID();
+        lastPayloadRef.current = payload;
+      }
+      formData.set("idempotency_key", idempotencyKeyRef.current);
       const result = await createManualQualityCheck(formData);
       if ("error" in result && result.error) {
         toast.error(result.error as string);
         return;
       }
       toast.success("Revisión completada");
+      idempotencyKeyRef.current = null;
       (e.target as HTMLFormElement).reset();
       setOpen(false);
       router.refresh();

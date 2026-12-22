@@ -342,6 +342,7 @@ export async function createManualQualityCheck(formData: FormData) {
     sourceId: null,
     courseId: (formData.get("course_id") as string) || null,
     studentId: null,
+    idempotencyKey: (formData.get("idempotency_key") as string) || undefined,
   });
 }
 
