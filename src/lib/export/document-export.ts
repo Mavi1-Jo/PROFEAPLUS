@@ -6,7 +6,13 @@ import {
   AlignmentType,
   Packer,
   UnderlineType,
+  Table,
+  TableRow,
+  TableCell,
+  WidthType,
+  BorderStyle,
 } from "docx";
+import { splitMarkdownTables } from "@/lib/text/markdown-tables";
 
 export type ExportDocumentInput = {
   title: string;
@@ -29,59 +35,83 @@ export function sanitizeFilename(name: string): string {
   return cleaned || "documento";
 }
 
-export function markdownToDocxParagraphs(content: string): Paragraph[] {
-  const lines = content.split("\n");
-  const paragraphs: Paragraph[] = [];
+function inlineRuns(text: string, bold = false): TextRun[] {
+  return text
+    .split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/)
+    .filter(Boolean)
+    .map((part) => {
+      if (part.startsWith("**") && part.endsWith("**")) {
+        return new TextRun({ text: part.slice(2, -2), bold: true });
+      }
+      if (part.length > 2 && part.startsWith("*") && part.endsWith("*")) {
+        return new TextRun({ text: part.slice(1, -1), italics: true, bold });
+      }
+      if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) {
+        return new TextRun({ text: part.slice(1, -1), bold });
+      }
+      return new TextRun({ text: part, bold });
+    });
+}
 
-  for (const line of lines) {
-    const trimmed = line.trimEnd();
+function docxTable(header: string[], rows: string[][]): Table {
+  const row = (values: string[], isHeader: boolean) =>
+    new TableRow({
+      tableHeader: isHeader,
+      children: header.map(
+        (_, i) =>
+          new TableCell({
+            margins: { top: 60, bottom: 60, left: 100, right: 100 },
+            children: [new Paragraph({ children: inlineRuns(values[i] ?? "", isHeader) })],
+          })
+      ),
+    });
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [row(header, true), ...rows.map((r) => row(r, false))],
+  });
+}
 
-    if (trimmed.startsWith("### ")) {
-      paragraphs.push(
-        new Paragraph({
-          text: trimmed.slice(4),
-          heading: HeadingLevel.HEADING_3,
-          spacing: { before: 200, after: 80 },
-        })
-      );
-    } else if (trimmed.startsWith("## ")) {
-      paragraphs.push(
-        new Paragraph({
-          text: trimmed.slice(3),
-          heading: HeadingLevel.HEADING_2,
-          spacing: { before: 280, after: 100 },
-        })
-      );
-    } else if (trimmed.startsWith("# ")) {
-      paragraphs.push(
-        new Paragraph({
-          text: trimmed.slice(2),
-          heading: HeadingLevel.HEADING_1,
-          spacing: { before: 300, after: 120 },
-        })
-      );
-    } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-      paragraphs.push(
-        new Paragraph({
-          children: [new TextRun({ text: `•  ${trimmed.slice(2)}` })],
-          spacing: { before: 40, after: 40 },
-          indent: { left: 360 },
-        })
-      );
-    } else if (trimmed === "") {
-      paragraphs.push(new Paragraph({ spacing: { before: 80, after: 80 } }));
-    } else {
-      paragraphs.push(
-        new Paragraph({
-          children: [new TextRun({ text: trimmed })],
-          spacing: { before: 80, after: 80 },
-          alignment: AlignmentType.JUSTIFIED,
-        })
-      );
-    }
+function markdownLine(line: string): Paragraph {
+  const trimmed = line.trim();
+  const heading = /^(#{1,4}) (.*)$/.exec(trimmed);
+
+  if (heading) {
+    const levels = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4];
+    return new Paragraph({
+      children: inlineRuns(heading[2]),
+      heading: levels[heading[1].length - 1],
+      spacing: { before: 280, after: 100 },
+    });
   }
+  if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+    return new Paragraph({
+      border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: "CCCCCC" } },
+      spacing: { before: 120, after: 120 },
+    });
+  }
+  if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+    return new Paragraph({
+      children: [new TextRun({ text: "•  " }), ...inlineRuns(trimmed.slice(2))],
+      spacing: { before: 40, after: 40 },
+      indent: { left: 360 },
+    });
+  }
+  if (trimmed === "") {
+    return new Paragraph({ spacing: { before: 80, after: 80 } });
+  }
+  return new Paragraph({
+    children: inlineRuns(trimmed),
+    spacing: { before: 80, after: 80 },
+    alignment: AlignmentType.LEFT,
+  });
+}
 
-  return paragraphs;
+export function markdownToDocxParagraphs(content: string): (Paragraph | Table)[] {
+  return splitMarkdownTables(content).flatMap((block) =>
+    block.type === "table"
+      ? [docxTable(block.header, block.rows)]
+      : block.text.split("\n").map(markdownLine)
+  );
 }
 
 export async function generateDocxBuffer(
