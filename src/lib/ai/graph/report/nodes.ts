@@ -37,6 +37,9 @@ function parseStructuredResponse<T>(text: string, schema: z.ZodType<T>): T {
   return schema.parse(JSON.parse(text));
 }
 
+// El informe habla de estudiantes reales: nada que el docente no haya entregado.
+const FACTS_RULE = `REGLA DE VERACIDAD (prevalece sobre las demás): afirma solo hechos presentes en los datos del contexto o en las instrucciones del profesor. No inventes ni supongas actitudes, participación, compromiso, avances, logros, dificultades, evaluaciones ni notas. Con pocos datos, escribe un informe breve y deja espacios para completar, como [fortaleza observada].`;
+
 const reportGatewaySchema: AiGatewayJsonSchema = {
   type: "OBJECT",
   properties: {
@@ -89,7 +92,9 @@ REGLAS DE CONTENIDO:
 4. Usa párrafos fluidos, no listas.
 5. Extensión: 2-4 párrafos.
 6. Si hay datos del alumno, personaliza el informe. Si no hay alumno específico, genera un informe de curso general.
-7. Termina con una nota positiva o una sugerencia constructiva.`;
+7. Termina con una nota positiva o una sugerencia constructiva.
+
+${FACTS_RULE}`;
 
   const response = await runAiGateway({
     operation: "report_generate",
@@ -131,6 +136,9 @@ INSTRUCCIONES DE REVISIÓN:
 4. Evalúa si el informe suena genérico o si es personalizado y específico.
 5. Verifica que no haya encabezados tipo "Informe de..." al inicio.
 6. Si detectas contenido genérico, tono inadecuado, o desalineación con el contexto, márcalo como MAL.
+7. Si el informe afirma algo que no está en los datos ni en las instrucciones, márcalo como MAL. La brevedad y los espacios entre corchetes por falta de datos no son un problema.
+
+${FACTS_RULE}
 
 RESPONDE EXCLUSIVAMENTE con un JSON con estos dos campos:
 - "status": "BIEN" o "MAL"
@@ -183,7 +191,9 @@ INSTRUCCIONES:
 2. Mantén el tono profesional, cálido y empático.
 3. Usa párrafos fluidos, no listas. NO uses encabezados al inicio.
 4. Extensión: 2-4 párrafos.
-5. No ignores ningún punto del feedback.`;
+5. No ignores ningún punto del feedback.
+
+${FACTS_RULE}`;
 
   const response = await runAiGateway({
     operation: "report_generate",
@@ -224,7 +234,8 @@ INSTRUCCIONES:
 3. Asegúrate de que suene escrito por un profesor humano, no por una IA.
 4. El tono debe ser cálido, profesional y empático.
 5. Termina con una nota positiva o sugerencia constructiva.
-6. NO agregues encabezados tipo "Informe de..." al inicio.`;
+6. NO agregues encabezados tipo "Informe de..." al inicio.
+7. No agregues afirmaciones nuevas y conserva los espacios entre corchetes.`;
 
   const response = await runAiGateway({
     operation: "report_generate",
