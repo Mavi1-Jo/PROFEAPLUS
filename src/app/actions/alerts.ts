@@ -293,14 +293,18 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
     }
   }
 
-  // ── Rule 2: missing_submission ───────────────────────────────────────────
+  // ── Rule 2: missing_submission (Batched) ───────────────────────────────
+  const missingSubsAlertsToUpsert: UpsertAlertInput[] = [];
+  const missingSubsSystemEventsToInsert: Record<string, unknown>[] = [];
+  const missingSubsStaleKeys: string[] = [];
+
   for (const es of roster) {
     const sub = subMap.get(es.id);
     if (!sub) continue;
 
     const dedupeKey = `missing_submission:${sub.id}`;
     if (sub.submission_status === "missing") {
-      const alertResult = await upsertAlert(supabase, {
+      missingSubsAlertsToUpsert.push({
         userId: user.id,
         dedupeKey,
         alertType: "missing_submission",
@@ -314,26 +318,124 @@ export async function runAlertEngineForEvaluation(evaluationId: string): Promise
         evaluationStudentId: es.id,
         assessmentSubmissionId: sub.id,
       });
-      if (alertResult === "active") {
-        alertsExisting++;
+    } else {
+      missingSubsStaleKeys.push(dedupeKey);
+    }
+  }
+
+  // Batch resolve stale alerts
+  if (missingSubsStaleKeys.length > 0) {
+    const { data: staleAlerts } = await supabase
+      .from("alerts")
+      .select("id, status")
+      .eq("user_id", user.id)
+      .in("dedupe_key", missingSubsStaleKeys)
+      .in("status", ["open", "in_progress"]);
+
+    if (staleAlerts && staleAlerts.length > 0) {
+      const staleIds = staleAlerts.map((a: { id: string }) => a.id);
+      await supabase
+        .from("alerts")
+        .update({
+          status: "resolved",
+          resolved_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .in("id", staleIds)
+        .eq("user_id", user.id);
+      alertsResolved += staleIds.length;
+    }
+  }
+
+  // Batch upsert active alerts
+  if (missingSubsAlertsToUpsert.length > 0) {
+    const dedupeKeys = missingSubsAlertsToUpsert.map(a => a.dedupeKey);
+    const { data: existingAlerts } = await supabase
+      .from("alerts")
+      .select("id, status, dedupe_key")
+      .eq("user_id", user.id)
+      .in("dedupe_key", dedupeKeys);
+
+    const existingMap = new Map((existingAlerts ?? []).map((a: { dedupe_key: string; id: string; status: string }) => [a.dedupe_key, a]));
+
+    const reopenIds: string[] = [];
+    const rowsToInsert: Record<string, unknown>[] = [];
+
+    for (const input of missingSubsAlertsToUpsert) {
+      const existing = existingMap.get(input.dedupeKey);
+      if (existing) {
+        if (existing.status === "open" || existing.status === "in_progress") {
+          alertsExisting++;
+        } else {
+          reopenIds.push(existing.id);
+          missingSubsSystemEventsToInsert.push({
+            user_id: user.id,
+            event_type: "missing_submission",
+            severity: "warning",
+            title: "Entrega faltante",
+            course_id: input.courseId,
+            student_id: input.studentId,
+            evaluation_id: input.evaluationId,
+            evaluation_student_id: input.evaluationStudentId,
+            assessment_submission_id: input.assessmentSubmissionId,
+          });
+          alertsCreated++;
+        }
       } else {
-        const evtId = await insertSystemEvent(supabase, {
-          userId: user.id,
-          eventType: "missing_submission",
+        rowsToInsert.push({
+          user_id: input.userId,
+          dedupe_key: input.dedupeKey,
+          alert_type: input.alertType,
+          severity: input.severity,
+          status: "open",
+          title: input.title,
+          description: input.description ?? null,
+          recommended_action: input.recommendedAction ?? null,
+          course_id: input.courseId ?? null,
+          student_id: input.studentId ?? null,
+          evaluation_id: input.evaluationId ?? null,
+          evaluation_student_id: input.evaluationStudentId ?? null,
+          assessment_submission_id: input.assessmentSubmissionId ?? null,
+        });
+        missingSubsSystemEventsToInsert.push({
+          user_id: user.id,
+          event_type: "missing_submission",
           severity: "warning",
           title: "Entrega faltante",
-          courseId,
-          studentId: es.student_id,
-          evaluationId,
-          evaluationStudentId: es.id,
-          assessmentSubmissionId: sub.id,
+          course_id: input.courseId ?? null,
+          student_id: input.studentId ?? null,
+          evaluation_id: input.evaluationId ?? null,
+          evaluation_student_id: input.evaluationStudentId ?? null,
+          assessment_submission_id: input.assessmentSubmissionId ?? null,
         });
-        if (evtId) eventsCreated++;
         alertsCreated++;
       }
-    } else {
-      const resolved = await resolveStaleAlert(supabase, user.id, dedupeKey);
-      if (resolved) alertsResolved++;
+    }
+
+    if (reopenIds.length > 0) {
+      await supabase
+        .from("alerts")
+        .update({
+          status: "open",
+          resolved_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .in("id", reopenIds)
+        .eq("user_id", user.id);
+    }
+
+    if (rowsToInsert.length > 0) {
+      await supabase.from("alerts").insert(rowsToInsert);
+    }
+
+    if (missingSubsSystemEventsToInsert.length > 0) {
+      const { data: insertedEvents } = await supabase
+        .from("system_events")
+        .insert(missingSubsSystemEventsToInsert)
+        .select("id");
+      if (insertedEvents) {
+        eventsCreated += insertedEvents.length;
+      }
     }
   }
 
