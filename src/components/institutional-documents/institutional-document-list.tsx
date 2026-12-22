@@ -11,6 +11,7 @@ import { ContentLimitNotice } from "@/components/shared/content-limit-notice";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
+import { DocumentMarkdown } from "@/components/ui/document-markdown";
 
 interface InstitutionalDocumentListProps {
   documents: InstitutionalDocument[];
@@ -176,7 +177,7 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
                   </div>
                   <CardTitle className="text-lg">{doc.title}</CardTitle>
                   <CardDescription className="flex items-center gap-2 mt-1">
-                    <span>hace {formatDistanceToNow(new Date(doc.created_at), { addSuffix: true, locale: es })}</span>
+                    <span>{formatDistanceToNow(new Date(doc.created_at), { addSuffix: true, locale: es })}</span>
                     {doc.courses && (
                       <>
                         <span>•</span>
@@ -229,9 +230,10 @@ export function InstitutionalDocumentList({ documents }: InstitutionalDocumentLi
                     {hasStorageLimitNotice(doc.metadata) && (
                       <ContentLimitNotice />
                     )}
-                    <div className="whitespace-pre-wrap font-serif leading-relaxed text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 p-6 rounded-md border shadow-sm">
-                      {doc.content_md}
-                    </div>
+                    <DocumentMarkdown
+                      content={doc.content_md}
+                      className="font-serif leading-relaxed text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 p-6 rounded-md border shadow-sm"
+                    />
                   </div>
                 )}
 
