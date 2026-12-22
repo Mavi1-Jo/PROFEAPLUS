@@ -607,6 +607,41 @@ export function buildProviderParts(request: AiGatewayRequest): ProviderPart[] {
   return parts;
 }
 
+/**
+ * PROFEA-720/28: por la ruta Vercel AI Gateway el esquema de salida no viajaba al modelo (solo
+ * `json_object`), por lo que el modelo podia devolver otros nombres de campo y la validacion
+ * fail-closed rechazaba respuestas por lo demas validas. Se describe el esquema (JSON Schema,
+ * tipos en minuscula) en la instruccion de sistema. No incluye datos del usuario.
+ */
+export function toPlainJsonSchema(schema: AiGatewayJsonSchema): Record<string, unknown> {
+  const type = schema.type.toLowerCase();
+  const base: Record<string, unknown> = { type };
+  if (schema.description) base.description = schema.description;
+  if (type === "object" && "properties" in schema) {
+    base.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([k, v]) => [k, toPlainJsonSchema(v)]),
+    );
+    if (schema.required?.length) base.required = schema.required;
+  } else if (type === "array" && "items" in schema) {
+    base.items = toPlainJsonSchema(schema.items);
+  } else if (type === "string" && "enum" in schema && schema.enum) {
+    base.enum = schema.enum;
+  }
+  return base;
+}
+
+export function withJsonSchemaInstruction(
+  systemInstruction: string | undefined,
+  schema: AiGatewayJsonSchema | undefined,
+): string | undefined {
+  if (!schema) return systemInstruction;
+  const instruction =
+    "Responde unicamente con un objeto JSON valido, sin texto adicional ni bloques de codigo, " +
+    "que cumpla exactamente este JSON Schema (usa exactamente esos nombres de campo y todos los obligatorios): " +
+    JSON.stringify(toPlainJsonSchema(schema));
+  return systemInstruction ? `${systemInstruction}\n\n${instruction}` : instruction;
+}
+
 function convertGatewaySchemaToProviderSchema(schema: AiGatewayJsonSchema): SchemaUnion {
   const type = schema.type.toLowerCase();
   if (type === "object" && "properties" in schema) {
@@ -1144,9 +1179,10 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
           providerOrder: allowedProviders,
           privacyPolicy,
           prompt: fullInputText,
-          systemInstruction: request.systemInstruction,
+          systemInstruction: withJsonSchemaInstruction(request.systemInstruction, request.responseSchema),
           temperature: request.temperature,
           maxOutputTokens: effectiveMaxOutputTokens,
+          responseFormat: request.responseSchema ? { type: "json_object" } : undefined,
           // Never drop authorized images silently (PROFEA-719): ephemeral inline parts
           images: parts
             .filter((part): part is ProviderImagePart => "inlineData" in part)
@@ -1489,7 +1525,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         providerOrder: approvedProviders,
         privacyPolicy,
         prompt: fullInputText,
-        systemInstruction: request.systemInstruction,
+        systemInstruction: withJsonSchemaInstruction(request.systemInstruction, request.responseSchema),
         temperature: request.temperature,
         maxOutputTokens: request.maxOutputTokens,
         responseFormat: request.responseSchema ? { type: "json_object" } : undefined,
