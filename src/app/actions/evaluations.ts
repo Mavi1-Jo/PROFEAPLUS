@@ -144,7 +144,7 @@ export async function getEvaluations(courseId?: string) {
     .from("evaluations")
     .select(`
       id, title, subject, assessment_number, assessment_type,
-      scheduled_date, status, created_at,
+      scheduled_date, status, created_at, oa_codes,
       courses:course_id (id, name),
       evaluation_students (id, attendance_status, submission_status)
     `)
@@ -173,6 +173,7 @@ export async function getEvaluations(courseId?: string) {
       subject: ev.subject as string | null,
       assessment_number: ev.assessment_number as string | null,
       assessment_type: ev.assessment_type as string,
+      oa_codes: (Array.isArray(ev.oa_codes) ? (ev.oa_codes as unknown[]).filter((c): c is string => typeof c === "string") : []) as string[],
       scheduled_date: ev.scheduled_date as string | null,
       status: ev.status as string,
       created_at: ev.created_at as string,

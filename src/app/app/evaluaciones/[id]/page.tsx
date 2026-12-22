@@ -93,6 +93,9 @@ export default async function EvaluationDetailPage({
   const evalType = evaluation.assessment_type as string;
   const evalDate = evaluation.scheduled_date as string | null;
   const courseId = evaluation.course_id as string;
+  const evalOaCodes = (Array.isArray(evaluation.oa_codes) ? (evaluation.oa_codes as unknown[]) : []).filter(
+    (c): c is string => typeof c === "string",
+  );
 
   async function handleSync() {
     "use server";
@@ -161,6 +164,14 @@ export default async function EvaluationDetailPage({
               </dd>
             </div>
           </dl>
+          {evalOaCodes.length > 0 && (
+            <p className="text-sm mt-4">
+              <span className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+                Objetivos de aprendizaje (OA){" "}
+              </span>
+              <span className="font-medium">{evalOaCodes.join(", ")}</span>
+            </p>
+          )}
         </CardContent>
       </Card>
 

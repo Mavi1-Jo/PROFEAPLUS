@@ -1487,13 +1487,16 @@ describe("Stage 06 Test Prep - Unit & Integration Certification", () => {
 
       const { generateQuestionBankItems } = await import("@/app/actions/question-bank");
 
-      await expect(
-        generateQuestionBankItems({
-          courseId: COURSE_B_ID,
-          subject: "Matemática",
-          level: "7° Básico",
-        })
-      ).rejects.toThrow("El curso especificado no existe o no pertenece al usuario.");
+      const result = await generateQuestionBankItems({
+        courseId: COURSE_B_ID,
+        subject: "Matemática",
+        level: "7° Básico",
+      });
+      expect(result).toMatchObject({
+        error: "El curso especificado no existe o no pertenece al usuario.",
+        count: 0,
+        inserted: [],
+      });
 
       vi.doUnmock("@/lib/supabase/server");
       vi.doUnmock("@/lib/legal/server-legal-guard");

@@ -109,6 +109,10 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
         creditMode: selectedMode,
         idempotencyKey: currentKey,
       });
+      if ("error" in result && result.error) {
+        toast.error(result.error);
+        return;
+      }
       toast.success(`${result.count} pregunta(s) generada(s) con IA`);
       idempotencyKeyRef.current = null;
       lastPayloadRef.current = null;
