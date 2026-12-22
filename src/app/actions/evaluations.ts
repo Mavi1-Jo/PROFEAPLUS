@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { assertResourceWithinLimit } from "@/lib/entitlement-service";
+import { MAX_GRADE } from "@/lib/grading/grade-input";
 
 export interface CreateEvaluationInput {
   courseId: string;
@@ -64,6 +65,7 @@ export async function createEvaluation(input: CreateEvaluationInput) {
       oa_codes: input.oaCodes ?? [],
       objective_text: input.objectiveText?.trim().slice(0, 2000) || null,
       rubric_id: input.rubricId || null,
+      max_score: MAX_GRADE,
     })
     .select()
     .single();
@@ -102,6 +104,7 @@ export async function createEvaluationWithRoster(input: CreateEvaluationInput) {
       oa_codes: input.oaCodes ?? [],
       objective_text: input.objectiveText?.trim().slice(0, 2000) || null,
       rubric_id: input.rubricId || null,
+      max_score: MAX_GRADE,
     })
     .select()
     .single();

@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Loader2, Sparkles, Save, ThumbsUp, AlertTriangle, MessageCircle, CheckCircle, Bot, UserCheck, Send, BookOpen, ShieldCheck } from "lucide-react";
 import { saveAssessment } from "@/app/actions/assessments";
 import { runGradingAgent, approveAndSyncGradingAction } from "@/app/actions/grading";
-import { createGradingRecord } from "@/app/actions/grading-persistence";
+import { createGradingRecord, updateGradingReview } from "@/app/actions/grading-persistence";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { parseGradeInput, prefillGradeInput } from "@/lib/grading/grade-input";
@@ -218,6 +218,9 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
     }
 
     setLoading(true);
+    // PROFEA-967: una correccion nueva no reutiliza el registro de la anterior.
+    setCurrentGradingRecordId(null);
+    setRegistered(false);
     setAgentLogs([]);
     setAgentStep("Iniciando sistema multiagente...");
     setDraftSuggestion(null);
@@ -403,6 +406,15 @@ export function AssessmentWizard({ courses, rubrics, evaluations }: AssessmentWi
         }
         recId = created.data.id;
         setCurrentGradingRecordId(recId);
+      }
+
+      // PROFEA-967: la base exige la retroalimentacion revisada por el docente antes de aprobar.
+      const reviewed = await updateGradingReview(recId, {
+        teacherEditedFeedback: suggestion.feedback_for_student,
+      });
+      if (!reviewed.ok) {
+        toast.error("No se pudo guardar tu revisión. Inténtalo nuevamente.");
+        return;
       }
 
       const res = await approveAndSyncGradingAction({
