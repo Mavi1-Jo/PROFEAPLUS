@@ -118,7 +118,7 @@ describe("Legacy actions delegation to 1A persistence core", () => {
       courseId: "course-123",
       studentId: "student-123",
       reportType: "informe_semestral",
-      title: "Informe informe_semestral",
+      title: "Informe Semestral",
       aiDraftContent: "Report content",
     });
     expect(reportsPersistence.approvePedagogicalReport).toHaveBeenCalledWith(

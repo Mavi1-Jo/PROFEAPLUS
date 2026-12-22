@@ -67,7 +67,7 @@ describe("Navigation Components Regression Suite", () => {
       const inicioLink = screen.getByRole("link", { name: /inicio/i });
       expect(inicioLink.className).toContain("bg-primary/10");
 
-      const corregirLink = screen.getByRole("link", { name: /corregir con ia/i });
+      const corregirLink = screen.getByRole("link", { name: /^corregir$/i });
       expect(corregirLink.className).not.toContain("bg-primary/10");
 
       const notasLink = screen.getByRole("link", { name: /notas y resultados/i });
@@ -88,8 +88,8 @@ describe("Navigation Components Regression Suite", () => {
       const evalGroupBtn = screen.getByRole("button", { name: /evaluaciones/i });
       expect(evalGroupBtn.getAttribute("aria-expanded")).toBe("true");
 
-      // Corregir con IA is the single active leaf
-      const corregirLink = screen.getByRole("link", { name: /corregir con ia/i });
+      // Corregir is the single active leaf
+      const corregirLink = screen.getByRole("link", { name: /^corregir$/i });
       expect(corregirLink.className).toContain("bg-primary/10");
 
       // Notas y resultados must NOT be active
@@ -170,7 +170,7 @@ describe("Navigation Components Regression Suite", () => {
       const evalGroupBtn = screen.getByRole("button", { name: /evaluaciones/i });
       expect(evalGroupBtn.getAttribute("aria-expanded")).toBe("true");
 
-      const corregirLink = screen.getByRole("link", { name: /corregir con ia/i });
+      const corregirLink = screen.getByRole("link", { name: /^corregir$/i });
       expect(corregirLink.className).toContain("bg-primary/10");
 
       const cursosLinkAfter = screen.getByRole("link", { name: /mis cursos/i });
@@ -197,8 +197,8 @@ describe("Navigation Components Regression Suite", () => {
       const evalGroupBtn = screen.getByRole("button", { name: /evaluaciones/i });
       expect(evalGroupBtn.getAttribute("aria-expanded")).toBe("true");
 
-      // Corregir con IA is single active leaf
-      const corregirLink = screen.getByRole("link", { name: /corregir con ia/i });
+      // Corregir is single active leaf
+      const corregirLink = screen.getByRole("link", { name: /^corregir$/i });
       expect(corregirLink.className).toContain("bg-primary/10");
 
       const notasLink = screen.getByRole("link", { name: /notas y resultados/i });

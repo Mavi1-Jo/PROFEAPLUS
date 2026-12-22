@@ -25,7 +25,7 @@ export default async function EvaluarPage() {
     <div className="space-y-8 max-w-4xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <CheckSquare className="w-8 h-8" /> Corregir con IA
+          <CheckSquare className="w-8 h-8" /> Corregir
         </h1>
         <p className="text-muted-foreground mt-2">
           Crea rúbricas y evalúa respuestas de tus alumnos con sugerencias de IA. La nota final siempre la decides tú.
