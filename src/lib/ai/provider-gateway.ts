@@ -1828,7 +1828,11 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         console.warn("[AI_GATEWAY_METRICS_PERSISTENCE_FAILED]", safeErrorInfo(metricsErr));
       }
     }
-    console.error("[AI_GATEWAY_ERROR]", safeErrorInfo(error));
+    const errorCode = (error as { code?: unknown } | null)?.code;
+    console.error("[AI_GATEWAY_ERROR]", {
+      ...safeErrorInfo(error),
+      ...(typeof errorCode === "string" && /^[A-Z0-9_]{3,60}$/.test(errorCode) ? { code: errorCode } : {}),
+    });
     throw error;
   }
 }
