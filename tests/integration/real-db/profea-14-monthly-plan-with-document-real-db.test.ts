@@ -150,7 +150,10 @@ describe("PROFEA-14 — creación de planificación mensual con documento (base 
     currentSupabaseClient = clientA;
     const before = await (adminClient as any).from("monthly_plans").select("id", { count: "exact", head: true }).eq("user_id", teacherAId);
     const res = await createMonthlyPlanWithDocument({ ...basePlan, month_year: "2026-11" }, null);
-    expect(res.ok).toBe(false);
+    expect(res).toEqual({
+      ok: false,
+      error: "Ya creaste tu planificación de este mes. El plan Gratis permite 1 planificación mensual al mes; con Profe A+ amplías este límite.",
+    });
     const after = await (adminClient as any).from("monthly_plans").select("id", { count: "exact", head: true }).eq("user_id", teacherAId);
     expect(after.count).toBe(before.count);
   });
