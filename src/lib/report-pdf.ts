@@ -16,7 +16,7 @@ function sanitizePdfText(str: string | null | undefined): string {
     .replace(/[\r\n]+/g, " ");
 }
 
-const REPORT_TYPE_LABELS: Record<string, string> = {
+export const REPORT_TYPE_LABELS: Record<string, string> = {
   informe_semestral: "Informe Semestral",
   informe_conductual: "Informe Conductual",
   informe_progreso: "Informe de Progreso",

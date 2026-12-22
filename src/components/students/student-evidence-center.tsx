@@ -255,7 +255,7 @@ export function StudentEvidenceCenter({
             <div className="flex items-center gap-2">
               <FolderArchive className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
               <CardTitle className="text-lg font-bold">
-                Portafolio Longitudinal & Centro de Evidencias
+                Hoja de vida
               </CardTitle>
             </div>
             <CardDescription className="text-xs mt-1">

@@ -76,7 +76,7 @@ const mainGroups: NavGroup[] = [
     title: "Evaluaciones",
     items: [
       { name: "Crear evaluaciones", href: "/app/evaluaciones", icon: ClipboardList, exact: true },
-      { name: "Corregir con IA", href: "/app/evaluar", icon: CheckSquare },
+      { name: "Corregir", href: "/app/evaluar", icon: CheckSquare },
       { name: "Notas y resultados", href: "/app/evaluaciones/resultados", icon: BarChart2 },
       { name: "Rúbricas", href: "/app/evaluaciones/rubricas", icon: Library },
       { name: "Banco de preguntas", href: "/app/banco-preguntas", icon: BookOpenCheck },
