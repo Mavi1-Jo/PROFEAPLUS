@@ -27,10 +27,10 @@ async function runTests() {
   // 5. provider gemini calcula costo estimado
   const cost = estimateAiRequestCostUsd(1000, 500, { provider: "gemini", model: "gemini-2.5-flash", operation: "general" });
   assert.ok(cost > 0, "Cost should be positive");
-  // 1000 input tokens = (1000 / 1000000) * 0.075 = 0.000075
-  // 500 output tokens = (500 / 1000000) * 0.3 = 0.00015
-  // total = 0.000225
-  assert.strictEqual(cost, 0.000225, "Cost calculation should match expected value");
+  // 1000 input tokens = (1000 / 1000000) * 0.30 = 0.0003
+  // 500 output tokens = (500 / 1000000) * 2.50 = 0.00125
+  // total = 0.00155
+  assert.strictEqual(cost, 0.00155, "Cost calculation should match expected value");
 
   // 6. operación desconocida cae en default seguro
   const defaultCost = estimateAiRequestCostUsd(1000, 500, { provider: "gemini", model: "unknown-model", operation: "general" });
