@@ -125,11 +125,11 @@ describe('PROFEA-31 — documentos institucionales (Postgres real)', () => {
     expect(await rows(teacherAId)).toHaveLength(0);
   });
 
-  it("sin proveedor de IA no guarda ningún documento", async () => {
+  it("plan sin acceso a documentos con IA: explica el motivo y no guarda nada", async () => {
     currentSupabaseClient = clientTeacherA;
     const result = await generateInstitutionalDocument({ documentType: "custom", courseId: courseA, idempotencyKey: crypto.randomUUID() }).catch((e) => ({ error: e.message }));
     expect("document" in result).toBe(false);
-    expect((result as { error: string }).error).toMatch(/JSON/);
+    expect((result as { error: string }).error).toMatch(/todavía no está disponible.*Redactar Manualmente/);
     expect(await rows(teacherAId)).toHaveLength(0);
   });
 
