@@ -38,10 +38,15 @@ export default async function InformeDetallePage({ params }: { params: Promise<{
         {!isArchived && <ArchiveReportButton reportId={doc.id} />}
       </div>
 
-      {isArchived ? (
+      {doc.status !== "draft" ? (
         <div className="bg-card border rounded-lg shadow-sm">
           <div className="p-6 border-b">
             <h1 className="text-2xl font-bold">{doc.title}</h1>
+            {doc.status === "approved" && (
+              <p className="text-sm text-muted-foreground mt-2" data-testid="report-approved-readonly-note">
+                Este informe ya está aprobado y no se puede editar. Si necesitas cambios, genera un informe nuevo.
+              </p>
+            )}
           </div>
           <div className="p-6 whitespace-pre-wrap text-foreground">
             {content}
