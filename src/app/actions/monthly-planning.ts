@@ -6,7 +6,7 @@ import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, DATA_LIMITS, limitTextWithInfo, limitText } from "@/lib/data-limits";
-import { assertResourceWithinLimit } from "@/lib/entitlement-service";
+import { assertResourceWithinLimit, checkResourceLimit } from "@/lib/entitlement-service";
 import { buildMonthlyPlanningAiSafeContext } from "@/lib/ai-safety/monthly-planning-safe-context";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
@@ -271,6 +271,17 @@ export async function getMonthlyPlanById(id: string): Promise<ActionResult<Month
   };
 }
 
+// PROFEA-947: el plan Gratis permite una planificación por mes calendario.
+// La base lo impone (trg_c07_enforce_monthly_plans_cap); aquí se explica al docente.
+const MONTHLY_PLAN_LIMIT_MESSAGE =
+  "Ya creaste tu planificación de este mes. El plan Gratis permite 1 planificación mensual al mes; con Profe A+ amplías este límite.";
+
+function monthlyPlanInsertError(error: { message?: string } | null): string {
+  return error?.message?.includes("LIMIT_EXCEEDED: monthly_plannings")
+    ? MONTHLY_PLAN_LIMIT_MESSAGE
+    : "No se pudo crear la planificación";
+}
+
 export async function createMonthlyPlan(
   input: CreateMonthlyPlanInput
 ): Promise<ActionResult<{ id: string }>> {
@@ -282,9 +293,10 @@ export async function createMonthlyPlan(
   if (!user) return { ok: false, error: "No autenticado" };
 
   try {
-    await assertResourceWithinLimit(user.id, "monthly_plannings");
+    const limit = await checkResourceLimit(user.id, "monthly_plannings");
+    if (!limit.allowed) return { ok: false, error: MONTHLY_PLAN_LIMIT_MESSAGE };
   } catch (err: unknown) {
-    return { ok: false, error: err instanceof Error ? err.message : "Límite alcanzado." };
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo crear la planificación" };
   }
 
   if (!input.subject?.trim()) return { ok: false, error: "La asignatura es obligatoria" };
@@ -339,7 +351,7 @@ export async function createMonthlyPlan(
     .select("id")
     .single();
 
-  if (error || !data) return { ok: false, error: "No se pudo crear la planificación" };
+  if (error || !data) return { ok: false, error: monthlyPlanInsertError(error) };
 
   revalidatePath("/app/planificacion-mensual");
   return { ok: true, data: { id: data.id } };
@@ -424,7 +436,7 @@ export async function createMonthlyPlanWithDocument(
     .select("id")
     .single();
 
-  if (planError || !plan) return { ok: false, error: "No se pudo crear la planificación" };
+  if (planError || !plan) return { ok: false, error: monthlyPlanInsertError(planError) };
 
   if (documentInput && documentInput.content_text?.trim()) {
     const { error: docError } = await supabase
