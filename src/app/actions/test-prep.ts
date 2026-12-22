@@ -1448,6 +1448,8 @@ async function runTestPrepBlueprintAiWithVerifiedSafety(args: {
     teacherReviewRequired: boolean;
   };
   usageCtx: import("@/lib/profea-usage").AiUsageExecutionContext;
+  /** Usuario autenticado: el control de pais de la ruta de IA lo necesita (sin el, se rechaza como pais UNKNOWN). */
+  userId?: string | null;
 }): Promise<string> {
   try {
     const runAiOperation = await getRunAiOperation();
@@ -1465,7 +1467,7 @@ async function runTestPrepBlueprintAiWithVerifiedSafety(args: {
         summary: args.prompt,
       },
       metadata: {
-        userId: null,
+        userId: args.userId ?? null,
         persistMetrics: false,
       },
     });
@@ -1502,6 +1504,8 @@ export async function generateGeminiTextForTestPrepBlueprint(args: {
   documentId: string;
   creditMode: TestPrepCreditMode;
   usageCtx: import("@/lib/profea-usage").AiUsageExecutionContext;
+  /** Usuario autenticado: el control de pais de la ruta de IA lo necesita (sin el, se rechaza como pais UNKNOWN). */
+  userId?: string | null;
 }): Promise<string> {
   const safetyPrep = prepareFreeTextPayloadForAi({ prompt: args.prompt });
   if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
@@ -1515,6 +1519,7 @@ export async function generateGeminiTextForTestPrepBlueprint(args: {
     creditMode: args.creditMode,
     safetyMetadata: safetyPrep.safetyMetadata,
     usageCtx: args.usageCtx,
+    userId: args.userId,
   });
 }
 
@@ -1524,6 +1529,8 @@ export async function generateGeminiTextForTestPrepQuestions(args: {
   documentId: string;
   creditMode: TestPrepCreditMode;
   usageCtx: import("@/lib/profea-usage").AiUsageExecutionContext;
+  /** Usuario autenticado: el control de pais de la ruta de IA lo necesita (sin el, se rechaza como pais UNKNOWN). */
+  userId?: string | null;
 }): Promise<string> {
   const safetyPrep = prepareFreeTextPayloadForAi({ prompt: args.prompt });
   if (safetyPrep.shouldBlock || !safetyPrep.safetyMetadata) {
@@ -1546,7 +1553,7 @@ export async function generateGeminiTextForTestPrepQuestions(args: {
         summary: safetyPrep.sanitizedFields.prompt,
       },
       metadata: {
-        userId: null,
+        userId: args.userId ?? null,
         persistMetrics: false,
       },
     });
@@ -2527,6 +2534,7 @@ export async function suggestTestPrepBlueprint(
               creditMode,
               safetyMetadata: evalSafetyMetadata,
               usageCtx,
+              userId: user.id,
             })
           : await generateGeminiTextForTestPrepBlueprint({
               model: blueprintModel,
@@ -2534,6 +2542,7 @@ export async function suggestTestPrepBlueprint(
               documentId,
               creditMode,
               usageCtx,
+              userId: user.id,
             });
 
         if (!aiText || !aiText.trim()) {
@@ -3302,6 +3311,7 @@ export async function generateTestPrepQuestions(
           documentId,
           creditMode,
           usageCtx,
+          userId: user.id,
         });
 
         if (!aiText || !aiText.trim()) {
