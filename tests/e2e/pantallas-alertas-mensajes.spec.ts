@@ -190,7 +190,7 @@ test("alertas: detectar con dos factores, explicar y crear el pendiente", async 
   await page.getByTestId("btn-run-early-warning").click();
   await expect(page.getByText(/Evaluación completada: 2 estudiantes analizados/)).toBeVisible({ timeout: 30_000 });
 
-  // Solo Lucas (dos factores: notas y asistencia) genera alerta; Camila no.
+  // Solo Lucas (notas, asistencia y entregas pendientes) genera alerta; Camila no.
   const rows = await query("SELECT id, student_id, alert_type, status FROM public.alerts WHERE user_id = $1", [TEACHER]);
   expect(rows).toHaveLength(1);
   expect(rows[0].student_id).toBe(LUCAS);
@@ -199,7 +199,11 @@ test("alertas: detectar con dos factores, explicar y crear el pendiente", async 
   const card = page.getByTestId(`alert-card-${rows[0].id}`);
   await expect(card).toBeVisible();
   await expect(card).toContainText("Lucas");
-  await expect(page.getByTestId(`alert-factors-${rows[0].id}`)).toContainText(/Factores observables detectados \(2\)/);
+  const factors = page.getByTestId(`alert-factors-${rows[0].id}`);
+  await expect(factors).toContainText(/Factores observables detectados \(3\)/);
+  await expect(factors).toContainText("Rendimiento académico");
+  await expect(factors).toContainText("2 inasistencia(s) registrada(s)");
+  await expect(factors).toContainText("Entregas y tareas");
   await expect(page.getByText("Camila")).toHaveCount(0);
   await shot(page, "a2-alerta-lucas-con-factores");
 
