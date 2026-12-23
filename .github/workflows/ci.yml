@@ -69,6 +69,9 @@ jobs:
   pantallas-clave:
     name: Pantallas clave (Playwright)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # para bajar las capturas de la ultima corrida verde de main
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -102,6 +105,22 @@ jobs:
         run: npx playwright test tests/e2e/pantallas-clave.spec.ts --trace off
         env:
           NEXT_TELEMETRY_DISABLED: 1
+
+      # PROFEA-968: informa que pantallas cambiaron respecto de main; no bloquea.
+      - name: Compare screenshots with main
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push \
+            --status success --limit 5 --json databaseId \
+            --jq "[.[].databaseId | select(. != $GITHUB_RUN_ID)][0] // empty")
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name capturas-pantallas --dir capturas-main || true
+          fi
+          node scripts/comparar-capturas.mjs capturas-main/pantallas test-results/pantallas test-results/comparacion
+          cat test-results/criterios.md test-results/comparacion/comparacion.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload screenshots
         if: always()
