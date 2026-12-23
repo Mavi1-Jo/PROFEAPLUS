@@ -263,7 +263,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         />
         <label htmlFor="terms" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
           Acepto los{" "}
-          <Link href="/terminos" className="text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
+          <Link href="/terminos" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
             Terminos y Condiciones de Profe A+
           </Link>
         </label>
@@ -282,7 +282,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         />
         <label htmlFor="privacy" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
           Acepto la{" "}
-          <Link href="/politica-de-privacidad" className="text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
+          <Link href="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
             Politica de Privacidad de Profe A+
           </Link>
         </label>
@@ -300,7 +300,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
           className="mt-0.5 accent-primary"
         />
         <label htmlFor="responsibility" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
-          <Link href="/responsabilidad-docente" className="text-primary hover:underline font-medium block mb-1" onClick={() => onSuccess && onSuccess()}>
+          <Link href="/responsabilidad-docente" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium block mb-1">
             Declaracion de Responsabilidad Docente y Uso de Datos de Estudiantes
           </Link>
           Declaro que soy responsable de los datos de estudiantes que ingreso y que revisare todo contenido generado por IA antes de usarlo.

@@ -3,7 +3,7 @@ import { LEGAL_PRIVACY_VERSION, LEGAL_BRAND_NAME } from "@/lib/legal/legal-versi
 
 export default function PoliticaPrivacidadPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-violet-50 py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-violet-50 dark:from-slate-950 dark:via-indigo-950/20 dark:to-slate-900 py-12 px-4">
       <div className="max-w-3xl mx-auto space-y-8">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Política de Privacidad — {LEGAL_BRAND_NAME}</h1>
@@ -13,7 +13,7 @@ export default function PoliticaPrivacidadPage() {
           </p>
         </div>
 
-        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow space-y-6 text-sm text-foreground leading-relaxed">
+        <div className="bg-white/80 dark:bg-card/80 backdrop-blur-sm rounded-xl p-6 shadow space-y-6 text-sm text-foreground leading-relaxed">
           <section className="space-y-2">
             <h2 className="font-semibold text-base">1. Objeto</h2>
             <p>Esta Política de Privacidad explica cómo {LEGAL_BRAND_NAME} recopila, utiliza, almacena, protege, comparte y elimina datos personales en el contexto de sus servicios digitales de apoyo docente. Se aplica al sitio web, aplicación, módulos, formularios, paneles, correos, servicios de soporte y funcionalidades de inteligencia artificial.</p>
