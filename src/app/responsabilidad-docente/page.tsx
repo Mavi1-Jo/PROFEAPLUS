@@ -3,7 +3,7 @@ import { LEGAL_TEACHER_RESPONSIBILITY_VERSION, LEGAL_BRAND_NAME } from "@/lib/le
 
 export default function ResponsabilidadDocentePage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-violet-50 py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-violet-50 dark:from-slate-950 dark:via-indigo-950/20 dark:to-slate-900 py-12 px-4">
       <div className="max-w-3xl mx-auto space-y-8">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Declaración de Responsabilidad Docente y Uso de Datos de Estudiantes — {LEGAL_BRAND_NAME}</h1>
@@ -13,7 +13,7 @@ export default function ResponsabilidadDocentePage() {
           </p>
         </div>
 
-        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-6 shadow space-y-6 text-sm text-foreground leading-relaxed">
+        <div className="bg-white/80 dark:bg-card/80 backdrop-blur-sm rounded-xl p-6 shadow space-y-6 text-sm text-foreground leading-relaxed">
           
           <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 font-medium text-primary">
             Declaro que soy responsable de los datos que ingreso a {LEGAL_BRAND_NAME}; que cuento con autorización, base legal o mandato institucional suficiente para tratarlos; que evitaré ingresar datos sensibles o innecesarios; que revisaré todo contenido generado por IA antes de utilizarlo; y que entiendo que {LEGAL_BRAND_NAME} entrega borradores y sugerencias, no decisiones profesionales automáticas.
