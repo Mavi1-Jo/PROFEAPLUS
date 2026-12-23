@@ -99,7 +99,7 @@ jobs:
 
       # Base de datos local, datos ficticios e IA simulada: no usa secretos ni toca produccion.
       - name: Teacher walkthroughs
-        run: npx playwright test tests/e2e/pantallas-clave.spec.ts --trace off
+        run: npx playwright test tests/e2e/pantallas-clave.spec.ts tests/e2e/pantallas-alertas-mensajes.spec.ts --trace off
         env:
           NEXT_TELEMETRY_DISABLED: 1
 

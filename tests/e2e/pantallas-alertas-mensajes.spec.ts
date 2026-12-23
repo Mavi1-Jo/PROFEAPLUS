@@ -1,0 +1,274 @@
+/**
+ * PROFEA-44 / PROFEA-69 / PROFEA-60 / PROFEA-61: Alertas y Mensajes a apoderados recorridos
+ * como un docente, con capturas.
+ *
+ * Mismo esquema que pantallas-clave.spec.ts: SOLO Supabase LOCAL, cuenta y datos ficticios,
+ * IA simulada en 127.0.0.1 (sin gasto ni secretos).
+ *
+ *   supabase start && supabase db reset --local --no-seed
+ *   npx playwright test tests/e2e/pantallas-alertas-mensajes.spec.ts --trace off
+ */
+import { test, expect, type Browser, type Cookie, type Page } from "@playwright/test";
+import { spawn, spawnSync, type ChildProcess } from "child_process";
+import { createServer, type Server } from "http";
+import { createClient } from "@supabase/supabase-js";
+import { Client as PgClient } from "pg";
+import { seedCanonicalLegal } from "./helpers/seed-legal";
+
+const PORT = 3967;
+const AI_PORT = 3968;
+const BASE = `http://127.0.0.1:${PORT}`;
+const API_URL = "http://127.0.0.1:54321";
+const DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+const SHOTS = process.env.SHOTS_DIR || "test-results/pantallas";
+
+const TEACHER = "00000000-0000-4000-a966-000000000001";
+const COURSE = "00000000-0000-4000-a966-000000000101";
+const LUCAS = "00000000-0000-4000-a966-000000000301";
+const CAMILA = "00000000-0000-4000-a966-000000000302";
+const EVAL_1 = "00000000-0000-4000-a966-000000000401";
+const EVAL_2 = "00000000-0000-4000-a966-000000000402";
+const EMAIL = "docente_alertas_e2e@profea.local";
+const PASSWORD = "Password123!";
+const GUARDIAN_PHONE = "56987654321";
+
+let app: ChildProcess | null = null;
+let ai: Server | null = null;
+let cookies: Cookie[] = [];
+
+function localKeys() {
+  const out = spawnSync("npx", ["supabase", "status", "--output", "json"], { encoding: "utf8" }).stdout;
+  const json = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1));
+  return { anon: json.ANON_KEY as string, service: json.SERVICE_ROLE_KEY as string };
+}
+
+async function query(sql: string, params: unknown[] = []) {
+  const pg = new PgClient({ connectionString: DB_URL });
+  await pg.connect();
+  try {
+    return (await pg.query(sql, params)).rows;
+  } finally {
+    await pg.end();
+  }
+}
+
+/** Gateway de IA simulado: siempre devuelve un mensaje a apoderados fijo. */
+function startAiStub(): Promise<Server> {
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    req.on("end", () => {
+      const payload = JSON.parse(body) as { model: string };
+      const content = {
+        subject: "Apoyo para Lucas en Matemática",
+        body:
+          "Estimada familia de Lucas:\n\nJunto con saludar, les escribo porque hemos notado que Lucas ha faltado a las últimas evaluaciones y sus notas han bajado. Quisiera coordinar un apoyo para que pueda ponerse al día.\n\nUn cordial saludo,\nProfesora",
+        call_to_action: "Por favor, confirmar recepción y un horario para conversar.",
+      };
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({
+          model: payload.model,
+          choices: [{ message: { role: "assistant", content: JSON.stringify(content) } }],
+          usage: { prompt_tokens: 300, completion_tokens: 150, total_tokens: 450 },
+        })
+      );
+    });
+  });
+  return new Promise((resolve) => server.listen(AI_PORT, "127.0.0.1", () => resolve(server)));
+}
+
+async function teacherPage(browser: Browser) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addCookies(cookies);
+  // WhatsApp no se contacta de verdad: se responde una página simulada y se anota la URL abierta.
+  const opened: string[] = [];
+  await context.route("**/wa.me/**", (route) => {
+    opened.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: "text/html", body: "<h1>WhatsApp (simulado)</h1>" });
+  });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("response", (r) => {
+    if (r.url().startsWith(BASE) && r.status() >= 500) errors.push(`${r.status()} ${new URL(r.url()).pathname}`);
+  });
+  return { page, context, opened, errors, close: () => context.close() };
+}
+
+async function shot(page: Page, name: string) {
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+
+test.describe.configure({ mode: "serial" });
+if (process.env.PLAYWRIGHT_CHROMIUM_PATH) test.use({ launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } });
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(600_000);
+  const keys = localKeys();
+  const admin = createClient(API_URL, keys.service, { auth: { persistSession: false } });
+
+  const previa = await query("SELECT 1 FROM auth.users WHERE id = $1", [TEACHER]);
+  if (previa.length > 0) throw new Error("Quedan datos de una corrida anterior: ejecuta `supabase db reset --local --no-seed`.");
+  const created = await admin.auth.admin.createUser({ id: TEACHER, email: EMAIL, password: PASSWORD, email_confirm: true });
+  if (created.error) throw created.error;
+  await seedCanonicalLegal(DB_URL, [TEACHER]);
+  await query(
+    "INSERT INTO public.user_entitlements (user_id, plan_key, status, is_admin_override) VALUES ($1, 'profea_plus', 'active', false) ON CONFLICT (user_id) DO NOTHING",
+    [TEACHER]
+  );
+  await query("INSERT INTO public.courses (id, user_id, name, level) VALUES ($1, $2, 'Matemática 4° Básico (ficticio)', '4° Básico')", [COURSE, TEACHER]);
+  await query(
+    `INSERT INTO public.students (id, user_id, course_id, first_name, last_name, guardian_name, guardian_phone, guardian_relationship, guardian_consent_status)
+     VALUES ($1, $2, $3, 'Lucas', 'Ficticio', 'Marta Ficticia', $4, 'madre', 'GRANTED'),
+            ($5, $2, $3, 'Camila', 'Inventada', 'Juan Inventado', '56912345678', 'padre', 'GRANTED')`,
+    [LUCAS, TEACHER, COURSE, GUARDIAN_PHONE, CAMILA]
+  );
+  await query(
+    "INSERT INTO public.evaluations (id, user_id, course_id, title, status) VALUES ($1, $3, $4, 'Evaluación 1 (ficticia)', 'closed'), ($2, $3, $4, 'Evaluación 2 (ficticia)', 'closed')",
+    [EVAL_1, EVAL_2, TEACHER, COURSE]
+  );
+  // Lucas: ausente en ambas evaluaciones y con notas insuficientes -> dos factores adversos.
+  // Camila: presente y con promedio suficiente -> un solo factor como máximo, no debe generar alerta.
+  const es = [
+    ["00000000-0000-4000-a966-000000000501", EVAL_1, LUCAS, "absent", "missing", 3.2],
+    ["00000000-0000-4000-a966-000000000502", EVAL_2, LUCAS, "absent", "missing", 3.0],
+    ["00000000-0000-4000-a966-000000000503", EVAL_1, CAMILA, "present", "submitted", 3.5],
+    ["00000000-0000-4000-a966-000000000504", EVAL_2, CAMILA, "present", "submitted", 6.0],
+  ] as const;
+  for (const [id, evalId, studentId, attendance, submission, grade] of es) {
+    await query(
+      "INSERT INTO public.evaluation_students (id, user_id, evaluation_id, course_id, student_id, attendance_status, submission_status) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+      [id, TEACHER, evalId, COURSE, studentId, attendance, submission]
+    );
+    await query(
+      "INSERT INTO public.gradebook_entries (user_id, course_id, evaluation_id, evaluation_student_id, student_id, grade_numeric, status) VALUES ($1, $2, $3, $4, $5, $6, 'published')",
+      [TEACHER, COURSE, evalId, id, studentId, grade]
+    );
+  }
+
+  ai = await startAiStub();
+
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    NEXT_PUBLIC_SUPABASE_URL: API_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: keys.anon,
+    SUPABASE_SERVICE_ROLE_KEY: keys.service,
+    DATABASE_URL: DB_URL,
+    VERCEL_AI_GATEWAY_BASE_URL: `http://127.0.0.1:${AI_PORT}/v1/chat/completions`,
+    AI_GATEWAY_API_KEY: "clave-simulada-sin-valor",
+    GEMINI_API_KEY: "",
+    NEXT_TELEMETRY_DISABLED: "1",
+    NODE_ENV: "production",
+  };
+  const build = spawnSync("npm", ["run", "build"], { env, stdio: "pipe", maxBuffer: 64 * 1024 * 1024 });
+  if (build.status !== 0) throw new Error(`build: ${build.stderr?.toString().slice(-2000)}`);
+  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT), "-H", "127.0.0.1"], { env, stdio: "inherit" });
+  await expect.poll(async () => fetch(`${BASE}/login`).then((r) => r.status).catch(() => 0), { timeout: 60_000 }).toBe(200);
+
+  const page = await browser.newPage();
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+  await page.fill('input[type="email"]', EMAIL);
+  await page.fill('input[type="password"]', PASSWORD);
+  await page.click('button[type="submit"]');
+  await page.waitForURL("**/app**");
+  cookies = await page.context().cookies();
+  await page.close();
+});
+
+test.afterAll(async () => {
+  app?.kill("SIGKILL");
+  ai?.close();
+});
+
+test("alertas: detectar con dos factores, explicar y crear el pendiente", async ({ browser }) => {
+  const { page, errors, close } = await teacherPage(browser);
+  await page.goto(`${BASE}/app/alertas`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: /Alertas y Acompañamiento/ })).toBeVisible();
+  await shot(page, "a1-alertas-vacio");
+
+  await page.getByTestId("btn-run-early-warning").click();
+  await expect(page.getByText(/Evaluación completada: 2 estudiantes analizados/)).toBeVisible({ timeout: 30_000 });
+
+  // Solo Lucas (notas, asistencia y entregas pendientes) genera alerta; Camila no.
+  const rows = await query("SELECT id, student_id, alert_type, status FROM public.alerts WHERE user_id = $1", [TEACHER]);
+  expect(rows).toHaveLength(1);
+  expect(rows[0].student_id).toBe(LUCAS);
+  expect(rows[0].alert_type).toBe("multi_factor_risk");
+
+  const card = page.getByTestId(`alert-card-${rows[0].id}`);
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Lucas");
+  const factors = page.getByTestId(`alert-factors-${rows[0].id}`);
+  await expect(factors).toContainText(/Factores observables detectados \(3\)/);
+  await expect(factors).toContainText("Rendimiento académico");
+  await expect(factors).toContainText("2 inasistencia(s) registrada(s)");
+  await expect(factors).toContainText("Entregas y tareas");
+  await expect(page.getByText("Camila")).toHaveCount(0);
+  await shot(page, "a2-alerta-lucas-con-factores");
+
+  await page.getByRole("button", { name: /Generar pendientes desde alertas/ }).click();
+  await expect.poll(async () => (await query("SELECT 1 FROM public.teacher_tasks WHERE user_id = $1", [TEACHER])).length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.goto(`${BASE}/app/pendientes`, { waitUntil: "networkidle" });
+  await expect(page.getByText(/Lucas/).first()).toBeVisible();
+  await shot(page, "a3-pendiente-creado-desde-alerta");
+
+  expect(errors).toEqual([]);
+  await close();
+});
+
+test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con consentimiento", async ({ browser }) => {
+  const { page, opened, errors, close } = await teacherPage(browser);
+  await page.goto(`${BASE}/app/alertas`, { waitUntil: "networkidle" });
+  await page.getByRole("link", { name: /Preparar comunicación/ }).click();
+  await page.waitForURL(/\/app\/comunicaciones\?/);
+  await expect(page.getByRole("heading", { name: /Mensajes a apoderados/ })).toBeVisible();
+
+  // Llega con curso y alumno elegidos desde la alerta.
+  await expect(page.locator("#msg-course")).toHaveValue(COURSE);
+  await expect(page.locator("#msg-student")).toHaveValue(LUCAS);
+  await shot(page, "m1-comunicacion-desde-alerta-paso-1");
+  await page.getByRole("button", { name: "Siguiente" }).click();
+
+  await expect(page.getByText(/Alumno:.*Lucas/)).toBeVisible();
+  await page.getByPlaceholder(/Ej:/).fill("Ha faltado a las dos últimas evaluaciones y sus notas bajaron.");
+  await shot(page, "m2-comunicacion-paso-2");
+  await page.getByRole("button", { name: "Generar Mensaje" }).click();
+
+  // La IA entrega un borrador que el docente puede editar antes de usarlo.
+  await expect(page.getByText("Mensaje Generado", { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("textarea").first()).toHaveValue(/Estimada familia de Lucas/);
+  await shot(page, "m3-mensaje-borrador-editable");
+
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText("Mensaje guardado en tu historial.")).toBeVisible();
+  const saved = await query("SELECT student_id, draft_status FROM public.messages WHERE user_id = $1", [TEACHER]);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].student_id).toBe(LUCAS);
+
+  // WhatsApp: diálogo de confirmación con destinatario, teléfono y consentimiento; el docente envía.
+  await page.getByRole("button", { name: /Abrir en WhatsApp/ }).click();
+  await expect(page.getByText("Confirmar Envío por WhatsApp")).toBeVisible();
+  await expect(page.getByText("Canal autorizado y consentimiento registrado")).toBeVisible();
+  await expect(page.getByText(/Marta Ficticia/)).toBeVisible();
+  await shot(page, "m4-whatsapp-confirmacion");
+  const popup = page.context().waitForEvent("page");
+  await page.getByRole("button", { name: /Continuar a WhatsApp/ }).click();
+  await popup;
+  await expect.poll(() => opened.length).toBeGreaterThan(0);
+  expect(opened[0]).toMatch(new RegExp(`^https://wa\\.me/${GUARDIAN_PHONE}\\?text=`));
+  expect(decodeURIComponent(opened[0])).toContain("Estimada familia de Lucas");
+  await page.bringToFront();
+  // El docente debe ver una confirmación de éxito, no un aviso de ventana bloqueada.
+  const aviso = page.getByText(/WhatsApp abierto\. Recuerda presionar Enviar|bloqueó la ventana emergente/);
+  await expect(aviso.first()).toBeVisible();
+  await expect(page.getByText("WhatsApp abierto. Recuerda presionar Enviar en la app.")).toBeVisible();
+  await shot(page, "m5-whatsapp-abierto");
+
+  await page.goto(`${BASE}/app/comunicaciones`, { waitUntil: "networkidle" });
+  await expect(page.getByText("Historial de Mensajes")).toBeVisible();
+  await shot(page, "m6-historial-de-mensajes");
+
+  expect(errors).toEqual([]);
+  await close();
+});
