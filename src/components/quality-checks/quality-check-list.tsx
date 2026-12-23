@@ -359,7 +359,7 @@ export function QualityCheckList({ checks }: QualityCheckListProps) {
                             <Copy className="w-3 h-3" /> Copiar
                           </Button>
                         </div>
-                        <div className="p-3 bg-green-50 border border-green-200 rounded-md text-xs text-foreground whitespace-pre-wrap">
+                        <div className="p-3 bg-green-50 border border-green-200 dark:bg-green-950/30 dark:border-green-900/60 rounded-md text-xs text-foreground whitespace-pre-wrap">
                           {check.improved_text}
                         </div>
                       </div>
