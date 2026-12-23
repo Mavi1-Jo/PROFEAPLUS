@@ -236,7 +236,7 @@ test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con co
   await page.getByRole("button", { name: "Generar Mensaje" }).click();
 
   // La IA entrega un borrador que el docente puede editar antes de usarlo.
-  await expect(page.getByText("Mensaje Generado")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Mensaje Generado", { exact: true }).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("textarea").first()).toHaveValue(/Estimada familia de Lucas/);
   await shot(page, "m3-mensaje-borrador-editable");
 
