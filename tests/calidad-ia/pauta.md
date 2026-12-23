@@ -1,6 +1,6 @@
-# Pauta para calificar respuestas de la IA — BORRADOR (PROFEA-968)
+# Pauta para calificar respuestas de la IA (PROFEA-968)
 
-Pendiente de aprobación. Hasta entonces las notas del juez son orientativas y no bloquean nada.
+Aprobada por el owner el 2026-12-23. Las notas del juez informan: no bloquean la CI.
 
 Cada criterio se puntúa de 1 a 4:
 

@@ -241,7 +241,7 @@ describe("PROFEA-968 — calidad de la IA", () => {
     const md = [
       "# Calidad de la IA — PROFEA-968",
       "",
-      `Modelo del producto: ${MODELO_PRODUCTO}. Juez: ${MODELO_JUEZ}. Pauta: BORRADOR, pendiente de aprobación.`,
+      `Modelo del producto: ${MODELO_PRODUCTO}. Juez: ${MODELO_JUEZ}. Pauta: tests/calidad-ia/pauta.md, aprobada el 2026-12-23.`,
       `Casos calificados: ${resultados.length} de ${CASOS_CORRECCION.length + CASOS_DOCUMENTO.filter((c) => !c.debeBloquear).length}. Aprueban: ${resultados.filter((r) => aprueba(r) && r.controles.length === 0).length}. Pedidos pendientes: ${pendientes.length}.`,
       `Frenados antes de llamar a la IA, como debe ser: ${bloqueados.join(", ") || "ninguno"}.`,
       "",
