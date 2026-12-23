@@ -252,7 +252,7 @@ describe("PROFEA-968 — calidad de la IA", () => {
           `| ${r.id} | ${Object.entries(r.juicio.puntajes).map(([k, v]) => `${k} ${v}`).join(", ")} | ${r.juicio.fallas_graves.join("; ") || "—"} | ${r.controles.join("; ") || "sin observaciones"} | ${aprueba(r) && r.controles.length === 0 ? "aprueba" : "revisar"} |`
       ),
       "",
-      reparados.size ? `JSON mal formado, reparado solo para calificar: ${[...reparados].join(", ")}. La app pide modo JSON y esta medición no lo pidió: no se sabe si en la app fallaría.\n` : "",
+      reparados.size ? `JSON mal formado, reparado solo para calificar: ${[...reparados].join(", ")}. ${process.env.AI_GATEWAY_API_KEY ? "Se pidió modo JSON, como hace la app: revisar si en la app fallaría." : "La app pide modo JSON y esta medición no lo pidió: no se sabe si en la app fallaría."}\n` : "",
       "## Costo",
       "",
       "| Modelo | Llamadas | Tokens entrada | Tokens salida | USD (precio de lista) |",
