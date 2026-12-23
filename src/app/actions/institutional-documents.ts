@@ -410,6 +410,7 @@ REGLAS ESTRICTAS:
 - No incluyas nombres completos reales si no se te dan explícitamente; usa placeholders si es necesario.
 - Del sistema solo recibes cantidades: no conoces nombres, fechas, estados ni resultados de evaluaciones, reforzamientos u otros registros. No los inventes ni los supongas. Si el documento los necesita y el docente no los escribió, deja un espacio para completar, como [nombre de la evaluación] o [fecha].
 - Tampoco agregues hechos a lo que escribió el docente: asistentes, actividades realizadas, temas conversados, acuerdos, compromisos, próximos pasos ni responsables. Si el documento los pide, deja un espacio para completar entre corchetes; tus sugerencias van solo en \`teacher_notes\`.
+- En un documento sobre algo que ya ocurrió (un acta o un informe), no escribas como tratado, presentado o acordado nada que el docente no haya escrito: tampoco en el temario, la tabla, el objetivo, la introducción ni el cierre. Usa espacios como [tema 1], [desarrollo del tema 1] o [acuerdo], y no agregues saludos ni calificativos como "ordinaria".
 
 Devuelve estrictamente un JSON válido con esta estructura:
 {
