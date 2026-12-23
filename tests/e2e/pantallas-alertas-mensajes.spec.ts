@@ -262,7 +262,6 @@ test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con co
   // El docente debe ver una confirmación de éxito, no un aviso de ventana bloqueada.
   const aviso = page.getByText(/WhatsApp abierto\. Recuerda presionar Enviar|bloqueó la ventana emergente/);
   await expect(aviso.first()).toBeVisible();
-  console.log(`AVISO_WHATSAPP: ${await aviso.first().innerText()}`);
   await expect(page.getByText("WhatsApp abierto. Recuerda presionar Enviar en la app.")).toBeVisible();
   await shot(page, "m5-whatsapp-abierto");
 

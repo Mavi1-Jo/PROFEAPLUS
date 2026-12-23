@@ -137,8 +137,18 @@ export function WhatsAppDeepLinkButton({
       return;
     }
 
-    // Safely open in new window/tab
-    const opened = window.open(res.url, "_blank", "noopener,noreferrer");
+    // Abrir en otra pestaña. No se usa la opción "noopener" porque con ella el navegador
+    // siempre devuelve null y no se podría distinguir una ventana bloqueada de una abierta
+    // (el docente veía el aviso de bloqueo aunque WhatsApp sí abría). El mismo aislamiento
+    // se logra anulando opener.
+    const opened = window.open(res.url, "_blank");
+    if (opened) {
+      try {
+        opened.opener = null;
+      } catch {
+        // Ventana de otro origen: el navegador ya la aísla.
+      }
+    }
     if (!opened) {
       // If popup blocker intervened, inform teacher
       toast.warning("El navegador bloqueó la ventana emergente. Usa el botón copiar.");
