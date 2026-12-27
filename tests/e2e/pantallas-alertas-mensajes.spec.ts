@@ -310,7 +310,7 @@ test("apoyo a estudiantes: evidencia de Lucas, detectar apoyo sugerido y marcarl
   // La evidencia reúne lo que ya se vio en Alertas y Pendientes, más las notas bajas.
   await expect(page.getByText("Evidencia disponible")).toBeVisible();
   await expect(page.getByText(/Alertas abiertas \(1\)/)).toBeVisible();
-  await expect(page.getByText(/2 notas bajas/)).toBeVisible();
+  await expect(page.getByText(/3 notas bajas/)).toBeVisible();
   await shot(page, "r1-apoyo-evidencia");
 
   await page.getByRole("button", { name: /Detectar apoyos sugeridos/ }).click();
