@@ -328,6 +328,13 @@ test("apoyo a estudiantes: evidencia de Lucas, detectar apoyo sugerido y marcarl
   await expect.poll(async () => (await query("SELECT status FROM public.reinforcement_suggestions WHERE id = $1", [sugerencias[0].id]))[0].status).toBe("reviewed");
   await shot(page, "r3-apoyo-sugerencia-revisada");
 
+  // Cierre del acompañamiento: con el apoyo ya revisado, el docente completa el pendiente.
+  await page.goto(`${BASE}/app/pendientes`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Completar/ }).first().click();
+  await expect(page.getByText(/Tarea marcada como/)).toBeVisible();
+  await expect.poll(async () => (await query("SELECT status FROM public.teacher_tasks WHERE user_id = $1", [TEACHER]))[0].status).toBe("done");
+  await shot(page, "r4-pendiente-completado");
+
   expect(errors).toEqual([]);
   await close();
 });
