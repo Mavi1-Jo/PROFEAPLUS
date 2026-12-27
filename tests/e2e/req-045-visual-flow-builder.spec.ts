@@ -232,7 +232,7 @@ test.describe("REQ-045 — Visual Flow Builder Playwright E2E Certification", ()
 
     // 6. Click node to open Inspector
     await actionNode.click();
-    const inspector = page.locator('[data-testid="flow-node-inspector"]');
+    const inspector = page.locator('[data-testid="flow-node-inspector"]:visible');
     await expect(inspector).toBeVisible();
     await expect(inspector.getByText(/Control Humano y Aprobación/i)).toBeVisible();
 
