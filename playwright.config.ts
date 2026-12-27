@@ -13,7 +13,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
+    screenshot: process.env.PW_SCREENSHOTS === 'on' ? 'on' : 'only-on-failure',
     video: 'retain-on-failure',
     ...devices['Desktop Chrome'],
   },

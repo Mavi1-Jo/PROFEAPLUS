@@ -8,6 +8,7 @@ import { createClient, Session } from "@supabase/supabase-js";
 import { Client } from "pg";
 import os from "node:os";
 import { getSupabaseConfig, SupabaseConfig } from "./helpers/c06-r3-local-fixture";
+import { seedCanonicalLegal } from "./helpers/seed-legal";
 import {
   LEGAL_TERMS_VERSION,
   LEGAL_PRIVACY_VERSION,
@@ -119,6 +120,9 @@ async function provisionM07Fixture(config: SupabaseConfig): Promise<M07UserFixtu
 
     const userId = authUser.user.id;
 
+    // La aceptación legal canónica es la autoridad: sin estas filas /app redirige a /reaceptar-terminos.
+    await seedCanonicalLegal(config.dbUrl, [userId]);
+
     // Single course to respect C07 free tier limits
     const courseRes = await pgClient.query(
       `INSERT INTO courses (id, user_id, name, level, created_at)
@@ -185,6 +189,9 @@ test.describe("M07 — Monthly Planning Real Product State Machine E2E", () => {
       HOSTNAME: "127.0.0.1",
       NODE_OPTIONS: nodeOptions,
       M07_TEST_AI_MOCK: "true",
+      // La IA exige el Gateway; el simulador intercepta esta dirección local ficticia.
+      VERCEL_AI_GATEWAY_BASE_URL: "http://m07-gateway.invalid/v1/chat/completions",
+      AI_GATEWAY_API_KEY: "clave-simulada-sin-valor",
     };
 
     // 4. Build Next app with local environment variables for production execution
