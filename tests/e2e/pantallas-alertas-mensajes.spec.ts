@@ -29,12 +29,16 @@ const CAMILA = "00000000-0000-4000-a966-000000000302";
 const EVAL_1 = "00000000-0000-4000-a966-000000000401";
 const EVAL_2 = "00000000-0000-4000-a966-000000000402";
 const EMAIL = "docente_alertas_e2e@profea.local";
+// PROFEA-955: docente del plan Gratis con el cupo diario de IA ya consumido.
+const FREE_TEACHER = "00000000-0000-4000-a966-000000000002";
+const FREE_EMAIL = "docente_gratis_e2e@profea.local";
 const PASSWORD = "Password123!";
 const GUARDIAN_PHONE = "56987654321";
 
 let app: ChildProcess | null = null;
 let ai: Server | null = null;
 let cookies: Cookie[] = [];
+let freeCookies: Cookie[] = [];
 
 function localKeys() {
   const out = spawnSync("npx", ["supabase", "status", "--output", "json"], { encoding: "utf8" }).stdout;
@@ -78,9 +82,9 @@ function startAiStub(): Promise<Server> {
   return new Promise((resolve) => server.listen(AI_PORT, "127.0.0.1", () => resolve(server)));
 }
 
-async function teacherPage(browser: Browser) {
+async function teacherPage(browser: Browser, sessionCookies: Cookie[] = cookies) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.addCookies(cookies);
+  await context.addCookies(sessionCookies);
   // WhatsApp no se contacta de verdad: se responde una página simulada y se anota la URL abierta.
   const opened: string[] = [];
   await context.route("**/wa.me/**", (route) => {
@@ -147,6 +151,22 @@ test.beforeAll(async ({ browser }) => {
     );
   }
 
+  // Docente del plan Gratis (sin fila en user_entitlements): hoy ya gastó el cupo de IA
+  // estándar (5) y básica (20), así que la siguiente generación debe avisar el límite.
+  const freeCreated = await admin.auth.admin.createUser({ id: FREE_TEACHER, email: FREE_EMAIL, password: PASSWORD, email_confirm: true });
+  if (freeCreated.error) throw freeCreated.error;
+  await seedCanonicalLegal(DB_URL, [FREE_TEACHER]);
+  const usage: Array<[string, number]> = [["standard", 5], ["basic", 20]];
+  for (const [tier, count] of usage) {
+    for (let i = 0; i < count; i++) {
+      await query(
+        `INSERT INTO public.ai_usage_events (user_id, idempotency_key, operation, task_class, model_tier, requested_tier, applied_tier, task_weight, was_degraded, was_blocked, status, metadata)
+         VALUES ($1, $2, 'seed_usage', 'standard_generation', $3, $3, $3, 1, false, false, 'consumed', '{}'::jsonb)`,
+        [FREE_TEACHER, `seed-${tier}-${i}-gratis-e2e`, tier]
+      );
+    }
+  }
+
   ai = await startAiStub();
 
   const env: NodeJS.ProcessEnv = {
@@ -174,6 +194,15 @@ test.beforeAll(async ({ browser }) => {
   await page.waitForURL("**/app**");
   cookies = await page.context().cookies();
   await page.close();
+
+  const freePage = await browser.newPage();
+  await freePage.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+  await freePage.fill('input[type="email"]', FREE_EMAIL);
+  await freePage.fill('input[type="password"]', PASSWORD);
+  await freePage.click('button[type="submit"]');
+  await freePage.waitForURL("**/app**");
+  freeCookies = await freePage.context().cookies();
+  await freePage.close();
 });
 
 test.afterAll(async () => {
@@ -270,5 +299,25 @@ test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con co
   await shot(page, "m6-historial-de-mensajes");
 
   expect(errors).toEqual([]);
+  await close();
+});
+
+test("plan Gratis sin cupo de IA: el profesor ve un aviso claro, sin error técnico", async ({ browser }) => {
+  const { page, errors, close } = await teacherPage(browser, freeCookies);
+  await page.goto(`${BASE}/app/recursos`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Generar recurso con IA/ }).first().click();
+  await page.fill("#res-subject", "Lenguaje y Comunicación");
+  await shot(page, "l1-recurso-formulario-plan-gratis");
+  await page.getByRole("button", { name: /^Generar recurso$/ }).click();
+
+  // Aviso amable del límite (antes se veía "Minified React error #441").
+  await expect(page.getByText(/Alcanzaste el límite temporal de IA avanzada/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Puedes seguir trabajando con funciones simples/)).toBeVisible();
+  await shot(page, "l2-recurso-limite-plan-gratis");
+
+  const generados = await query("SELECT 1 FROM public.teaching_resources WHERE user_id = $1", [FREE_TEACHER]);
+  expect(generados).toHaveLength(0);
+  expect(errors.filter((e) => !e.startsWith("Minified React error"))).toEqual([]);
+  expect(errors.filter((e) => e.startsWith("Minified React error"))).toEqual([]);
   await close();
 });
