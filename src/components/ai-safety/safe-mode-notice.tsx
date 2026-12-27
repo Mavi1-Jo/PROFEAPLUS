@@ -22,48 +22,46 @@ export function SafeModeNotice({
   let defaultTitle = "";
   let defaultDescription = "";
   let Icon = Info;
-  let colorClasses = "";
+  let boxClasses = "";
+  let iconColor = "";
 
   switch (variant) {
     case "green":
       defaultTitle = "IA como apoyo";
       defaultDescription = "Genera un borrador editable para ahorrar tiempo. La decisión final sigue siendo del docente.";
       Icon = ShieldCheck;
-      colorClasses = "bg-green-50/50 border-green-200 text-green-900 icon-green-600";
+      boxClasses = "bg-green-50/50 border-green-200 text-green-900 dark:bg-green-950/30 dark:border-green-900/60 dark:text-green-100";
+      iconColor = "text-green-600 dark:text-green-400";
       break;
     case "yellow":
       defaultTitle = "Modo seguro activado";
       defaultDescription = "Profe A+ protege datos personales antes de usar IA. El resultado será un borrador editable y requiere revisión docente.";
       Icon = AlertTriangle;
-      colorClasses = "bg-yellow-50/50 border-yellow-200 text-yellow-900 icon-yellow-600";
+      boxClasses = "bg-yellow-50/50 border-yellow-200 text-yellow-900 dark:bg-yellow-950/30 dark:border-yellow-900/60 dark:text-yellow-100";
+      iconColor = "text-yellow-600 dark:text-yellow-400";
       break;
     case "red":
       defaultTitle = "Contenido sensible detectado";
       defaultDescription = "No enviaremos estos datos a la IA. Reformula la solicitud usando solo necesidades pedagógicas observables.";
       Icon = AlertCircle;
-      colorClasses = "bg-red-50/50 border-red-200 text-red-900 icon-red-600";
+      boxClasses = "bg-red-50/50 border-red-200 text-red-900 dark:bg-red-950/30 dark:border-red-900/60 dark:text-red-100";
+      iconColor = "text-red-600 dark:text-red-400";
       break;
     case "neutral":
     default:
       defaultTitle = "Borrador con IA";
       defaultDescription = "La IA ayuda a preparar una propuesta, pero no reemplaza el criterio profesional docente.";
       Icon = Info;
-      colorClasses = "bg-blue-50/50 border-blue-200 text-blue-900 icon-blue-600";
+      boxClasses = "bg-blue-50/50 border-blue-200 text-blue-900 dark:bg-blue-950/30 dark:border-blue-900/60 dark:text-blue-100";
+      iconColor = "text-blue-600 dark:text-blue-400";
       break;
   }
 
   const displayTitle = title || defaultTitle;
   const displayDescription = description || defaultDescription;
   
-  // Parse colors for the component
-  const bgClass = colorClasses.split(' ').find(c => c.startsWith('bg-'));
-  const borderClass = colorClasses.split(' ').find(c => c.startsWith('border-'));
-  const textClass = colorClasses.split(' ').find(c => c.startsWith('text-'));
-  const iconClassString = colorClasses.split(' ').find(c => c.startsWith('icon-'));
-  const iconColor = iconClassString ? iconClassString.replace('icon-', 'text-') : 'text-gray-600';
-
   return (
-    <div className={`${bgClass} border ${borderClass} ${textClass} rounded-lg p-3 ${className}`}>
+    <div className={`${boxClasses} border rounded-lg p-3 ${className}`}>
       <div className="flex items-start gap-2">
         <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${iconColor}`} />
         <div className="flex flex-col gap-1">
