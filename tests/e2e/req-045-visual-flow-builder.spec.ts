@@ -234,7 +234,7 @@ test.describe("REQ-045 — Visual Flow Builder Playwright E2E Certification", ()
     await actionNode.click();
     const inspector = page.locator('[data-testid="flow-node-inspector"]:visible');
     await expect(inspector).toBeVisible();
-    await expect(inspector.getByText(/¿Qué debe preparar PROFE A\+\? \(Paso a realizar\)/i)).toBeVisible();
+    await expect(inspector.getByText(/¿Qué debe preparar Profe A\+\?/i)).toBeVisible();
 
     // 7. Save Draft
     const saveDraftBtn = page.locator('[data-testid="btn-save-draft"]');
