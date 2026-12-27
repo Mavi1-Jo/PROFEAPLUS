@@ -5,12 +5,17 @@
  * vuelven a sembrar en cada corrida. La IA es un Gateway simulado en 127.0.0.1: no
  * gasta creditos ni prueba la calidad de las respuestas.
  *
+ * PROFEA-968: cada criterio de aceptacion de un ticket es una fila de CRITERIOS y se
+ * comprueba con criterio(). El resultado queda en test-results/criterios.md. Las
+ * capturas se comparan con las de main con scripts/comparar-capturas.mjs.
+ *
  *   supabase start && supabase db reset --local --no-seed
  *   npx playwright test tests/e2e/pantallas-clave.spec.ts --trace off
  */
 import { test, expect, type Browser, type Cookie, type Page } from "@playwright/test";
 import { spawn, spawnSync, type ChildProcess } from "child_process";
 import { createServer, type Server } from "http";
+import { mkdirSync, writeFileSync } from "fs";
 import { createClient } from "@supabase/supabase-js";
 import { Client as PgClient } from "pg";
 import { seedCanonicalLegal } from "./helpers/seed-legal";
@@ -29,8 +34,29 @@ const EMAIL = "docente_pantallas_e2e@profea.local";
 const PASSWORD = "Password123!";
 
 const TITLE = "Prueba 1: comprensión lectora (ficticia)";
-const OBJECTIVE = "Identificar la idea principal de un texto breve y justificarla con una cita.";
+const OBJECTIVE = "OA 4: identificar la idea principal de un texto breve y justificarla con una cita.";
 const ANSWER = "La idea principal es que cuidar el agua es tarea de todos, porque el texto dice que cada gota cuenta.";
+
+/** Criterios de aceptacion de cada ticket, con las palabras de Jira resumidas. */
+const CRITERIOS = {
+  "956-1": "La lista y el detalle de la evaluación muestran el objetivo y el OA",
+  "956-2": "El objetivo redactado por el docente se guarda tal cual",
+  "962-1": "La IA entrega la nota como número en el campo de la calificación",
+  "962-2": "La coma decimal se respeta al registrar",
+  "962-3": "Si la nota no es un número, no se registra y se avisa al docente",
+  "967-1": "Una evaluación creada desde la pantalla queda con nota máxima 7",
+  "967-2": "Desde Corregir, la nota aprobada queda en el libro de notas",
+} as const;
+type CriterioId = keyof typeof CRITERIOS;
+const resultados = new Map<CriterioId, boolean>();
+
+async function criterio(id: CriterioId, comprobar: () => Promise<void>) {
+  await test.step(`PROFEA-${id}: ${CRITERIOS[id]}`, async () => {
+    resultados.set(id, false);
+    await comprobar();
+    resultados.set(id, true);
+  });
+}
 
 type AiCall = { model: string; kind: "correccion" | "revision" };
 const aiCalls: AiCall[] = [];
@@ -100,7 +126,14 @@ async function teacherPage(browser: Browser) {
 }
 
 async function shot(page: Page, name: string) {
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  // Sin animaciones, cursor ni avisos flotantes, para que dos corridas iguales den la misma imagen.
+  await page.screenshot({
+    path: `${SHOTS}/${name}.png`,
+    fullPage: true,
+    animations: "disabled",
+    caret: "hide",
+    style: "[data-sonner-toaster], nextjs-portal { display: none !important; }",
+  });
 }
 
 test.describe.configure({ mode: "serial" });
@@ -171,6 +204,12 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   app?.kill("SIGKILL");
   ai?.close();
+  const filas = (Object.keys(CRITERIOS) as CriterioId[]).map((id) => {
+    const ok = resultados.get(id);
+    return `| PROFEA-${id} | ${CRITERIOS[id]} | ${ok === undefined ? "no comprobado" : ok ? "cumple" : "NO cumple"} |`;
+  });
+  mkdirSync("test-results", { recursive: true });
+  writeFileSync("test-results/criterios.md", ["| Criterio | Qué se comprueba | Resultado |", "| --- | --- | --- |", ...filas, ""].join("\n"));
 });
 
 test("crear una evaluación con el objetivo escrito por el docente", async ({ browser }) => {
@@ -183,18 +222,25 @@ test("crear una evaluación con el objetivo escrito por el docente", async ({ br
   await page.fill("#ev-title", TITLE);
   await page.fill("#ev-subject", "Lenguaje y Comunicación");
   await page.getByTestId("oa-final-textarea").fill(OBJECTIVE);
-  await shot(page, "1-crear-evaluacion-formulario");
+  await shot(page, "01-crear-evaluacion-formulario");
   await page.getByRole("button", { name: "Crear evaluación con la nómina del curso" }).click();
 
   await expect(page.getByText("Evaluación creada con 2 estudiantes en la nómina del curso")).toBeVisible();
-  await page.getByRole("link", { name: new RegExp("Prueba 1: comprensión lectora") }).click();
-  await expect(page.getByText(OBJECTIVE)).toBeVisible();
-  await expect(page.getByText("Ficticia, Ana").or(page.getByText("Ana Ficticia")).first()).toBeVisible();
-  await shot(page, "2-crear-evaluacion-detalle");
+  await criterio("956-1", async () => {
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.getByText(`Objetivo: ${OBJECTIVE}`)).toBeVisible();
+    await expect(page.getByText("Objetivos de aprendizaje: OA 04")).toBeVisible();
+    await shot(page, "02-evaluaciones-lista");
+    await page.getByRole("link", { name: new RegExp("Prueba 1: comprensión lectora") }).click();
+    await expect(page.getByText(OBJECTIVE)).toBeVisible();
+    await expect(page.getByText("Ficticia, Ana").or(page.getByText("Ana Ficticia")).first()).toBeVisible();
+    await shot(page, "03-crear-evaluacion-detalle");
+  });
 
-  const rows = await query("SELECT objective_text FROM public.evaluations WHERE user_id = $1", [TEACHER]);
+  const rows = await query("SELECT objective_text, max_score FROM public.evaluations WHERE user_id = $1", [TEACHER]);
   expect(rows).toHaveLength(1);
-  expect(rows[0].objective_text).toBe(OBJECTIVE);
+  await criterio("956-2", async () => expect(rows[0].objective_text).toBe(OBJECTIVE));
+  await criterio("967-1", async () => expect(Number(rows[0].max_score)).toBe(7));
   expect(errors).toEqual([]);
   await close();
 });
@@ -209,30 +255,47 @@ test("corregir con IA, aprobar el borrador y registrar la nota", async ({ browse
   await page.selectOption("#student", { label: "Ana Ficticia" });
   await page.selectOption("#rubric", RUBRIC);
   await page.selectOption("#eval", { label: `${TITLE} (Lenguaje 6° Básico (ficticio))` });
-  await shot(page, "3-corregir-configuracion");
+  await shot(page, "04-corregir-configuracion");
   await page.getByRole("button", { name: "Siguiente" }).click();
 
   await page.fill("#input-text", ANSWER);
-  await shot(page, "4-corregir-respuesta");
+  await shot(page, "05-corregir-respuesta");
   await page.getByRole("button", { name: "Evaluar con IA" }).click();
 
   await expect(page.getByText("Revisión del Profesor (Borrador)")).toBeVisible({ timeout: 60_000 });
-  await shot(page, "5-corregir-borrador");
+  await shot(page, "06-corregir-borrador");
   await page.getByRole("button", { name: "Aprobar Borrador" }).click();
 
   await expect(page.getByText("Resultado de la Evaluación")).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator("#final-grade")).toHaveValue(/^5[.,]5$/);
-  await shot(page, "6-corregir-resultado");
-  await page.getByRole("button", { name: "Aprobar y registrar en el libro de notas" }).click();
-  await expect(page.getByRole("button", { name: "Registrado en el libro de notas ✓" })).toBeVisible();
-  await shot(page, "7-corregir-nota-registrada");
+  const nota = page.locator("#final-grade");
+  const notasDeAna = () =>
+    query(
+      "SELECT g.grade_numeric FROM public.gradebook_entries g JOIN public.students s ON s.id = g.student_id WHERE g.user_id = $1 AND s.first_name = 'Ana'",
+      [TEACHER]
+    );
+  const registrar = page.getByRole("button", { name: "Aprobar y registrar en el libro de notas" });
+  await criterio("962-1", async () => expect(nota).toHaveValue(/^5[.,]5$/));
+  await shot(page, "07-corregir-resultado");
 
-  const grades = await query(
-    "SELECT g.grade_numeric FROM public.gradebook_entries g JOIN public.students s ON s.id = g.student_id WHERE g.user_id = $1 AND s.first_name = 'Ana'",
-    [TEACHER]
-  );
-  expect(grades).toHaveLength(1);
-  expect(Number(grades[0].grade_numeric)).toBe(5.5);
+  await criterio("962-3", async () => {
+    await nota.fill("7/10");
+    await expect(page.getByText("Escribe solo el número, por ejemplo 5,5.")).toBeVisible();
+    await shot(page, "08-corregir-nota-no-numerica");
+    await registrar.click();
+    await expect(page.getByText("Escribe la nota final como número, por ejemplo 5,5.")).toBeVisible();
+    await expect(registrar).toBeEnabled();
+    expect(await notasDeAna()).toHaveLength(0);
+  });
+
+  await criterio("962-2", async () => {
+    await nota.fill("5,5");
+    await registrar.click();
+    await expect(page.getByRole("button", { name: "Registrado en el libro de notas ✓" })).toBeVisible();
+    const grades = await notasDeAna();
+    expect(grades).toHaveLength(1);
+    expect(Number(grades[0].grade_numeric)).toBe(5.5);
+  });
+  await shot(page, "09-corregir-nota-registrada");
 
   // Cada llamada a la IA queda registrada con su costo (PROFEA-963).
   expect(aiCalls.map((c) => c.kind)).toEqual(["correccion", "revision", "correccion"]);
@@ -242,10 +305,12 @@ test("corregir con IA, aprobar el borrador y registrar la nota", async ({ browse
 
   // Lo que ve el profesor despues: la nota en el libro de notas de la evaluacion.
   const [{ id }] = await query("SELECT id FROM public.evaluations WHERE user_id = $1", [TEACHER]);
-  await page.goto(`${BASE}/app/evaluaciones/${id}`, { waitUntil: "networkidle" });
-  const fila = page.getByRole("row").filter({ hasText: "Ficticia" }).last();
-  await expect.poll(() => fila.locator("input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toContain("5.5");
-  await shot(page, "8-evaluacion-con-nota");
+  await criterio("967-2", async () => {
+    await page.goto(`${BASE}/app/evaluaciones/${id}`, { waitUntil: "networkidle" });
+    const fila = page.getByRole("row").filter({ hasText: "Ficticia" }).last();
+    await expect.poll(() => fila.locator("input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toContain("5.5");
+    await shot(page, "10-evaluacion-con-nota");
+  });
 
   expect(errors).toEqual([]);
   await close();
