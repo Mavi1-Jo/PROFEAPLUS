@@ -8,6 +8,7 @@ import {
   normalizeSubject,
   normalizeEducationLevel,
 } from "@/lib/curriculum/curriculum-engine-service";
+import { extractOaCodes } from "@/lib/curriculum/oa-codes";
 import type { LearningObjective } from "@/lib/curriculum/curriculum-engine-types";
 import { revalidatePath } from "next/cache";
 
@@ -145,12 +146,9 @@ export async function getCourseCurriculumCoverage(
       if (Array.isArray(weeks)) {
         for (const w of weeks) {
           if (w.proposed_objectives) {
-            // Find patterns like OA 01, OA 04, OA 05, etc.
-            const matches = w.proposed_objectives.match(/OA\s*\d+/gi);
-            if (matches) {
-              for (const m of matches) {
-                recordCovered(m, `Plan Semanal Sem ${w.week_number}`);
-              }
+            // "OA 4", "OA04" y "OA 04" son el mismo objetivo.
+            for (const code of extractOaCodes([], w.proposed_objectives)) {
+              recordCovered(code, `Plan Semanal Sem ${w.week_number}`);
             }
           }
         }
@@ -175,7 +173,13 @@ export async function getCourseCurriculumCoverage(
           coveredSources: coveredMap.get(code) || (isCovered ? ["Registro docente"] : []),
         });
       } else if (r.learning_objective) {
-        recordCovered(r.learning_objective, `Recurso: ${r.title}`);
+        // Los registros de seguimiento solo cuentan mientras el docente los deje marcados.
+        const meta = r.metadata as Record<string, unknown> | null;
+        if (meta?.is_manual_oa === false && "is_covered" in meta) {
+          if (meta.is_covered === true) recordCovered(r.learning_objective, "Marcado por docente");
+        } else {
+          recordCovered(r.learning_objective, `Recurso: ${r.title}`);
+        }
       }
     }
   }
