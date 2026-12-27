@@ -8,6 +8,7 @@ import {
   LEGAL_PRIVACY_VERSION,
   LEGAL_TEACHER_RESPONSIBILITY_VERSION,
 } from "@/lib/legal/legal-versions";
+import { seedCanonicalLegal } from "./helpers/seed-legal";
 
 const TEST_PORT = 3945;
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}`;
@@ -112,6 +113,9 @@ async function setupDatabase() {
       user_metadata: legalMeta,
     });
   }
+
+  // La aceptación legal canónica es la autoridad: sin ella /app redirige a /reaceptar-terminos.
+  await seedCanonicalLegal(DB_URL, [TEACHER_ID]);
 
   // Ensure pro entitlement
   await pgClient.query(
