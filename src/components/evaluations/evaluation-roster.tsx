@@ -156,6 +156,7 @@ export function EvaluationRoster({ evaluationId, roster }: EvaluationRosterProps
                 <td className="py-3 px-2 font-medium">{studentName}</td>
                 <td className="py-3 px-2">
                   <Select
+                    items={ATTENDANCE_OPTIONS}
                     value={row.attendance_status}
                     onValueChange={(v) => { if (v) handleAttendanceChange(row.id, v); }}
                     disabled={updating === row.id}

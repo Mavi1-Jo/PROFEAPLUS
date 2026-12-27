@@ -312,6 +312,7 @@ export function GradebookPanel({
                     <td className="py-2 px-2">
                       {hasSub ? (
                         <Select
+                          items={SUBMISSION_OPTIONS}
                           value={state?.submissionStatus ?? "pending"}
                           onValueChange={(v) => { if (v) updateRowField(esId, "submissionStatus", v); }}
                         >
@@ -392,6 +393,7 @@ export function GradebookPanel({
                     <td className="py-2 px-2">
                       {hasSub ? (
                         <Select
+                          items={GRADEBOOK_OPTIONS}
                           value={state?.gradebookStatus ?? "draft"}
                           onValueChange={(v) => { if (v) updateRowField(esId, "gradebookStatus", v); }}
                         >

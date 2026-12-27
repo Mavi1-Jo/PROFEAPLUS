@@ -274,7 +274,7 @@ export default async function EvaluationDetailPage({
         <CardHeader className="pb-3 flex flex-row items-center justify-between">
           <CardTitle className="text-base flex items-center gap-2">
             <BookOpen className="w-4 h-4" />
-            Submissions y Libro de Notas
+            Entregas y libro de notas
           </CardTitle>
           <BulkGradeImportModal
             evaluationId={id}
