@@ -1059,9 +1059,10 @@ function buildTestPrepQuestionsPrompt(args: {
   blueprint: TestPrepBlueprint;
   creditMode: TestPrepCreditMode;
   monthlyContext: { weeks: MonthlyWeekContext[] } | null;
+  oaCodes?: string[];
   reinfContext?: { reinfTitle: string; reinfSummary: string; reinfSubject: string | null; reinfLevel: string | null; learningObjective: string | null; teacherNotes: string | null } | null;
 }): string {
-  const { doc, blueprint, creditMode, monthlyContext, reinfContext } = args;
+  const { doc, blueprint, creditMode, monthlyContext, oaCodes, reinfContext } = args;
   // La cantidad y el puntaje los fija la estructura que el docente aprobó; el modo solo cambia el detalle.
   const questionCount = blueprint.sections.reduce((sum, s) => sum + s.question_count, 0);
   const pointsTotal = blueprint.sections.reduce((sum, s) => sum + s.question_count * s.points_per_question, 0);
@@ -1119,7 +1120,7 @@ Eres un asistente pedagógico para docentes. Genera las preguntas FINALES de un 
 DATOS DEL MATERIAL:
 - Título: ${doc.title}
 - Asignatura: ${doc.subject}${doc.level ? ` — Nivel: ${doc.level}` : ""}
-- Objetivo: ${compactText(doc.objective_text, 400) || "(no especificado)"}
+- Objetivo: ${compactText(doc.objective_text, 400) || "(no especificado)"}${oaCodes?.length ? `\n- Objetivos de Aprendizaje: ${oaCodes.join(", ")}` : ""}
 - Dificultad: ${doc.difficulty}
 - Incluir clave de respuestas: ${doc.include_answers ? "Sí" : "No"}
 ${doc.contents_text ? `\nCONTENIDOS:\n${compactText(doc.contents_text, 1800)}` : ""}
@@ -3257,6 +3258,17 @@ export async function generateTestPrepQuestions(
       );
     }
 
+    // Los OA de la evaluación base también van a las preguntas. El documento puede seguir apuntando a una
+    // evaluación borrada (no hay clave foránea): en ese caso se genera sin sus OA.
+    let oaCodes: string[] = [];
+    if (doc.source_type === "evaluation" && doc.source_evaluation_id) {
+      try {
+        ({ oaCodes } = await getEvaluationContextForBlueprint(supabase, user.id, doc.source_evaluation_id as string));
+      } catch (error) {
+        if (resolveErrorCode(error) !== "EVALUATION_NOT_FOUND") throw error;
+      }
+    }
+
     const safeContext = buildEvaluationAiSafeContext({
       purpose: "generate_questions",
       subject: doc.subject as string,
@@ -3287,6 +3299,7 @@ export async function generateTestPrepQuestions(
       blueprint,
       creditMode,
       monthlyContext,
+      oaCodes,
       reinfContext,
     });
     // Las instrucciones de seguridad son texto propio de Profe A+ (mencionan "calificacion final",
