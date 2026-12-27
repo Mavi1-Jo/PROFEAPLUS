@@ -6,6 +6,7 @@ import {
   deleteTeacherRubricDraft,
   updateTeacherRubric,
   archiveTeacherRubric,
+  activateTeacherRubric,
   getTeacherRubric,
 } from "./rubrics-persistence";
 
@@ -19,6 +20,7 @@ export interface Rubric {
   id: string;
   name: string;
   criteria_json: RubricCriterion[];
+  status?: "draft" | "active" | "archived";
 }
 
 export async function getRubrics(): Promise<Rubric[]> {
@@ -31,6 +33,7 @@ export async function getRubrics(): Promise<Rubric[]> {
     id: r.id,
     name: r.title,
     criteria_json: r.criteria as RubricCriterion[],
+    status: r.status,
   }));
 }
 
@@ -78,6 +81,30 @@ export async function archiveRubric(id: string): Promise<{ success: true }> {
   const result = await archiveTeacherRubric(id);
   if (!result.ok) throw new Error(result.error.message);
   return { success: true };
+}
+
+export async function changeRubricStatus(
+  id: string,
+  target: "active" | "archived",
+): Promise<{ success: true } | { success: false; error: string }> {
+  if (target !== "active" && target !== "archived") return { success: false, error: "Estado no permitido." };
+
+  const current = await getTeacherRubric(id);
+  if (!current.ok) return { success: false, error: current.error.message };
+  if (target === "active" && current.data.status !== "draft") {
+    return { success: false, error: "Solo se pueden activar borradores." };
+  }
+  if (target === "archived" && current.data.status !== "active") {
+    return { success: false, error: "Solo se pueden archivar rúbricas activas." };
+  }
+
+  const result = target === "active" ? await activateTeacherRubric(id) : await archiveTeacherRubric(id);
+  return result.ok ? { success: true } : { success: false, error: result.error.message };
+}
+
+export async function getRubricStatus(id: string): Promise<Rubric["status"]> {
+  const result = await getTeacherRubric(id);
+  return result.ok ? result.data.status : undefined;
 }
 
 export type GetRubricResult =

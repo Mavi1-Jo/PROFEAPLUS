@@ -2,6 +2,7 @@ import { getRubrics } from "@/app/actions/rubrics";
 import { AlertCircle, Library, Plus } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { RUBRIC_STATUS_LABELS } from "@/lib/rubrics/status-labels";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,11 @@ export default async function RubricsLibraryPage({
                 className="bg-card border border-border p-5 rounded-lg shadow-sm flex flex-col hover:border-primary transition-colors block"
               >
                 <h2 className="font-medium text-lg mb-2 line-clamp-2">{rubric.name}</h2>
+                {rubric.status && (
+                  <span className="self-start mb-2 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
+                    {RUBRIC_STATUS_LABELS[rubric.status]}
+                  </span>
+                )}
                 <div className="text-sm text-muted-foreground mt-auto space-y-1">
                   <p>Criterios: {rubric.criteria_json.length}</p>
                   <p>Puntaje máximo: {totalPoints} pts</p>
