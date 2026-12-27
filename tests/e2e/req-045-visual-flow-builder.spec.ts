@@ -208,12 +208,12 @@ test.describe("REQ-045 — Visual Flow Builder Playwright E2E Certification", ()
     await expect(modal).toBeVisible();
 
     // 3. Name the flow
-    const nameInput = page.locator('[data-testid="flow-name-input"]');
+    const nameInput = page.locator('[data-testid="flow-name-input"]:visible');
     await expect(nameInput).toBeVisible();
     await nameInput.fill("Flujo E2E Acompañamiento Evaluaciones");
 
     // 4. Add Step (Action) from Palette
-    const addStepBtn = page.locator('[data-testid="btn-add-step"]');
+    const addStepBtn = page.locator('[data-testid="btn-add-step"]:visible');
     await expect(addStepBtn).toBeVisible();
     await addStepBtn.click();
 
@@ -237,7 +237,7 @@ test.describe("REQ-045 — Visual Flow Builder Playwright E2E Certification", ()
     await expect(inspector.getByText(/¿Qué debe preparar Profe A\+\?/i)).toBeVisible();
 
     // 7. Save Draft
-    const saveDraftBtn = page.locator('[data-testid="btn-save-draft"]');
+    const saveDraftBtn = page.locator('[data-testid="btn-save-draft"]:visible');
     await expect(saveDraftBtn).toBeVisible();
     await saveDraftBtn.click();
 
@@ -245,7 +245,7 @@ test.describe("REQ-045 — Visual Flow Builder Playwright E2E Certification", ()
     await expect(page.getByText(/Borrador de automatización guardado/i)).toBeVisible();
 
     // Close builder
-    const closeBtn = page.locator('[data-testid="btn-close-builder"]');
+    const closeBtn = page.locator('[data-testid="btn-close-builder"]:visible');
     await closeBtn.click();
     await expect(modal).not.toBeVisible();
 
@@ -268,13 +268,13 @@ test.describe("REQ-045 — Visual Flow Builder Playwright E2E Certification", ()
     // Verify modal reloaded with exact nodes
     await expect(page.locator('[data-testid="flow-builder-modal"]')).toBeVisible();
     await expect(page.getByText("Cargando Flow Builder...")).not.toBeVisible({ timeout: 15000 });
-    await expect(page.locator('[data-testid="flow-name-input"]')).toHaveValue(
+    await expect(page.locator('[data-testid="flow-name-input"]:visible')).toHaveValue(
       "Flujo E2E Acompañamiento Evaluaciones"
     );
     await expect(page.locator('[data-node-type="action"]')).toBeVisible();
 
     // 10. Activate Flow from Builder
-    const toggleActiveBtn = page.locator('[data-testid="btn-toggle-active"]');
+    const toggleActiveBtn = page.locator('[data-testid="btn-toggle-active"]:visible');
     await expect(toggleActiveBtn).toBeVisible();
     await toggleActiveBtn.click();
 
@@ -302,17 +302,17 @@ test.describe("REQ-045 — Visual Flow Builder Playwright E2E Certification", ()
     await expect(page.locator('[data-testid="flow-builder-modal"]')).toBeVisible();
 
     // Set name
-    await page.locator('[data-testid="flow-name-input"]').fill("Flujo Incompleto Bloqueado");
+    await page.locator('[data-testid="flow-name-input"]:visible').fill("Flujo Incompleto Bloqueado");
 
     // The initial graph has no action steps (only trigger)
     // Verify toggle active button is disabled because flow has no actions
-    const toggleActiveBtn = page.locator('[data-testid="btn-toggle-active"]');
+    const toggleActiveBtn = page.locator('[data-testid="btn-toggle-active"]:visible');
     await expect(toggleActiveBtn).toBeDisabled();
 
     // Also verify diagnostic warning / issue in validation panel
-    await expect(page.locator('[data-testid="validation-badge"]')).toBeVisible();
+    await expect(page.locator('[data-testid="validation-badge"]:visible')).toBeVisible();
 
     // Close builder
-    await page.locator('[data-testid="btn-close-builder"]').click();
+    await page.locator('[data-testid="btn-close-builder"]:visible').click();
   });
 });
