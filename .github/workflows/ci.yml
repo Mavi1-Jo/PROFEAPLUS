@@ -58,7 +58,6 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
-          PW_SCREENSHOTS: on
 
       - name: Real-DB integration test suite
         run: npm run test:real-db
@@ -106,7 +105,7 @@ jobs:
         run: npx playwright test tests/e2e/pantallas-clave.spec.ts tests/e2e/pantallas-alertas-mensajes.spec.ts tests/e2e/m07-monthly-planning-state-machine.spec.ts --trace off
         env:
           NEXT_TELEMETRY_DISABLED: 1
-          PW_SCREENSHOTS: on
+          PW_SCREENSHOTS: "on"
 
       # PROFEA-968: informa que pantallas cambiaron respecto de main; no bloquea.
       - name: Compare screenshots with main
