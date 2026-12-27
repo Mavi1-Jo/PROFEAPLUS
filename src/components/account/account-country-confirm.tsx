@@ -40,7 +40,7 @@ export function AccountCountryConfirm({ initialCountry, isUserConfirmed, compact
       aria-label="Confirmar país de la cuenta"
       className={
         compact
-          ? "mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          ? "mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100"
           : "rounded-lg border border-border bg-card px-4 py-4 text-sm"
       }
     >
