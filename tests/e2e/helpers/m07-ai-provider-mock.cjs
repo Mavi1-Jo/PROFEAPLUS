@@ -179,7 +179,22 @@ async function handleMonthlyPlanningMockFetch(urlStr, init) {
     },
   };
 
-  const responseString = JSON.stringify(providerResponseBody);
+  // La IA de producción pasa por el Gateway de Vercel (formato chat/completions); la ruta
+  // directa a Google ya no está permitida. Mismo contenido, distinto envoltorio.
+  const isGatewayRequest = urlStr.includes("/chat/completions");
+  let payloadBody = providerResponseBody;
+  if (isGatewayRequest) {
+    let requestedModel = "mock-model";
+    try {
+      requestedModel = JSON.parse(bodyStr).model || requestedModel;
+    } catch {}
+    payloadBody = {
+      model: requestedModel,
+      choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: responseJsonText } }],
+      usage: { prompt_tokens: 150, completion_tokens: 300, total_tokens: 450 },
+    };
+  }
+  const responseString = JSON.stringify(payloadBody);
 
   await appendEventLog({
     timestamp: nowIso,
@@ -212,6 +227,11 @@ async function handleMonthlyPlanningMockFetch(urlStr, init) {
 globalThis.fetch = async function m07MockedFetch(input, init) {
   const urlStr =
     typeof input === "string" ? input : input instanceof URL ? input.toString() : input?.url || "";
+
+  // Gateway de IA simulado (dirección local falsa configurada por la prueba)
+  if (urlStr.includes("m07-gateway.invalid") && urlStr.includes("/chat/completions")) {
+    return handleMonthlyPlanningMockFetch(urlStr, init);
+  }
 
   // Strictly intercept Google Generative Language API
   if (

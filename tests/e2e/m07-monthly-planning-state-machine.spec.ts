@@ -189,6 +189,9 @@ test.describe("M07 — Monthly Planning Real Product State Machine E2E", () => {
       HOSTNAME: "127.0.0.1",
       NODE_OPTIONS: nodeOptions,
       M07_TEST_AI_MOCK: "true",
+      // La IA exige el Gateway; el simulador intercepta esta dirección local ficticia.
+      VERCEL_AI_GATEWAY_BASE_URL: "http://m07-gateway.invalid/v1/chat/completions",
+      AI_GATEWAY_API_KEY: "clave-simulada-sin-valor",
     };
 
     // 4. Build Next app with local environment variables for production execution
