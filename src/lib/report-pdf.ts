@@ -34,18 +34,57 @@ function toWinAnsi(str: string): string {
   return str.normalize("NFC").replace(/[^\x00-\xff]/gu, (char) => WIN_ANSI[char] ?? "?");
 }
 
+// Anchos de Helvetica (milésimas de em) por código WinAnsi, del 32 al 255.
+const HELVETICA_WIDTHS = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 350,
+  556, 350, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 350, 611, 350,
+  350, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 350, 500, 667,
+  278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333,
+  400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611,
+  667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278,
+  722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611,
+  556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278,
+  556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500,
+];
+
+// Entre los márgenes de 50 pt caben 512 pt: con letra de 10 pt son 51.200 milésimas.
+const MAX_LINE_WIDTH = 51200;
+
+function fitsPage(text: string): boolean {
+  let width = 0;
+  for (let i = 0; i < text.length; i++) width += HELVETICA_WIDTHS[text.charCodeAt(i) - 32] ?? 556;
+  return width <= MAX_LINE_WIDTH;
+}
+
 // Ancho útil de la página con Helvetica 10: unos 90 caracteres (70 en mayúsculas).
 function wrapLine(line: string): string[] {
   const max = line === line.toUpperCase() ? 70 : 90;
-  const indent = line.match(/^\s*/)?.[0] ?? "";
+  // Sangría acotada para que cada trozo de una palabra partida pueda avanzar.
+  const indent = (line.match(/^\s*/)?.[0] ?? "").slice(0, 40);
   const wrapped: string[] = [];
   let current = "";
   for (const word of line.trim().split(/\s+/)) {
-    if (current && current.length + 1 + word.length > max) {
-      wrapped.push(current);
+    const joined = current ? `${current} ${word}` : indent + word;
+    if (fitsPage(joined) && (!current || joined.length <= max)) {
+      current = joined;
+    } else if (fitsPage(indent + word)) {
+      if (current) wrapped.push(current);
       current = indent + word;
     } else {
-      current = current ? `${current} ${word}` : indent + word;
+      // No cabe ni en una línea vacía: se parte, empezando en el espacio que quede.
+      current = current ? `${current} ` : indent;
+      for (const char of word) {
+        if (current.trim() && !fitsPage(current + char)) {
+          wrapped.push(current.trimEnd());
+          current = indent;
+        }
+        current += char;
+      }
     }
   }
   wrapped.push(current || " ");
