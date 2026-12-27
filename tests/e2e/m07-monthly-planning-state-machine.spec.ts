@@ -8,6 +8,7 @@ import { createClient, Session } from "@supabase/supabase-js";
 import { Client } from "pg";
 import os from "node:os";
 import { getSupabaseConfig, SupabaseConfig } from "./helpers/c06-r3-local-fixture";
+import { seedCanonicalLegal } from "./helpers/seed-legal";
 import {
   LEGAL_TERMS_VERSION,
   LEGAL_PRIVACY_VERSION,
@@ -118,6 +119,9 @@ async function provisionM07Fixture(config: SupabaseConfig): Promise<M07UserFixtu
     }
 
     const userId = authUser.user.id;
+
+    // La aceptación legal canónica es la autoridad: sin estas filas /app redirige a /reaceptar-terminos.
+    await seedCanonicalLegal(config.dbUrl, [userId]);
 
     // Single course to respect C07 free tier limits
     const courseRes = await pgClient.query(
