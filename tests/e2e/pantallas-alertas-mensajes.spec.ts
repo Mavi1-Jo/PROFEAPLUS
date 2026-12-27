@@ -302,6 +302,36 @@ test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con co
   await close();
 });
 
+test("apoyo a estudiantes: evidencia de Lucas, detectar apoyo sugerido y marcarlo revisado", async ({ browser }) => {
+  const { page, errors, close } = await teacherPage(browser);
+  await page.goto(`${BASE}/app/reforzamiento`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: /Apoyo a estudiantes/ })).toBeVisible();
+
+  // La evidencia reúne lo que ya se vio en Alertas y Pendientes, más las notas bajas.
+  await expect(page.getByText("Evidencia disponible")).toBeVisible();
+  await expect(page.getByText(/Alertas abiertas \(1\)/)).toBeVisible();
+  await expect(page.getByText(/3 notas bajas/)).toBeVisible();
+  await shot(page, "r1-apoyo-evidencia");
+
+  await page.getByRole("button", { name: /Detectar apoyos sugeridos/ }).click();
+  await expect(page.getByText(/Se detectaron \d+ sugerencia\(s\) nueva\(s\)/)).toBeVisible({ timeout: 30_000 });
+  const sugerencias = await query("SELECT id, title, status FROM public.reinforcement_suggestions WHERE user_id = $1", [TEACHER]);
+  expect(sugerencias.length).toBeGreaterThan(0);
+  expect(sugerencias[0].status).toBe("draft");
+  await expect(page.getByText(/Mis sugerencias/)).toBeVisible();
+  await expect(page.getByText(sugerencias[0].title).first()).toBeVisible();
+  await shot(page, "r2-apoyo-sugerencia-borrador");
+
+  // El docente revisa antes de usarla: el estado cambia a revisado.
+  await page.getByRole("button", { name: /Marcar revisado/ }).first().click();
+  await expect(page.getByText(/Estado actualizado a "Revisado"/)).toBeVisible();
+  await expect.poll(async () => (await query("SELECT status FROM public.reinforcement_suggestions WHERE id = $1", [sugerencias[0].id]))[0].status).toBe("reviewed");
+  await shot(page, "r3-apoyo-sugerencia-revisada");
+
+  expect(errors).toEqual([]);
+  await close();
+});
+
 test("plan Gratis sin cupo de IA: el profesor ve un aviso claro, sin error técnico", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser, freeCookies);
   await page.goto(`${BASE}/app/recursos`, { waitUntil: "networkidle" });
