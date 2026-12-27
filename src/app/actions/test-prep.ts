@@ -1043,12 +1043,6 @@ ${jsonSchema}`;
 
 // ─── QUESTIONS HELPERS ────────────────────────────────────────────────────────
 
-function getQuestionRangeByMode(mode: TestPrepCreditMode): { min: number; max: number } {
-  if (mode === "ahorro") return { min: 10, max: 12 };
-  if (mode === "completo") return { min: 30, max: 40 };
-  return { min: 18, max: 25 };
-}
-
 function buildTestPrepQuestionsPrompt(args: {
   doc: {
     title: string;
@@ -1068,7 +1062,9 @@ function buildTestPrepQuestionsPrompt(args: {
   reinfContext?: { reinfTitle: string; reinfSummary: string; reinfSubject: string | null; reinfLevel: string | null; learningObjective: string | null; teacherNotes: string | null } | null;
 }): string {
   const { doc, blueprint, creditMode, monthlyContext, reinfContext } = args;
-  const range = getQuestionRangeByMode(creditMode);
+  // La cantidad y el puntaje los fija la estructura que el docente aprobó; el modo solo cambia el detalle.
+  const questionCount = blueprint.sections.reduce((sum, s) => sum + s.question_count, 0);
+  const pointsTotal = blueprint.sections.reduce((sum, s) => sum + s.question_count * s.points_per_question, 0);
   const explLevel = getExplanationLevelByMode(creditMode);
 
   const sectionsBlock = blueprint.sections
@@ -1082,12 +1078,10 @@ function buildTestPrepQuestionsPrompt(args: {
     )
     .join("\n");
 
-  const modeHint =
-    creditMode === "ahorro"
-      ? `Genera entre ${range.min} y ${range.max} preguntas en total. Sintetiza las secciones del blueprint si es necesario.`
-      : creditMode === "completo"
-      ? `Genera entre ${range.min} y ${range.max} preguntas siguiendo el blueprint fielmente. Mayor detalle y variedad.`
-      : `Genera entre ${range.min} y ${range.max} preguntas en total siguiendo el blueprint.`;
+  const countHint =
+    `Genera exactamente ${questionCount} preguntas en total (${pointsTotal} puntos), ` +
+    `con la cantidad y el puntaje por pregunta de cada sección del blueprint. No agregues preguntas extra.` +
+    (creditMode === "completo" ? " Mayor detalle y variedad en cada una." : "");
 
   const explanationHint =
     explLevel === "brief"
@@ -1138,7 +1132,7 @@ BLUEPRINT APROBADO:
 Objetivo del material: ${blueprint.material_goal}
 ${sectionsBlock}
 
-MODO ${creditMode.toUpperCase()}: ${modeHint}
+MODO ${creditMode.toUpperCase()}: ${countHint}
 ${explanationHint}
 
 REGLAS OBLIGATORIAS:
