@@ -2217,6 +2217,8 @@ export async function duplicateTestPrepDocument(
         source_type: original.source_type,
         source_plan_id: original.source_plan_id,
         source_week_ids: (original.source_week_ids as string[]) ?? [],
+        source_reinforcement_id: original.source_reinforcement_id,
+        source_evaluation_id: original.source_evaluation_id,
         contents_text: original.contents_text,
         objective_text: original.objective_text,
         skills_text: original.skills_text,

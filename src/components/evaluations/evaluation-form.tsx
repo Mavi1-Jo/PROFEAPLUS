@@ -40,6 +40,7 @@ interface EvaluationFormProps {
   courses: Course[];
   initialContext?: {
     testPrepId?: string;
+    objectiveText?: string;
     title: string;
     subject: string;
     courseId: string;
@@ -78,7 +79,7 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
   const [assessmentNumber, setAssessmentNumber] = useState("");
   const [assessmentType, setAssessmentType] = useState("test");
   const [scheduledDate, setScheduledDate] = useState("");
-  const [oaText, setOaText] = useState("");
+  const [oaText, setOaText] = useState(initialContext?.objectiveText || "");
   const [selectedOas, setSelectedOas] = useState<LearningObjective[]>([]);
 
   async function handleSubmit(e: React.FormEvent) {
