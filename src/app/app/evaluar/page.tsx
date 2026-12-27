@@ -17,7 +17,8 @@ export default async function EvaluarPage() {
   const { data: { user } } = await supabase.auth.getUser();
 
   const courses = user ? await getCourses() : [];
-  const rubrics = user ? await getRubrics() : [];
+  // Las rúbricas archivadas no se ofrecen para nuevas evaluaciones.
+  const rubrics = (user ? await getRubrics() : []).filter((r) => r.status !== "archived");
   const assessments = user ? await getAssessments() : [];
   const evaluations = user ? await getEvaluations() : [];
 

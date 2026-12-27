@@ -105,6 +105,23 @@ export async function updateTeacherRubric(id: string, input: unknown): Promise<A
   }
 }
 
+export async function activateTeacherRubric(id: string): Promise<ActionResult<TeacherRubric>> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return failure("UNAUTHENTICATED", "No autorizado");
+
+    if (!z.string().uuid().safeParse(id).success) return failure("VALIDATION_ERROR", "ID inválido");
+
+    const repo = createPersistenceRepository(supabase);
+    const rubric = await repo.rubrics.update(id, { status: "active" });
+
+    return success(rubric);
+  } catch (err) {
+    return mapDatabaseError(err);
+  }
+}
+
 export async function archiveTeacherRubric(id: string): Promise<ActionResult<TeacherRubric>> {
   try {
     const supabase = await createClient();
