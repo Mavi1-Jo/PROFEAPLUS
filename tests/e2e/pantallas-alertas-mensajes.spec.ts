@@ -302,6 +302,29 @@ test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con co
   await close();
 });
 
+test("pendiente de contacto: redactar la comunicación al apoderado como borrador para revisar", async ({ browser }) => {
+  const { page, errors, close } = await teacherPage(browser);
+  await page.goto(`${BASE}/app/pendientes`, { waitUntil: "networkidle" });
+  await expect(page.getByText("Coordinar acompañamiento pedagógico")).toBeVisible();
+  await shot(page, "t1-pendiente-antes-de-redactar");
+  await page.getByRole("button", { name: /Redactar comunicación/ }).first().click();
+  await expect(page.getByText("Comunicación generada como borrador. Revísala en Comunicaciones.")).toBeVisible({ timeout: 60_000 });
+
+  // El mensaje queda como borrador ligado a la tarea; nada se envía solo.
+  const m = await query("SELECT student_id, draft_status, source_type FROM public.messages WHERE user_id = $1 AND source_type = 'task'", [TEACHER]);
+  expect(m).toHaveLength(1);
+  expect(m[0].draft_status).toBe("draft");
+  expect(m[0].student_id).toBe(LUCAS);
+
+  await page.goto(`${BASE}/app/comunicaciones`, { waitUntil: "networkidle" });
+  await expect(page.getByText("Origen: Pendiente")).toBeVisible();
+  await expect(page.getByText("Borrador", { exact: true }).first()).toBeVisible();
+  await shot(page, "t2-comunicacion-desde-pendiente-borrador");
+
+  expect(errors).toEqual([]);
+  await close();
+});
+
 test("apoyo a estudiantes: evidencia de Lucas, detectar apoyo sugerido y marcarlo revisado", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser);
   await page.goto(`${BASE}/app/reforzamiento`, { waitUntil: "networkidle" });
