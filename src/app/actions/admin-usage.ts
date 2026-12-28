@@ -69,6 +69,12 @@ export type InternalAlert = {
   description: string;
 };
 
+/** Una consulta fallida no es "sin uso": corta el panel en vez de contar cero. */
+function known<T extends { error: unknown }>(result: T): T {
+  if (result.error) throw result.error;
+  return result;
+}
+
 export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
   await requireAdmin();
   const supabase = createServiceClient();
@@ -93,18 +99,18 @@ export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
     const ago30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
     // 1. Resumen general
-    const { count: total24h } = await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago24h);
-    const { count: total7d } = await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago7d);
-    const { count: total30d } = await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago30d);
+    const { count: total24h } = known(await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago24h));
+    const { count: total7d } = known(await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago7d));
+    const { count: total30d } = known(await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago30d));
     
-    const { count: blocked7d } = await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago7d).eq("was_blocked", true);
-    const { count: degraded7d } = await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago7d).eq("was_degraded", true);
+    const { count: blocked7d } = known(await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago7d).eq("was_blocked", true));
+    const { count: degraded7d } = known(await supabase.from("ai_usage_events").select("*", { count: "exact", head: true }).gte("created_at", ago7d).eq("was_degraded", true));
     const allowed7d = (total7d || 0) - (blocked7d || 0);
 
-    const { count: activeCooldowns } = await supabase.from("feature_cooldowns").select("*", { count: "exact", head: true }).gt("cooldown_until", now.toISOString());
+    const { count: activeCooldowns } = known(await supabase.from("feature_cooldowns").select("*", { count: "exact", head: true }).gt("cooldown_until", now.toISOString()));
 
     // Para usuarios únicos en 7 días, traemos la data y la contamos en memoria para no armar una query compleja de SQL
-    const { data: users7d } = await supabase.from("ai_usage_events").select("user_id").gte("created_at", ago7d);
+    const { data: users7d } = known(await supabase.from("ai_usage_events").select("user_id").gte("created_at", ago7d));
     const uniqueUsersSet = new Set((users7d || []).map((u) => u.user_id));
 
     const summary: AdminUsageSummary = {
@@ -119,7 +125,7 @@ export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
     };
 
     // 2. Uso por task_class (ultimos 7 dias para resumen estático, o según rango para filtrar)
-    const { data: eventsRange } = await supabase.from("ai_usage_events").select("task_class, was_blocked, was_degraded, operation, model_tier, task_weight, block_reason").gte("created_at", startDate);
+    const { data: eventsRange } = known(await supabase.from("ai_usage_events").select("task_class, was_blocked, was_degraded, operation, model_tier, task_weight, block_reason").gte("created_at", startDate));
     
     const taskClassMap = new Map<string, TaskClassUsage>();
     const operationMap = new Map<string, OperationUsage>();
@@ -166,12 +172,12 @@ export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
     const availableOperations = Array.from(operationMap.keys()).sort();
 
     // 3. Cooldowns activos
-    const { data: cooldownsRaw } = await supabase
+    const { data: cooldownsRaw } = known(await supabase
       .from("feature_cooldowns")
       .select("user_id, feature_key, reason, cooldown_until, created_at")
       .gt("cooldown_until", now.toISOString())
       .order("cooldown_until", { ascending: false })
-      .limit(20);
+      .limit(20));
 
     const activeCooldownsList: ActiveCooldown[] = (cooldownsRaw || []).map(c => ({
       featureKey: c.feature_key,
@@ -195,7 +201,7 @@ export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
     if (filters?.taskClass && filters.taskClass !== "all") query = query.eq("task_class", filters.taskClass);
     if (filters?.operation && filters.operation !== "all") query = query.eq("operation", filters.operation);
 
-    const { data: recentRaw } = await query;
+    const { data: recentRaw } = known(await query);
 
     const recentEvents: (RecentEvent & { masked_user: string })[] = (recentRaw || []).map(r => ({
       id: r.id,
