@@ -7,6 +7,7 @@ import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, DATA_LIMITS, limitTextWithInfo, limitText } from "@/lib/data-limits";
 import { assertResourceWithinLimit, checkResourceLimit } from "@/lib/entitlement-service";
+import { buildCourseEvaluationsBlock } from "@/lib/monthly-planning/course-evaluations-context";
 import { buildMonthlyPlanningAiSafeContext } from "@/lib/ai-safety/monthly-planning-safe-context";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
@@ -1050,6 +1051,21 @@ Usa este contexto para proponer una progresión realista del mes. Si hay alertas
     } catch {
       // Si falla el contexto del curso, continúa sin él — no bloquea el análisis
       console.error("[monthly-planning] course context load failed");
+    }
+  }
+
+  // PROFEA-980: evaluaciones propias del curso elegido; si no se pueden leer, se sigue sin ellas.
+  if (plan.course_id) {
+    try {
+      const { data: evaluations, error } = await supabase
+        .from("evaluations")
+        .select("title, subject, scheduled_date, status, oa_codes, objective_text")
+        .eq("course_id", plan.course_id)
+        .eq("user_id", user.id);
+      if (error) throw error;
+      courseContextBlock += buildCourseEvaluationsBlock(evaluations ?? [], plan.month_year, plan.subject);
+    } catch {
+      console.error("[monthly-planning] course evaluations load failed");
     }
   }
 
