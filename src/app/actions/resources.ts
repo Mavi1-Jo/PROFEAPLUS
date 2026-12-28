@@ -8,7 +8,7 @@ import { runAiOperation } from "@/lib/ai-orchestration";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
 import { assertTextWithinLimit, DATA_LIMITS } from "@/lib/data-limits";
 import { prepareFreeTextPayloadForAi } from "@/lib/ai-safety/data-safety-check";
-import { toAiActionErrorMessage } from "@/lib/ai/action-error";
+import { toAiActionErrorMessage, AI_AUTH_REQUIRED_CODE, AI_SESSION_EXPIRED_MESSAGE } from "@/lib/ai/action-error";
 
 export type TeachingResource = {
   id: string;
@@ -201,14 +201,8 @@ async function generateTeachingResourceCore(input: {
   creditMode?: "ahorro" | "standard" | "completo";
   idempotencyKey?: string;
 }) {
-    try {
-    await requireCurrentLegalAcceptance();
-  } catch (error) {
-    if (isLegalAcceptanceRequiredError(error)) {
-      throw new Error((error as Error).message);
-    }
-    throw error;
-  }
+  // PROFEA-955: el error pasa intacto para conservar su nombre y el aviso legal.
+  await requireCurrentLegalAcceptance();
 
   const supabase = await createClient();
   const {
@@ -381,7 +375,9 @@ export async function generateTeachingResource(input: Parameters<typeof generate
     return await generateTeachingResourceCore(input);
   } catch (err) {
     const message = toAiActionErrorMessage(err);
-    if (message === null) throw err;
+    if (message === null) {
+      return { resource: null, error: AI_SESSION_EXPIRED_MESSAGE, code: AI_AUTH_REQUIRED_CODE };
+    }
     return { resource: null, error: message };
   }
 }
