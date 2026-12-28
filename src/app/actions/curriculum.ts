@@ -102,7 +102,7 @@ export async function getCourseCurriculumCoverage(
   // b) Monthly plan weeks
   const { data: plans } = await supabase
     .from("monthly_plans")
-    .select("id, monthly_plan_weeks(week_number, proposed_objectives)")
+    .select("id, monthly_plan_weeks(week_number, status, proposed_objectives)")
     .eq("course_id", courseId)
     .eq("user_id", user.id);
 
@@ -142,9 +142,11 @@ export async function getCourseCurriculumCoverage(
   // Scan monthly plans
   if (plans) {
     for (const p of plans) {
-      const weeks = (p as unknown as { monthly_plan_weeks?: Array<{ week_number: number; proposed_objectives: string | null }> }).monthly_plan_weeks;
+      const weeks = (p as unknown as { monthly_plan_weeks?: Array<{ week_number: number; status?: string; proposed_objectives: string | null }> }).monthly_plan_weeks;
       if (Array.isArray(weeks)) {
         for (const w of weeks) {
+          // Solo lo que el docente aprobó: una semana propuesta por la IA o archivada no cuenta.
+          if (w.status === "proposed" || w.status === "archived") continue;
           if (w.proposed_objectives) {
             // "OA 4", "OA04" y "OA 04" son el mismo objetivo.
             for (const code of extractOaCodes([], w.proposed_objectives)) {

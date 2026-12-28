@@ -65,7 +65,11 @@ export function GenerateMemoryButton({
     const currentKey = idempotencyKeyRef.current;
 
     try {
-      await generateStudentMemory({ studentId, courseId, idempotencyKey: currentKey });
+      const result = await generateStudentMemory({ studentId, courseId, idempotencyKey: currentKey });
+      if (result && "error" in result && typeof result.error === "string") {
+        toast.error(result.error);
+        return;
+      }
       toast.success("La propuesta de memoria pedagógica quedó guardada como borrador para tu revisión.");
       idempotencyKeyRef.current = null;
       lastPayloadRef.current = null;

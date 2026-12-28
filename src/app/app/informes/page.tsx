@@ -57,7 +57,7 @@ export default async function InformesPage() {
 
       {/* Wizard */}
       {courses.length === 0 && user ? (
-        <Card className="border-amber-200 bg-amber-50/50">
+        <Card className="border-amber-200 bg-amber-50/50 dark:border-amber-900/60 dark:bg-amber-950/30">
           <CardContent className="pt-6 text-center space-y-3">
             <FileText className="w-10 h-10 text-amber-400 mx-auto" />
             <h3 className="font-semibold text-foreground">Primero crea un curso</h3>
