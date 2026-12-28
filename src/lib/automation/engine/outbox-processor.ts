@@ -11,6 +11,8 @@ import { evaluateConditionTree } from './condition-evaluator';
 import { executeAlertActionCommit } from '../adapters/alert-adapter';
 import { executeCommunicationActionCommit } from '../adapters/communication-adapter';
 import { executeTaskActionCommit } from '../adapters/task-adapter';
+import { executeReminderDraftCommit } from '../adapters/reminder-draft-adapter';
+import { resolveStepInputs } from './step-input-resolver';
 import { generateExecutionStepReceipt } from '../audit/receipt-generator';
 import { ConditionNode, ActionStepDefinition } from '../types';
 
@@ -23,6 +25,11 @@ export interface ProcessEventResult {
     status: 'COMPLETED' | 'SKIPPED' | 'FAILED';
     alertsCreated: number;
   }>;
+}
+
+function isEmptyConditionGroup(tree: unknown): boolean {
+  const node = tree as { node_type?: string; children?: unknown[] } | null;
+  return !!node && node.node_type === 'GROUP' && Array.isArray(node.children) && node.children.length === 0;
 }
 
 export async function processOutboxEventRecord(
@@ -82,8 +89,10 @@ export async function processOutboxEventRecord(
     result.matchedDefinitions += 1;
 
     // 3. Evaluate condition tree if present
+    // Un árbol sin condiciones (grupo vacío, como en MF04) significa "siempre": no hay nada que evaluar.
+    // Antes el validador lo rechazaba y el flujo terminaba como "condición no cumplida" sin ejecutar nada.
     let conditionPassed = true;
-    if (version.condition_tree) {
+    if (version.condition_tree && !isEmptyConditionGroup(version.condition_tree)) {
       try {
         conditionPassed = evaluateConditionTree(
           version.condition_tree as ConditionNode,
@@ -117,7 +126,11 @@ export async function processOutboxEventRecord(
       .single();
 
     if (execError || !execution) {
-      // If already executed (unique idempotency violation), skip
+      // Ya ejecutada (violación de la clave única de idempotencia): se omite. Cualquier otro error se
+      // propaga para que el evento se reintente y no quede como entregado sin haber hecho nada.
+      if (execError && execError.code !== '23505') {
+        throw new Error(`Failed to create execution: ${execError.message}`);
+      }
       continue;
     }
 
@@ -201,14 +214,18 @@ export async function processOutboxEventRecord(
           executionFailed = true;
         }
       } else if (step.action_type.startsWith('communication.')) {
-        const stepInputs = (step.input_mapping as Record<string, unknown>) || {};
-        const commitRes = await executeCommunicationActionCommit(
-          supabase,
-          principal,
-          step.action_type,
-          stepInputs,
-          step.step_id
-        );
+        // Los datos del evento reemplazan los 'auto:...' de la plantilla (por ejemplo la tarea vencida).
+        const stepInputs = resolveStepInputs((step.input_mapping as Record<string, unknown>) || {}, event).inputs;
+        const commitRes =
+          step.action_type === 'communication.send_reminder'
+            ? await executeReminderDraftCommit(supabase, principal, stepInputs, step.step_id)
+            : await executeCommunicationActionCommit(
+                supabase,
+                principal,
+                step.action_type,
+                stepInputs,
+                step.step_id
+              );
 
         if (commitRes.ok) {
           const { receipt } = generateExecutionStepReceipt({
@@ -250,12 +267,14 @@ export async function processOutboxEventRecord(
           executionFailed = true;
         }
       } else if (step.action_type === 'task.create_teacher_task') {
-        const stepInputs = (step.input_mapping as Record<string, unknown>) || {};
+        const stepInputs = resolveStepInputs((step.input_mapping as Record<string, unknown>) || {}, event).inputs;
+        // La deduplicación es por paso Y por evento: un pendiente de seguimiento por cada tarea vencida,
+        // no uno solo por docente para siempre.
         const commitRes = await executeTaskActionCommit(
           supabase,
           principal,
           stepInputs,
-          step.step_id
+          `${step.step_id}:${eventId}`
         );
 
         if (commitRes.ok) {
