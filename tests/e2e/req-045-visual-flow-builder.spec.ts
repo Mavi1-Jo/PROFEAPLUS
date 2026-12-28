@@ -191,7 +191,7 @@ test.describe("REQ-045 — Visual Flow Builder Playwright E2E Certification", ()
     page.on("pageerror", (err) => console.error(`[BROWSER ERROR] ${err.message}`));
   });
 
-  test("E2E Primary Flow — Create custom flow, save draft, reload, edit, activate, deactivate", async ({
+  test("E2E Primary Flow — Create custom flow, save draft, reload, edit; activation blocked until the engine is connected", async ({
     page,
   }) => {
     // 1. Enter Automation Hub
@@ -273,23 +273,20 @@ test.describe("REQ-045 — Visual Flow Builder Playwright E2E Certification", ()
     );
     await expect(page.locator('[data-node-type="action"]')).toBeVisible();
 
-    // 10. Activate Flow from Builder
+    // 10. PROFEA-36/39 (Owner, 28-12): el motor aún no está conectado, así que el flujo NO se puede activar
+    // y el builder lo explica. Esta sección volverá a activar y pausar cuando el evento esté conectado.
     const toggleActiveBtn = page.locator('[data-testid="btn-toggle-active"]:visible');
     await expect(toggleActiveBtn).toBeVisible();
-    await toggleActiveBtn.click();
+    await expect(toggleActiveBtn).toBeDisabled();
+    const badge = page.locator('[data-testid="validation-badge"]:visible');
+    await expect(badge).toHaveAttribute("data-badge-state", "draft-only");
+    await expect(badge).toContainText("aún no se ejecuta sola");
 
-    // Modal closes on successful activation
+    // El borrador sigue guardado: se cierra el editor y el flujo queda en "Mis Flujos", sin estar activo.
+    await page.locator('[data-testid="btn-close-builder"]:visible').click();
     await expect(page.locator('[data-testid="flow-builder-modal"]')).not.toBeVisible();
-
-    // 11. In "Mis Flujos", verify the flow is Activa and pause it
     await expect(page.getByText("Flujo E2E Acompañamiento Evaluaciones")).toBeVisible();
-    const pauseBtn = page.locator('[data-testid^="btn-pause-"]').first();
-    await expect(pauseBtn).toBeVisible();
-    await pauseBtn.click();
-
-    // Verify status changes to Pausada (Resume button is now visible)
-    const resumeBtn = page.locator('[data-testid^="btn-resume-"]').first();
-    await expect(resumeBtn).toBeVisible();
+    await expect(page.locator('[data-testid^="btn-pause-"]')).toHaveCount(0);
   });
 
   test("E2E Negative Flow — Incomplete flow blocks activation (ACTIVATION_BLOCKED)", async ({

@@ -4,6 +4,7 @@
  * Exposes 29 Flow Templates, Definition Lifecycle, Real PostgreSQL Execution Log, and Approvals.
  */
 
+import { isTriggerEngineConnected, ENGINE_NOT_CONNECTED_MESSAGE } from '@/lib/automation/engine/engine-connection';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { FLOW_TEMPLATE_REGISTRY } from '@/lib/automation/registries/flow-template-registry';
 import { FlowTemplate, ApprovalPreference } from '@/lib/automation/types';
@@ -192,6 +193,9 @@ export function getAutomationCatalog(): AutomationCatalogItem[] {
     } else if (isApprovalWaitMissingForTemplate(t)) {
       executability = 'PARTIAL';
       blockerReason = 'Este flujo necesita tu aprobación antes de actuar. Disponible próximamente en Profe A+';
+    } else if (!isTriggerEngineConnected(t.trigger_config as { trigger_type?: string; event_type?: string })) {
+      executability = 'PARTIAL';
+      blockerReason = ENGINE_NOT_CONNECTED_MESSAGE;
     }
 
     const actionsDescription = actions.map((a) => ACTION_LABELS[a] || a).join(' → ');
@@ -309,6 +313,12 @@ export async function createOrActivateAutomationDefinition(
   if (desiredStatus === 'ENABLED' && isApprovalWaitMissingForTemplate(template)) {
     throw new Error(
       `No se puede activar el template '${params.templateId}' porque requiere aprobación humana y el motor aún no espera esa aprobación en flujos por evento.`
+    );
+  }
+
+  if (desiredStatus === 'ENABLED' && !isTriggerEngineConnected(template.trigger_config as { trigger_type?: string; event_type?: string })) {
+    throw new Error(
+      `No se puede activar el template '${params.templateId}': ${ENGINE_NOT_CONNECTED_MESSAGE}`
     );
   }
 

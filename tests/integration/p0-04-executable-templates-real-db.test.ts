@@ -20,7 +20,7 @@
  * 7. OWNERSHIP_RLS
  */
 
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import { Client as PgClient } from "pg";
 import {
@@ -35,6 +35,15 @@ import {
   getAutomationCatalog,
 } from "../../src/lib/domains/automation/automation-service";
 import { FLOW_TEMPLATE_REGISTRY } from "../../src/lib/automation/registries/flow-template-registry";
+
+
+// PROFEA-36/39 (Owner, 28-12): hoy ningún evento está conectado al motor y nada se puede activar
+// (ver tests/unit/engine-connection.test.ts). Esta prueba conserva intactas sus aserciones sobre el contrato
+// de base de datos y se ejecuta bajo la condición "los eventos ya están conectados".
+vi.mock("@/lib/automation/engine/engine-connection", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/automation/engine/engine-connection")>()),
+  isTriggerEngineConnected: () => true,
+}));
 
 const API_URL = "http://127.0.0.1:54321";
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU";

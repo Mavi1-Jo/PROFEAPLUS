@@ -17,6 +17,15 @@ import {
   isApprovalWaitMissingForTemplate,
 } from "@/lib/domains/automation/automation-service";
 
+
+// PROFEA-36/39 (Owner, 28-12): hoy ningún evento está conectado al motor, así que nada se puede activar
+// (ver tests/unit/engine-connection.test.ts). Estas pruebas conservan intactas sus aserciones sobre la lógica de
+// activación y se ejecutan bajo la condición "los eventos ya están conectados".
+vi.mock("@/lib/automation/engine/engine-connection", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/automation/engine/engine-connection")>()),
+  isTriggerEngineConnected: () => true,
+}));
+
 // PROFEA-938 AUT-02 / AUT-04: synthetic fixtures, mocked database, no network, no real messages.
 
 const templates = Object.values(FLOW_TEMPLATE_REGISTRY);
