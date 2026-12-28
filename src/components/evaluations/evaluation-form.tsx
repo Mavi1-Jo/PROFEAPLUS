@@ -62,6 +62,8 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [courseId, setCourseId] = useState(initialContext?.courseId || "");
+  // El enlace vale solo para la evaluación que llegó desde la preparación, no para la siguiente.
+  const [testPrepId, setTestPrepId] = useState(initialContext?.testPrepId);
 
   function requireAuth(): boolean {
     if (isLoading) {
@@ -100,6 +102,7 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
         scheduledDate: scheduledDate || undefined,
         oaCodes: extractOaCodes(selectedOas, oaText),
         objectiveText: oaText,
+        testPrepId,
       });
       const n = result.studentCount;
       toast.success(
@@ -112,6 +115,7 @@ export function EvaluationForm({ courses, initialContext }: EvaluationFormProps)
       setOaText("");
       setSelectedOas([]);
       setCourseId("");
+      setTestPrepId(undefined);
       router.refresh();
     } catch (err) {
       if (isAuthError(err)) {

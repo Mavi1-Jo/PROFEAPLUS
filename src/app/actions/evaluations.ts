@@ -16,6 +16,8 @@ export interface CreateEvaluationInput {
   /** Objetivo de aprendizaje redactado por el profesor (texto libre, max 2000). */
   objectiveText?: string;
   rubricId?: string;
+  /** Preparación de prueba desde la que se crea la evaluación (PROFEA-275). */
+  testPrepId?: string;
 }
 
 export interface UpdateStudentStatusInput {
@@ -91,6 +93,17 @@ export async function createEvaluationWithRoster(input: CreateEvaluationInput) {
 
   if (courseError || !course) throw new Error("Curso no encontrado o no autorizado");
 
+  // PROFEA-275: solo se enlaza una preparación propia.
+  if (input.testPrepId) {
+    const { data: testPrep } = await supabase
+      .from("test_prep_documents")
+      .select("id")
+      .eq("id", input.testPrepId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!testPrep) throw new Error("La preparación de origen no existe o no está autorizada");
+  }
+
   const { data: evaluation, error: evalError } = await supabase
     .from("evaluations")
     .insert({
@@ -105,6 +118,7 @@ export async function createEvaluationWithRoster(input: CreateEvaluationInput) {
       objective_text: input.objectiveText?.trim().slice(0, 2000) || null,
       rubric_id: input.rubricId || null,
       max_score: MAX_GRADE,
+      ...(input.testPrepId ? { source_test_prep_id: input.testPrepId } : {}),
     })
     .select()
     .single();
