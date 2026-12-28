@@ -153,7 +153,7 @@ export function FlowNodePalette({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl p-0 gap-0 overflow-hidden" data-testid="flow-node-palette">
+      <DialogContent className="sm:max-w-xl p-0 gap-0 overflow-hidden" data-testid="flow-node-palette">
         <DialogHeader className="p-5 pb-3 border-b">
           <DialogTitle className="text-base font-bold text-foreground">
             Añadir paso a la automatización

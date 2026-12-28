@@ -106,7 +106,7 @@ export function AutomationConfigModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid="config-modal-root" className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent data-testid="config-modal-root" className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <Badge variant="secondary" className="text-2xs">

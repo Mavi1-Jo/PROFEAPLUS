@@ -219,7 +219,7 @@ export function GenerateInstitutionalDocumentButton({ courses }: GenerateInstitu
             Generar con IA
           </div>
         </DialogTrigger>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Generar Documento Institucional Avanzado</DialogTitle>
             <DialogDescription>
