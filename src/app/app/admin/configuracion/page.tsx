@@ -136,8 +136,8 @@ ON CONFLICT (email) DO UPDATE
                     <td className="py-2 pr-4 font-mono text-muted-foreground">{r.target}</td>
                     <td className="py-2 pr-4 text-foreground">{r.policy}</td>
                     <td className="py-2 pr-4 text-muted-foreground">{formatRetentionCutoff(r.cutoffDate)}</td>
-                    <td className={`py-2 text-right font-semibold tabular-nums ${r.matchingRows > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>
-                      {r.matchingRows}
+                    <td className={`py-2 text-right font-semibold tabular-nums ${(r.matchingRows ?? 1) > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>
+                      {r.matchingRows ?? "Sin dato"}
                     </td>
                   </tr>
                 ))}

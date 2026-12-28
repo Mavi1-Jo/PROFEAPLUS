@@ -19,6 +19,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { createHash, randomBytes } from "crypto";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import { computeArcopFingerprint, extractClientIp } from "@/lib/arcop/arcop-fingerprint";
 
 const SubmitArcopSchema = z.object({
@@ -173,6 +174,16 @@ export async function submitArcopRequest(input: SubmitArcopInput): Promise<Submi
     }
 
     const record = data[0];
+
+    // PROFEA-942: la función ignora p_user_id con el cliente de servicio (auth.uid() es nulo);
+    // el vínculo con la cuenta de la sesión se guarda aquí, con el id verificado en el servidor.
+    if (userId) {
+      const { error: linkError } = await serviceClient
+        .from("data_subject_requests")
+        .update({ user_id: userId })
+        .eq("id", record.request_id);
+      if (linkError) console.warn("[ARCOP_USER_LINK_FAILED]", safeErrorInfo(linkError));
+    }
     return {
       success: true,
       trackingToken: rawToken,

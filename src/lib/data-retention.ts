@@ -17,7 +17,8 @@ export type RetentionDryRunResult = {
   target: RetentionTarget;
   policy: string;
   cutoffDate: string;
-  matchingRows: number;
+  /** null = no se pudo contar, borrar o archivar (resultado desconocido). */
+  matchingRows: number | null;
   mode: "dry-run" | "execute";
 };
 

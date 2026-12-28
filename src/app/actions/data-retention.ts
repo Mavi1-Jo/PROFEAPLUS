@@ -10,6 +10,15 @@ import {
 } from "@/lib/data-retention";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
+// PROFEA-942: si la operación falla, el resultado es desconocido (null), nunca cero.
+function knownRows(target: string, result: { count: number | null; error: unknown }): number | null {
+  if (result.error) {
+    console.warn("[DATA_RETENTION_UNKNOWN_RESULT]", target, safeErrorInfo(result.error));
+    return null;
+  }
+  return result.count;
+}
+
 export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]> {
   await requireAdmin();
   const supabase = createServiceClient();
@@ -22,12 +31,7 @@ export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]>
   const nowIso = new Date().toISOString();
 
   // Non-qc counts run in parallel — no schema dependency risk
-  const [
-    { count: usageCount },
-    { count: sysInfoCount },
-    { count: sysWarnCount },
-    { count: sysErrorCount },
-  ] = await Promise.all([
+  const [usage, sysInfo, sysWarn, sysError] = await Promise.all([
     supabase
       .from("usage_events")
       .select("*", { count: "exact", head: true })
@@ -51,7 +55,7 @@ export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]>
 
   // quality_checks: OR query counts drafts eligible by age OR by explicit expiry.
   // Falls back to age-only count if expires_at column is not yet in remote schema.
-  let qcDraftCount = 0;
+  let qcDraftCount: number | null;
   const { count: combinedCount, error: qcError } = await supabase
     .from("quality_checks")
     .select("*", { count: "exact", head: true })
@@ -61,14 +65,14 @@ export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]>
   if (qcError) {
     // expires_at likely not migrated yet on this environment
     console.warn("[DATA_RETENTION_EXPIRES_AT_FALLBACK]", safeErrorInfo(qcError));
-    const { count: fallbackCount } = await supabase
+    const fallback = await supabase
       .from("quality_checks")
       .select("*", { count: "exact", head: true })
       .eq("status", "draft")
       .lt("created_at", qcDraftCutoff);
-    qcDraftCount = fallbackCount ?? 0;
+    qcDraftCount = knownRows("quality_checks_draft", fallback);
   } else {
-    qcDraftCount = combinedCount ?? 0;
+    qcDraftCount = combinedCount;
   }
 
   return [
@@ -76,28 +80,28 @@ export async function getDataRetentionDryRun(): Promise<RetentionDryRunResult[]>
       target: "usage_events",
       policy: RETENTION_POLICIES.usage_events,
       cutoffDate: usageCutoff,
-      matchingRows: usageCount ?? 0,
+      matchingRows: knownRows("usage_events", usage),
       mode: "dry-run",
     },
     {
       target: "system_events_info",
       policy: RETENTION_POLICIES.system_events_info,
       cutoffDate: sysInfoCutoff,
-      matchingRows: sysInfoCount ?? 0,
+      matchingRows: knownRows("system_events_info", sysInfo),
       mode: "dry-run",
     },
     {
       target: "system_events_warning",
       policy: RETENTION_POLICIES.system_events_warning,
       cutoffDate: sysWarnCutoff,
-      matchingRows: sysWarnCount ?? 0,
+      matchingRows: knownRows("system_events_warning", sysWarn),
       mode: "dry-run",
     },
     {
       target: "system_events_error",
       policy: RETENTION_POLICIES.system_events_error,
       cutoffDate: sysErrorCutoff,
-      matchingRows: sysErrorCount ?? 0,
+      matchingRows: knownRows("system_events_error", sysError),
       mode: "dry-run",
     },
     {
@@ -130,12 +134,7 @@ export async function runDataRetentionCleanup(input: {
   const qcDraftCutoff = daysAgoIso(DATA_RETENTION_DAYS.qualityChecksDraft);
   const nowIso = new Date().toISOString();
 
-  const [
-    { count: usageCount },
-    { count: sysInfoCount },
-    { count: sysWarnCount },
-    { count: sysErrorCount },
-  ] = await Promise.all([
+  const [usage, sysInfo, sysWarn, sysError] = await Promise.all([
     supabase
       .from("usage_events")
       .delete({ count: "exact" })
@@ -158,7 +157,7 @@ export async function runDataRetentionCleanup(input: {
   ]);
 
   // Archive drafts: eligible by age OR explicit expiry, with same fallback as dry-run
-  let qcArchivedCount = 0;
+  let qcArchivedCount: number | null;
   const { count: combinedArchived, error: qcCleanupError } = await supabase
     .from("quality_checks")
     .update({ status: "archived" }, { count: "exact" })
@@ -167,14 +166,14 @@ export async function runDataRetentionCleanup(input: {
 
   if (qcCleanupError) {
     console.warn("[DATA_RETENTION_CLEANUP_EXPIRES_AT_FALLBACK]", safeErrorInfo(qcCleanupError));
-    const { count: fallbackArchived } = await supabase
+    const fallback = await supabase
       .from("quality_checks")
       .update({ status: "archived" }, { count: "exact" })
       .eq("status", "draft")
       .lt("created_at", qcDraftCutoff);
-    qcArchivedCount = fallbackArchived ?? 0;
+    qcArchivedCount = knownRows("quality_checks_draft", fallback);
   } else {
-    qcArchivedCount = combinedArchived ?? 0;
+    qcArchivedCount = combinedArchived;
   }
 
   return [
@@ -182,28 +181,28 @@ export async function runDataRetentionCleanup(input: {
       target: "usage_events",
       policy: RETENTION_POLICIES.usage_events,
       cutoffDate: usageCutoff,
-      matchingRows: usageCount ?? 0,
+      matchingRows: knownRows("usage_events", usage),
       mode: "execute",
     },
     {
       target: "system_events_info",
       policy: RETENTION_POLICIES.system_events_info,
       cutoffDate: sysInfoCutoff,
-      matchingRows: sysInfoCount ?? 0,
+      matchingRows: knownRows("system_events_info", sysInfo),
       mode: "execute",
     },
     {
       target: "system_events_warning",
       policy: RETENTION_POLICIES.system_events_warning,
       cutoffDate: sysWarnCutoff,
-      matchingRows: sysWarnCount ?? 0,
+      matchingRows: knownRows("system_events_warning", sysWarn),
       mode: "execute",
     },
     {
       target: "system_events_error",
       policy: RETENTION_POLICIES.system_events_error,
       cutoffDate: sysErrorCutoff,
-      matchingRows: sysErrorCount ?? 0,
+      matchingRows: knownRows("system_events_error", sysError),
       mode: "execute",
     },
     {
