@@ -18,7 +18,7 @@ const steps = [
     description: "Registra tu curso, asignatura y lista de estudiantes en minutos.",
     href: "/app/cursos",
     icon: Users,
-    color: "text-blue-600",
+    color: "text-blue-600 dark:text-blue-400",
     bg: "bg-blue-50 dark:bg-blue-950/30",
   },
   {
@@ -27,7 +27,7 @@ const steps = [
     description: "Crea evaluaciones grupales. El sistema genera el registro automáticamente.",
     href: "/app/evaluaciones",
     icon: ClipboardList,
-    color: "text-indigo-600",
+    color: "text-indigo-600 dark:text-indigo-400",
     bg: "bg-indigo-50 dark:bg-indigo-950/30",
   },
   {
@@ -36,7 +36,7 @@ const steps = [
     description: "El motor determinístico identifica ausencias, notas bajas y entregas pendientes.",
     href: "/app/alertas",
     icon: Bell,
-    color: "text-amber-600",
+    color: "text-amber-600 dark:text-amber-400",
     bg: "bg-amber-50 dark:bg-amber-950/30",
   },
   {
@@ -45,7 +45,7 @@ const steps = [
     description: "Las alertas se convierten en tareas priorizadas para tu semana.",
     href: "/app/pendientes",
     icon: ListTodo,
-    color: "text-orange-600",
+    color: "text-orange-600 dark:text-orange-400",
     bg: "bg-orange-50 dark:bg-orange-950/30",
   },
   {
@@ -54,7 +54,7 @@ const steps = [
     description: "Genera borradores de mensajes a apoderados con tu propio estilo de escritura.",
     href: "/app/comunicaciones",
     icon: MessageSquare,
-    color: "text-pink-600",
+    color: "text-pink-600 dark:text-pink-400",
     bg: "bg-pink-50 dark:bg-pink-950/30",
   },
   {
@@ -63,7 +63,7 @@ const steps = [
     description: "Informes pedagógicos individuales con IA, en segundos.",
     href: "/app/informes",
     icon: FileText,
-    color: "text-purple-600",
+    color: "text-purple-600 dark:text-purple-400",
     bg: "bg-purple-50 dark:bg-purple-950/30",
   },
   {
@@ -72,7 +72,7 @@ const steps = [
     description: "Profe A+ sugiere actividades y recursos para estudiantes con necesidades.",
     href: "/app/reforzamiento",
     icon: Target,
-    color: "text-green-600",
+    color: "text-green-600 dark:text-green-400",
     bg: "bg-green-50 dark:bg-green-950/30",
   },
   {
@@ -81,7 +81,7 @@ const steps = [
     description: "Analiza guías y materiales con IA. Obtén score, hallazgos y versión mejorada.",
     href: "/app/revision-pedagogica",
     icon: ShieldCheck,
-    color: "text-teal-600",
+    color: "text-teal-600 dark:text-teal-400",
     bg: "bg-teal-50 dark:bg-teal-950/30",
   },
   {
@@ -90,7 +90,7 @@ const steps = [
     description: "Informes de progreso, actas y reportes escolares con IA conectada a tus datos.",
     href: "/app/documentos-institucionales",
     icon: BookOpen,
-    color: "text-slate-600",
+    color: "text-slate-600 dark:text-slate-400",
     bg: "bg-slate-50 dark:bg-slate-900/30",
   },
 ];

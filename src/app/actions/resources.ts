@@ -216,11 +216,14 @@ async function generateTeachingResourceCore(input: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Unauthorized");
 
+  // PROFEA-283: el nivel escrito manda; si no hay, se usa el del curso elegido.
+  let level = input.level ?? null;
+
   // Multi-tenant relational isolation check
   if (input.courseId) {
     const { data: course } = await supabase
       .from("courses")
-      .select("id")
+      .select("id, level")
       .eq("id", input.courseId)
       .eq("user_id", user.id)
       .single();
@@ -228,6 +231,7 @@ async function generateTeachingResourceCore(input: {
     if (!course) {
       throw new Error("El curso especificado no existe o no pertenece al usuario.");
     }
+    level = level || (course as { level?: string | null }).level || null;
   }
 
   const resourceType = input.resourceType ?? "activity";
@@ -257,7 +261,7 @@ async function generateTeachingResourceCore(input: {
 
   const safetyPrep = prepareFreeTextPayloadForAi({
     subject: input.subject,
-    level: input.level,
+    level,
     learningObjective: input.learningObjective,
     context: input.context,
   });
@@ -267,6 +271,14 @@ async function generateTeachingResourceCore(input: {
   }
 
   const sanitized = safetyPrep.sanitizedFields;
+
+  // PROFEA-283: no se inventa cobertura curricular.
+  const objectiveRules = sanitized.learningObjective
+    ? `- Crea un recurso práctico, útil y alineado al OA indicado.
+- No presentes como texto oficial del currículum nada que el docente no haya escrito.
+- Si el docente escribió solo un código de OA, usa el tema que corresponde a ese código en la asignatura y nivel, y dilo al comienzo del recurso como "Tema supuesto para el código (verifica que corresponda)".`
+    : `- Crea un recurso práctico y útil para la asignatura.
+- No se indicó objetivo de aprendizaje: no inventes códigos OA ni textos oficiales del currículum. Si propones una meta de clase, llámala "Objetivo propuesto (por confirmar)".`;
 
   const prompt = `Eres un asistente pedagógico de Profe A+. Tu tarea es crear un recurso pedagógico del tipo "${typeLabels[resourceType] ?? resourceType}" para un docente.
 
@@ -278,7 +290,7 @@ Contexto:
 ${sanitized.context ? `- Contexto adicional: ${sanitized.context}` : ""}
 
 Instrucciones:
-- Crea un recurso práctico, útil y alineado al OA.
+${objectiveRules}
 - El recurso debe ser editable por el docente.
 - Sin nombres de estudiantes ni datos sensibles.
 - Sin diagnósticos clínicos ni psicológicos.
@@ -345,7 +357,7 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
           content_text: parsed.content_text,
           resource_type: resourceType,
           subject: input.subject ?? null,
-          level: input.level ?? null,
+          level,
           learning_objective: input.learningObjective ?? null,
           tags: (parsed.tags ?? []).slice(0, 8),
           source_type: "ai",
