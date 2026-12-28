@@ -80,9 +80,9 @@ export default async function InstitutionalDocumentsPage() {
 
       <InstitutionalDocumentContextCard summary={context.summary} />
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Tus documentos</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <InstitutionalDocumentForm courses={courses} />
           <GenerateInstitutionalDocumentButton courses={courses} />
         </div>

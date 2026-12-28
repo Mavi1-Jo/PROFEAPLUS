@@ -67,9 +67,13 @@ export async function generateMessage(params: {
   if (studentId) {
     const { data: student } = await supabase
       .from("students")
-      .select("id, first_name, last_name") // removed notes to avoid leaks
+      .select("id, first_name, last_name, course_id") // removed notes to avoid leaks
       .eq("id", studentId)
       .single();
+
+    if (student && courseId && student.course_id !== courseId) {
+      throw new Error("El alumno elegido no pertenece a este curso. Vuelve a seleccionarlo.");
+    }
 
     if (student) {
       studentRaw = {
