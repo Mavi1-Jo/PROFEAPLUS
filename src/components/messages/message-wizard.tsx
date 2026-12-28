@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Loader2, Sparkles, Save, Copy, MessageCircle } from "lucide-react";
-import { saveMessage, generateMessage } from "@/app/actions/messages";
+import { saveMessage, generateMessage, updateMessageDraftStatus } from "@/app/actions/messages";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
@@ -171,16 +171,21 @@ export function MessageWizard({ courses, initialCourseId, initialStudentId, init
     if (!requireAuth()) return;
     setSaving(true);
     try {
-      const res = await saveMessage({
-        courseId: courseId || null,
-        studentId: studentId || null,
-        messageType,
-        tone,
-        inputContext: context || null,
-        outputText: editedMessage,
-      });
-      if (res?.messageId) {
-        setSavedMessageId(res.messageId);
+      if (savedMessageId) {
+        // PROFEA-291: volver a guardar corrige el mismo mensaje, no crea otro en el historial.
+        await updateMessageDraftStatus(savedMessageId, "draft", editedMessage);
+      } else {
+        const res = await saveMessage({
+          courseId: courseId || null,
+          studentId: studentId || null,
+          messageType,
+          tone,
+          inputContext: context || null,
+          outputText: editedMessage,
+        });
+        if (res?.messageId) {
+          setSavedMessageId(res.messageId);
+        }
       }
       toast.success("Mensaje guardado en tu historial.");
     } catch (e) {
@@ -191,6 +196,16 @@ export function MessageWizard({ courses, initialCourseId, initialStudentId, init
       toast.error("Error al guardar el mensaje.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  // PROFEA-291: el historial conserva el texto que realmente se abrió en WhatsApp.
+  async function handleWhatsAppOpened() {
+    if (!savedMessageId) return;
+    try {
+      await updateMessageDraftStatus(savedMessageId, "approved", editedMessage);
+    } catch {
+      toast.error("WhatsApp se abrió, pero el historial no quedó con el último texto. Pulsa Guardar.");
     }
   }
 
@@ -435,6 +450,7 @@ export function MessageWizard({ courses, initialCourseId, initialStudentId, init
               initialGuardianName={activeStudent?.guardian_name || null}
               initialConsentStatus={activeStudent?.guardian_consent_status || "PENDING"}
               messageId={savedMessageId}
+              onSuccess={handleWhatsAppOpened}
             />
             <Button type="button" variant="outline" onClick={handleCopy} className="gap-2">
               <Copy className="w-4 h-4" /> Copiar
