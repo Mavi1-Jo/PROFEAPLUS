@@ -109,6 +109,10 @@ export function GenerateQuestionsButton({ courses = [] }: GenerateQuestionsButto
         creditMode: selectedMode,
         idempotencyKey: currentKey,
       });
+      if ("code" in result && result.code === "AUTH_REQUIRED") {
+        setAuthDialogOpen(true);
+        return;
+      }
       if ("error" in result && result.error) {
         toast.error(result.error);
         return;

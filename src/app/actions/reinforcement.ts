@@ -123,6 +123,7 @@ async function getRelatedQuestionIds(input: {
 async function getRelatedResourceIds(input: {
   userId: string;
   courseId?: string | null;
+  studentId?: string | null;
   subject?: string | null;
   level?: string | null;
   learningObjective?: string | null;
@@ -135,6 +136,12 @@ async function getRelatedResourceIds(input: {
     .eq("user_id", input.userId)
     .eq("status", "active")
     .limit(5);
+
+  // PROFEA-284: solo recursos generales, del mismo curso o del mismo estudiante.
+  if (input.courseId) query = query.or(`course_id.is.null,course_id.eq.${input.courseId}`);
+  query = input.studentId
+    ? query.or(`student_id.is.null,student_id.eq.${input.studentId}`)
+    : query.is("student_id", null);
 
   if (input.subject) query = query.ilike("subject", `%${input.subject}%`);
   if (input.level) query = query.ilike("level", `%${input.level}%`);
@@ -385,6 +392,7 @@ export async function generateReinforcementSuggestion(input: {
     getRelatedResourceIds({
       userId: user.id,
       courseId: input.courseId,
+      studentId: input.studentId,
       subject: input.subject,
       level: input.level,
       learningObjective: input.learningObjective,

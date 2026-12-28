@@ -341,20 +341,19 @@ describe("S02: Behavioral Runtime Fail-Closed Execution Tests", () => {
       new LegalAcceptanceRequiredError(["terms", "privacy"])
     );
 
-    let caughtError: unknown = null;
-    try {
-      await questionBank.generateQuestionBankItems({
-        learningObjective: "Matemática",
-        difficulty: "medium",
-        questionType: "open",
-        count: 3,
-        context: "test",
-      });
-    } catch (err) {
-      caughtError = err;
-    }
+    const result = await questionBank.generateQuestionBankItems({
+      learningObjective: "Matemática",
+      difficulty: "medium",
+      questionType: "open",
+      count: 3,
+      context: "test",
+    });
 
-    expect(caughtError).toBeDefined();
+    expect(result).toEqual({
+      inserted: [],
+      count: 0,
+      error: "Para continuar, debes aceptar los documentos legales vigentes de Profe A+.",
+    });
     expect(mocks.requireCurrentLegalAcceptance).toHaveBeenCalledTimes(1);
     expect(mocks.runWithProfeaUsage).toHaveBeenCalledTimes(0);
     expect(mocks.runWithAiCredits).toHaveBeenCalledTimes(0);
@@ -493,16 +492,15 @@ describe("S02: Behavioral Runtime Fail-Closed Execution Tests", () => {
       new Error("S02_AUTH_FAILURE_SENTINEL_INTERNAL")
     );
 
-    let caughtError: unknown = null;
-    try {
-      await resources.generateTeachingResource({
-        subject: "Historia",
-      });
-    } catch (err) {
-      caughtError = err;
-    }
+    const result = await resources.generateTeachingResource({
+      subject: "Historia",
+    });
 
-    expect(caughtError).toBeDefined();
+    expect(result).toEqual({
+      resource: null,
+      error: expect.any(String),
+    });
+    expect((result as { error: string }).error).not.toContain("SENTINEL");
     expect(mocks.requireCurrentLegalAcceptance).toHaveBeenCalledTimes(1);
     expect(mocks.runWithProfeaUsage).toHaveBeenCalledTimes(0);
     expect(mocks.runWithAiCredits).toHaveBeenCalledTimes(0);

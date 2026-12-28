@@ -17,10 +17,22 @@ import {
   isRecoverableInfraError,
 } from "@/lib/ai/user-facing-error";
 import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
+import {
+  getFriendlyAiErrorMessage,
+  isAiLimitError,
+  isAiCooldownError,
+} from "@/lib/ai-error-messages";
 
 const SIMPLE_REPORT_MODEL = GEMINI_FLASH_MODEL;
 
 const STUDENT_NOT_IN_COURSE = "El alumno elegido no pertenece a este curso. Vuelve a seleccionarlo.";
+
+/** PROFEA-955: el limite del plan y el enfriamiento se dicen con su aviso propio. */
+function toReportErrorMessage(error: unknown): string {
+  return isAiLimitError(error) || isAiCooldownError(error)
+    ? getFriendlyAiErrorMessage(error)
+    : mapUserFacingError(error);
+}
 
 const DOC_TYPES: Record<string, string> = {
   informe_semestral: "Informe semestral de evaluación del alumno",
@@ -412,7 +424,7 @@ export async function* runReportAgent(
       };
     } else {
       console.error("[REPORT_GENERATION_ERROR]", errInfo);
-      yield { error: mapUserFacingError(e) };
+      yield { error: toReportErrorMessage(e) };
       return;
     }
   }
@@ -437,6 +449,6 @@ export async function* runReportAgent(
     };
   } catch (simpleErr) {
     console.error("[REPORT_GENERATION_ERROR_SIMPLE]", safeErrorInfo(simpleErr));
-    yield { error: mapUserFacingError(simpleErr) };
+    yield { error: toReportErrorMessage(simpleErr) };
   }
 }
