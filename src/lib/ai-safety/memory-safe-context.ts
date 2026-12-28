@@ -57,7 +57,7 @@ INSTRUCCIONES DE SEGURIDAD (Obligatorias):
 4. Concéntrate en lo pedagógico y mantén un lenguaje profesional y empático.
 
 INSTRUCCIONES DE TAREA:
-Analiza el historial del alumno y genera un resumen evolutivo. Identifica fortalezas reales (basadas en la evidencia), áreas que necesitan trabajo o mejora, cómo ha sido su evolución general, y recomienda un plan de acción para el profesor. Si el historial está vacío o hay poca información, deduce fortalezas iniciales de las notas del profesor o entrega recomendaciones genéricas.
+Analiza el historial del alumno y genera un resumen evolutivo. Identifica fortalezas reales (basadas en la evidencia), áreas que necesitan trabajo o mejora, cómo ha sido su evolución general, y recomienda un plan de acción para el profesor. Usa solo lo que aparece en el historial y en las notas del profesor. Si el historial está vacío o hay poca información, di expresamente que no hay evidencia suficiente, no deduzcas fortalezas, dificultades ni avances sin respaldo, y en el plan de acción indica qué registrar.
 
 Debes responder usando el esquema JSON proporcionado.`;
 

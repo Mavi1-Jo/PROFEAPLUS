@@ -17,6 +17,28 @@ import type {
   ProgressAlert,
 } from "@/lib/evidence/evidence-center-types";
 
+type ResultSource = "gradebook_entry" | "grading_record" | "assessment_submission";
+
+const RESULT_PREFIX: Record<ResultSource, string> = {
+  gradebook_entry: "gb_",
+  grading_record: "rec_",
+  assessment_submission: "sub_",
+};
+
+type ResultRow = {
+  id: string;
+  evaluation_id: string;
+  created_at: string;
+  status?: string;
+  submission_status?: string;
+  grade_numeric?: number | null;
+  approved_score?: number | null;
+  published_at?: string | null;
+  approved_at?: string | null;
+  submitted_at?: string | null;
+  evaluations?: unknown;
+};
+
 export type StudentEvidencePortfolioResult = {
   success: boolean;
   portfolio?: StudentPortfolio;
@@ -69,21 +91,20 @@ export async function getStudentEvidencePortfolio(
     return { success: false, error: evidenceErr.message };
   }
 
-  // 2. Fetch assessments / grading records for this student
-  const { data: gradingRecords } = await supabase
-    .from("grading_records")
-    .select("id, evaluation_id, approved_score, status, approved_at, created_at, evaluations(id, title, oa_codes)")
-    .eq("student_id", studentId)
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
+  // 2. Resultados de evaluaciones: libro de notas, correcciones aprobadas y entregas.
+  const resultRows = (table: string, columns: string) =>
+    supabase
+      .from(table)
+      .select(`id, evaluation_id, created_at, ${columns}, evaluations(id, title, oa_codes, max_score)`)
+      .eq("student_id", studentId)
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
 
-  // 3. Fetch submissions with grades
-  const { data: submissions } = await supabase
-    .from("assessment_submissions")
-    .select("id, evaluation_id, grade_numeric, submission_status, submitted_at, created_at, evaluations(id, title, oa_codes)")
-    .eq("student_id", studentId)
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false });
+  const [{ data: gradebookEntries }, { data: gradingRecords }, { data: submissions }] = await Promise.all([
+    resultRows("gradebook_entries", "grade_numeric, status, published_at"),
+    resultRows("grading_records", "approved_score, status, approved_at"),
+    resultRows("assessment_submissions", "grade_numeric, submission_status, submitted_at"),
+  ]);
 
   // 4. Fetch pedagogical reports
   const { data: reports } = await supabase
@@ -118,79 +139,68 @@ export async function getStudentEvidencePortfolio(
     }
   }
 
-  // B. Evaluation & Grading Records (synthesized as ASSESSMENT_RESULT evidence)
-  if (gradingRecords) {
-    for (const rec of gradingRecords) {
-      const evalData = rec.evaluations as unknown as { title?: string; oa_codes?: string[] } | null;
-      const oaCodes = Array.isArray(evalData?.oa_codes) ? evalData.oa_codes : [];
-      combinedItems.push({
-        evidence_id: `rec_${rec.id}`,
-        tenant_id: user.id,
-        student_id: studentId,
-        course_id: student.course_id,
-        teacher_id: user.id,
-        evidence_type: "ASSESSMENT_RESULT",
-        title: evalData?.title ? `Evaluación: ${evalData.title}` : "Registro de Calificación",
-        content: {
-          score: rec.approved_score ?? undefined,
-          percentage: rec.approved_score !== null && rec.approved_score !== undefined ? rec.approved_score * 10 : undefined,
-          narrative: `Estado de evaluación: ${rec.status}`,
-        },
-        curriculum_alignment: {
-          oa_ids: oaCodes,
-          skill_ids: [],
-          indicator_ids: [],
-        },
-        source_ref: {
-          source_type: "grading_record",
-          source_id: rec.id,
-        },
-        privacy_level: "STANDARD",
-        visibility: { teacher: true, utp: true, family: true, student: true, leadership: true },
-        attachments: [],
-        created_at: rec.approved_at || rec.created_at,
-        updated_at: rec.created_at,
-      });
-    }
+  // B. Un resultado por evaluación (PROFEA-276): manda la nota publicada en el libro,
+  // luego la corrección aprobada por el docente y por último la entrega con nota.
+  const counted = new Set<string>();
+
+  function addResult(row: ResultRow, score: unknown, source: ResultSource, narrative: string, date: string | null) {
+    if (score === null || score === undefined || counted.has(row.evaluation_id)) return;
+    counted.add(row.evaluation_id);
+
+    const evaluation = row.evaluations as unknown as
+      | { title?: string; oa_codes?: string[]; max_score?: number | null }
+      | null;
+    const value = Number(score);
+    const maxScore = Number(evaluation?.max_score) || undefined;
+    const isSubmission = source === "assessment_submission";
+
+    combinedItems.push({
+      evidence_id: `${RESULT_PREFIX[source]}${row.id}`,
+      tenant_id: user!.id,
+      student_id: studentId,
+      course_id: student!.course_id,
+      teacher_id: user!.id,
+      evidence_type: isSubmission ? "STUDENT_WORK" : "ASSESSMENT_RESULT",
+      title: evaluation?.title
+        ? `${isSubmission ? "Entrega" : "Evaluación"}: ${evaluation.title}`
+        : "Registro de Calificación",
+      content: {
+        score: value,
+        max_score: maxScore,
+        // Sin nota máxima registrada no se calcula porcentaje.
+        percentage: maxScore ? Math.round((value / maxScore) * 100) : undefined,
+        narrative,
+      },
+      curriculum_alignment: {
+        oa_ids: Array.isArray(evaluation?.oa_codes) ? evaluation.oa_codes : [],
+        skill_ids: [],
+        indicator_ids: [],
+      },
+      source_ref: { source_type: source, source_id: row.id },
+      privacy_level: "STANDARD",
+      visibility: { teacher: true, utp: true, family: !isSubmission, student: !isSubmission, leadership: !isSubmission },
+      attachments: [],
+      created_at: date || row.created_at,
+      updated_at: row.created_at,
+    });
   }
 
-  // C. Submissions
-  if (submissions) {
-    for (const sub of submissions) {
-      // Avoid duplicate if grading record already exists for this submission
-      const evalData = sub.evaluations as unknown as { title?: string; oa_codes?: string[] } | null;
-      const oaCodes = Array.isArray(evalData?.oa_codes) ? evalData.oa_codes : [];
-      if (sub.grade_numeric !== null && sub.grade_numeric !== undefined) {
-        combinedItems.push({
-          evidence_id: `sub_${sub.id}`,
-          tenant_id: user.id,
-          student_id: studentId,
-          course_id: student.course_id,
-          teacher_id: user.id,
-          evidence_type: "STUDENT_WORK",
-          title: evalData?.title ? `Entrega: ${evalData.title}` : "Entrega de Evaluación",
-          content: {
-            score: sub.grade_numeric,
-            percentage: sub.grade_numeric * 10,
-            narrative: `Estado de entrega: ${sub.submission_status}`,
-          },
-          curriculum_alignment: {
-            oa_ids: oaCodes,
-            skill_ids: [],
-            indicator_ids: [],
-          },
-          source_ref: {
-            source_type: "assessment_submission",
-            source_id: sub.id,
-          },
-          privacy_level: "STANDARD",
-          visibility: { teacher: true, utp: true, family: false, student: false, leadership: false },
-          attachments: [],
-          created_at: sub.submitted_at || sub.created_at,
-          updated_at: sub.created_at,
-        });
-      }
-    }
+  for (const entry of (gradebookEntries ?? []) as unknown as ResultRow[]) {
+    if (entry.status !== "published") continue;
+    addResult(entry, entry.grade_numeric, "gradebook_entry", "Nota publicada en el libro de notas", entry.published_at ?? null);
+  }
+  for (const record of (gradingRecords ?? []) as unknown as ResultRow[]) {
+    if (record.status !== "approved") continue;
+    addResult(record, record.approved_score, "grading_record", "Corrección aprobada por el docente", record.approved_at ?? null);
+  }
+  for (const submission of (submissions ?? []) as unknown as ResultRow[]) {
+    addResult(
+      submission,
+      submission.grade_numeric,
+      "assessment_submission",
+      `Estado de entrega: ${submission.submission_status}`,
+      submission.submitted_at ?? null
+    );
   }
 
   // D. Pedagogical Reports
@@ -226,7 +236,6 @@ export async function getStudentEvidencePortfolio(
     course_id: student.course_id,
     academic_year: new Date().getFullYear(),
     items: combinedItems,
-    totalCurriculumOas: 6, // Canonical 6 baseline OAs
   });
 
   const alerts = evaluateProgressAlerts(portfolio, combinedItems);

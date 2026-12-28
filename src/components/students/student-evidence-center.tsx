@@ -180,7 +180,7 @@ export function StudentEvidenceCenter({
   }
 
   async function handleDeleteEvidence(evidenceId: string) {
-    if (!evidenceId.startsWith("rec_") && !evidenceId.startsWith("sub_") && !evidenceId.startsWith("rep_")) {
+    if (!evidenceId.startsWith("gb_") && !evidenceId.startsWith("rec_") && !evidenceId.startsWith("sub_") && !evidenceId.startsWith("rep_")) {
       setDeletingId(evidenceId);
       try {
         const res = await deletePedagogicalEvidenceItem(evidenceId, courseId, studentId);
@@ -430,11 +430,9 @@ export function StudentEvidenceCenter({
 
           <div className="space-y-1">
             <span className="text-[11px] font-medium text-muted-foreground">OAs con Evidencia</span>
-            <p className="text-xl font-bold text-foreground">
-              {summary.oa_coverage_count} <span className="text-xs font-normal text-muted-foreground">/ 6 base</span>
-            </p>
+            <p className="text-xl font-bold text-foreground">{summary.oa_coverage_count}</p>
             <span className="text-[10px] text-muted-foreground">
-              {summary.oa_gap_count > 0 ? `${summary.oa_gap_count} OAs pendientes` : "Cobertura base lograda"}
+              {summary.oa_coverage_count > 0 ? "Registrados en sus evidencias" : "Aún sin OA registrados"}
             </span>
           </div>
         </div>
@@ -513,6 +511,7 @@ export function StudentEvidenceCenter({
           <div className="space-y-3">
             {filteredItems.map((item) => {
               const isManualDeletable =
+                !item.evidence_id.startsWith("gb_") &&
                 !item.evidence_id.startsWith("rec_") &&
                 !item.evidence_id.startsWith("sub_") &&
                 !item.evidence_id.startsWith("rep_");

@@ -239,21 +239,15 @@ export async function generateStudentMemory(
     const events = historyRes.events;
 
     // 3. Filter eligible pedagogical evidence
-    const { providerEvidence: filteredEvidence, sourceReferences } = await filterMemoryEligibleEvidence(events);
-    let providerEvidence = filteredEvidence;
+    const { providerEvidence, sourceReferences } = await filterMemoryEligibleEvidence(events);
 
-    if (providerEvidence.length === 0) {
-      // Fallback for empty history: allow pedagogical synthesis based on teacher notes
-      providerEvidence = [
-        {
-          kind: "provisional_context",
-          type: "message",
-          occurredAt: new Date().toISOString(),
-          status: "sent",
-          title: "Historial de Alumno",
-          summary: "Registro de actividad pedagógica inicial",
-        },
-      ];
+    // PROFEA-276: sin antecedentes no se inventa historial; solo las notas del docente permiten un borrador.
+    // Se devuelve como dato porque en producción Next oculta el texto de los errores lanzados.
+    if (providerEvidence.length === 0 && !student.notes?.trim()) {
+      return {
+        error:
+          "Aún no hay evidencia suficiente para generar una memoria pedagógica. Registra una evaluación, un informe, una comunicación o una observación del estudiante.",
+      };
     }
 
     // Check if an approved memory already exists for this student
