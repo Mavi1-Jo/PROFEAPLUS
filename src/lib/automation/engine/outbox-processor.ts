@@ -27,6 +27,11 @@ export interface ProcessEventResult {
   }>;
 }
 
+function isEmptyConditionGroup(tree: unknown): boolean {
+  const node = tree as { node_type?: string; children?: unknown[] } | null;
+  return !!node && node.node_type === 'GROUP' && Array.isArray(node.children) && node.children.length === 0;
+}
+
 export async function processOutboxEventRecord(
   supabase: SupabaseClient,
   event: Record<string, unknown>
@@ -84,8 +89,10 @@ export async function processOutboxEventRecord(
     result.matchedDefinitions += 1;
 
     // 3. Evaluate condition tree if present
+    // Un árbol sin condiciones (grupo vacío, como en MF04) significa "siempre": no hay nada que evaluar.
+    // Antes el validador lo rechazaba y el flujo terminaba como "condición no cumplida" sin ejecutar nada.
     let conditionPassed = true;
-    if (version.condition_tree) {
+    if (version.condition_tree && !isEmptyConditionGroup(version.condition_tree)) {
       try {
         conditionPassed = evaluateConditionTree(
           version.condition_tree as ConditionNode,
@@ -119,7 +126,11 @@ export async function processOutboxEventRecord(
       .single();
 
     if (execError || !execution) {
-      // If already executed (unique idempotency violation), skip
+      // Ya ejecutada (violación de la clave única de idempotencia): se omite. Cualquier otro error se
+      // propaga para que el evento se reintente y no quede como entregado sin haber hecho nada.
+      if (execError && execError.code !== '23505') {
+        throw new Error(`Failed to create execution: ${execError.message}`);
+      }
       continue;
     }
 
