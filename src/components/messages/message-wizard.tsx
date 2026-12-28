@@ -73,27 +73,34 @@ export function MessageWizard({ courses, initialCourseId, initialStudentId, init
   const lastPayloadRef = useRef<string | null>(null);
 
   useEffect(() => {
+    // PROFEA-277: al cambiar de curso no se arrastra el alumno ni la lista del anterior.
+    setStudents([]);
+    setStudentId("");
     if (!courseId) {
-      setStudents([]);
-      setStudentId("");
+      setLoadingStudents(false);
       return;
     }
+    let cancelled = false;
     async function fetchStudents() {
       setLoadingStudents(true);
       try {
         const res = await fetch(`/api/students?courseId=${courseId}`);
         const data = await res.json();
+        if (cancelled) return;
         setStudents(data || []);
         if (initialStudentId && Array.isArray(data) && data.some((s: Student) => s.id === initialStudentId)) {
           setStudentId(initialStudentId);
         }
       } catch {
-        setStudents([]);
+        if (!cancelled) setStudents([]);
       } finally {
-        setLoadingStudents(false);
+        if (!cancelled) setLoadingStudents(false);
       }
     }
     fetchStudents();
+    return () => {
+      cancelled = true;
+    };
   }, [courseId, initialStudentId]);
 
   function requireAuth(): boolean {
