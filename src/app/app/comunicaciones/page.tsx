@@ -62,11 +62,24 @@ type MessageRow = {
   source_type: string | null;
   draft_status: string | null;
   edited_text: string | null;
+  whatsapp_opened_at: string | null;
   alert_id: string | null;
   teacher_task_id: string | null;
   courses: { name: string } | null;
   students: { first_name: string; last_name: string } | null;
 };
+
+// PROFEA-293: la página se arma en el servidor (UTC); las horas se muestran en la de Chile.
+function formatChileDateTime(value: string) {
+  return new Date(value).toLocaleDateString("es-CL", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Santiago",
+  });
+}
 
 export default async function ComunicacionesPage(props: {
   searchParams?: Promise<Record<string, string | string[] | undefined>> | Record<string, string | string[] | undefined>;
@@ -168,13 +181,7 @@ export default async function ComunicacionesPage(props: {
                         </span>
                       </CardTitle>
                       <span className="text-xs text-muted-foreground shrink-0">
-                        {new Date(msg.created_at).toLocaleDateString("es-CL", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
+                        {formatChileDateTime(msg.created_at)}
                       </span>
                     </div>
                   </CardHeader>
@@ -185,6 +192,11 @@ export default async function ComunicacionesPage(props: {
                         ? ` • ${msg.students.first_name} ${msg.students.last_name}`
                         : ""}
                     </p>
+                    {msg.whatsapp_opened_at && (
+                      <p className="text-xs text-muted-foreground mb-1">
+                        Abierto en WhatsApp: {formatChileDateTime(msg.whatsapp_opened_at)}
+                      </p>
+                    )}
                     {displayText?.includes(AI_TRUNCATION_MARKER) && (
                       <div className="mb-2">
                         <ContentLimitNotice />
