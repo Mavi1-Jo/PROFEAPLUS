@@ -446,14 +446,15 @@ export async function getEvaluationResultsOverview(): Promise<EvaluationResultsO
   if (evalIds.length > 0) {
     const { data: grades } = await supabase
       .from("gradebook_entries")
-      .select("evaluation_id, grade_numeric")
+      .select("evaluation_id, grade_numeric, status")
       .in("evaluation_id", evalIds)
       .eq("user_id", user.id)
       .not("grade_numeric", "is", null);
 
     if (grades) {
-      for (const g of grades as { evaluation_id: string; grade_numeric: number | null }[]) {
-        if (g.grade_numeric != null) {
+      for (const g of grades as { evaluation_id: string; grade_numeric: number | null; status: string }[]) {
+        // PROFEA-280: ausentes y eximidos no promedian, aunque conserven una nota escrita.
+        if (g.grade_numeric != null && g.status !== "absent" && g.status !== "exempted") {
           const arr = gradesByEval.get(g.evaluation_id) ?? [];
           arr.push(Number(g.grade_numeric));
           gradesByEval.set(g.evaluation_id, arr);

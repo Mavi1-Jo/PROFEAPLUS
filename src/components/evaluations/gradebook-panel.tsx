@@ -112,11 +112,17 @@ interface RowState {
 }
 
 function buildInitialState(row: GradebookRow): RowState {
+  // PROFEA-280: el libro de notas es la nota oficial (la importación por lote escribe solo ahí).
+  // La nota de la entrega solo se muestra si el libro no tiene ninguna y el alumno sí rindió.
+  const entry = row.gradebookEntry;
+  const noGrade = entry?.status === "absent" || entry?.status === "exempted";
+  const hasEntryGrade = entry?.grade_numeric != null || Boolean(entry?.grade_text);
+  const source = hasEntryGrade ? entry : noGrade ? null : row.submission;
   return {
     submissionStatus: row.submission?.submission_status ?? row.evaluationStudent.submission_status ?? "pending",
     evidenceText: row.submission?.evidence_text ?? "",
-    gradeNumeric: row.submission?.grade_numeric != null ? String(row.submission.grade_numeric) : "",
-    gradeText: row.submission?.grade_text ?? "",
+    gradeNumeric: source?.grade_numeric != null ? String(source.grade_numeric) : "",
+    gradeText: source?.grade_text ?? "",
     teacherFeedback: row.submission?.teacher_feedback ?? row.gradebookEntry?.teacher_feedback ?? "",
     gradebookStatus: row.gradebookEntry?.status ?? "draft",
     saving: false,
@@ -152,6 +158,24 @@ export function GradebookPanel({
     }
     return initial;
   });
+
+  // Al llegar datos nuevos (importar, sincronizar) se recargan solo las filas que cambiaron,
+  // para no perder lo que el docente está escribiendo en las demás.
+  const [loadedRows, setLoadedRows] = useState(rows);
+  if (rows !== loadedRows) {
+    setLoadedRows(rows);
+    setRowStates((prev) => {
+      const next: Record<string, RowState> = {};
+      for (const row of rows) {
+        const id = row.evaluationStudent.id;
+        const before = loadedRows.find((r) => r.evaluationStudent.id === id);
+        const fresh = buildInitialState(row);
+        const unchanged = before && JSON.stringify(buildInitialState(before)) === JSON.stringify(fresh);
+        next[id] = unchanged && prev[id] ? prev[id] : fresh;
+      }
+      return next;
+    });
+  }
 
   function updateRowField(
     evalStudentId: string,
