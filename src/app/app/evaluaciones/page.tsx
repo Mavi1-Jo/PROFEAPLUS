@@ -65,6 +65,7 @@ export default async function EvaluacionesPage(props: {
         title: tpResult.data.title,
         subject: tpResult.data.subject,
         courseId: tpResult.data.course_id ?? "",
+        objectiveText: tpResult.data.objective_text ?? "",
       };
     }
   }
