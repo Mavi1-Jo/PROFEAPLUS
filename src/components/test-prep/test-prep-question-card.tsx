@@ -9,6 +9,7 @@ import { deleteTestPrepQuestion } from "@/app/actions/test-prep";
 import type { TestPrepQuestion } from "@/app/actions/test-prep";
 import { QUESTION_TYPE_LABELS } from "./test-prep-status-badge";
 import { TestPrepQuestionEditForm } from "./test-prep-question-edit-form";
+import { hasAnswerMismatch } from "@/lib/test-prep-answer-check";
 
 interface TestPrepQuestionCardProps {
   question: TestPrepQuestion;
@@ -79,6 +80,12 @@ export function TestPrepQuestionCard({ question, showAnswer }: TestPrepQuestionC
           <p className="text-sm text-foreground leading-snug">{question.question_text}</p>
 
           {renderOptions(question.options)}
+
+          {hasAnswerMismatch(question.question_type, question.options, question.correct_answer) && (
+            <p role="alert" className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">
+              La respuesta correcta no coincide con ninguna alternativa. Revísala antes de usar la pregunta.
+            </p>
+          )}
 
           <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-muted-foreground">
             <span>{QUESTION_TYPE_LABELS[question.question_type] ?? question.question_type}</span>

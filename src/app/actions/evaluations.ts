@@ -131,7 +131,17 @@ export async function createEvaluationWithRoster(input: CreateEvaluationInput) {
     .eq("course_id", input.courseId)
     .eq("user_id", user.id);
 
-  if (studentsError) throw new Error(studentsError.message);
+  // PROFEA-940: sin nómina la evaluación quedaría a medias; se elimina la recién creada.
+  const discard = async () => {
+    const { error } = await supabase.from("evaluations").delete().eq("id", evaluation.id).eq("user_id", user.id);
+    return new Error(
+      error
+        ? "La evaluación quedó creada sin estudiantes. Ábrela y sincroniza la nómina."
+        : "No se pudo cargar la nómina, así que la evaluación no se creó. Vuelve a intentarlo.",
+    );
+  };
+
+  if (studentsError) throw await discard();
 
   const studentList = students ?? [];
 
@@ -148,7 +158,7 @@ export async function createEvaluationWithRoster(input: CreateEvaluationInput) {
       .insert(rosterRows);
 
     if (rosterError && !rosterError.message.includes("duplicate key")) {
-      throw new Error(rosterError.message);
+      throw await discard();
     }
   }
 

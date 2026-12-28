@@ -6,8 +6,22 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { toast } from "sonner";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
+import { CANONICAL_MP_PLAN_AMOUNT } from "@/lib/plans";
+import type { PlanKey } from "@/lib/entitlement-service";
 
-export function ProfeaPlusPlanCard() {
+const PLAN_NAMES: Record<PlanKey, string> = {
+  free: "Gratis",
+  profea_plus: "Profe A+",
+  admin: "Administrador",
+};
+
+interface ProfeaPlusPlanCardProps {
+  /** En Chile se muestra el monto que realmente cobra MercadoPago. */
+  showChilePrice: boolean;
+  currentPlan: PlanKey;
+}
+
+export function ProfeaPlusPlanCard({ showChilePrice, currentPlan }: ProfeaPlusPlanCardProps) {
   const [isLoading, setIsLoading] = useState(false);
   const isStagingEnabled = process.env.NEXT_PUBLIC_ENABLE_MP_STAGING_CHECKOUT === "true";
 
@@ -54,8 +68,13 @@ export function ProfeaPlusPlanCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+        <p data-testid="plan-actual" className="text-sm font-medium rounded-lg border bg-muted/50 px-3 py-2">
+          Tu plan actual: {PLAN_NAMES[currentPlan]}
+        </p>
         <div>
-          <span className="text-4xl font-bold">USD 22</span>
+          <span className="text-4xl font-bold">
+            {showChilePrice ? `CLP ${CANONICAL_MP_PLAN_AMOUNT.toLocaleString("es-CL")}` : "USD 22"}
+          </span>
           <span className="text-muted-foreground">/mes</span>
           <p className="text-sm text-muted-foreground mt-2">
             Un solo plan, acceso mensual simple.

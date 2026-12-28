@@ -69,7 +69,7 @@ export async function runDeterministicReinforcementEngine(input?: {
     .select("id, evaluation_id, student_id, metadata, status")
     .eq("user_id", user.id)
     .eq("source_type", "deterministic")
-    .neq("status", "archived")
+    // Las archivadas también cuentan: lo que el docente descartó no se vuelve a crear.
     .in("evaluation_id", evalIds);
 
   const existing = (existingRaw ?? []) as ExistingSuggestion[];

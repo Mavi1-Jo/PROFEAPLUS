@@ -4,6 +4,8 @@ import { ProfeaPlusBenefitsGrid } from "@/components/subscription/profea-plus-be
 import { ProfeaPlusFAQ } from "@/components/subscription/profea-plus-faq";
 import { Sparkles, FileStack, LayoutDashboard, Clock, Layers, Blocks, RefreshCw, Zap } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getUserPlan } from "@/lib/entitlement-service";
+import { parseSupportedCountry } from "@/lib/auth/account-country";
 
 export default async function BillingPage({
   searchParams,
@@ -12,6 +14,12 @@ export default async function BillingPage({
 }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  const [currentPlan, profile] = await Promise.all([
+    getUserPlan(user?.id ?? ""),
+    user ? supabase.from("profiles").select("country_code").eq("user_id", user.id).maybeSingle() : null,
+  ]);
+  // El cobro actual es en pesos chilenos: solo una cuenta de otro país ve el precio en dólares.
+  const showChilePrice = parseSupportedCountry(profile?.data?.country_code) !== "MX";
 
   return (
     <div className="space-y-24 max-w-[1200px] mx-auto pb-24">
@@ -45,7 +53,7 @@ export default async function BillingPage({
 
       {/* 2. Pricing Card (Central) */}
       <section className="px-4">
-        <ProfeaPlusPlanCard />
+        <ProfeaPlusPlanCard showChilePrice={showChilePrice} currentPlan={currentPlan} />
         <div className="text-center mt-6 text-sm text-muted-foreground max-w-lg mx-auto">
           La IA apoya el trabajo docente. Cada resultado debe ser revisado y validado por el profesor antes de usarse en el aula.
         </div>

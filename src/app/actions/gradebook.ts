@@ -257,7 +257,7 @@ export async function updateSubmission(input: UpdateSubmissionInput) {
 
   // Sync evaluation_students.submission_status
   if (input.submissionStatus !== undefined) {
-    await supabase
+    const { error: statusError } = await supabase
       .from("evaluation_students")
       .update({
         submission_status: input.submissionStatus,
@@ -265,6 +265,7 @@ export async function updateSubmission(input: UpdateSubmissionInput) {
       })
       .eq("id", input.evaluationStudentId)
       .eq("user_id", user.id);
+    if (statusError) throw new Error("No se pudo actualizar el estado de la entrega. Vuelve a intentarlo.");
   }
 
   revalidatePath(`/app/evaluaciones/${input.evaluationId}`);
@@ -536,11 +537,12 @@ export async function publishGradebookEntry(entryId: string, evaluationId: strin
 
   if (error) throw new Error(error.message);
 
-  await supabase
+  const { error: statusError } = await supabase
     .from("evaluation_students")
     .update({ grading_status: "graded", updated_at: new Date().toISOString() })
     .eq("id", entry.evaluation_student_id)
     .eq("user_id", user.id);
+  if (statusError) throw new Error("No se pudo terminar de publicar la nota. Vuelve a intentarlo.");
 
   revalidatePath(`/app/evaluaciones/${evaluationId}`);
   return { success: true };
