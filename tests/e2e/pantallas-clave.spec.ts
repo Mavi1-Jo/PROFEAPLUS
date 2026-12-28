@@ -46,6 +46,7 @@ const CRITERIOS = {
   "962-3": "Si la nota no es un número, no se registra y se avisa al docente",
   "967-1": "Una evaluación creada desde la pantalla queda con nota máxima 7",
   "967-2": "Desde Corregir, la nota aprobada queda en el libro de notas",
+  "38-1": "Una nota baja registrada desde Corregir genera, en Apoyo a estudiantes, un borrador para ese mismo alumno y esa misma evaluación",
 } as const;
 type CriterioId = keyof typeof CRITERIOS;
 const resultados = new Map<CriterioId, boolean>();
@@ -310,6 +311,76 @@ test("corregir con IA, aprobar el borrador y registrar la nota", async ({ browse
     const fila = page.getByRole("row").filter({ hasText: "Ficticia" }).last();
     await expect.poll(() => fila.locator("input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toContain("5.5");
     await shot(page, "10-evaluacion-con-nota");
+  });
+
+  expect(errors).toEqual([]);
+  await close();
+});
+
+/**
+ * PROFEA-38 (MF03): un solo alumno y una sola evaluación de punta a punta.
+ * Bruno responde la misma evaluación, el docente corrige con IA y registra una nota baja;
+ * Apoyo a estudiantes debe proponer el refuerzo para Bruno y para ESA evaluación.
+ */
+test("MF03: la nota baja registrada desde Corregir genera el refuerzo del mismo alumno y evaluación", async ({ browser }) => {
+  const { page, errors, close } = await teacherPage(browser);
+  const [{ id: evaluationId }] = await query("SELECT id FROM public.evaluations WHERE user_id = $1", [TEACHER]);
+  const [{ id: brunoId }] = await query("SELECT id FROM public.students WHERE user_id = $1 AND first_name = 'Bruno'", [TEACHER]);
+  expect(await query("SELECT 1 FROM public.gradebook_entries WHERE student_id = $1", [brunoId])).toHaveLength(0);
+  expect(await query("SELECT 1 FROM public.reinforcement_suggestions WHERE student_id = $1", [brunoId])).toHaveLength(0);
+
+  await page.goto(`${BASE}/app/evaluar`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Corregir" })).toBeVisible();
+  await page.fill("#title", TITLE);
+  await page.selectOption("#course", COURSE);
+  await page.selectOption("#student", { label: "Bruno Inventado" });
+  await page.selectOption("#rubric", RUBRIC);
+  await page.selectOption("#eval", { label: `${TITLE} (Lenguaje 6° Básico (ficticio))` });
+  await page.getByRole("button", { name: "Siguiente" }).click();
+  await page.fill("#input-text", "No sé cuál es la idea principal del texto.");
+  await page.getByRole("button", { name: "Evaluar con IA" }).click();
+  await expect(page.getByText("Revisión del Profesor (Borrador)")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Aprobar Borrador" }).click();
+  await expect(page.getByText("Resultado de la Evaluación")).toBeVisible({ timeout: 60_000 });
+
+  // La IA sugiere 5,5; el docente decide la nota real (baja) antes de registrarla.
+  await page.locator("#final-grade").fill("3,2");
+  await shot(page, "11-mf03-corregir-nota-baja-bruno");
+  await page.getByRole("button", { name: "Aprobar y registrar en el libro de notas" }).click();
+  await expect(page.getByRole("button", { name: "Registrado en el libro de notas ✓" })).toBeVisible();
+
+  const notas = await query("SELECT evaluation_id, grade_numeric FROM public.gradebook_entries WHERE student_id = $1", [brunoId]);
+  expect(notas).toHaveLength(1);
+  expect(notas[0].evaluation_id).toBe(evaluationId);
+  expect(Number(notas[0].grade_numeric)).toBe(3.2);
+
+  await criterio("38-1", async () => {
+    await page.goto(`${BASE}/app/reforzamiento`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: /Apoyo a estudiantes/ })).toBeVisible();
+    await page.getByRole("button", { name: /Detectar apoyos sugeridos/ }).click();
+    await expect(page.getByText(/Se detectaron \d+ sugerencia\(s\) nueva\(s\)/)).toBeVisible({ timeout: 30_000 });
+
+    // En la base: exactamente el alumno y la evaluación de la nota registrada, en borrador.
+    const sugerencias = await query(
+      "SELECT student_id, evaluation_id, status, title FROM public.reinforcement_suggestions WHERE user_id = $1 AND student_id = $2",
+      [TEACHER, brunoId]
+    );
+    expect(sugerencias).toHaveLength(1);
+    expect(sugerencias[0].evaluation_id).toBe(evaluationId);
+    expect(sugerencias[0].status).toBe("draft");
+    // Ana, con nota 5,5 (aprobada), no recibe refuerzo.
+    const deAna = await query(
+      "SELECT 1 FROM public.reinforcement_suggestions r JOIN public.students s ON s.id = r.student_id WHERE r.user_id = $1 AND s.first_name = 'Ana'",
+      [TEACHER]
+    );
+    expect(deAna).toHaveLength(0);
+
+    // En pantalla: la tarjeta nombra la evaluación y la nota de Bruno.
+    await expect(page.getByText(sugerencias[0].title).first()).toBeVisible();
+    await expect(page.getByText(/Prueba 1: comprensión lectora \(ficticia\)/).first()).toBeVisible();
+    await expect(page.getByText(/nota 3[.,]2/).first()).toBeVisible();
+    await expect(page.getByText(/Bruno Inventado/).first()).toBeVisible();
+    await shot(page, "12-mf03-apoyo-refuerzo-bruno");
   });
 
   expect(errors).toEqual([]);
