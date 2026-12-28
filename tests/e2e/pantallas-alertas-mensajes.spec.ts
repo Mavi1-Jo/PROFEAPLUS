@@ -294,8 +294,16 @@ test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con co
   await expect(page.getByText("WhatsApp abierto. Recuerda presionar Enviar en la app.")).toBeVisible();
   await shot(page, "m5-whatsapp-abierto");
 
-  await page.goto(`${BASE}/app/comunicaciones`, { waitUntil: "networkidle" });
+  // Se espera el contenido, no la "red en reposo": tras abrir WhatsApp en otra pestaña la red de esta página no siempre se aquieta.
+  const pendientes = new Set<string>();
+  page.on("request", (r) => pendientes.add(r.url()));
+  page.on("requestfinished", (r) => pendientes.delete(r.url()));
+  page.on("requestfailed", (r) => pendientes.delete(r.url()));
+  await page.goto(`${BASE}/app/comunicaciones`, { waitUntil: "domcontentloaded" });
   await expect(page.getByText("Historial de Mensajes")).toBeVisible();
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {
+    console.log("[diagnóstico] solicitudes sin terminar en /app/comunicaciones:", [...pendientes].map((u) => u.replace(BASE, "")).join(", "));
+  });
   await shot(page, "m6-historial-de-mensajes");
 
   expect(errors).toEqual([]);
