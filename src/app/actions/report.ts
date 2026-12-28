@@ -20,6 +20,8 @@ import { GEMINI_FLASH_MODEL } from "@/lib/ai/models";
 
 const SIMPLE_REPORT_MODEL = GEMINI_FLASH_MODEL;
 
+const STUDENT_NOT_IN_COURSE = "El alumno elegido no pertenece a este curso. Vuelve a seleccionarlo.";
+
 const DOC_TYPES: Record<string, string> = {
   informe_semestral: "Informe semestral de evaluación del alumno",
   informe_conductual: "Informe conductual y de convivencia",
@@ -198,9 +200,14 @@ export async function* runReportAgent(
       if (studentId) {
         const { data: student } = await supabase
           .from("students")
-          .select("id, first_name, last_name, notes")
+          .select("id, first_name, last_name, notes, course_id")
           .eq("id", studentId)
           .single();
+
+        if (student && student.course_id !== courseId) {
+          yield { error: STUDENT_NOT_IN_COURSE };
+          return;
+        }
 
         if (student) {
           studentRaw = {
