@@ -100,6 +100,25 @@ async function teacherPage(browser: Browser, sessionCookies: Cookie[] = cookies)
   return { page, context, opened, errors, close: () => context.close() };
 }
 
+/** Abre una pantalla y espera a que la red se aquiete, pero sin fallar si no ocurre: cada prueba comprueba su contenido.
+ *  Si hay solicitudes sin terminar, las registra para poder diagnosticarlas. */
+const seguimiento = new WeakMap<Page, Set<string>>();
+async function abrir(page: Page, url: string) {
+  let pendientes = seguimiento.get(page);
+  if (!pendientes) {
+    const set = new Set<string>();
+    pendientes = set;
+    seguimiento.set(page, set);
+    page.on("request", (r) => set.add(r.url()));
+    page.on("requestfinished", (r) => set.delete(r.url()));
+    page.on("requestfailed", (r) => set.delete(r.url()));
+  }
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {
+    console.log(`[diagnóstico] sin red en reposo en ${url.replace(BASE, "")}; pendientes:`, [...pendientes!].map((u) => u.replace(BASE, "")).join(", "));
+  });
+}
+
 async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
@@ -187,7 +206,7 @@ test.beforeAll(async ({ browser }) => {
   await expect.poll(async () => fetch(`${BASE}/login`).then((r) => r.status).catch(() => 0), { timeout: 60_000 }).toBe(200);
 
   const page = await browser.newPage();
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/login`);
   await page.fill('input[type="email"]', EMAIL);
   await page.fill('input[type="password"]', PASSWORD);
   await page.click('button[type="submit"]');
@@ -212,7 +231,7 @@ test.afterAll(async () => {
 
 test("alertas: detectar con dos factores, explicar y crear el pendiente", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser);
-  await page.goto(`${BASE}/app/alertas`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/alertas`);
   await expect(page.getByRole("heading", { name: /Alertas y Acompañamiento/ })).toBeVisible();
   await shot(page, "a1-alertas-vacio");
 
@@ -238,7 +257,7 @@ test("alertas: detectar con dos factores, explicar y crear el pendiente", async 
 
   await page.getByRole("button", { name: /Generar pendientes desde alertas/ }).click();
   await expect.poll(async () => (await query("SELECT 1 FROM public.teacher_tasks WHERE user_id = $1", [TEACHER])).length, { timeout: 30_000 }).toBeGreaterThan(0);
-  await page.goto(`${BASE}/app/pendientes`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/pendientes`);
   await expect(page.getByText(/Lucas/).first()).toBeVisible();
   await shot(page, "a3-pendiente-creado-desde-alerta");
 
@@ -248,7 +267,7 @@ test("alertas: detectar con dos factores, explicar y crear el pendiente", async 
 
 test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con consentimiento", async ({ browser }) => {
   const { page, opened, errors, close } = await teacherPage(browser);
-  await page.goto(`${BASE}/app/alertas`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/alertas`);
   await page.getByRole("link", { name: /Preparar comunicación/ }).click();
   await page.waitForURL(/\/app\/comunicaciones\?/);
   await expect(page.getByRole("heading", { name: /Mensajes a apoderados/ })).toBeVisible();
@@ -294,16 +313,8 @@ test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con co
   await expect(page.getByText("WhatsApp abierto. Recuerda presionar Enviar en la app.")).toBeVisible();
   await shot(page, "m5-whatsapp-abierto");
 
-  // Se espera el contenido, no la "red en reposo": tras abrir WhatsApp en otra pestaña la red de esta página no siempre se aquieta.
-  const pendientes = new Set<string>();
-  page.on("request", (r) => pendientes.add(r.url()));
-  page.on("requestfinished", (r) => pendientes.delete(r.url()));
-  page.on("requestfailed", (r) => pendientes.delete(r.url()));
-  await page.goto(`${BASE}/app/comunicaciones`, { waitUntil: "domcontentloaded" });
+  await abrir(page, `${BASE}/app/comunicaciones`);
   await expect(page.getByText("Historial de Mensajes")).toBeVisible();
-  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {
-    console.log("[diagnóstico] solicitudes sin terminar en /app/comunicaciones:", [...pendientes].map((u) => u.replace(BASE, "")).join(", "));
-  });
   await shot(page, "m6-historial-de-mensajes");
 
   expect(errors).toEqual([]);
@@ -312,7 +323,7 @@ test("alertas: preparar comunicación, redactar, guardar y abrir WhatsApp con co
 
 test("pendiente de contacto: redactar la comunicación al apoderado como borrador para revisar", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser);
-  await page.goto(`${BASE}/app/pendientes`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/pendientes`);
   await expect(page.getByText("Coordinar acompañamiento pedagógico")).toBeVisible();
   await shot(page, "t1-pendiente-antes-de-redactar");
   await page.getByRole("button", { name: /Redactar comunicación/ }).first().click();
@@ -324,13 +335,13 @@ test("pendiente de contacto: redactar la comunicación al apoderado como borrado
   expect(m[0].draft_status).toBe("draft");
   expect(m[0].student_id).toBe(LUCAS);
 
-  await page.goto(`${BASE}/app/comunicaciones`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/comunicaciones`);
   await expect(page.getByText("Origen: Pendiente")).toBeVisible();
   await expect(page.getByText("Borrador", { exact: true }).first()).toBeVisible();
   await shot(page, "t2-comunicacion-desde-pendiente-borrador");
 
   // Repetir el clic no duplica el borrador: avisa que ya existe.
-  await page.goto(`${BASE}/app/pendientes`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/pendientes`);
   await page.getByRole("button", { name: /Redactar comunicación/ }).first().click();
   await expect(page.getByText("Ya existe un borrador para esta tarea. Revísalo en Comunicaciones.")).toBeVisible({ timeout: 30_000 });
   const again = await query("SELECT count(*)::int AS n FROM public.messages WHERE user_id = $1 AND source_type = 'task'", [TEACHER]);
@@ -343,7 +354,7 @@ test("pendiente de contacto: redactar la comunicación al apoderado como borrado
 
 test("seguimiento de entregas (MF04): ver cómo funciona, simular sin envíos reales, activar y recargar", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser);
-  await page.goto(`${BASE}/app/automatizaciones`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/automatizaciones`);
   const card = page.getByTestId("template-card-MF04");
   await expect(card).toBeVisible();
   await expect(card.getByTestId("badge-active-status")).toHaveCount(0);
@@ -372,7 +383,7 @@ test("seguimiento de entregas (MF04): ver cómo funciona, simular sin envíos re
   await activate.click();
   await expect(modal).not.toBeVisible();
 
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("template-card-MF04").getByTestId("badge-active-status")).toBeVisible();
   await shot(page, "f3-seguimiento-entregas-activa-tras-recargar");
 
@@ -387,7 +398,7 @@ for (const [id, nombre, paso] of [
 ] as const) {
   test(`flujo ${id} (${nombre}): se puede ver la secuencia en modo seguro y no se puede activar todavía`, async ({ browser }) => {
     const { page, errors, close } = await teacherPage(browser);
-    await page.goto(`${BASE}/app/automatizaciones`, { waitUntil: "networkidle" });
+    await abrir(page, `${BASE}/app/automatizaciones`);
     const card = page.getByTestId(`template-card-${id}`);
     await expect(card).toBeVisible();
     await expect(card.getByText(/Próximamente/).first()).toBeVisible();
@@ -417,7 +428,7 @@ for (const [id, nombre, paso] of [
 
 test("apoyo a estudiantes: evidencia de Lucas, detectar apoyo sugerido y marcarlo revisado", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser);
-  await page.goto(`${BASE}/app/reforzamiento`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/reforzamiento`);
   await expect(page.getByRole("heading", { name: /Apoyo a estudiantes/ })).toBeVisible();
 
   // La evidencia reúne lo que ya se vio en Alertas y Pendientes, más las notas bajas.
@@ -442,7 +453,7 @@ test("apoyo a estudiantes: evidencia de Lucas, detectar apoyo sugerido y marcarl
   await shot(page, "r3-apoyo-sugerencia-revisada");
 
   // Cierre del acompañamiento: con el apoyo ya revisado, el docente completa el pendiente.
-  await page.goto(`${BASE}/app/pendientes`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/pendientes`);
   await page.getByRole("button", { name: /Completar/ }).first().click();
   await expect(page.getByText(/Tarea marcada como/)).toBeVisible();
   await expect.poll(async () => (await query("SELECT status FROM public.teacher_tasks WHERE user_id = $1", [TEACHER]))[0].status).toBe("done");
@@ -454,7 +465,7 @@ test("apoyo a estudiantes: evidencia de Lucas, detectar apoyo sugerido y marcarl
 
 test("plan Gratis sin cupo de IA: el profesor ve un aviso claro, sin error técnico", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser, freeCookies);
-  await page.goto(`${BASE}/app/recursos`, { waitUntil: "networkidle" });
+  await abrir(page, `${BASE}/app/recursos`);
   await page.getByRole("button", { name: /Generar recurso con IA/ }).first().click();
   await page.fill("#res-subject", "Lenguaje y Comunicación");
   await shot(page, "l1-recurso-formulario-plan-gratis");
