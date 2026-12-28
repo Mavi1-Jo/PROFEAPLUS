@@ -1,5 +1,6 @@
 import { getCourses } from "@/app/actions/courses";
 import { getMessages } from "@/app/actions/messages";
+import { MessageHistoryText } from "@/components/messages/message-history-text";
 import { MessageWizard } from "@/components/messages/message-wizard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageCircle, Clock, Info } from "lucide-react";
@@ -189,7 +190,7 @@ export default async function ComunicacionesPage(props: {
                         <ContentLimitNotice />
                       </div>
                     )}
-                    <p className="text-sm text-foreground line-clamp-3">{displayText}</p>
+                    <MessageHistoryText text={displayText ?? ""} />
                   </CardContent>
                 </Card>
               );
