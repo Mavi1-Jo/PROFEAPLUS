@@ -151,7 +151,8 @@ export function ReportWizard({ courses }: ReportWizardProps) {
 
       for await (const event of stream) {
         if (event.error) {
-          toast.error(getFriendlyAiErrorMessage(event.error));
+          // PROFEA-955: el servidor ya envia el aviso redactado para el profesor.
+          toast.error(event.error);
           setStep(2);
           break;
         }
@@ -233,7 +234,8 @@ export function ReportWizard({ courses }: ReportWizardProps) {
 
       for await (const event of stream) {
         if (event.error) {
-          toast.error(getFriendlyAiErrorMessage(event.error));
+          // PROFEA-955: el servidor ya envia el aviso redactado para el profesor.
+          toast.error(event.error);
           break;
         }
         if (event.step) {
