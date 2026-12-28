@@ -1,5 +1,6 @@
 "use client";
 
+import { ENGINE_NOT_CONNECTED_MESSAGE } from "@/lib/automation/engine/engine-connection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Zap, ShieldCheck, ArrowRight, AlertCircle, CheckCircle2, Clock } from "lucide-react";
@@ -91,7 +92,11 @@ export function AutomationTemplateCard({
         {!isExecutable && (
           <div className="flex items-center gap-1.5 text-2xs text-muted-foreground bg-muted/30 p-2 rounded-md border border-border/50">
             <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <span>Próximamente disponible para activación directa</span>
+            <span>
+              {item.blockerReason === ENGINE_NOT_CONNECTED_MESSAGE
+                ? "Aún no se ejecuta sola: puedes ver cómo funciona y simularla"
+                : "Próximamente disponible para activación directa"}
+            </span>
           </div>
         )}
       </div>

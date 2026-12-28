@@ -1,5 +1,6 @@
 "use client";
 
+import { ENGINE_NOT_CONNECTED_MESSAGE } from "@/lib/automation/engine/engine-connection";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import {
@@ -73,6 +74,7 @@ export function AutomationConfigModal({
   if (!template) return null;
 
   const isExecutable = template.executability === "E2E_EXECUTABLE";
+  const sinMotor = template.blockerReason === ENGINE_NOT_CONNECTED_MESSAGE;
 
   async function handleActivate(status: "ENABLED" | "PAUSED" = "ENABLED") {
     if (!template) return;
@@ -169,11 +171,12 @@ export function AutomationConfigModal({
               >
                 <div className="font-semibold flex items-center gap-1.5 text-amber-900">
                   <Lock className="w-4 h-4 text-amber-700" />
-                  Flujo disponible próximamente
+                  {sinMotor ? "Aún no se ejecuta sola" : "Flujo disponible próximamente"}
                 </div>
                 <p>
-                  Esta automatización se encuentra en preparación y estará disponible próximamente para activación directa.
-                  Puedes revisar cómo funciona y consultar su simulación en esta ventana.
+                  {sinMotor
+                    ? ENGINE_NOT_CONNECTED_MESSAGE
+                    : "Esta automatización se encuentra en preparación y estará disponible próximamente para activación directa. Puedes revisar cómo funciona y consultar su simulación en esta ventana."}
                 </p>
                 <span className="sr-only">política fail-closed activa</span>
               </div>

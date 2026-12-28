@@ -1,9 +1,18 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   getAutomationCatalog,
   simulateAutomationDryRun,
 } from "../../src/lib/domains/automation/automation-service";
 import { FLOW_TEMPLATE_REGISTRY } from "../../src/lib/automation/registries/flow-template-registry";
+
+
+// PROFEA-36/39 (Owner, 28-12): hoy ningún evento está conectado al motor, así que nada se puede activar
+// (ver tests/unit/engine-connection.test.ts). Estas pruebas conservan intactas sus aserciones sobre la lógica de
+// activación y se ejecutan bajo la condición "los eventos ya están conectados".
+vi.mock("@/lib/automation/engine/engine-connection", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/automation/engine/engine-connection")>()),
+  isTriggerEngineConnected: () => true,
+}));
 
 describe("Automation Hub Catalog & Domain Service", () => {
   it("FLOW_TEMPLATE_TOTAL is strictly 29", () => {
