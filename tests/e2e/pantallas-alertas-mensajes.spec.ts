@@ -389,7 +389,8 @@ for (const [id, nombre, paso] of [
     await expect(modal).toBeVisible();
     // Aviso claro de que aún no se activa, sin botón de activación.
     await expect(page.getByTestId("blocked-notice")).toBeVisible();
-    await expect(page.getByTestId("btn-activate-automation")).toHaveCount(0);
+    await expect(page.getByTestId("btn-activate-automation")).toBeDisabled();
+    await expect(page.getByTestId("btn-save-paused")).toHaveCount(0);
     const medida = await modal.evaluate((el) => ({ ancho: el.getBoundingClientRect().width, corta: el.scrollWidth > el.clientWidth + 1 }));
     expect(medida.ancho).toBeGreaterThan(600);
     expect(medida.corta).toBe(false);
