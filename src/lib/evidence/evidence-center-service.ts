@@ -208,7 +208,12 @@ export function computePortfolioSummary(
   const coveredOas = new Set<string>();
   let lastEvidenceAt: string | undefined = undefined;
 
-  for (const it of items) {
+  // PROFEA-282: la tendencia compara lo antiguo con lo reciente, sea cual sea el orden recibido.
+  const chronological = [...items].sort(
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+  );
+
+  for (const it of chronological) {
     itemsByType[it.evidence_type] = (itemsByType[it.evidence_type] || 0) + 1;
 
     if (it.content.percentage !== undefined) {
