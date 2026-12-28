@@ -324,7 +324,7 @@ export function BulkStudentImportModal({ courseId, courseName, courses, existing
           )
         } />
 
-        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-6 overflow-hidden">
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] flex flex-col p-6 overflow-hidden">
           <DialogHeader className="shrink-0 pb-2">
             <DialogTitle className="flex items-center gap-2 text-xl font-bold">
               <Upload className="w-5 h-5 text-primary" />
