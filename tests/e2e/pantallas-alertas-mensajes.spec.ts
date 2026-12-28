@@ -348,8 +348,10 @@ test("seguimiento de entregas (MF04): ver cómo funciona, simular sin envíos re
   await shot(page, "f1-seguimiento-entregas-como-funciona");
 
   await page.getByTestId("modal-tab-preview").click();
-  await expect(page.getByText(/Simulación Safe-Off Verificada/i)).toBeVisible();
-  await expect(page.getByText(/Zero llamadas externas a WhatsApp/i)).toBeVisible();
+  await expect(page.getByText("Simulación en Modo Seguro Verificada")).toBeVisible();
+  await expect(page.getByText(/sin enviar mensajes reales/)).toBeVisible();
+  await expect(page.getByText(/Paso 1:/)).toBeVisible();
+  await expect(page.getByText(/Garantías de Seguridad PROFE A\+/)).toBeVisible();
   await shot(page, "f2-seguimiento-entregas-simulacion-segura");
 
   await page.getByTestId("modal-tab-config").click();
