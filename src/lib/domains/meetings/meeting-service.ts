@@ -125,6 +125,7 @@ export async function saveMinutesDraftService(
 export async function approveMinutesService(db: Db, userId: string, meetingId: string, teacherApproved: boolean) {
   if (teacherApproved !== true) throw new Error("La minuta requiere aprobación explícita del docente.");
   const meeting = await loadMeeting(db, userId, meetingId);
+  if (meeting.status === "cancelada") throw new Error("No se aprueba la minuta de una reunión cancelada.");
   const { data: minutes } = await db.from("parent_meeting_minutes").select("id, summary, agreements, approved_at").eq("meeting_id", meetingId).eq("user_id", userId).maybeSingle();
   const m = minutes as { summary: string; agreements: unknown[]; approved_at: string | null } | null;
   if (!m) throw new Error("No hay minuta para aprobar.");
@@ -135,7 +136,7 @@ export async function approveMinutesService(db: Db, userId: string, meetingId: s
   const { error } = await db.from("parent_meeting_minutes").update({ approved_at: now, updated_at: now }).eq("meeting_id", meetingId).eq("user_id", userId).is("approved_at", null);
   if (error) throw new Error("No se pudo aprobar la minuta.");
   if (meeting.status === "convocada") {
-    const { error: e2 } = await db.from("parent_meetings").update({ status: "realizada", updated_at: now }).eq("id", meetingId).eq("user_id", userId);
+    const { error: e2 } = await db.from("parent_meetings").update({ status: "realizada", updated_at: now }).eq("id", meetingId).eq("user_id", userId).eq("status", "convocada");
     if (e2) throw new Error("No se pudo actualizar la reunión.");
   }
   return { approvedAt: now, agreements: (m.agreements ?? []) as Agreement[] };
