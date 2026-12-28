@@ -101,7 +101,7 @@ export default async function CourseDetailPage({
                           <DeleteStudentButton studentId={student.id} studentName={studentName} />
                           <Link
                             href={`/app/cursos/${id}/alumno/${student.id}`}
-                            className="text-xs text-indigo-600 hover:text-indigo-800 hover:underline border border-indigo-100 bg-indigo-50/50 px-3 py-1.5 rounded-md font-medium transition-colors ml-1"
+                            className="text-xs text-indigo-600 hover:text-indigo-800 hover:underline border border-indigo-100 bg-indigo-50/50 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-300 dark:hover:text-indigo-200 px-3 py-1.5 rounded-md font-medium transition-colors ml-1"
                           >
                             Ver Perfil
                           </Link>

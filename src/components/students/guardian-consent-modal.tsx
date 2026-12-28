@@ -115,7 +115,7 @@ export function GuardianConsentModal({
         <Button
           variant="outline"
           size="sm"
-          className={triggerClassName || "gap-1.5 text-xs h-8 border-indigo-200 text-indigo-700 hover:bg-indigo-50"}
+          className={triggerClassName || "gap-1.5 text-xs h-8 border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-900/60 dark:text-indigo-300 dark:hover:bg-indigo-950/30"}
           title="Gestionar consentimiento del apoderado"
         >
           <ShieldCheck className="w-3.5 h-3.5" />
