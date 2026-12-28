@@ -296,7 +296,8 @@ export async function createMonthlyPlan(
     const limit = await checkResourceLimit(user.id, "monthly_plannings");
     if (!limit.allowed) return { ok: false, error: MONTHLY_PLAN_LIMIT_MESSAGE };
   } catch (err: unknown) {
-    return { ok: false, error: err instanceof Error ? err.message : "No se pudo crear la planificación" };
+    console.error("[monthly-planning] limit check failed", safeErrorInfo(err));
+    return { ok: false, error: monthlyPlanInsertError(err instanceof Error ? err : null) };
   }
 
   if (!input.subject?.trim()) return { ok: false, error: "La asignatura es obligatoria" };
