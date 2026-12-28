@@ -4,6 +4,7 @@
  * Prevents invalid states, loops, orphan nodes, unintegrated actions, and ensures safe-off/approvals.
  */
 
+import { isTriggerEngineConnected, ENGINE_NOT_CONNECTED_MESSAGE } from '@/lib/automation/engine/engine-connection';
 import { getActionMetadata } from '@/lib/automation/registries/action-registry';
 import { CONDITION_FIELD_REGISTRY } from '@/lib/automation/registries/condition-field-registry';
 import {
@@ -31,6 +32,7 @@ export function validateFlowBuilderGraph(
   options?: { requireCanEnable?: boolean }
 ): FlowValidationResult {
   const issues: FlowValidationIssue[] = [];
+  let hasUnconnectedTrigger = false;
 
   // 1. Check Name
   if (!graph.name || graph.name.trim().length === 0) {
@@ -85,6 +87,20 @@ export function validateFlowBuilderGraph(
         message: 'El disparador no tiene la configuración adecuada.',
       });
     } else {
+      if (
+        !isTriggerEngineConnected({
+          trigger_type: trigger.data.triggerType,
+          event_type: trigger.data.eventType,
+        })
+      ) {
+        hasUnconnectedTrigger = true;
+        issues.push({
+          code: 'TRIGGER_NOT_CONNECTED_WARNING',
+          severity: 'WARNING',
+          nodeId: trigger.id,
+          message: `${ENGINE_NOT_CONNECTED_MESSAGE} Puedes guardarlo como borrador.`,
+        });
+      }
       if (trigger.data.triggerType === 'DOMAIN_EVENT' && !trigger.data.eventType) {
         issues.push({
           code: 'TRIGGER_EVENT_REQUIRED',
@@ -321,14 +337,16 @@ export function validateFlowBuilderGraph(
   }
 
   const hasErrors = issues.some((i) => i.severity === 'ERROR');
-  const canEnable = !hasErrors && !hasUnintegratedAction;
+  const canEnable = !hasErrors && !hasUnintegratedAction && !hasUnconnectedTrigger;
 
   if (options?.requireCanEnable && !canEnable) {
-    if (hasUnintegratedAction && !hasErrors) {
+    if ((hasUnintegratedAction || hasUnconnectedTrigger) && !hasErrors) {
       issues.push({
         code: 'ACTIVATION_BLOCKED',
         severity: 'ERROR',
-        message: 'No es posible activar este flujo porque contiene acciones no integradas en el motor físico.',
+        message: hasUnintegratedAction
+          ? 'No es posible activar este flujo porque contiene acciones no integradas en el motor físico.'
+          : 'No es posible activar este flujo porque su inicio aún no se ejecuta solo en Profe A+.',
       });
     }
   }

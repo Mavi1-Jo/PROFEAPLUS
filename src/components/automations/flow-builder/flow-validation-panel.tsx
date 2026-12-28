@@ -68,7 +68,9 @@ export function FlowValidationPanel({ validation, compact = false }: FlowValidat
           className="text-2xs gap-1.5 bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300"
         >
           <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-          Válido solo como borrador
+          {warnings.some((w) => w.code === "TRIGGER_NOT_CONNECTED_WARNING")
+            ? "Válido solo como borrador: aún no se ejecuta sola"
+            : "Válido solo como borrador"}
         </Badge>
       );
     }

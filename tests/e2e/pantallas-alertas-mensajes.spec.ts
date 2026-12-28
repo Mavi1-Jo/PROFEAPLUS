@@ -352,11 +352,13 @@ test("pendiente de contacto: redactar la comunicación al apoderado como borrado
   await close();
 });
 
-test("seguimiento de entregas (MF04): ver cómo funciona, simular sin envíos reales, activar y recargar", async ({ browser }) => {
+test("seguimiento de entregas (MF04): se ve y se simula, y avisa que aún no se ejecuta sola (no se puede activar)", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser);
   await abrir(page, `${BASE}/app/automatizaciones`);
   const card = page.getByTestId("template-card-MF04");
   await expect(card).toBeVisible();
+  // PROFEA-36/39 (Owner, 28-12): el motor aún no está conectado; nada se activa y la tarjeta lo dice.
+  await expect(card.getByText("Aún no se ejecuta sola: puedes ver cómo funciona y simularla")).toBeVisible();
   await expect(card.getByTestId("badge-active-status")).toHaveCount(0);
   await page.getByTestId("btn-configure-MF04").click();
 
@@ -364,11 +366,14 @@ test("seguimiento de entregas (MF04): ver cómo funciona, simular sin envíos re
   await expect(modal).toBeVisible();
   await expect(modal.getByText("Seguimiento de entregas")).toBeVisible();
   await expect(modal.getByText(/Cómo funciona este flujo/)).toBeVisible();
+  await expect(page.getByTestId("blocked-notice")).toContainText("Aún no se ejecuta sola");
+  await expect(page.getByTestId("btn-activate-automation")).toBeDisabled();
+  await expect(page.getByTestId("btn-save-paused")).toHaveCount(0);
   // El modal usa el ancho pensado (672 px) y su contenido no se corta por el borde.
   const medida = await modal.evaluate((el) => ({ ancho: el.getBoundingClientRect().width, corta: el.scrollWidth > el.clientWidth + 1 }));
   expect(medida.ancho).toBeGreaterThan(600);
   expect(medida.corta).toBe(false);
-  await shot(page, "f1-seguimiento-entregas-como-funciona");
+  await shot(page, "f1-seguimiento-entregas-aun-no-se-ejecuta-sola");
 
   await page.getByTestId("modal-tab-preview").click();
   await expect(page.getByText("Simulación en Modo Seguro Verificada")).toBeVisible();
@@ -377,15 +382,9 @@ test("seguimiento de entregas (MF04): ver cómo funciona, simular sin envíos re
   await expect(page.getByText(/Garantías de Seguridad PROFE A\+/)).toBeVisible();
   await shot(page, "f2-seguimiento-entregas-simulacion-segura");
 
-  await page.getByTestId("modal-tab-config").click();
-  const activate = page.getByTestId("btn-activate-automation");
-  await expect(activate).toBeEnabled();
-  await activate.click();
-  await expect(modal).not.toBeVisible();
-
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByTestId("template-card-MF04").getByTestId("badge-active-status")).toBeVisible();
-  await shot(page, "f3-seguimiento-entregas-activa-tras-recargar");
+  // Nada queda guardado como activo.
+  const activas = await query("SELECT count(*)::int AS n FROM public.automation_definitions WHERE teacher_id = $1 AND status = 'ENABLED'", [TEACHER]);
+  expect(activas[0].n).toBe(0);
 
   expect(errors).toEqual([]);
   await close();
@@ -408,6 +407,7 @@ for (const [id, nombre, paso] of [
     await expect(modal).toBeVisible();
     // Aviso claro de que aún no se activa, sin botón de activación.
     await expect(page.getByTestId("blocked-notice")).toBeVisible();
+    await expect(page.getByTestId("blocked-notice")).toContainText(/Aún no se ejecuta sola|Flujo disponible próximamente/);
     await expect(page.getByTestId("btn-activate-automation")).toBeDisabled();
     await expect(page.getByTestId("btn-save-paused")).toHaveCount(0);
     const medida = await modal.evaluate((el) => ({ ancho: el.getBoundingClientRect().width, corta: el.scrollWidth > el.clientWidth + 1 }));
