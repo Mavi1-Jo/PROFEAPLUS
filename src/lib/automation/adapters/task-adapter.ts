@@ -7,6 +7,21 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { AutomationExecutionPrincipal } from '../types';
 import { validateActionInputPayload, validateCommitResult } from '../registries/action-registry';
 
+/**
+ * Las plantillas piden plazos relativos como '3 days'. Se convierten en una fecha (AAAA-MM-DD); una fecha
+ * ISO se respeta; cualquier otra cosa se ignora (sin plazo) en vez de romper la tarea.
+ */
+export function resolveDueDate(value: string | undefined, now: Date = new Date()): string | null {
+  if (!value) return null;
+  const relative = /^\s*(\d{1,3})\s*days?\s*$/i.exec(value);
+  if (relative) {
+    const d = new Date(now.getTime() + Number(relative[1]) * 24 * 60 * 60 * 1000);
+    return d.toISOString().slice(0, 10);
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+}
+
 export interface TaskActionInput {
   task_text: string;
   due_date?: string;
@@ -59,7 +74,7 @@ export async function executeTaskActionCommit(
         task_type: 'manual',
         priority: input.priority || 'medium',
         title: input.task_text,
-        due_date: input.due_date ? new Date(input.due_date).toISOString() : null,
+        due_date: resolveDueDate(input.due_date),
         course_id: input.course_id || null,
         student_id: input.student_id || null,
         status: 'open',

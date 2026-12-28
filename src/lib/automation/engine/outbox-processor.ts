@@ -11,6 +11,8 @@ import { evaluateConditionTree } from './condition-evaluator';
 import { executeAlertActionCommit } from '../adapters/alert-adapter';
 import { executeCommunicationActionCommit } from '../adapters/communication-adapter';
 import { executeTaskActionCommit } from '../adapters/task-adapter';
+import { executeReminderDraftCommit } from '../adapters/reminder-draft-adapter';
+import { resolveStepInputs } from './step-input-resolver';
 import { generateExecutionStepReceipt } from '../audit/receipt-generator';
 import { ConditionNode, ActionStepDefinition } from '../types';
 
@@ -201,14 +203,18 @@ export async function processOutboxEventRecord(
           executionFailed = true;
         }
       } else if (step.action_type.startsWith('communication.')) {
-        const stepInputs = (step.input_mapping as Record<string, unknown>) || {};
-        const commitRes = await executeCommunicationActionCommit(
-          supabase,
-          principal,
-          step.action_type,
-          stepInputs,
-          step.step_id
-        );
+        // Los datos del evento reemplazan los 'auto:...' de la plantilla (por ejemplo la tarea vencida).
+        const stepInputs = resolveStepInputs((step.input_mapping as Record<string, unknown>) || {}, event).inputs;
+        const commitRes =
+          step.action_type === 'communication.send_reminder'
+            ? await executeReminderDraftCommit(supabase, principal, stepInputs, step.step_id)
+            : await executeCommunicationActionCommit(
+                supabase,
+                principal,
+                step.action_type,
+                stepInputs,
+                step.step_id
+              );
 
         if (commitRes.ok) {
           const { receipt } = generateExecutionStepReceipt({
@@ -250,12 +256,14 @@ export async function processOutboxEventRecord(
           executionFailed = true;
         }
       } else if (step.action_type === 'task.create_teacher_task') {
-        const stepInputs = (step.input_mapping as Record<string, unknown>) || {};
+        const stepInputs = resolveStepInputs((step.input_mapping as Record<string, unknown>) || {}, event).inputs;
+        // La deduplicación es por paso Y por evento: un pendiente de seguimiento por cada tarea vencida,
+        // no uno solo por docente para siempre.
         const commitRes = await executeTaskActionCommit(
           supabase,
           principal,
           stepInputs,
-          step.step_id
+          `${step.step_id}:${eventId}`
         );
 
         if (commitRes.ok) {
