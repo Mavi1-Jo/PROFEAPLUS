@@ -336,7 +336,7 @@ export function BulkStudentImportModal({ courseId, courseName, courses, existing
           </DialogHeader>
 
           {/* Stepper Indicator */}
-          <div className="flex items-center justify-between px-2 py-3 border-y text-xs font-medium text-muted-foreground shrink-0 my-2">
+          <div className="flex flex-wrap items-center justify-between gap-y-2 px-2 py-3 border-y text-xs font-medium text-muted-foreground shrink-0 my-2">
             <div className={`flex items-center gap-1.5 ${step === "UPLOAD" ? "text-primary font-semibold" : ""}`}>
               <span className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center text-primary text-[11px]">1</span>
               Archivo CSV
@@ -664,7 +664,7 @@ export function BulkStudentImportModal({ courseId, courseName, courses, existing
           </div>
 
           {/* Footer Actions */}
-          <DialogFooter className="shrink-0 pt-3 border-t flex items-center justify-between sm:justify-between w-full">
+          <DialogFooter className="-mx-6 -mb-6 w-auto shrink-0 pt-3 border-t flex items-center justify-between sm:justify-between">
             {step === "UPLOAD" && (
               <>
                 <Button variant="outline" onClick={() => setOpen(false)}>
