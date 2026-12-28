@@ -93,6 +93,7 @@ export default async function EvaluationDetailPage({
   const evalType = evaluation.assessment_type as string;
   const evalDate = evaluation.scheduled_date as string | null;
   const courseId = evaluation.course_id as string;
+  const testPrepId = (evaluation.source_test_prep_id as string | null | undefined) ?? null;
   const evalObjective = (evaluation.objective_text as string | null) ?? "";
   const evalOaCodes = (Array.isArray(evaluation.oa_codes) ? (evaluation.oa_codes as unknown[]) : []).filter(
     (c): c is string => typeof c === "string",
@@ -179,6 +180,13 @@ export default async function EvaluationDetailPage({
                 Objetivos de aprendizaje (OA){" "}
               </span>
               <span className="font-medium">{evalOaCodes.join(", ")}</span>
+            </p>
+          )}
+          {testPrepId && (
+            <p className="text-sm mt-4">
+              <Link href={`/app/preparacion-pruebas/${testPrepId}`} className="text-primary underline font-medium">
+                Ver la preparación de origen
+              </Link>
             </p>
           )}
         </CardContent>
