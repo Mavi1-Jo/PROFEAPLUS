@@ -41,6 +41,17 @@ const COUNTRY_FLAGS: Record<string, string> = {
   AR: "🇦🇷",
 };
 
+/** Nombre visible de cada término; la clave interna no se muestra al docente. */
+const VOCABULARY_LABELS: Record<string, string> = {
+  course: "Grupo de clases",
+  grade_level: "Nivel",
+  guardian: "Responsable del alumno",
+  head_teacher: "Profesor a cargo",
+  school: "Establecimiento",
+  academic_lead: "Jefatura académica",
+  student_id: "Identificación del alumno",
+};
+
 export function CountryPackSelector({
   initialActivePack,
   initialConfirmed,
@@ -330,7 +341,7 @@ export function CountryPackSelector({
                     className="p-2.5 rounded-lg border border-border/80 bg-muted/20 text-center"
                   >
                     <span className="block text-[10px] uppercase font-bold text-muted-foreground mb-1 tracking-wider">
-                      {key}
+                      {VOCABULARY_LABELS[key] ?? key}
                     </span>
                     <span className="block text-xs font-semibold text-foreground truncate" title={value}>
                       {value}

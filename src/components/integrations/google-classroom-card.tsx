@@ -150,7 +150,7 @@ export function GoogleClassroomCard({ initialStatus, onStatusChange }: GoogleCla
           <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
           <div>
             <strong>Privacidad Docente Garantizada:</strong> Profe A+ sólo solicita permisos de lectura de tus cursos y
-            alumnos autorizados (<code>classroom.courses.readonly</code> y <code>classroom.rosters.readonly</code>). Los
+            alumnos autorizados. Los
             datos permanecen aislados bajo tu cuenta y nunca se comparten con terceros.
           </div>
         </div>
