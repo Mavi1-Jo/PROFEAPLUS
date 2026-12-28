@@ -320,7 +320,7 @@ export function BulkGradeImportModal({ evaluationId, evaluationTitle, courseName
           </Button>
         } />
 
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg">
               <GraduationCap className="w-5 h-5 text-primary" />

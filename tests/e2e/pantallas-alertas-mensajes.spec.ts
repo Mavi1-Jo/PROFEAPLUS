@@ -345,6 +345,10 @@ test("seguimiento de entregas (MF04): ver cómo funciona, simular sin envíos re
   await expect(modal).toBeVisible();
   await expect(modal.getByText("Seguimiento de entregas")).toBeVisible();
   await expect(modal.getByText(/Cómo funciona este flujo/)).toBeVisible();
+  // El modal usa el ancho pensado (672 px) y su contenido no se corta por el borde.
+  const medida = await modal.evaluate((el) => ({ ancho: el.getBoundingClientRect().width, corta: el.scrollWidth > el.clientWidth + 1 }));
+  expect(medida.ancho).toBeGreaterThan(600);
+  expect(medida.corta).toBe(false);
   await shot(page, "f1-seguimiento-entregas-como-funciona");
 
   await page.getByTestId("modal-tab-preview").click();
