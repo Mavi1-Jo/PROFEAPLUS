@@ -372,6 +372,40 @@ test("seguimiento de entregas (MF04): ver cómo funciona, simular sin envíos re
   await close();
 });
 
+for (const [id, nombre, paso] of [
+  ["MF01", "Preparación de prueba", /Paso 1:/],
+  ["MF02", "Semana lista", /Paso 1:/],
+  ["MF08", "Informe de fin de unidad", /Paso 1:/],
+] as const) {
+  test(`flujo ${id} (${nombre}): se puede ver la secuencia en modo seguro y no se puede activar todavía`, async ({ browser }) => {
+    const { page, errors, close } = await teacherPage(browser);
+    await page.goto(`${BASE}/app/automatizaciones`, { waitUntil: "networkidle" });
+    const card = page.getByTestId(`template-card-${id}`);
+    await expect(card).toBeVisible();
+    await expect(card.getByText(/Próximamente/).first()).toBeVisible();
+    await page.getByTestId(`btn-configure-${id}`).click();
+
+    const modal = page.getByTestId("config-modal-root");
+    await expect(modal).toBeVisible();
+    // Aviso claro de que aún no se activa, sin botón de activación.
+    await expect(page.getByTestId("blocked-notice")).toBeVisible();
+    await expect(page.getByTestId("btn-activate-automation")).toHaveCount(0);
+    const medida = await modal.evaluate((el) => ({ ancho: el.getBoundingClientRect().width, corta: el.scrollWidth > el.clientWidth + 1 }));
+    expect(medida.ancho).toBeGreaterThan(600);
+    expect(medida.corta).toBe(false);
+    await shot(page, `g-${id}-1-como-funciona`);
+
+    await page.getByTestId("modal-tab-preview").click();
+    await expect(page.getByText("Simulación en Modo Seguro Verificada")).toBeVisible();
+    await expect(page.getByText(paso).first()).toBeVisible();
+    await expect(page.getByText(/Garantías de Seguridad PROFE A\+/)).toBeVisible();
+    await shot(page, `g-${id}-2-simulacion-segura`);
+
+    expect(errors).toEqual([]);
+    await close();
+  });
+}
+
 test("apoyo a estudiantes: evidencia de Lucas, detectar apoyo sugerido y marcarlo revisado", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser);
   await page.goto(`${BASE}/app/reforzamiento`, { waitUntil: "networkidle" });
