@@ -35,4 +35,6 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export const POST = GET;
+export async function POST(req: NextRequest) {
+  return GET(req);
+}

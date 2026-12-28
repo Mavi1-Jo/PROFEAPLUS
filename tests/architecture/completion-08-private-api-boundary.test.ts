@@ -19,6 +19,8 @@ const API_ROUTES_MANIFEST = {
   ],
   INTERNAL_SECRET: [
     { path: "src/app/api/cron/ai-credits/monthly-grants/route.ts", methods: ["GET", "POST"] },
+    // MF04 (motor de automatizaciones): tarea programada con CRON_SECRET; sin programación activa hasta autorización del Owner.
+    { path: "src/app/api/cron/automatizaciones/route.ts", methods: ["GET", "POST"] },
   ],
   INACTIVE: [
     { path: "src/app/api/exports/report/[id]/route.ts", methods: ["GET"] },
@@ -60,8 +62,8 @@ describe("COMPLETION-08: Private API Boundaries", () => {
 
     // Assert file count
     expect(apiFiles.length).toBe(manifestTotalFiles);
-    expect(manifestTotalFiles).toBe(10);
-    expect(manifestTotalMethods).toBe(11);
+    expect(manifestTotalFiles).toBe(11);
+    expect(manifestTotalMethods).toBe(13);
 
     apiFiles.forEach((file) => {
       expect(allManifestedFiles).toContain(file);
