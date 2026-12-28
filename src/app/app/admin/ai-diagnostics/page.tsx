@@ -96,19 +96,19 @@ export default async function AdminAiDiagnosticsPage() {
       )}
 
       {diagnosticResult && !diagnosticResult.ok && (
-        <Card className="border-red-200 bg-red-50/30">
+        <Card className="border-red-200 bg-red-50/30 dark:border-red-900/60 dark:bg-red-950/30">
           <CardHeader>
-            <CardTitle className="text-red-700 flex items-center gap-2">
+            <CardTitle className="text-red-700 dark:text-red-300 flex items-center gap-2">
               <AlertCircle className="h-5 w-5" />
               Detalles del Fallo
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm font-mono bg-background p-4 rounded border text-red-800 break-words">
+            <p className="text-sm font-mono bg-background p-4 rounded border text-red-800 dark:text-red-300 break-words">
               {diagnosticResult.errorMessage || "Sin detalles técnicos adicionales."}
             </p>
             
-            <div className="mt-4 p-4 bg-white/60 rounded-md border text-sm text-muted-foreground">
+            <div className="mt-4 p-4 bg-white/60 dark:bg-white/5 rounded-md border text-sm text-muted-foreground">
               <h4 className="font-semibold text-foreground mb-2">Diagnóstico probable:</h4>
               {diagnosticResult.testStatus === "QUOTA_EXHAUSTED" && (
                 <p>El proyecto asociado a la API Key consumió su cuota gratuita o alcanzó un límite temporal por minuto (429/RESOURCE_EXHAUSTED). Tener Gemini Pro en tu cuenta personal de Google no incrementa la cuota de la API gratuita. Solución: Configurar Billing en Google Cloud y usar una API Key de pago (Pay-as-you-go), o esperar al reinicio de la cuota.</p>

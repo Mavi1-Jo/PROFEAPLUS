@@ -36,12 +36,12 @@ export default async function EstiloPage() {
       {profile ? (
         <div className="space-y-6">
           <Card className="border-blue-200 shadow-sm">
-            <CardHeader className="bg-blue-50/50 rounded-t-xl border-b border-blue-100">
-              <div className="flex items-center gap-2 text-blue-700">
+            <CardHeader className="bg-blue-50/50 rounded-t-xl border-b border-blue-100 dark:border-blue-900/60 dark:bg-blue-950/30">
+              <div className="flex items-center gap-2 text-blue-700 dark:text-blue-300">
                 <Sparkles className="w-5 h-5" />
                 <CardTitle>Tu Perfil de Estilo Actual</CardTitle>
               </div>
-              <CardDescription className="text-blue-600/80">
+              <CardDescription className="text-blue-600/80 dark:text-blue-300/80">
                 Este es el resumen que la IA usa para redactar con tu voz.
               </CardDescription>
             </CardHeader>

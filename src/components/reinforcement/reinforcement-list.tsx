@@ -261,8 +261,8 @@ export function ReinforcementList({ suggestions }: ReinforcementListProps) {
                   {expanded && (
                     <div className="mt-2 space-y-2">
                       {s.source_type === "deterministic" && s.evidence_json && Object.keys(s.evidence_json).length > 0 && (
-                        <div className="p-3 bg-blue-50/60 border border-blue-100 rounded-md text-xs space-y-1">
-                          <p className="font-semibold text-blue-700 flex items-center gap-1 mb-1">
+                        <div className="p-3 bg-blue-50/60 border border-blue-100 rounded-md text-xs space-y-1 dark:border-blue-900/60 dark:bg-blue-950/30">
+                          <p className="font-semibold text-blue-700 dark:text-blue-300 flex items-center gap-1 mb-1">
                             <Radar className="w-3 h-3" /> Evidencia detectada
                           </p>
                           {(s.evidence_json as Record<string, unknown>).grade_numeric != null && (
