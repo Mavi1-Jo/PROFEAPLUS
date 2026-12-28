@@ -301,7 +301,7 @@ export function AppSidebar({
       >
         <div className="w-64 flex flex-col h-full absolute inset-y-0 left-0">
           <div className="h-16 flex items-center justify-between px-6 border-b border-border shrink-0">
-            <BrandLogo priority imageClassName="max-h-16 max-w-[150px] scale-125 origin-left -ml-2" />
+            <BrandLogo priority href={isAuthenticated ? "/app" : "/app/demo-piloto"} imageClassName="max-h-16 max-w-[150px] scale-125 origin-left -ml-2" />
             <button 
               onClick={toggleSidebar}
               className="p-1.5 rounded-md hover:bg-accent text-muted-foreground transition-colors mr-2"
@@ -316,6 +316,12 @@ export function AppSidebar({
             <div className="px-3 mb-2">
               <Link
                 href="/app"
+                onClick={(event) => {
+                  if (!isAuthenticated) {
+                    event.preventDefault();
+                    setGatedFeature("Inicio");
+                  }
+                }}
                 className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
                   pathname === "/app"
                     ? "bg-primary/10 text-primary font-semibold"

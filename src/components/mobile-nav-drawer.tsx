@@ -296,7 +296,7 @@ export function MobileNavDrawer({
           <nav className="absolute left-0 top-0 bottom-0 w-72 bg-card border-r border-border flex flex-col overflow-hidden">
             {/* Drawer header */}
             <div className="h-14 flex items-center justify-between px-4 border-b border-border shrink-0">
-              <BrandLogo imageClassName="max-h-10 max-w-[140px]" />
+              <BrandLogo href={isAuthenticated ? "/app" : "/app/demo-piloto"} imageClassName="max-h-10 max-w-[140px]" />
               <button
                 onClick={() => setOpen(false)}
                 aria-label="Cerrar menú"
@@ -312,7 +312,13 @@ export function MobileNavDrawer({
               <div className="px-3 mb-2">
                 <Link
                   href="/app"
-                  onClick={() => setOpen(false)}
+                  onClick={(event) => {
+                    setOpen(false);
+                    if (!isAuthenticated) {
+                      event.preventDefault();
+                      setGatedFeature("Inicio");
+                    }
+                  }}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
                     pathname === "/app"
                       ? "bg-primary/10 text-primary"

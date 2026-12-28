@@ -75,7 +75,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             initialExpandedGroups={savedPreferences}
           />
           <div className="flex-1 flex justify-center">
-            <BrandLogo imageClassName="max-h-10 max-w-[130px]" />
+            <BrandLogo href={adminAccess.email ? "/app" : "/app/demo-piloto"} imageClassName="max-h-10 max-w-[130px]" />
           </div>
           <div className="w-10 shrink-0" />
         </header>
