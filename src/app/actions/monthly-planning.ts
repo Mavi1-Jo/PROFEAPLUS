@@ -830,18 +830,32 @@ export async function approveMonthlyPlanWeek(id: string): Promise<ActionResult<v
     return { ok: false, error: "Esta semana no puede aprobarse en su estado actual." };
   }
 
-  const { error } = await supabase
+  const { data: rows, error } = await supabase
     .from("monthly_plan_weeks")
     .update({ status: "approved", approved_at: new Date().toISOString() })
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .eq("status", week.status)
+    .select("id");
 
   if (error) return { ok: false, error: "No se pudo aprobar la semana." };
+  if (!rows?.length) return { ok: false, error: "La semana cambió mientras tanto. Actualiza la página e intenta de nuevo." };
 
   revalidatePath("/app/planificacion-mensual");
   revalidatePath(`/app/planificacion-mensual/${week.plan_id}`);
   return { ok: true, data: undefined };
 }
+
+// PROFEA-939: ninguna semana llega a generarse, usarse o completarse sin haber sido aprobada.
+const WEEK_TRANSITIONS: Record<MonthlyPlanWeekStatus, readonly MonthlyPlanWeekStatus[]> = {
+  proposed: ["approved", "archived"],
+  approved: ["generating", "generated", "archived"],
+  generating: ["approved", "generated", "archived"],
+  generated: ["approved", "in_use", "completed", "archived"],
+  in_use: ["completed", "archived"],
+  completed: ["archived"],
+  archived: [],
+};
 
 export async function setMonthlyPlanWeekStatus(
   id: string,
@@ -858,17 +872,33 @@ export async function setMonthlyPlanWeekStatus(
     return { ok: false, error: "Estado de semana inválido" };
   }
 
+  const { data: week } = await supabase
+    .from("monthly_plan_weeks")
+    .select("id, status, plan_id")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!week) return { ok: false, error: "Semana no encontrada o no autorizada." };
+  if (week.status === status) return { ok: true, data: undefined };
+  if (!WEEK_TRANSITIONS[week.status as MonthlyPlanWeekStatus]?.includes(status)) {
+    return { ok: false, error: "Esta semana no puede pasar a ese estado desde su estado actual." };
+  }
+
   const updates: Record<string, unknown> = { status };
   if (status === "approved") updates.approved_at = new Date().toISOString();
   if (status === "generated") updates.generated_at = new Date().toISOString();
 
-  const { error } = await supabase
+  const { data: rows, error } = await supabase
     .from("monthly_plan_weeks")
     .update(updates)
     .eq("id", id)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .eq("status", week.status)
+    .select("id");
 
   if (error) return { ok: false, error: "No se pudo cambiar el estado de la semana" };
+  if (!rows?.length) return { ok: false, error: "La semana cambió mientras tanto. Actualiza la página e intenta de nuevo." };
 
   revalidatePath("/app/planificacion-mensual");
   return { ok: true, data: undefined };
@@ -907,13 +937,16 @@ export async function advanceMonthlyPlanWeekStatus(
     return { ok: false, error: "Esta semana no puede avanzar a ese estado desde su estado actual." };
   }
 
-  const { error } = await supabase
+  const { data: rows, error } = await supabase
     .from("monthly_plan_weeks")
     .update({ status: targetStatus })
     .eq("id", weekId)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .eq("status", week.status)
+    .select("id");
 
   if (error) return { ok: false, error: "No se pudo actualizar el estado de la semana." };
+  if (!rows?.length) return { ok: false, error: "La semana cambió mientras tanto. Actualiza la página e intenta de nuevo." };
 
   revalidatePath("/app/planificacion-mensual");
   revalidatePath(`/app/planificacion-mensual/${week.plan_id}`);
