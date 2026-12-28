@@ -13,6 +13,8 @@ import {
   saveMessage,
   updateMessageDraftStatus,
 } from "@/app/actions/messages";
+import { GET as getStudents } from "@/app/api/students/route";
+import { NextRequest } from "next/server";
 
 let currentSupabaseClient: SupabaseClient;
 
@@ -109,6 +111,19 @@ describe("PROFEA-294: permisos sobre mensajes (Postgres real)", () => {
 
     const intact = await admin.from("messages").select("draft_status, edited_text, whatsapp_opened_at").eq("id", messageId).single();
     expect(intact.data).toEqual({ draft_status: "draft", edited_text: null, whatsapp_opened_at: null });
+  });
+
+  it("PROFEA-295: otro docente no ve el mensaje ni conociendo su identificador o el enlace del curso", async () => {
+    const byId = await other.from("messages").select("id").eq("id", messageId);
+    expect(byId.data ?? []).toHaveLength(0);
+
+    const studentsOfCourse = () => getStudents(new NextRequest(`http://localhost/api/students?courseId=${courseId}`));
+    currentSupabaseClient = owner;
+    expect(await (await studentsOfCourse()).json()).toHaveLength(1);
+    currentSupabaseClient = other;
+    expect(await (await studentsOfCourse()).json()).toHaveLength(0);
+    currentSupabaseClient = anonymous;
+    expect((await studentsOfCourse()).status).toBe(401);
   });
 
   it("sin sesión, la base tampoco entrega ni acepta mensajes", async () => {
