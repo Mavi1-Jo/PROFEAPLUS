@@ -82,7 +82,7 @@ export default async function AppDashboard() {
       href: "/app/comunicaciones",
       icon: MessageSquare,
       color: "bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 border-violet-200 dark:border-violet-800",
-      stat: `${messagesCount} enviados`,
+      stat: `${messagesCount} guardados`,
     },
     {
       name: "Gestionar Cursos",

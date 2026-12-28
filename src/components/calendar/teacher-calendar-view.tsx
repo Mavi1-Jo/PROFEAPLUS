@@ -218,7 +218,8 @@ export function TeacherCalendarView({
       ) : (
         <div className="grid gap-3" data-testid="calendar-events-list">
           {filteredEvents.map((ev) => {
-            const eventDate = new Date(ev.startDate);
+            // PROFEA-290: una fecha sin hora es local; como UTC se vería un día antes en Chile.
+            const eventDate = new Date(ev.startDate.length === 10 ? `${ev.startDate}T00:00:00` : ev.startDate);
             const dateStr = !isNaN(eventDate.getTime())
               ? eventDate.toLocaleDateString("es-CL", {
                   weekday: "short",
