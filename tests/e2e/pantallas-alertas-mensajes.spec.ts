@@ -321,6 +321,49 @@ test("pendiente de contacto: redactar la comunicación al apoderado como borrado
   await expect(page.getByText("Borrador", { exact: true }).first()).toBeVisible();
   await shot(page, "t2-comunicacion-desde-pendiente-borrador");
 
+  // Repetir el clic no duplica el borrador: avisa que ya existe.
+  await page.goto(`${BASE}/app/pendientes`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Redactar comunicación/ }).first().click();
+  await expect(page.getByText("Ya existe un borrador para esta tarea. Revísalo en Comunicaciones.")).toBeVisible({ timeout: 30_000 });
+  const again = await query("SELECT count(*)::int AS n FROM public.messages WHERE user_id = $1 AND source_type = 'task'", [TEACHER]);
+  expect(again[0].n).toBe(1);
+  await shot(page, "t3-repetir-clic-ya-existe-borrador");
+
+  expect(errors).toEqual([]);
+  await close();
+});
+
+test("seguimiento de entregas (MF04): ver cómo funciona, simular sin envíos reales, activar y recargar", async ({ browser }) => {
+  const { page, errors, close } = await teacherPage(browser);
+  await page.goto(`${BASE}/app/automatizaciones`, { waitUntil: "networkidle" });
+  const card = page.getByTestId("template-card-MF04");
+  await expect(card).toBeVisible();
+  await expect(card.getByTestId("badge-active-status")).toHaveCount(0);
+  await page.getByTestId("btn-configure-MF04").click();
+
+  const modal = page.getByTestId("config-modal-root");
+  await expect(modal).toBeVisible();
+  await expect(modal.getByText("Seguimiento de entregas")).toBeVisible();
+  await expect(modal.getByText(/Cómo funciona este flujo/)).toBeVisible();
+  await shot(page, "f1-seguimiento-entregas-como-funciona");
+
+  await page.getByTestId("modal-tab-preview").click();
+  await expect(page.getByText("Simulación en Modo Seguro Verificada")).toBeVisible();
+  await expect(page.getByText(/sin enviar mensajes reales/)).toBeVisible();
+  await expect(page.getByText(/Paso 1:/)).toBeVisible();
+  await expect(page.getByText(/Garantías de Seguridad PROFE A\+/)).toBeVisible();
+  await shot(page, "f2-seguimiento-entregas-simulacion-segura");
+
+  await page.getByTestId("modal-tab-config").click();
+  const activate = page.getByTestId("btn-activate-automation");
+  await expect(activate).toBeEnabled();
+  await activate.click();
+  await expect(modal).not.toBeVisible();
+
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByTestId("template-card-MF04").getByTestId("badge-active-status")).toBeVisible();
+  await shot(page, "f3-seguimiento-entregas-activa-tras-recargar");
+
   expect(errors).toEqual([]);
   await close();
 });
