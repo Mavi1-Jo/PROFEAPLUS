@@ -188,7 +188,7 @@ export function filterEvidenceForAudience(
  */
 export function computePortfolioSummary(
   items: EvidenceItem[],
-  totalCurriculumOas: number = 10
+  totalCurriculumOas?: number
 ): PortfolioSummary {
   const itemsByType: Record<EvidenceType, number> = {
     ASSESSMENT_RESULT: 0,
@@ -253,7 +253,8 @@ export function computePortfolioSummary(
   }
 
   const oaCoverageCount = coveredOas.size;
-  const oaGapCount = Math.max(0, totalCurriculumOas - oaCoverageCount);
+  // Sin un total oficial de objetivos no se afirma que falte ninguno.
+  const oaGapCount = totalCurriculumOas === undefined ? 0 : Math.max(0, totalCurriculumOas - oaCoverageCount);
 
   return Object.freeze({
     total_items: items.length,
