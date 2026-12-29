@@ -48,23 +48,24 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  /* Light theme: tinted page background so white cards stand out */
+  --background: oklch(0.972 0.006 275);
+  --foreground: oklch(0.17 0.02 275);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.17 0.02 275);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.17 0.02 275);
   --primary: oklch(0.457 0.24 277.023);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.58 0.22 27);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --secondary: oklch(0.945 0.012 275);
+  --secondary-foreground: oklch(0.25 0.03 275);
+  --muted: oklch(0.945 0.01 275);
+  --muted-foreground: oklch(0.45 0.02 275);
+  --accent: oklch(0.935 0.025 277);
+  --accent-foreground: oklch(0.25 0.06 277);
+  --destructive: oklch(0.55 0.22 27);
+  --border: oklch(0.87 0.012 275);
+  --input: oklch(0.8 0.015 275);
   --ring: oklch(0.457 0.24 277.023);
   --chart-1: oklch(0.809 0.105 251.813);
   --chart-2: oklch(0.623 0.214 259.815);
@@ -72,14 +73,14 @@
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.17 0.02 275);
+  --sidebar-primary: oklch(0.457 0.24 277.023);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-accent: oklch(0.94 0.02 277);
+  --sidebar-accent-foreground: oklch(0.25 0.06 277);
+  --sidebar-border: oklch(0.87 0.012 275);
+  --sidebar-ring: oklch(0.457 0.24 277.023);
 }
 
 .dark {
@@ -138,6 +139,11 @@
   animation: fade-in 0.3s ease-out;
 }
 
+/* Light mode: subtle elevation so cards separate from the page background */
+:root:not(.dark) [data-slot="card"] {
+  box-shadow: 0 1px 2px oklch(0.2 0.03 275 / 0.06), 0 1px 3px oklch(0.2 0.03 275 / 0.05);
+}
+
 /* Mobile safe area */
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0);
@@ -160,4 +166,4 @@
 .dark input:focus,
 .dark textarea:focus {
   --tw-ring-color: oklch(0.457 0.24 277.023);
-}
+}
