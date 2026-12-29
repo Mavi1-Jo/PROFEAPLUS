@@ -37,7 +37,7 @@ export function ProactiveWeeklySummaryBanner({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm sm:text-base font-bold text-foreground">
-                Tu resumen pedagógico de la semana anterior está listo para revisar
+                {prompt.title}
               </h2>
               <Badge
                 variant="secondary"
@@ -68,7 +68,7 @@ export function ProactiveWeeklySummaryBanner({
               "h-8 gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium shadow-sm"
             )}
           >
-            <span>Revisar Resumen</span>
+            <span>{prompt.status === "not_generated" ? "Preparar resumen" : "Revisar Resumen"}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
 
