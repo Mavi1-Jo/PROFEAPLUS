@@ -4,7 +4,9 @@
  * Exposes 29 Flow Templates, Definition Lifecycle, Real PostgreSQL Execution Log, and Approvals.
  */
 
-import { isTriggerEngineConnected, ENGINE_NOT_CONNECTED_MESSAGE } from '@/lib/automation/engine/engine-connection';
+import {
+  APPROVAL_WAIT_NOT_CONNECTED_MESSAGE,
+  isApprovalWaitMissing, isTriggerEngineConnected, ENGINE_NOT_CONNECTED_MESSAGE } from '@/lib/automation/engine/engine-connection';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { FLOW_TEMPLATE_REGISTRY } from '@/lib/automation/registries/flow-template-registry';
 import { FlowTemplate, ApprovalPreference } from '@/lib/automation/types';
@@ -30,6 +32,27 @@ export function isApprovalWaitMissingForTemplate(template: FlowTemplate): boolea
     template.trigger_config.trigger_type !== 'MANUAL' &&
     template.approval_preference === 'ALWAYS_HUMAN_APPROVAL'
   );
+}
+
+const COURSE_PLACEHOLDERS = new Set(['auto:course', 'auto:course_default']);
+
+/**
+ * Reemplaza el curso "automático" de las plantillas por el curso que el docente eligió al configurarla.
+ * Los pasos que no usan curso quedan intactos; sin curso elegido no se cambia nada.
+ */
+export function applyCourseToSteps<T extends { input_mapping?: Record<string, unknown> }>(
+  steps: readonly T[],
+  courseId?: string | null
+): T[] {
+  if (!courseId) return steps.map((st) => st);
+  return steps.map((st) => {
+    if (!st.input_mapping) return st;
+    const mapped: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(st.input_mapping)) {
+      mapped[k] = typeof v === 'string' && COURSE_PLACEHOLDERS.has(v) ? courseId : v;
+    }
+    return { ...st, input_mapping: mapped };
+  });
 }
 
 export interface AutomationCatalogItem {
@@ -324,6 +347,26 @@ export async function createOrActivateAutomationDefinition(
 
   const effectiveApproval = params.approvalPreference || template.approval_preference;
 
+  // La preferencia elegida por el docente también cuenta: una plantilla pensada sin aprobación se puede
+  // configurar para pedirla, y el motor aún no espera esa aprobación (misma decisión PROFEA-938).
+  if (desiredStatus === 'ENABLED' && isApprovalWaitMissing(template.trigger_config.trigger_type, [effectiveApproval])) {
+    throw new Error(`No se puede activar el template '${params.templateId}': ${APPROVAL_WAIT_NOT_CONNECTED_MESSAGE}`);
+  }
+
+  // El curso elegido debe ser del docente y se guarda en los pasos de la versión (antes se descartaba).
+  if (params.courseId) {
+    const { data: ownCourse } = await supabase
+      .from('courses')
+      .select('id')
+      .eq('id', params.courseId)
+      .eq('user_id', teacherId)
+      .maybeSingle();
+    if (!ownCourse) {
+      throw new Error('El curso elegido no existe o no es tuyo.');
+    }
+  }
+  const actionStepsToSave = applyCourseToSteps(template.action_steps, params.courseId);
+
   // Check if an existing definition exists for this template & teacher
   const { data: existingDefs } = await supabase
     .from('automation_definitions')
@@ -390,7 +433,7 @@ export async function createOrActivateAutomationDefinition(
       template_registry_version: '1.0.0',
       trigger: triggerConfig,
       condition_tree: template.condition_tree,
-      action_steps: template.action_steps,
+      action_steps: actionStepsToSave,
       approval_preference: effectiveApproval,
       created_by: teacherId,
     })
@@ -448,7 +491,7 @@ export async function updateAutomationDefinitionStatus(
     // filter to the current version, otherwise a definition saved as PAUSED/DRAFT bypasses it.
     const { data: version } = await supabase
       .from('automation_definition_versions')
-      .select('action_steps, template_id')
+      .select('action_steps, template_id, trigger, approval_preference')
       .eq('id', def.current_version_id)
       .single();
     const versionTemplate = version?.template_id ? FLOW_TEMPLATE_REGISTRY[version.template_id as string] : undefined;
@@ -457,9 +500,23 @@ export async function updateAutomationDefinitionStatus(
         `No se puede habilitar la automatización '${versionTemplate.template_id}' porque requiere aprobación humana y el motor aún no espera esa aprobación en flujos por evento.`
       );
     }
-    const steps = (version?.action_steps as Array<{ action_type?: string }> | null) || null;
+    const steps = (version?.action_steps as Array<{ action_type?: string; approval_preference?: string }> | null) || null;
     if (!steps) {
       throw new Error('No se puede habilitar una automatización cuya versión activa no se pudo verificar.');
+    }
+    // "Reanudar" no puede saltarse lo que se exige al activar: el evento debe estar conectado al motor
+    // y, si el flujo pide aprobación, el motor debe esperarla.
+    const versionTrigger = (version?.trigger as { trigger_type?: string; event_type?: string } | null) || {};
+    if (!isTriggerEngineConnected(versionTrigger)) {
+      throw new Error(`No se puede reanudar esta automatización: ${ENGINE_NOT_CONNECTED_MESSAGE}`);
+    }
+    if (
+      isApprovalWaitMissing(versionTrigger.trigger_type, [
+        version?.approval_preference as string | undefined,
+        ...steps.map((st) => st.approval_preference),
+      ])
+    ) {
+      throw new Error(`No se puede reanudar esta automatización: ${APPROVAL_WAIT_NOT_CONNECTED_MESSAGE}`);
     }
     const blocked = steps
       .map((st) => st.action_type || '')

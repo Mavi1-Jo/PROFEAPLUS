@@ -24,6 +24,8 @@ import {
 vi.mock("@/lib/automation/engine/engine-connection", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/automation/engine/engine-connection")>()),
   isTriggerEngineConnected: () => true,
+  // La espera de aprobación de flujos por evento se prueba en tests/unit/automation-approval-and-course.test.ts.
+  isApprovalWaitMissing: () => false,
 }));
 
 // PROFEA-938 AUT-02 / AUT-04: synthetic fixtures, mocked database, no network, no real messages.
