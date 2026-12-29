@@ -4,7 +4,9 @@
  * Prevents invalid states, loops, orphan nodes, unintegrated actions, and ensures safe-off/approvals.
  */
 
-import { isTriggerEngineConnected, ENGINE_NOT_CONNECTED_MESSAGE } from '@/lib/automation/engine/engine-connection';
+import { isTriggerEngineConnected, ENGINE_NOT_CONNECTED_MESSAGE,
+  APPROVAL_WAIT_NOT_CONNECTED_MESSAGE,
+  isApprovalWaitMissing } from '@/lib/automation/engine/engine-connection';
 import { getActionMetadata } from '@/lib/automation/registries/action-registry';
 import { CONDITION_FIELD_REGISTRY } from '@/lib/automation/registries/condition-field-registry';
 import {
@@ -33,6 +35,7 @@ export function validateFlowBuilderGraph(
 ): FlowValidationResult {
   const issues: FlowValidationIssue[] = [];
   let hasUnconnectedTrigger = false;
+  let hasApprovalWaitMissing = false;
 
   // 1. Check Name
   if (!graph.name || graph.name.trim().length === 0) {
@@ -99,6 +102,18 @@ export function validateFlowBuilderGraph(
           severity: 'WARNING',
           nodeId: trigger.id,
           message: `${ENGINE_NOT_CONNECTED_MESSAGE} Puedes guardarlo como borrador.`,
+        });
+      }
+      const actionApprovals = graph.nodes.flatMap((n) =>
+        n.data.kind === 'action' ? [n.data.approvalPreference] : []
+      );
+      if (isApprovalWaitMissing(trigger.data.triggerType, [graph.approvalPreference, ...actionApprovals])) {
+        hasApprovalWaitMissing = true;
+        issues.push({
+          code: 'APPROVAL_WAIT_NOT_CONNECTED_WARNING',
+          severity: 'WARNING',
+          nodeId: trigger.id,
+          message: APPROVAL_WAIT_NOT_CONNECTED_MESSAGE,
         });
       }
       if (trigger.data.triggerType === 'DOMAIN_EVENT' && !trigger.data.eventType) {
@@ -337,16 +352,18 @@ export function validateFlowBuilderGraph(
   }
 
   const hasErrors = issues.some((i) => i.severity === 'ERROR');
-  const canEnable = !hasErrors && !hasUnintegratedAction && !hasUnconnectedTrigger;
+  const canEnable = !hasErrors && !hasUnintegratedAction && !hasUnconnectedTrigger && !hasApprovalWaitMissing;
 
   if (options?.requireCanEnable && !canEnable) {
-    if ((hasUnintegratedAction || hasUnconnectedTrigger) && !hasErrors) {
+    if ((hasUnintegratedAction || hasUnconnectedTrigger || hasApprovalWaitMissing) && !hasErrors) {
       issues.push({
         code: 'ACTIVATION_BLOCKED',
         severity: 'ERROR',
         message: hasUnintegratedAction
           ? 'No es posible activar este flujo porque contiene acciones no integradas en el motor físico.'
-          : 'No es posible activar este flujo porque su inicio aún no se ejecuta solo en Profe A+.',
+          : hasUnconnectedTrigger
+            ? 'No es posible activar este flujo porque su inicio aún no se ejecuta solo en Profe A+.'
+            : 'No es posible activar este flujo porque pide tu aprobación y los flujos automáticos aún no esperan esa aprobación.',
       });
     }
   }

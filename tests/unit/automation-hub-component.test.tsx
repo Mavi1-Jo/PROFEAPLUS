@@ -17,6 +17,8 @@ import { getAutomationCatalog } from "../../src/lib/domains/automation/automatio
 vi.mock("@/lib/automation/engine/engine-connection", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/automation/engine/engine-connection")>()),
   isTriggerEngineConnected: () => true,
+  // La espera de aprobación de flujos por evento se prueba en tests/unit/automation-approval-and-course.test.ts.
+  isApprovalWaitMissing: () => false,
 }));
 
 // Mocks
