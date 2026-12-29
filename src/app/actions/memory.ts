@@ -1,5 +1,6 @@
 "use server";
 
+import { aiResponseText, parseAiObject, requireAiAnyField } from "@/lib/ai/output-validation";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { runAiOperation, type AiOrchestrationRequest, type AiOperationResult } from "../../lib/ai-orchestration";
@@ -284,7 +285,7 @@ export async function generateStudentMemory(
       idempotencyKey,
       metadata: { student_id: studentId },
       execute: async (usageCtx) => {
-        return await _memoryDeps.runAiOperation({
+        const aiResponse = await _memoryDeps.runAiOperation({
           operationKey: "memory.generate",
           usageContext: usageCtx,
           prompt: safePromptContext,
@@ -328,26 +329,13 @@ export async function generateStudentMemory(
             persistMetrics: true,
           },
         });
+        // PROFEA-673: se valida aquí para que una respuesta inservible no cuente como uso.
+        requireAiAnyField(parseAiObject(aiResponseText(aiResponse)), "strengths", "improvements", "evolution", "action_plan");
+        return aiResponse;
       },
     });
 
-    const resObj = response as { result?: { text?: string } | string; text?: string } | string;
-    const memoryText =
-      typeof resObj === "string"
-        ? resObj
-        : typeof resObj?.result === "string"
-          ? resObj.result
-          : resObj?.result?.text ?? resObj?.text;
-    if (!memoryText) {
-      throw new Error("No se pudo generar la memoria pedagógica. Inténtalo nuevamente.");
-    }
-
-    let parsedContent: Record<string, unknown>;
-    try {
-      parsedContent = JSON.parse(memoryText);
-    } catch {
-      throw new Error("No se pudo generar la memoria pedagógica. Inténtalo nuevamente.");
-    }
+    const parsedContent = parseAiObject(aiResponseText(response));
 
     // Auto-save generated draft with safe_source_references
     await _memoryDeps.saveStudentMemory(studentId, parsedContent, { references: sourceReferences });

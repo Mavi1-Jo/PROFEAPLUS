@@ -1,4 +1,5 @@
 "use server";
+import { parseAiObject, requireAiText } from "@/lib/ai/output-validation";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
@@ -333,7 +334,9 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
         },
       });
 
-      const parsed = JSON.parse(aiResult.text ?? "{}") as {
+      const output = parseAiObject(aiResult.text);
+      requireAiText(output, "title", "content_text");
+      const parsed = output as {
         title: string;
         description: string;
         content_text: string;
