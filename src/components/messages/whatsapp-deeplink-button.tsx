@@ -61,6 +61,8 @@ export function WhatsAppDeepLinkButton({
   const [consentConfirmed, setConsentConfirmed] = useState(effectiveConsent === "GRANTED");
   const [copied, setCopied] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
+  // Contacto confirmado en el diálogo: reemplaza al guardado en la ficha.
+  const [confirmedContact, setConfirmedContact] = useState<{ phone: string; guardian: string } | null>(null);
 
   // Sync state when props change
   useEffect(() => {
@@ -75,11 +77,12 @@ export function WhatsAppDeepLinkButton({
         : "PENDING";
     setConsentConfirmed(eff === "GRANTED");
     setPhoneError(null);
+    setConfirmedContact(null);
   }, [studentId, initialPhone, initialGuardianName, initialConsentStatus]);
 
   // Active contact values
-  const currentPhone = initialPhone || phoneInput;
-  const currentGuardian = initialGuardianName || guardianNameInput;
+  const currentPhone = confirmedContact?.phone ?? (initialPhone || phoneInput);
+  const currentGuardian = confirmedContact?.guardian || initialGuardianName || guardianNameInput;
 
   function handleClick() {
     if (!messageText || !messageText.trim()) {
@@ -201,6 +204,7 @@ export function WhatsAppDeepLinkButton({
       }
     }
 
+    setConfirmedContact({ phone: norm.normalized, guardian: guardianNameInput.trim() });
     setMissingPhoneOpen(false);
     setConfirmOpen(true);
   }
