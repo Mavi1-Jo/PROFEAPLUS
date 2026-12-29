@@ -619,7 +619,7 @@ export async function getProactiveWeeklySummaryPrompt(customRefDate?: string): P
     mode: "PROACTIVE_IN_APP_PROMPT",
     previousWeekRange: prevRange,
     status: "not_generated",
-    title: "Tu resumen pedagógico de la semana anterior está listo para revisar",
+    title: "Puedes preparar el resumen de la semana anterior",
     message: `Semana del ${prevRange.weekStart} al ${prevRange.weekEnd}. Consolida las evaluaciones, alertas y aprendizajes del periodo anterior.`,
     reviewUrl: "/app/resumen-semanal",
     hasPreviousWeekActivity: true,
