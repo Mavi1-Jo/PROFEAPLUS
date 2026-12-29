@@ -448,6 +448,10 @@ export function ReportWizard({ courses }: ReportWizardProps) {
         </CardHeader>
         <CardContent className="space-y-4">
           <SafeModeNotice variant="yellow" compact={true} className="mb-4" />
+          <p className="text-sm text-muted-foreground">
+            La IA no ve las notas ni la asistencia. El borrador usa lo que escribas aquí y, si elegiste un alumno,
+            las observaciones de su ficha. Sin eso, será un texto general.
+          </p>
           <Textarea
             placeholder="Ej: El alumno mejoró notablemente en comprensión lectora pero necesita reforzar producción escrita. Lidera actividades grupales."
             className="min-h-[150px] resize-none text-base"
