@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CheckCircle, CheckSquare, Clock, BookOpen, Info } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
+import { MissingDataNotice } from "@/components/shared/missing-data-notice";
 
 // Extender límite de ejecución al máximo del plan Hobby de Vercel (60s)
 export const maxDuration = 60;
@@ -76,6 +77,12 @@ export default async function EvaluarPage() {
         <h2 className="text-xl font-semibold flex items-center gap-2 text-foreground">
           <CheckCircle className="w-5 h-5" /> Evaluar
         </h2>
+        {user && courses.length === 0 && (
+          <MissingDataNotice
+            title="Primero crea un curso"
+            description="Para corregir necesitas al menos un curso con alumnos."
+          />
+        )}
         <AssessmentWizard courses={courses} rubrics={rubrics} evaluations={evaluations} />
       </div>
 
