@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { MissingDataNotice } from "@/components/shared/missing-data-notice";
 import { listObservationsService } from "@/lib/domains/wellbeing/wellbeing-service";
 import { WellbeingPanel, type ObservationRow } from "@/components/wellbeing/wellbeing-panel";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
@@ -37,6 +38,12 @@ export default async function ConvivenciaPage() {
           Registro privado del docente. La derivación es un borrador tuyo y solo se concreta con tu aprobación. Sin diagnósticos ni sanciones automáticas.
         </p>
       </div>
+      {options.length === 0 && (
+        <MissingDataNotice
+          title="Primero añade alumnos"
+          description="Cada registro es sobre un alumno. Añádelos dentro de un curso para poder guardar."
+        />
+      )}
       <WellbeingPanel students={options} observations={observations as unknown as ObservationRow[]} />
     </div>
   );
