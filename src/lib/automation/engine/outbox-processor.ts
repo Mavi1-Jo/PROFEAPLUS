@@ -13,6 +13,7 @@ import { executeCommunicationActionCommit } from '../adapters/communication-adap
 import { executeTaskActionCommit } from '../adapters/task-adapter';
 import { executeReminderDraftCommit } from '../adapters/reminder-draft-adapter';
 import { resolveStepInputs } from './step-input-resolver';
+import { conditionTreeHasRuntimeData } from './condition-facts';
 import { generateExecutionStepReceipt } from '../audit/receipt-generator';
 import { ConditionNode, ActionStepDefinition } from '../types';
 
@@ -94,6 +95,10 @@ export async function processOutboxEventRecord(
     let conditionPassed = true;
     if (version.condition_tree && !isEmptyConditionGroup(version.condition_tree)) {
       try {
+        // Una condición sobre un dato que el motor no alimenta no puede evaluarse bien: falla cerrada.
+        if (!conditionTreeHasRuntimeData(version.condition_tree)) {
+          throw new Error('CONDITION_FIELD_WITHOUT_RUNTIME_DATA');
+        }
         conditionPassed = evaluateConditionTree(
           version.condition_tree as ConditionNode,
           facts,

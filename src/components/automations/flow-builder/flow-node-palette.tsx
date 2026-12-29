@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { FlowBuilderNodeType } from "@/lib/domains/automation/flow-builder-types";
 import { ActionType, ConditionFieldRef } from "@/lib/automation/types";
+import { RUNTIME_FED_CONDITION_FIELDS } from "@/lib/automation/engine/condition-facts";
 import {
   getFlowBuilderAvailableActions,
   type PaletteActionItem,
@@ -50,7 +51,7 @@ interface PaletteConditionItem {
   defaultValue: string | number;
 }
 
-const AVAILABLE_CONDITIONS: PaletteConditionItem[] = [
+const ALL_CONDITIONS: PaletteConditionItem[] = [
   {
     fieldRef: "event.score_percentage",
     title: "Porcentaje de logro menor a un umbral",
@@ -80,6 +81,11 @@ const AVAILABLE_CONDITIONS: PaletteConditionItem[] = [
     defaultValue: 1,
   },
 ];
+
+// PROFEA-54: solo se ofrecen las condiciones cuyo dato el motor alimenta al ejecutar el flujo.
+const AVAILABLE_CONDITIONS: PaletteConditionItem[] = ALL_CONDITIONS.filter((c) =>
+  RUNTIME_FED_CONDITION_FIELDS.has(c.fieldRef)
+);
 
 export function FlowNodePalette({
   open,
