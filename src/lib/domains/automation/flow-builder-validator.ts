@@ -7,6 +7,7 @@
 import { isTriggerEngineConnected, ENGINE_NOT_CONNECTED_MESSAGE,
   APPROVAL_WAIT_NOT_CONNECTED_MESSAGE,
   isApprovalWaitMissing } from '@/lib/automation/engine/engine-connection';
+import { RUNTIME_FED_CONDITION_FIELDS, CONDITION_WITHOUT_DATA_MESSAGE } from '@/lib/automation/engine/condition-facts';
 import { getActionMetadata } from '@/lib/automation/registries/action-registry';
 import { CONDITION_FIELD_REGISTRY } from '@/lib/automation/registries/condition-field-registry';
 import {
@@ -36,6 +37,7 @@ export function validateFlowBuilderGraph(
   const issues: FlowValidationIssue[] = [];
   let hasUnconnectedTrigger = false;
   let hasApprovalWaitMissing = false;
+  let hasConditionWithoutData = false;
 
   // 1. Check Name
   if (!graph.name || graph.name.trim().length === 0) {
@@ -220,6 +222,16 @@ export function validateFlowBuilderGraph(
       continue;
     }
 
+    if (!RUNTIME_FED_CONDITION_FIELDS.has(fieldRef)) {
+      hasConditionWithoutData = true;
+      issues.push({
+        code: 'CONDITION_WITHOUT_RUNTIME_DATA_WARNING',
+        severity: 'WARNING',
+        nodeId: condNode.id,
+        message: CONDITION_WITHOUT_DATA_MESSAGE,
+      });
+    }
+
     if (!fieldMeta.allowed_operators.includes(condNode.data.operator)) {
       issues.push({
         code: 'INVALID_CONDITION_OPERATOR',
@@ -352,10 +364,10 @@ export function validateFlowBuilderGraph(
   }
 
   const hasErrors = issues.some((i) => i.severity === 'ERROR');
-  const canEnable = !hasErrors && !hasUnintegratedAction && !hasUnconnectedTrigger && !hasApprovalWaitMissing;
+  const canEnable = !hasErrors && !hasUnintegratedAction && !hasUnconnectedTrigger && !hasApprovalWaitMissing && !hasConditionWithoutData;
 
   if (options?.requireCanEnable && !canEnable) {
-    if ((hasUnintegratedAction || hasUnconnectedTrigger || hasApprovalWaitMissing) && !hasErrors) {
+    if ((hasUnintegratedAction || hasUnconnectedTrigger || hasApprovalWaitMissing || hasConditionWithoutData) && !hasErrors) {
       issues.push({
         code: 'ACTIVATION_BLOCKED',
         severity: 'ERROR',
@@ -363,7 +375,9 @@ export function validateFlowBuilderGraph(
           ? 'No es posible activar este flujo porque contiene acciones no integradas en el motor físico.'
           : hasUnconnectedTrigger
             ? 'No es posible activar este flujo porque su inicio aún no se ejecuta solo en Profe A+.'
-            : 'No es posible activar este flujo porque pide tu aprobación y los flujos automáticos aún no esperan esa aprobación.',
+            : hasApprovalWaitMissing
+              ? 'No es posible activar este flujo porque pide tu aprobación y los flujos automáticos aún no esperan esa aprobación.'
+              : 'No es posible activar este flujo porque una condición usa un dato que aún no está disponible al ejecutarse sola.',
       });
     }
   }
