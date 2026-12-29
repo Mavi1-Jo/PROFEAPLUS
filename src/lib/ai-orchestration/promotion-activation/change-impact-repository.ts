@@ -281,9 +281,12 @@ export class AiPortfolioChangeImpactRepository {
       }
     }
 
+    // PROFEA-944: sin linea base no hay con que comparar, asi que no se declara saludable.
     const evaluationStatus: ChangeImpactStatus = regressionDetected
       ? "REGRESSION_DETECTED"
-      : "HEALTHY";
+      : input.baselineAvailable
+      ? "HEALTHY"
+      : "INSUFFICIENT_EVIDENCE";
 
     const { data, error } = await this.client
       .from("ai_portfolio_change_impacts")
