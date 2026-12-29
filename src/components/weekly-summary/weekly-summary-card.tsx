@@ -109,8 +109,12 @@ export function WeeklySummaryCard({
     const currentKey = idempotencyKeyRef.current;
 
     try {
-      await generateWeeklySummaryNarrative(summary.id, undefined, { idempotencyKey: currentKey });
-      toast.success("Narrativa generada con IA");
+      const result = await generateWeeklySummaryNarrative(summary.id, undefined, { idempotencyKey: currentKey });
+      if (result && "noActivity" in result) {
+        toast.info("No hubo actividad esa semana, no hay nada que resumir.");
+      } else {
+        toast.success("Narrativa generada con IA");
+      }
       idempotencyKeyRef.current = null;
       lastPayloadRef.current = null;
       router.refresh();

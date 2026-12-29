@@ -73,12 +73,16 @@ export function GenerateWeeklySummaryButton({
     const currentKey = idempotencyKeyRef.current;
 
     try {
-      const { summaryId } = await generateWeeklySummary(
+      const { summaryId, noActivity } = await generateWeeklySummary(
         weekStart && weekEnd ? { weekStart, weekEnd } : undefined
       );
-      // Also generate the AI narrative with the selected mode in one step.
-      await generateWeeklySummaryNarrative(summaryId, selectedMode, { idempotencyKey: currentKey });
-      toast.success("Resumen semanal generado");
+      if (noActivity || !summaryId) {
+        toast.info("No hubo actividad esta semana, así que no se generó un resumen.");
+      } else {
+        // Also generate the AI narrative with the selected mode in one step.
+        await generateWeeklySummaryNarrative(summaryId, selectedMode, { idempotencyKey: currentKey });
+        toast.success("Resumen semanal generado");
+      }
       idempotencyKeyRef.current = null;
       lastPayloadRef.current = null;
       router.refresh();
