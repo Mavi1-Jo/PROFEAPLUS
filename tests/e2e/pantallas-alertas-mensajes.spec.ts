@@ -426,6 +426,39 @@ for (const [id, nombre, paso] of [
   });
 }
 
+test("continuidad pedagógica por inasistencia (MF06): se ve y se simula, y avisa que aún no se ejecuta sola", async ({ browser }) => {
+  const { page, errors, close } = await teacherPage(browser);
+  await abrir(page, `${BASE}/app/automatizaciones`);
+  const card = page.getByTestId("template-card-MF06");
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Continuidad pedagógica");
+  await expect(card).toContainText("Aún no se ejecuta sola: puedes ver cómo funciona y simularla");
+  await page.getByTestId("btn-configure-MF06").click();
+
+  const modal = page.getByTestId("config-modal-root");
+  await expect(modal).toBeVisible();
+  await expect(page.getByTestId("blocked-notice")).toContainText("Aún no se ejecuta sola");
+  await expect(page.getByTestId("btn-activate-automation")).toBeDisabled();
+  await expect(page.getByTestId("btn-save-paused")).toHaveCount(0);
+  const medida = await modal.evaluate((el) => ({ ancho: el.getBoundingClientRect().width, corta: el.scrollWidth > el.clientWidth + 1 }));
+  expect(medida.ancho).toBeGreaterThan(600);
+  expect(medida.corta).toBe(false);
+  await shot(page, "g-MF06-1-como-funciona");
+
+  await page.getByTestId("modal-tab-preview").click();
+  await expect(page.getByText("Simulación en Modo Seguro Verificada")).toBeVisible();
+  await expect(page.getByText(/sin enviar mensajes reales/)).toBeVisible();
+  await expect(page.getByText(/Paso 1:/).first()).toBeVisible();
+  await shot(page, "g-MF06-2-simulacion-segura");
+
+  // Nada queda activo ni se envía nada.
+  const activas = await query("SELECT count(*)::int AS n FROM public.automation_definitions WHERE teacher_id = $1 AND status = 'ENABLED'", [TEACHER]);
+  expect(activas[0].n).toBe(0);
+
+  expect(errors).toEqual([]);
+  await close();
+});
+
 test("apoyo a estudiantes: evidencia de Lucas, detectar apoyo sugerido y marcarlo revisado", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser);
   await abrir(page, `${BASE}/app/reforzamiento`);
