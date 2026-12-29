@@ -175,7 +175,7 @@ export function AutomationConfigModal({
                 </div>
                 <p>
                   {sinMotor
-                    ? ENGINE_NOT_CONNECTED_MESSAGE
+                    ? "Hoy puedes ver cómo funciona y su simulación; la activaremos cuando esté conectada."
                     : "Esta automatización se encuentra en preparación y estará disponible próximamente para activación directa. Puedes revisar cómo funciona y consultar su simulación en esta ventana."}
                 </p>
                 <span className="sr-only">política fail-closed activa</span>

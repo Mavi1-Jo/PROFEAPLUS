@@ -234,7 +234,7 @@ const MF04_TEMPLATE: FlowTemplate = {
   approval_preference: 'POLICY_OPTIONAL',
   default_ready: true,
   risk_tier: 'R1',
-  expected_outcome: 'Sube cumplimiento y baja fuga (STRATEGIC_HYPOTHESIS until measured)',
+  expected_outcome: 'Busca subir el cumplimiento de entregas y evitar que se pierdan (aún por medir)',
   governance_notes: 'Reminders sujetos a consent, quiet hours, frequency caps per §186.',
   hero_flow: false,
   tags: ['entregas', 'recordatorio', 'seguimiento', 'cumplimiento'],
