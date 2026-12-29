@@ -1,6 +1,7 @@
 import { isAuthError } from "@/lib/auth-errors";
 import { getFriendlyAiErrorMessage } from "@/lib/ai-error-messages";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
+import { AI_OUTPUT_INVALID_MESSAGE } from "@/lib/ai/output-validation";
 import { isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 
 /** PROFEA-955: codigo que indica al cliente que debe abrir el inicio de sesion. */
@@ -8,7 +9,10 @@ export const AI_AUTH_REQUIRED_CODE = "AUTH_REQUIRED";
 export const AI_SESSION_EXPIRED_MESSAGE = "Tu sesión venció. Inicia sesión nuevamente para continuar.";
 
 /** Mensajes ya redactados para el profesor que deben verse tal cual. */
-const TEACHER_FACING_MESSAGES = ["El curso especificado no existe o no pertenece al usuario."];
+const TEACHER_FACING_MESSAGES = [
+  "El curso especificado no existe o no pertenece al usuario.",
+  AI_OUTPUT_INVALID_MESSAGE,
+];
 
 /**
  * PROFEA-955: en produccion Next oculta el mensaje de los errores lanzados desde acciones de

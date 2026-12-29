@@ -1,4 +1,5 @@
 "use server";
+import { AiOutputError, isNonEmptyText, parseAiObject } from "@/lib/ai/output-validation";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
@@ -314,15 +315,19 @@ Responde con un JSON válido siguiendo el esquema exacto.${modeSuffix}`;
         },
       });
 
-      const parsed = JSON.parse(aiResult.text ?? "{}") as {
-        questions: Array<{
+      const parsed = parseAiObject(aiResult.text) as {
+        questions?: Array<{
           question_text: string;
           answer_key: string;
           explanation: string;
-        }>;
+        } | null>;
       };
 
-      const questions = (parsed.questions ?? []).slice(0, count);
+      // Las preguntas sin enunciado se descartan; si no queda ninguna, la respuesta no sirve.
+      const questions = (Array.isArray(parsed.questions) ? parsed.questions : [])
+        .filter((q): q is NonNullable<typeof q> => isNonEmptyText(q?.question_text))
+        .slice(0, count);
+      if (questions.length === 0) throw new AiOutputError();
 
       const rows = questions.map((q) => ({
         user_id: user.id,

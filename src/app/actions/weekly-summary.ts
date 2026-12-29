@@ -1,5 +1,6 @@
 "use server";
 
+import { parseAiObject, requireAiText } from "@/lib/ai/output-validation";
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { revalidatePath } from "next/cache";
@@ -466,8 +467,9 @@ export async function generateWeeklySummaryNarrative(
         },
       });
 
-      const parsed = JSON.parse(aiResult.text ?? "{}") as { narrative: string };
-      const text = limitTextWithInfo(parsed.narrative?.trim() ?? "", DATA_LIMITS.weeklySummaryNarrative).value;
+      const output = parseAiObject(aiResult.text);
+      requireAiText(output, "narrative");
+      const text = limitTextWithInfo(output.narrative as string, DATA_LIMITS.weeklySummaryNarrative).value;
 
       const { error: updateError } = await supabase
         .from("weekly_summaries")

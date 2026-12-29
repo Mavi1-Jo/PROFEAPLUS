@@ -1,5 +1,6 @@
 "use server";
 
+import { parseAiObject, requireAiText } from "@/lib/ai/output-validation";
 import { evaluateDataAvailability, type DataAvailabilityStatus } from "@/lib/data-availability";
 
 import { createClient } from "@/lib/supabase/server";
@@ -470,7 +471,16 @@ Devuelve estrictamente un JSON válido con esta estructura:
         throw new Error("AI_OPERATION_UNAVAILABLE");
       }
 
-      const parsed = JSON.parse(aiResult.text ?? "{}");
+      let parsed;
+      try {
+        const output = parseAiObject(aiResult.text);
+        requireAiText(output, "title", "content_md");
+        parsed = output as Record<string, string>;
+      } catch (error) {
+        // Mismo aviso que cuando la IA no responde: no hay nada que guardar.
+        blocked = true;
+        throw error;
+      }
 
       const validRiskLevels = ["low", "medium", "high"];
       const riskLevel = validRiskLevels.includes(parsed.risk_level) ? parsed.risk_level : "medium";
