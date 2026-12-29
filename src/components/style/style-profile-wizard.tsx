@@ -12,6 +12,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { isAuthError } from "@/lib/auth-errors";
 
+// En producción Next reemplaza el mensaje de un error del servidor por un texto técnico en inglés.
+function isHiddenServerError(message: string) {
+  return /Server Components render|Minified React error/.test(message);
+}
+
 interface StyleProfileWizardProps {
   onPlanLimitReached?: () => void;
 }
@@ -71,6 +76,10 @@ export function StyleProfileWizard({ onPlanLimitReached }: StyleProfileWizardPro
       const eMsg = e instanceof Error ? e.message : "";
       if (eMsg.includes("límite de tu plan") && onPlanLimitReached) {
         onPlanLimitReached();
+      } else if (isHiddenServerError(eMsg)) {
+        toast.error(
+          "No pudimos analizar tu estilo. Revisa que el texto no tenga nombres ni RUT e inténtalo de nuevo; si vuelve a fallar, vuelve a iniciar sesión.",
+        );
       } else {
         toast.error(eMsg || "Ocurrió un error inesperado al analizar el estilo.");
       }

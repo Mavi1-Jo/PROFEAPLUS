@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { MissingDataNotice } from "@/components/shared/missing-data-notice";
 import { listMeetingsService } from "@/lib/domains/meetings/meeting-service";
 import { MeetingsPanel, type MeetingRow } from "@/components/meetings/meetings-panel";
 
@@ -20,6 +21,12 @@ export default async function ReunionesPage() {
         <h1 className="text-2xl font-bold">Reuniones de apoderados</h1>
         <p className="text-muted-foreground text-sm">Convocatoria, respuestas, minuta y acuerdos. La minuta es tuya: la redactas y la apruebas.</p>
       </div>
+      {(courses ?? []).length === 0 && (
+        <MissingDataNotice
+          title="Primero crea un curso"
+          description="Las reuniones se convocan por curso. Crea uno para poder convocar."
+        />
+      )}
       <MeetingsPanel courses={(courses ?? []) as { id: string; name: string }[]} meetings={meetings as MeetingRow[]} />
     </div>
   );

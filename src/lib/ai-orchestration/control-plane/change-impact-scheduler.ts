@@ -129,13 +129,14 @@ export class ChangeImpactSchedulerBridge {
       impactId,
       evaluatedBy: sampleMetrics.evaluatedBy ?? "00000000-0000-0000-0000-000000000001",
       baselineAvailable: false,
-      observedErrorRate: sampleMetrics.observedErrorRate ?? 0.01,
-      observedSchemaFailureRate: sampleMetrics.observedSchemaFailureRate ?? 0.0,
-      observedLatencyP95Ms: sampleMetrics.observedLatencyP95Ms ?? 150,
-      observedFallbackRate: sampleMetrics.observedFallbackRate ?? 0.0,
-      observedCostPerSuccessUsd: sampleMetrics.observedCostPerSuccessUsd ?? 0.002,
-      observedQualityScore: sampleMetrics.observedQualityScore ?? 92.0,
-      sampleCount: sampleMetrics.sampleCount ?? 50,
+      // PROFEA-944: sin mediciones no se inventan metricas. Cero muestras => INSUFFICIENT_EVIDENCE.
+      observedErrorRate: sampleMetrics.observedErrorRate,
+      observedSchemaFailureRate: sampleMetrics.observedSchemaFailureRate,
+      observedLatencyP95Ms: sampleMetrics.observedLatencyP95Ms,
+      observedFallbackRate: sampleMetrics.observedFallbackRate,
+      observedCostPerSuccessUsd: sampleMetrics.observedCostPerSuccessUsd,
+      observedQualityScore: sampleMetrics.observedQualityScore,
+      sampleCount: sampleMetrics.sampleCount ?? 0,
     });
 
     return res.changeImpact;

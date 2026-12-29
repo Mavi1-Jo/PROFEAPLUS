@@ -66,11 +66,13 @@ export type WeeklySummaryRow = {
 };
 
 export async function generateWeeklySummary(input?: { weekStart?: string; weekEnd?: string }): Promise<{
-  summaryId: string;
+  summaryId: string | null;
   isExisting: boolean;
   weekStart: string;
   weekEnd: string;
   counts: WeeklyCounts;
+  /** La semana no tuvo actividad: no hay nada que resumir. */
+  noActivity?: boolean;
 }> {
     try {
     await requireCurrentLegalAcceptance();
@@ -206,6 +208,14 @@ export async function generateWeeklySummary(input?: { weekStart?: string; weekEn
     ).length,
   };
 
+  // Sin actividad no hay nada que resumir. Si una lectura falló, no se puede afirmar.
+  const noActivity =
+    [alertsRes, tasksRes, evaluationsRes, messagesRes].every((r) => !("error" in r) || !r.error) &&
+    alerts.length + tasks.length + evaluations.length + messages.length === 0;
+  if (noActivity && !isExisting) {
+    return { summaryId: null, isExisting, weekStart, weekEnd, counts, noActivity };
+  }
+
   // --- Highlights ---
   const highlights: string[] = [];
   if (counts.evaluations_closed > 0)
@@ -325,7 +335,7 @@ export async function generateWeeklySummary(input?: { weekStart?: string; weekEn
 
   revalidatePath("/app/resumen-semanal");
 
-  return { summaryId: upserted.id, isExisting, weekStart, weekEnd, counts };
+  return { summaryId: upserted.id, isExisting, weekStart, weekEnd, counts, noActivity };
 }
 
 export async function generateWeeklySummaryNarrative(
@@ -356,6 +366,23 @@ export async function generateWeeklySummaryNarrative(
     .single();
 
   if (error || !summary) throw new Error("Resumen no encontrado");
+
+  // Una semana sin actividad no se envía a la IA ni consume cupo.
+  const stored = (summary.counts ?? {}) as Partial<WeeklyCounts>;
+  const activity = [
+    stored.evaluations_total ?? summary.evaluations_active,
+    stored.evaluations_closed ?? summary.evaluations_closed,
+    stored.alerts_open ?? summary.alerts_open,
+    stored.alerts_resolved ?? summary.alerts_resolved,
+    stored.tasks_open ?? summary.tasks_open,
+    stored.tasks_done ?? summary.tasks_done,
+    summary.alerts_dismissed,
+    summary.tasks_dismissed,
+    summary.messages_sent,
+  ];
+  if (activity.every((value) => value === 0)) {
+    return { narrativeText: null, noActivity: true };
+  }
 
   // Style profile and prompt construction are read-only — outside the credit cycle.
   const { data: styleProfile } = await supabase
@@ -619,7 +646,7 @@ export async function getProactiveWeeklySummaryPrompt(customRefDate?: string): P
     mode: "PROACTIVE_IN_APP_PROMPT",
     previousWeekRange: prevRange,
     status: "not_generated",
-    title: "Tu resumen pedagógico de la semana anterior está listo para revisar",
+    title: "Puedes preparar el resumen de la semana anterior",
     message: `Semana del ${prevRange.weekStart} al ${prevRange.weekEnd}. Consolida las evaluaciones, alertas y aprendizajes del periodo anterior.`,
     reviewUrl: "/app/resumen-semanal",
     hasPreviousWeekActivity: true,

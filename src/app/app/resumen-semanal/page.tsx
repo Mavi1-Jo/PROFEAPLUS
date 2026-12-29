@@ -42,7 +42,11 @@ export default async function ResumenSemanalPage() {
             Panorama conectado de la semana: alertas, pendientes, evaluaciones y comunicaciones.
           </p>
         </div>
-        <GenerateWeeklySummaryButton weekStart={weekStart} weekEnd={weekEnd} />
+        <GenerateWeeklySummaryButton
+          weekStart={weekStart}
+          weekEnd={weekEnd}
+          previousWeek={proactivePrompt?.status === "not_generated" ? proactivePrompt.previousWeekRange : undefined}
+        />
       </div>
 
       {!user && (
