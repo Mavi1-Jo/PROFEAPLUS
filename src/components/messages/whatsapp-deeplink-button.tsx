@@ -142,19 +142,18 @@ export function WhatsAppDeepLinkButton({
     // (el docente veía el aviso de bloqueo aunque WhatsApp sí abría). El mismo aislamiento
     // se logra anulando opener.
     const opened = window.open(res.url, "_blank");
-    if (opened) {
-      try {
-        opened.opener = null;
-      } catch {
-        // Ventana de otro origen: el navegador ya la aísla.
-      }
-    }
     if (!opened) {
-      // If popup blocker intervened, inform teacher
+      // Bloqueada: el mensaje no se abrió, así que no se registra y el diálogo
+      // queda abierto para reintentar o copiar.
       toast.warning("El navegador bloqueó la ventana emergente. Usa el botón copiar.");
-    } else {
-      toast.success("WhatsApp abierto. Recuerda presionar Enviar en la app.");
+      return;
     }
+    try {
+      opened.opener = null;
+    } catch {
+      // Ventana de otro origen: el navegador ya la aísla.
+    }
+    toast.success("WhatsApp abierto. Recuerda presionar Enviar en la app.");
 
     // Audit action in background if messageId exists
     if (messageId) {
