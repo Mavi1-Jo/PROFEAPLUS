@@ -25,12 +25,15 @@ interface GenerateWeeklySummaryButtonProps {
   weekStart?: string;
   weekEnd?: string;
   label?: string;
+  /** Semana anterior todavía sin resumen: se ofrece generarla desde aquí. */
+  previousWeek?: { weekStart: string; weekEnd: string };
 }
 
 export function GenerateWeeklySummaryButton({
   weekStart,
   weekEnd,
   label = "Generar resumen semanal",
+  previousWeek,
 }: GenerateWeeklySummaryButtonProps) {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
@@ -38,6 +41,8 @@ export function GenerateWeeklySummaryButton({
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
   const lastPayloadRef = useRef<string | null>(null);
+  // Semana elegida: se conserva mientras se confirma la generación.
+  const previousRef = useRef(false);
 
   // Credits mode state
   const [selectedMode, setSelectedMode] = useState<CreditMode>("standard");
@@ -65,7 +70,13 @@ export function GenerateWeeklySummaryButton({
   async function doGenerate() {
     setLoading(true);
 
-    const currentPayload = JSON.stringify({ weekStart, weekEnd, creditMode: selectedMode });
+    const isPrevious = previousRef.current && !!previousWeek;
+    const range = isPrevious
+      ? { weekStart: previousWeek.weekStart, weekEnd: previousWeek.weekEnd }
+      : weekStart && weekEnd
+      ? { weekStart, weekEnd }
+      : undefined;
+    const currentPayload = JSON.stringify({ ...range, creditMode: selectedMode });
     if (!idempotencyKeyRef.current || lastPayloadRef.current !== currentPayload) {
       idempotencyKeyRef.current = crypto.randomUUID();
       lastPayloadRef.current = currentPayload;
@@ -73,11 +84,9 @@ export function GenerateWeeklySummaryButton({
     const currentKey = idempotencyKeyRef.current;
 
     try {
-      const { summaryId, noActivity } = await generateWeeklySummary(
-        weekStart && weekEnd ? { weekStart, weekEnd } : undefined
-      );
+      const { summaryId, noActivity } = await generateWeeklySummary(range);
       if (noActivity || !summaryId) {
-        toast.info("No hubo actividad esta semana, así que no se generó un resumen.");
+        toast.info(`No hubo actividad ${isPrevious ? "la semana anterior" : "esta semana"}, así que no se generó un resumen.`);
       } else {
         // Also generate the AI narrative with the selected mode in one step.
         await generateWeeklySummaryNarrative(summaryId, selectedMode, { idempotencyKey: currentKey });
@@ -97,8 +106,9 @@ export function GenerateWeeklySummaryButton({
     }
   }
 
-  async function handleGenerate() {
+  async function handleGenerate(previous: boolean) {
     if (!requireAuth()) return;
+    previousRef.current = previous;
 
     setLoading(true);
     try {
@@ -164,7 +174,7 @@ export function GenerateWeeklySummaryButton({
           type="button"
           variant="outline"
           size="sm"
-          onClick={handleGenerate}
+          onClick={() => handleGenerate(false)}
           disabled={loading}
           className="gap-2"
         >
@@ -175,6 +185,17 @@ export function GenerateWeeklySummaryButton({
           )}
           {loading ? "Generando..." : label}
         </Button>
+        {previousWeek && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => handleGenerate(true)}
+            disabled={loading}
+          >
+            Generar resumen de la semana anterior
+          </Button>
+        )}
       </div>
     </>
   );
