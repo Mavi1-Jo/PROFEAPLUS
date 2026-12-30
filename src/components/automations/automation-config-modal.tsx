@@ -284,7 +284,7 @@ export function AutomationConfigModal({
                 Simulación en Modo Seguro Verificada
               </div>
               <p className="text-emerald-800 text-2xs">
-                Esta simulación anticipa exactamente lo que ocurriría cuando el evento se active, sin enviar mensajes reales, sin costo de IA ni cambios permanentes.
+                Esta simulación muestra lo que ocurriría cuando el evento se active, sin enviar mensajes reales, sin costo de IA ni cambios permanentes.
               </p>
             </div>
 
