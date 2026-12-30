@@ -219,7 +219,7 @@ export default function TerminosPage() {
 
           <section className="space-y-2">
             <h2 className="font-semibold text-base">28. Contacto</h2>
-            <p>Para consultas, el usuario puede contactar a: [Correo de contacto].</p>
+            <p>Para consultas, el usuario puede contactar a: desarrollo.profea@gmail.com.</p>
           </section>
 
           <section className="space-y-2">
