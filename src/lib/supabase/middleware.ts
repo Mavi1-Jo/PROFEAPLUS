@@ -76,6 +76,8 @@ export async function updateSession(request: NextRequest) {
     isPublicPath(pathname) &&
     pathname !== "/terminos" &&
     pathname !== "/privacidad" &&
+    // PROFEA-78: el formulario ARCOP también es para quien ya inició sesión.
+    !pathname.startsWith("/privacidad/") &&
     pathname !== "/reaceptar-terminos" &&
     pathname !== "/reset-password" &&
     pathname !== "/auth/callback"

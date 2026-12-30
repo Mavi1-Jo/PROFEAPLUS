@@ -141,7 +141,7 @@ export default async function StudentProfilePage({
                     <Markdown content={typeof content?.action_plan === 'string' ? content.action_plan : ""} className="text-sm text-indigo-800 dark:text-indigo-200 leading-relaxed" />
                   </div>
                   
-                  <p className="text-xs text-right text-muted-foreground">Última actualización: {new Date(memory.updated_at).toLocaleDateString()}</p>
+                  <p className="text-xs text-right text-muted-foreground">Última actualización: {new Date(memory.updated_at).toLocaleDateString("es-CL")}</p>
                 </div>
               )}
             </CardContent>

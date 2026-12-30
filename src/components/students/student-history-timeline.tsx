@@ -97,7 +97,7 @@ export function StudentHistoryTimeline({ events, error }: StudentHistoryTimeline
               <div className="flex justify-between items-start">
                 <div>{getEventBadge(event.type, event.status)}</div>
                 <span className="text-[10px] text-muted-foreground">
-                  {event.occurredAt ? new Date(event.occurredAt).toLocaleDateString() : ""}
+                  {event.occurredAt ? new Date(event.occurredAt).toLocaleDateString("es-CL") : ""}
                 </span>
               </div>
               <p className="text-xs font-medium text-foreground">{event.title}</p>
