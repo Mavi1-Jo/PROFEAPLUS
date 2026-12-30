@@ -70,7 +70,7 @@ export function ReacceptanceForm() {
           <label htmlFor="reaccept-terms" className="text-sm text-foreground leading-relaxed cursor-pointer">
             Acepto los{" "}
             <Link href="/terminos" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">
-              Terminos y Condiciones de Profe A+
+              Términos y Condiciones de Profe A+
             </Link>
           </label>
         </div>
@@ -87,7 +87,7 @@ export function ReacceptanceForm() {
           <label htmlFor="reaccept-privacy" className="text-sm text-foreground leading-relaxed cursor-pointer">
             Acepto la{" "}
             <Link href="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">
-              Politica de Privacidad de Profe A+
+              Política de Privacidad de Profe A+
             </Link>
           </label>
         </div>
@@ -103,9 +103,9 @@ export function ReacceptanceForm() {
           />
           <label htmlFor="reaccept-responsibility" className="text-sm text-foreground leading-relaxed cursor-pointer">
             <Link href="/responsabilidad-docente" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium block mb-1">
-              Declaracion de Responsabilidad Docente y Uso de Datos de Estudiantes
+              Declaración de Responsabilidad Docente y Uso de Datos de Estudiantes
             </Link>
-            Declaro que soy responsable de los datos de estudiantes que ingreso y que revisare todo contenido generado por IA antes de usarlo.
+            Declaro que soy responsable de los datos de estudiantes que ingreso y que revisaré todo contenido generado por IA antes de usarlo.
           </label>
         </div>
       </div>

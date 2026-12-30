@@ -33,7 +33,7 @@ function safeAuthDebug(error: unknown) {
 
 // Mensaje publico generico: el diagnostico saneado queda solo en logs del operador.
 const AUTH_UNAVAILABLE_MESSAGE =
-  "El servicio de autenticacion no esta disponible por ahora. Intenta nuevamente en unos minutos.";
+  "El servicio de autenticación no está disponible por ahora. Intenta nuevamente en unos minutos.";
 
 function mapAuthError(msg?: string, code?: string): string {
   const m = msg?.toLowerCase() || "";
@@ -43,36 +43,36 @@ function mapAuthError(msg?: string, code?: string): string {
     return "Correo o contrasena incorrectos. Verifica los datos e intenta nuevamente.";
   
   if (m.includes("email not confirmed") || m.includes("email_not_confirmed"))
-    return "Debes confirmar tu correo antes de iniciar sesion. Revisa tu bandeja de entrada o reenvía el correo de confirmacion.";
+    return "Debes confirmar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada o reenvía el correo de confirmación.";
   
   if (m.includes("user already registered") || m.includes("already registered") || c === "user_already_exists")
     return "Ya existe una cuenta con este correo.";
   
   if (m.includes("password should be at least") || m.includes("weak_password") || c === "weak_password")
-    return "La contrasena debe tener al menos 8 caracteres.";
+    return "La contraseña debe tener al menos 8 caracteres.";
   
   if (m.includes("unable to validate email address") || m.includes("invalid email") || c === "invalid_email")
-    return "El formato del correo no es valido.";
+    return "El formato del correo no es válido.";
   
   if (m.includes("over_email_send_rate_limit") || m.includes("rate limit") || m.includes("too many requests") || c === "over_email_send_rate_limit" || m.includes("rate_limit"))
-    return "Se alcanzo el limite de intentos o envios. Espera unos minutos e intenta nuevamente.";
+    return "Se alcanzó el límite de intentos o envíos. Espera unos minutos e intenta nuevamente.";
   
   if (m.includes("token has expired") || m.includes("token_expired") || m.includes("invalid token") || c === "token_expired")
-    return "El enlace expiro o no es valido. Solicita un nuevo enlace.";
+    return "El enlace expiró o no es válido. Solicita un nuevo enlace.";
   
   if (m.includes("auth session missing") || m.includes("session_not_found"))
-    return "No hay sesion activa. Por favor inicia sesion.";
+    return "No hay sesión activa. Por favor inicia sesión.";
 
   if (m.includes("signup disabled") || m.includes("provider disabled"))
-    return "El registro o inicio de sesion por correo no esta disponible por ahora. Intenta mas tarde.";
+    return "El registro o inicio de sesión por correo no está disponible por ahora. Intenta más tarde.";
 
   if (m.includes("invalid api key") || m.includes("project not found"))
     return AUTH_UNAVAILABLE_MESSAGE;
 
   if (m.includes("failed to fetch") || m.includes("network") || m.includes("fetch failed"))
-    return "No se pudo conectar con el servicio de autenticacion. Intenta nuevamente.";
+    return "No se pudo conectar con el servicio de autenticación. Intenta nuevamente.";
 
-  return "No pudimos completar la solicitud de autenticacion. Intenta nuevamente en unos minutos.";
+  return "No pudimos completar la solicitud de autenticación. Intenta nuevamente en unos minutos.";
 }
 
 // LOGIN
@@ -146,24 +146,24 @@ export async function signup(formData: FormData) {
       formData.get("responsibility") === "on";
 
     if (!email || !password) {
-      return { error: "Email y contrasena son requeridos." };
+      return { error: "Email y contraseña son requeridos." };
     }
     if (password.length < 8) {
-      return { error: "La contrasena debe tener al menos 8 caracteres." };
+      return { error: "La contraseña debe tener al menos 8 caracteres." };
     }
     if (password !== confirmPassword) {
-      return { error: "Las contrasenas no coinciden." };
+      return { error: "Las contraseñas no coinciden." };
     }
 
     // Server validates all three explicitly -- no reliance on React state
     if (!termsAccepted) {
-      return { error: "Debes aceptar los Terminos y Condiciones para continuar." };
+      return { error: "Debes aceptar los Términos y Condiciones para continuar." };
     }
     if (!privacyAccepted) {
-      return { error: "Debes aceptar la Politica de Privacidad para continuar." };
+      return { error: "Debes aceptar la Política de Privacidad para continuar." };
     }
     if (!teacherResponsibilityAccepted) {
-      return { error: "Debes aceptar la Declaracion de Responsabilidad Docente para continuar." };
+      return { error: "Debes aceptar la Declaración de Responsabilidad Docente para continuar." };
     }
 
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -253,7 +253,7 @@ export async function resendConfirmation(formData: FormData) {
   }
 
   return {
-    info: "Si el correo esta registrado y pendiente de confirmacion, enviaremos un nuevo enlace." as const,
+    info: "Si el correo está registrado y pendiente de confirmación, enviaremos un nuevo enlace." as const,
   };
 }
 
@@ -278,7 +278,7 @@ export async function requestPasswordReset(formData: FormData) {
   }
 
   return {
-    info: "Si el correo existe en nuestro sistema, enviaremos un enlace para restablecer la contrasena." as const,
+    info: "Si el correo existe en nuestro sistema, enviaremos un enlace para restablecer la contraseña." as const,
   };
 }
 
@@ -292,10 +292,10 @@ export async function updatePassword(formData: FormData) {
     return { error: "Ambos campos son requeridos." };
   }
   if (password.length < 8) {
-    return { error: "La contrasena debe tener al menos 8 caracteres." };
+    return { error: "La contraseña debe tener al menos 8 caracteres." };
   }
   if (password !== confirmPassword) {
-    return { error: "Las contrasenass no coinciden." };
+    return { error: "Las contraseñas no coinciden." };
   }
 
   const supabase = await createClient();
