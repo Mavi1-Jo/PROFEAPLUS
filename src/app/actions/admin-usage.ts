@@ -75,6 +75,26 @@ function known<T extends { error: unknown }>(result: T): T {
   return result;
 }
 
+type Page<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+
+/**
+ * PROFEA-481: la base entrega como máximo 1.000 filas por consulta. Se pide por tramos ordenados por
+ * `key` hasta que no quede nada; si la última clave no avanza, se detiene.
+ */
+async function readAll<T>(key: keyof T, page: (after: string | null) => Page<T>): Promise<T[]> {
+  const rows: T[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const result: { data: T[] | null; error: unknown } = known(await page(after));
+    const data = result.data;
+    if (!data?.length) return rows;
+    const last: string = String(data[data.length - 1][key] ?? "");
+    if (after !== null && last <= after) return rows;
+    rows.push(...data);
+    after = last;
+  }
+}
+
 export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
   await requireAdmin();
   const supabase = createServiceClient();
@@ -110,8 +130,12 @@ export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
     const { count: activeCooldowns } = known(await supabase.from("feature_cooldowns").select("*", { count: "exact", head: true }).gt("cooldown_until", now.toISOString()));
 
     // Para usuarios únicos en 7 días, traemos la data y la contamos en memoria para no armar una query compleja de SQL
-    const { data: users7d } = known(await supabase.from("ai_usage_events").select("user_id").gte("created_at", ago7d));
-    const uniqueUsersSet = new Set((users7d || []).map((u) => u.user_id));
+    // Al avanzar por user_id se saltan los eventos repetidos del último usuario de cada tramo.
+    const users7d = await readAll<{ user_id: string }>("user_id", (after) => {
+      const query = supabase.from("ai_usage_events").select("user_id").gte("created_at", ago7d).order("user_id").limit(1000);
+      return after === null ? query : query.gt("user_id", after);
+    });
+    const uniqueUsersSet = new Set(users7d.map((u) => u.user_id));
 
     const summary: AdminUsageSummary = {
       totalEvents24h: total24h || 0,
@@ -125,7 +149,11 @@ export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
     };
 
     // 2. Uso por task_class (ultimos 7 dias para resumen estático, o según rango para filtrar)
-    const { data: eventsRange } = known(await supabase.from("ai_usage_events").select("task_class, was_blocked, was_degraded, operation, model_tier, task_weight, block_reason").gte("created_at", startDate));
+    type RangeEvent = { id: string; task_class: string | null; was_blocked: boolean | null; was_degraded: boolean | null; operation: string | null; model_tier: string | null; block_reason: string | null };
+    const eventsRange = await readAll<RangeEvent>("id", (after) => {
+      const query = supabase.from("ai_usage_events").select("task_class, was_blocked, was_degraded, operation, model_tier, task_weight, block_reason, id").gte("created_at", startDate).order("id").limit(1000);
+      return after === null ? query : query.gt("id", after);
+    });
     
     const taskClassMap = new Map<string, TaskClassUsage>();
     const operationMap = new Map<string, OperationUsage>();
@@ -134,7 +162,7 @@ export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
     let heavyCount = 0;
     let providerErrorCount = 0;
 
-    if (eventsRange) {
+    {
       for (const ev of eventsRange) {
         if (ev.task_class === "heavy") heavyCount++;
         if (ev.was_blocked && ev.block_reason && (ev.block_reason.toLowerCase().includes("provider") || ev.block_reason.toLowerCase().includes("rate limit"))) {
@@ -220,15 +248,15 @@ export async function getAdminUsageDashboardData(filters?: AdminUsageFilters) {
 
     // 5. Alertas internas
     const alerts: InternalAlert[] = [];
-    const eventsInRangeCount = eventsRange?.length || 0;
+    const eventsInRangeCount = eventsRange.length;
     
     if (eventsInRangeCount > 0) {
-      const blockRate = (summary.blockedEvents7d / eventsInRangeCount) * 100;
+      const blockRate = (eventsRange.filter((ev) => ev.was_blocked).length / eventsInRangeCount) * 100;
       if (blockRate > 25) {
         alerts.push({ id: "high_blocks", type: "danger", title: "Alta tasa de bloqueos", description: `Más del 25% de los eventos están siendo bloqueados (${blockRate.toFixed(1)}%).` });
       }
       
-      const degradeRate = (summary.degradedEvents7d / eventsInRangeCount) * 100;
+      const degradeRate = (eventsRange.filter((ev) => ev.was_degraded).length / eventsInRangeCount) * 100;
       if (degradeRate > 30) {
         alerts.push({ id: "high_degrades", type: "warning", title: "Alta degradación", description: `Más del 30% de los eventos están siendo degradados a tiers inferiores (${degradeRate.toFixed(1)}%).` });
       }
