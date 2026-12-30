@@ -258,10 +258,13 @@ export async function importGradesBulk(
     });
 
     if (error) {
+      // PROFEA-100: el mensaje de la base está en inglés y es técnico; el docente ve un texto claro.
+      console.error("[bulk-grades] RPC import_evaluation_grades_bulk falló:", error.message);
       return {
         success: false,
         importedCount: 0,
-        error: error.message || "Error al registrar las calificaciones en la base de datos.",
+        error:
+          "No pudimos registrar las calificaciones. No se guardó ninguna: revisa que las notas estén entre 1,0 y 7,0 y que los estudiantes pertenezcan al curso, e inténtalo de nuevo.",
       };
     }
 
