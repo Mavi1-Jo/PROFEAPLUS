@@ -40,7 +40,7 @@ function mapAuthError(msg?: string, code?: string): string {
   const c = code?.toLowerCase() || "";
 
   if (m.includes("invalid login credentials") || m.includes("invalid_credentials") || c === "invalid_credentials")
-    return "Correo o contrasena incorrectos. Verifica los datos e intenta nuevamente.";
+    return "Correo o contraseña incorrectos. Verifica los datos e intenta nuevamente.";
   
   if (m.includes("email not confirmed") || m.includes("email_not_confirmed"))
     return "Debes confirmar tu correo antes de iniciar sesión. Revisa tu bandeja de entrada o reenvía el correo de confirmación.";

@@ -134,6 +134,11 @@ export async function buildReportPdfBuffer(report: ReportForPdfExport): Promise<
   lines.push("--------------------------------------------------------------------------------");
   lines.push("Documento generado por Profe A+. Revisar y aprobar antes de utilizar.");
 
+  return renderTextPdf(lines);
+}
+
+/** Texto plano a PDF (Helvetica WinAnsi), con ajuste de línea y páginas. Lo usan informes y pruebas. */
+export function renderTextPdf(lines: string[]): Buffer {
   const printable = lines.flatMap((line) => wrapLine(toWinAnsi(line)));
 
   const pdfPagesTextStreams: string[] = [];

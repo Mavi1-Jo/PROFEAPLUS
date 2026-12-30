@@ -1,13 +1,5 @@
 import { TestPrepDocumentForExport, TestPrepQuestionForExport } from "./test-prep-docx";
-
-function sanitizePdfText(str: string | null | undefined): string {
-  if (!str) return "";
-  return str
-    .replace(/\\/g, "\\\\")
-    .replace(/\(/g, "\\(")
-    .replace(/\)/g, "\\)")
-    .replace(/[\r\n]+/g, " ");
-}
+import { renderTextPdf } from "./report-pdf";
 
 function parseOptions(options: unknown): { label: string; text: string }[] {
   if (!Array.isArray(options)) return [];
@@ -90,67 +82,6 @@ export async function buildTestPrepPdfBuffer(args: {
     }
   }
 
-  // ── Construct PDF 1.4 Binary Streams ──────────────────────────────────────────
-
-  const pdfPagesTextStreams: string[] = [];
-  const linesPerPage = 42;
-  for (let i = 0; i < textLines.length; i += linesPerPage) {
-    const chunk = textLines.slice(i, i + linesPerPage);
-    let streamText = "BT /F1 10 Tf 50 780 Td 14 TL\n";
-    for (const l of chunk) {
-      streamText += `(${sanitizePdfText(l)}) '\n`;
-    }
-    streamText += "ET";
-    pdfPagesTextStreams.push(streamText);
-  }
-
-  if (pdfPagesTextStreams.length === 0) {
-    pdfPagesTextStreams.push("BT /F1 10 Tf 50 780 Td (Sin contenido) ' ET");
-  }
-
-  const numPages = pdfPagesTextStreams.length;
-
-  let pdfObjCount = 0;
-  const offsets: number[] = [];
-
-  let pdf = "%PDF-1.4\n";
-
-  function addObj(content: string): number {
-    pdfObjCount++;
-    offsets[pdfObjCount] = Buffer.byteLength(pdf, "utf8");
-    pdf += `${pdfObjCount} 0 obj\n${content}\nendobj\n`;
-    return pdfObjCount;
-  }
-
-  // 1: Catalog
-  const catalogId = addObj("<< /Type /Catalog /Pages 2 0 R >>");
-
-  // 2: Pages placeholder (will build page ref list)
-  const pageObjIds: number[] = [];
-
-  // Font object
-  const fontObjId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
-
-  for (let i = 0; i < numPages; i++) {
-    const contentsObjId = addObj(`<< /Length ${Buffer.byteLength(pdfPagesTextStreams[i], "utf8")} >>\nstream\n${pdfPagesTextStreams[i]}\nendstream`);
-    const pageObjId = addObj(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${contentsObjId} 0 R /Resources << /Font << /F1 ${fontObjId} 0 R >> >> >>`);
-    pageObjIds.push(pageObjId);
-  }
-
-  // Now overwrite/update Pages object at index 2
-  offsets[2] = Buffer.byteLength(pdf, "utf8");
-  const pagesObj = `2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map(id => `${id} 0 R`).join(" ")}] /Count ${numPages} >>\nendobj\n`;
-  pdf += pagesObj;
-
-  const startXref = Buffer.byteLength(pdf, "utf8");
-  pdf += "xref\n";
-  pdf += `0 ${pdfObjCount + 1}\n`;
-  pdf += "0000000000 65535 f \n";
-  for (let i = 1; i <= pdfObjCount; i++) {
-    const off = String(offsets[i] || 0).padStart(10, "0");
-    pdf += `${off} 00000 n \n`;
-  }
-  pdf += `trailer\n<< /Size ${pdfObjCount + 1} /Root ${catalogId} 0 R >>\nstartxref\n${startXref}\n%%EOF\n`;
-
-  return Buffer.from(pdf, "utf8");
+  // PROFEA-191: mismo render que los informes (acentos, ajuste de línea y fuente válida).
+  return renderTextPdf(textLines.flatMap((line) => line.split(/\r?\n/)));
 }
