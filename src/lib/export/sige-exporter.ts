@@ -233,7 +233,7 @@ export function generateSigeCalificacionesCsv(
   // Prepend UTF-8 BOM (\uFEFF) for Excel Windows compatibility
   const csvContent = "\uFEFF" + [headers.join(";"), ...rows].join("\r\n");
 
-  const cleanCourse = input.courseName.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const cleanCourse = input.courseName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_-]/g, "_");
   const filename = `SIGE_CALIFICACIONES_${cleanCourse}_${new Date().toISOString().slice(0, 10)}.csv`;
 
   return {
@@ -322,7 +322,7 @@ export function generateSigeAsistenciaCsv(
   }
 
   const csvContent = "\uFEFF" + [headers.join(";"), ...rows].join("\r\n");
-  const cleanCourse = input.courseName.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const cleanCourse = input.courseName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9_-]/g, "_");
   const filename = `SIGE_ASISTENCIA_${cleanCourse}_M${input.month}_${input.academicYear}.csv`;
 
   return {

@@ -17,7 +17,7 @@ import { TestPrepExportPanel } from "@/components/test-prep/test-prep-export-pan
 import { TestPrepSharePanel } from "@/components/test-prep/test-prep-share-panel";
 
 export const metadata: Metadata = {
-  title: "Detalle de material | Profe A+",
+  title: "Detalle de material",
 };
 
 export default async function TestPrepDetailPage({

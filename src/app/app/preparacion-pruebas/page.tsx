@@ -7,7 +7,7 @@ import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 import { FileQuestion, Info } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Preparación de pruebas | Profe A+",
+  title: "Preparación de pruebas",
   description: "Crea y gestiona materiales de preparación de pruebas con asistencia de IA.",
 };
 

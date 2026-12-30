@@ -28,7 +28,7 @@ import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 import { AnimatedBackground } from "@/components/landing/animated-background";
 
 export const metadata: Metadata = {
-  title: "Profe A+ | Ecosistema educativo potenciado por IA",
+  title: { absolute: "Profe A+ | Ecosistema educativo potenciado por IA" },
   description:
     "Profe A+ ayuda a docentes a planificar, evaluar, generar informes, reforzamientos y documentos institucionales con IA revisable y aprobación docente.",
 };

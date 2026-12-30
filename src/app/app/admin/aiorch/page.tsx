@@ -4,7 +4,7 @@ import { AiorchControlPlane } from "@/components/admin/aiorch-control-plane";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Orquestación IA | Administración Profe A+",
+  title: "Orquestación IA | Administración",
   description: "Panel de control transparente multi-modelo y enrutamiento por país de Profe A+.",
 };
 

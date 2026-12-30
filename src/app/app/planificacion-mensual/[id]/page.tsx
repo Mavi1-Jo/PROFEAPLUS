@@ -17,7 +17,7 @@ import { MonthlyPlanCalendarView } from "@/components/monthly-planning/monthly-p
 import { MonthlyPlanBulkGenerateMaterialsPanel } from "@/components/monthly-planning/monthly-plan-bulk-generate-materials-panel";
 
 export const metadata: Metadata = {
-  title: "Detalle de planificación | Profe A+",
+  title: "Detalle de planificación",
 };
 
 export default async function MonthlyPlanDetailPage({

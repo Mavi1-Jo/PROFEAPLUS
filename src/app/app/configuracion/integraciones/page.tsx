@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Sparkles, Clock } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Integraciones y LMS | Profe A+",
+  title: "Integraciones y LMS",
   description: "Conecta Google Classroom y plataformas educativas externas para importar tus cursos y alumnos.",
 };
 
