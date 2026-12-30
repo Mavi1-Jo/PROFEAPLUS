@@ -733,7 +733,7 @@ export function simulateAutomationDryRun(
     simulatedSteps,
     requiresHumanReview: template.approval_preference === 'ALWAYS_HUMAN_APPROVAL',
     safetyGuarantees: [
-      'Zero llamadas externas a WhatsApp durante la simulación.',
+      'Cero llamadas externas a WhatsApp durante la simulación.',
       'Cero envío de correos electrónicos automáticos no autorizados.',
       'Protección docente activa (Safe-Off): nada se procesa sin tu autorización previa.',
       'Sin mutación de datos reales en la base de datos.',
