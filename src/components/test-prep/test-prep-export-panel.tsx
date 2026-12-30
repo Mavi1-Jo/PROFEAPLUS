@@ -186,6 +186,13 @@ export function TestPrepExportPanel({
                         <p className="text-xs font-medium text-foreground truncate">
                           {filename}
                         </p>
+                        {exp.audience && (
+                          <p className="text-[11px] font-medium text-foreground">
+                            {exp.audience === "student"
+                              ? "Versión estudiante, sin respuestas"
+                              : "Versión docente"}
+                          </p>
+                        )}
                         <p className="text-[11px] text-muted-foreground">
                           {dateStr}
                           {size ? ` · ${size}` : ""}
