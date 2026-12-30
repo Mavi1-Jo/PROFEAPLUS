@@ -122,8 +122,8 @@ describe("Stage 06 Test Prep - Unit & Integration Certification", () => {
     expect(studentPdfHeader).toEqual("%PDF-1.4");
     expect(teacherPdfHeader).toEqual("%PDF-1.4");
 
-    const studentText = studentPdf.toString("utf8");
-    const teacherText = teacherPdf.toString("utf8");
+    const studentText = studentPdf.toString("latin1");
+    const teacherText = teacherPdf.toString("latin1");
 
     expect(studentText).toContain("VERSIÓN ESTUDIANTE");
     expect(teacherText).toContain("VERSIÓN DOCENTE");

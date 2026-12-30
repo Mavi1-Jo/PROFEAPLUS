@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { exportTestPrepDocumentDocx } from "@/app/actions/test-prep";
+import { exportTestPrepDocumentDocx, exportTestPrepDocumentPdf } from "@/app/actions/test-prep";
 import type {
   TestPrepExportSummary,
   TestPrepDocumentStatus,
@@ -25,8 +25,8 @@ interface TestPrepExportPanelProps {
   exports: TestPrepExportSummary[];
 }
 
-function filenameFromId(exportId: string): string {
-  return `preparacion-prueba-${exportId.slice(0, 8)}.docx`;
+function filenameFromId(exportId: string, format: "docx" | "pdf"): string {
+  return `preparacion-prueba-${exportId.slice(0, 8)}.${format}`;
 }
 
 function formatBytes(bytes: number | null): string {
@@ -55,11 +55,18 @@ export function TestPrepExportPanel({
     .filter((e) => e.status === "ready")
     .slice(0, 3);
 
-  function handleGenerate() {
+  // PROFEA-191: la exportación a PDF existía y ningún botón la ofrecía.
+  const [format, setFormat] = useState<"docx" | "pdf">("docx");
+
+  function handleGenerate(next: "docx" | "pdf") {
+    setFormat(next);
     setError(null);
     setLastFilename(null);
     startTransition(async () => {
-      const result = await exportTestPrepDocumentDocx(documentId);
+      const result =
+        next === "pdf"
+          ? await exportTestPrepDocumentPdf(documentId)
+          : await exportTestPrepDocumentDocx(documentId);
       if (result.ok) {
         setLastFilename(result.data.filename);
         router.refresh();
@@ -107,12 +114,11 @@ export function TestPrepExportPanel({
               </div>
               <div>
                 <p className="text-sm font-medium text-foreground">
-                  Exportar DOCX
+                  Exportar DOCX o PDF
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5 max-w-lg">
-                  Descarga una versión editable en Word con las preguntas
-                  ordenadas
-                  {" "}y la clave de respuestas al final.
+                  Descarga la versión docente, en Word editable o en PDF, con las
+                  preguntas ordenadas y la clave de respuestas al final.
                 </p>
               </div>
             </div>
@@ -136,11 +142,11 @@ export function TestPrepExportPanel({
 
             <button
               type="button"
-              onClick={handleGenerate}
+              onClick={() => handleGenerate("docx")}
               disabled={isPending}
               className="inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isPending ? (
+              {isPending && format === "docx" ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Generando DOCX…
@@ -149,6 +155,24 @@ export function TestPrepExportPanel({
                 <>
                   <FileOutput className="w-4 h-4" />
                   Generar DOCX
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleGenerate("pdf")}
+              disabled={isPending}
+              className="ml-3 inline-flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isPending && format === "pdf" ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Generando PDF…
+                </>
+              ) : (
+                <>
+                  <FileOutput className="w-4 h-4" />
+                  Generar PDF
                 </>
               )}
             </button>
@@ -168,7 +192,7 @@ export function TestPrepExportPanel({
           {readyExports.length > 0 && (
             <div className="border-t divide-y">
               {readyExports.map((exp) => {
-                const filename = filenameFromId(exp.id);
+                const filename = filenameFromId(exp.id, exp.format);
                 const dateStr = new Date(exp.created_at).toLocaleDateString(
                   "es-CL",
                   { day: "numeric", month: "short", year: "numeric" }

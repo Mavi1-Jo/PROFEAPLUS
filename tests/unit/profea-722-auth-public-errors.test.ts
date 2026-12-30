@@ -79,6 +79,6 @@ describe("PROFEA-722 errores de autenticacion publicos saneados", () => {
   it("los errores accionables del usuario se conservan", async () => {
     signIn.mockResolvedValue({ error: { message: "Invalid login credentials", code: "invalid_credentials" } });
     const r = (await login(loginForm())) as { error?: string };
-    expect(r.error).toMatch(/Correo o contrasena incorrectos/);
+    expect(r.error).toMatch(/Correo o contraseña incorrectos/);
   });
 });
