@@ -1,5 +1,6 @@
 "use server";
 
+import { testPrepExportAudience } from "@/lib/test-prep/export-audience";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { runWithAiCredits } from "@/lib/ai-credit-guard";
@@ -203,6 +204,8 @@ export type TestPrepExportSummary = {
   file_size_bytes: number | null;
   created_at: string;
   expires_at: string | null;
+  /** PROFEA-676: a quién corresponde el archivo; sin dato en archivos antiguos. */
+  audience?: "teacher" | "student" | null;
 };
 
 export type TestPrepShareLinkSummary = {
@@ -1706,7 +1709,7 @@ export async function getTestPrepDocument(
       .order("order_index", { ascending: true }),
     supabase
       .from("test_prep_exports")
-      .select("id, format, status, file_size_bytes, created_at, expires_at")
+      .select("id, format, status, file_size_bytes, created_at, expires_at, storage_path")
       .eq("document_id", documentId)
       .eq("user_id", user.id)
       .is("deleted_at", null)
@@ -1749,7 +1752,11 @@ export async function getTestPrepDocument(
     data: {
       ...(doc as TestPrepDocument),
       questions: (questionsRes.data ?? []) as TestPrepQuestion[],
-      exports: (exportsRes.data ?? []) as TestPrepExportSummary[],
+      // La ruta del archivo no sale al navegador: solo a quién corresponde.
+      exports: (exportsRes.data ?? []).map(({ storage_path, ...exported }) => ({
+        ...exported,
+        audience: testPrepExportAudience(storage_path as string | null),
+      })) as TestPrepExportSummary[],
       shareLinks,
     },
   };
