@@ -67,7 +67,7 @@ export async function buildTestPrepPdfBuffer(args: {
 
   if (!isStudent && doc.include_answers && sorted.length > 0) {
     textLines.push("--------------------------------------------------------------------------------");
-    textLines.push("CLAVE DE RESPUESTAS Y EXPLICACION DOCENTE (USO DOCENTE ONLY)");
+    textLines.push("CLAVE DE RESPUESTAS Y EXPLICACION DOCENTE (SOLO USO DOCENTE)");
     textLines.push(" ");
 
     for (const q of sorted) {
