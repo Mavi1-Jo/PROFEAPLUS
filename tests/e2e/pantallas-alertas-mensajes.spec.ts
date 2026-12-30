@@ -352,13 +352,13 @@ test("pendiente de contacto: redactar la comunicación al apoderado como borrado
   await close();
 });
 
-test("seguimiento de entregas (MF04): se ve y se simula, y avisa que aún no se ejecuta sola (no se puede activar)", async ({ browser }) => {
+test("seguimiento de entregas (MF04): se ve, se simula, se activa y se pausa (piloto conectado)", async ({ browser }) => {
   const { page, errors, close } = await teacherPage(browser);
   await abrir(page, `${BASE}/app/automatizaciones`);
   const card = page.getByTestId("template-card-MF04");
   await expect(card).toBeVisible();
-  // PROFEA-36/39 (Owner, 28-12): el motor aún no está conectado; nada se activa y la tarjeta lo dice.
-  await expect(card.getByText("Aún no se ejecuta sola: puedes ver cómo funciona y simularla")).toBeVisible();
+  // 30-12 (Owner): MF04 es el piloto conectado: ya no dice "aún no se ejecuta sola" y se puede activar.
+  await expect(card.getByText("Aún no se ejecuta sola")).toHaveCount(0);
   await expect(card.getByTestId("badge-active-status")).toHaveCount(0);
   await page.getByTestId("btn-configure-MF04").click();
 
@@ -366,14 +366,13 @@ test("seguimiento de entregas (MF04): se ve y se simula, y avisa que aún no se 
   await expect(modal).toBeVisible();
   await expect(modal.getByText("Seguimiento de entregas")).toBeVisible();
   await expect(modal.getByText(/Cómo funciona este flujo/)).toBeVisible();
-  await expect(page.getByTestId("blocked-notice")).toContainText("Aún no se ejecuta sola");
-  await expect(page.getByTestId("btn-activate-automation")).toBeDisabled();
-  await expect(page.getByTestId("btn-save-paused")).toHaveCount(0);
-  // El modal usa el ancho pensado (672 px) y su contenido no se corta por el borde.
+  await expect(page.getByTestId("blocked-notice")).toHaveCount(0);
+  await expect(page.getByTestId("btn-activate-automation")).toBeEnabled();
+  await expect(page.getByTestId("btn-save-paused")).toBeVisible();
   const medida = await modal.evaluate((el) => ({ ancho: el.getBoundingClientRect().width, corta: el.scrollWidth > el.clientWidth + 1 }));
   expect(medida.ancho).toBeGreaterThan(600);
   expect(medida.corta).toBe(false);
-  await shot(page, "f1-seguimiento-entregas-aun-no-se-ejecuta-sola");
+  await shot(page, "f1-seguimiento-entregas-activable");
 
   await page.getByTestId("modal-tab-preview").click();
   await expect(page.getByText("Simulación en Modo Seguro Verificada")).toBeVisible();
@@ -382,9 +381,22 @@ test("seguimiento de entregas (MF04): se ve y se simula, y avisa que aún no se 
   await expect(page.getByText(/Garantías de Seguridad PROFE A\+/)).toBeVisible();
   await shot(page, "f2-seguimiento-entregas-simulacion-segura");
 
-  // Nada queda guardado como activo.
+  // Activar: queda una definición ENABLED del docente.
+  await page.getByTestId("modal-tab-config").click();
+  await page.getByTestId("btn-activate-automation").click();
+  await expect(page.getByText(/activada con éxito/)).toBeVisible({ timeout: 20_000 });
   const activas = await query("SELECT count(*)::int AS n FROM public.automation_definitions WHERE teacher_id = $1 AND status = 'ENABLED'", [TEACHER]);
-  expect(activas[0].n).toBe(0);
+  expect(activas[0].n).toBe(1);
+
+  // Pausar desde "Mis Flujos" y dejar todo como estaba para las pruebas siguientes.
+  await page.getByTestId("tab-active").click();
+  const pausar = page.locator('[data-testid^="btn-pause-"]');
+  await expect(pausar).toHaveCount(1);
+  await shot(page, "f3-seguimiento-entregas-activa");
+  await pausar.click();
+  await expect(page.locator('[data-testid^="btn-resume-"]')).toHaveCount(1, { timeout: 20_000 });
+  const tras = await query("SELECT count(*)::int AS n FROM public.automation_definitions WHERE teacher_id = $1 AND status = 'ENABLED'", [TEACHER]);
+  expect(tras[0].n).toBe(0);
 
   expect(errors).toEqual([]);
   await close();
