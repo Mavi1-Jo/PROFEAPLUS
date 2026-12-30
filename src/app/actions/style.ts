@@ -1,5 +1,6 @@
 "use server";
 
+import { aiResponseText, parseAiObject, requireAiAnyField } from "@/lib/ai/output-validation";
 import { createClient } from "@/lib/supabase/server";
 import { runAiOperation, type AiOrchestrationRequest, type AiOperationResult } from "@/lib/ai-orchestration";
 import { runWithProfeaUsage } from "@/lib/profea-usage";
@@ -79,7 +80,7 @@ export async function generateStyleProfile(samples: string, options?: { idempote
       legacyEventType: "generate_style",
       idempotencyKey: options?.idempotencyKey,
       execute: async (usageCtx) => {
-        return await _styleDeps.runAiOperation({
+        const aiResponse = await _styleDeps.runAiOperation({
           operationKey: "style.generate",
           usageContext: usageCtx,
           prompt:
@@ -135,21 +136,13 @@ export async function generateStyleProfile(samples: string, options?: { idempote
             persistMetrics: true,
           },
         });
+        // PROFEA-673: se valida aquí para que una respuesta inservible no cuente como uso.
+        requireAiAnyField(parseAiObject(aiResponseText(aiResponse)), "tone", "formality", "common_phrases", "dos", "donts");
+        return aiResponse;
       },
     });
 
-    const resObj = response as { result?: { text?: string } | string; text?: string } | string;
-    const responseText =
-      typeof resObj === "string"
-        ? resObj
-        : typeof resObj?.result === "string"
-          ? resObj.result
-          : resObj?.result?.text ?? resObj?.text;
-    if (!responseText) {
-      throw new Error("Empty response from AI");
-    }
-
-    return JSON.parse(responseText);
+    return parseAiObject(aiResponseText(response));
   } catch (error) {
     console.error("[STYLE_GENERATION_ERROR]", safeErrorInfo(error));
     throw new Error(mapUserFacingError(error));

@@ -12,6 +12,7 @@ import { StudentHistoryTimeline } from "@/components/students/student-history-ti
 import { GuardianConsentModal } from "@/components/students/guardian-consent-modal";
 import { getStudentEvidencePortfolio } from "@/app/actions/evidence-center";
 import { StudentEvidenceCenter } from "@/components/students/student-evidence-center";
+import { memoryIsOutdated } from "@/lib/students/memory-freshness";
 
 export default async function StudentProfilePage({
   params,
@@ -37,6 +38,7 @@ export default async function StudentProfilePage({
   ]);
 
   const content = memory?.content_json;
+  const memoryOutdated = history.success && memoryIsOutdated(memory?.updated_at, history.events);
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -115,6 +117,11 @@ export default async function StudentProfilePage({
                 </div>
               ) : (
                 <div className="space-y-6 animate-fade-in mt-2">
+                  {memoryOutdated && (
+                    <p role="status" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+                      Hay antecedentes nuevos o modificados después de esta memoria. Revísala antes de usarla.
+                    </p>
+                  )}
                   <div>
                     <h4 className="font-semibold text-foreground flex items-center mb-2">
                        <TrendingUp className="w-4 h-4 mr-1 text-green-600" /> Fortalezas Detectadas
@@ -141,7 +148,7 @@ export default async function StudentProfilePage({
                     <Markdown content={typeof content?.action_plan === 'string' ? content.action_plan : ""} className="text-sm text-indigo-800 dark:text-indigo-200 leading-relaxed" />
                   </div>
                   
-                  <p className="text-xs text-right text-muted-foreground">Última actualización: {new Date(memory.updated_at).toLocaleDateString()}</p>
+                  <p className="text-xs text-right text-muted-foreground">Última actualización: {new Date(memory.updated_at).toLocaleDateString("es-CL")}</p>
                 </div>
               )}
             </CardContent>

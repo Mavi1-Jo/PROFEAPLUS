@@ -1,5 +1,6 @@
 "use server";
 
+import { AiOutputError, requireAiObject, requireAiText } from "@/lib/ai/output-validation";
 import { createClient } from "@/lib/supabase/server";
 import { requireCurrentLegalAcceptance, isLegalAcceptanceRequiredError } from "@/lib/legal/server-legal-guard";
 import { assertTextWithinLimit, compactArray, limitTextWithInfo, buildLimitNoticeMetadata, mergeLimitNotices, DATA_LIMITS } from "@/lib/data-limits";
@@ -278,7 +279,11 @@ Responde con JSON válido según el esquema exacto.`;
       });
 
       // Step 2: parse and validate
-      const parsed = JSON.parse(aiResult.text ?? "{}") as {
+      // Un texto que no es JSON sigue fallando con su propio error; aquí se rechaza además lo incompleto.
+      const output = requireAiObject(JSON.parse(aiResult.text ?? "{}"));
+      requireAiText(output, "improved_text");
+      if (!Number.isFinite(Number(output.overall_score ?? NaN))) throw new AiOutputError();
+      const parsed = output as unknown as {
         overall_score: number;
         risk_level: string;
         findings: QualityCheckFinding[];

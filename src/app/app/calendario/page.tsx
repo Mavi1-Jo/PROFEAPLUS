@@ -5,7 +5,7 @@ import { CalendarDays, Info } from "lucide-react";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export const metadata = {
-  title: "Calendario Docente — Profe A+",
+  title: "Calendario Docente",
   description:
     "Calendario unificado con evaluaciones, planificaciones mensuales y tareas pedagógicas.",
 };

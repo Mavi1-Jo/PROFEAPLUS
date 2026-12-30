@@ -7,7 +7,7 @@ import { AccountCountryConfirm } from "@/components/account/account-country-conf
 import { getAccountCountryStatus } from "@/app/actions/account-country";
 
 export const metadata = {
-  title: "País y Localización Regional — Profe A+",
+  title: "País y Localización Regional",
   description:
     "Configura la escala de calificación, terminología educativa y marco curricular de tu país.",
 };

@@ -39,6 +39,10 @@ export function failure(
 }
 
 export function mapDatabaseError(err: unknown): ActionResult<never> {
+  // PostgREST `.single()` sin filas (registro inexistente o ajeno) llega como objeto simple.
+  if ((err as { code?: unknown } | null)?.code === "PGRST116") {
+    return failure("NOT_FOUND", "El registro solicitado no existe.");
+  }
   const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
   
   if (msg.includes("unauthorized") || msg.includes("forbidden") || msg.includes("owner mismatch") || msg.includes("does not belong")) {

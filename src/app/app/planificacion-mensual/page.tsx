@@ -8,7 +8,7 @@ import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 import { CalendarDays, Info } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Planificación mensual | Profe A+",
+  title: "Planificación mensual",
   description: "Organiza un mes de clases a partir de tu temario, pauta u objetivo curricular.",
 };
 

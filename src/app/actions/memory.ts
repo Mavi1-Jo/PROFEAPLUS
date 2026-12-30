@@ -1,5 +1,6 @@
 "use server";
 
+import { aiResponseText, parseAiObject, requireAiAnyField } from "@/lib/ai/output-validation";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { runAiOperation, type AiOrchestrationRequest, type AiOperationResult } from "../../lib/ai-orchestration";
@@ -284,7 +285,7 @@ export async function generateStudentMemory(
       idempotencyKey,
       metadata: { student_id: studentId },
       execute: async (usageCtx) => {
-        return await _memoryDeps.runAiOperation({
+        const aiResponse = await _memoryDeps.runAiOperation({
           operationKey: "memory.generate",
           usageContext: usageCtx,
           prompt: safePromptContext,
@@ -328,26 +329,13 @@ export async function generateStudentMemory(
             persistMetrics: true,
           },
         });
+        // PROFEA-673: se valida aquí para que una respuesta inservible no cuente como uso.
+        requireAiAnyField(parseAiObject(aiResponseText(aiResponse)), "strengths", "improvements", "evolution", "action_plan");
+        return aiResponse;
       },
     });
 
-    const resObj = response as { result?: { text?: string } | string; text?: string } | string;
-    const memoryText =
-      typeof resObj === "string"
-        ? resObj
-        : typeof resObj?.result === "string"
-          ? resObj.result
-          : resObj?.result?.text ?? resObj?.text;
-    if (!memoryText) {
-      throw new Error("No se pudo generar la memoria pedagógica. Inténtalo nuevamente.");
-    }
-
-    let parsedContent: Record<string, unknown>;
-    try {
-      parsedContent = JSON.parse(memoryText);
-    } catch {
-      throw new Error("No se pudo generar la memoria pedagógica. Inténtalo nuevamente.");
-    }
+    const parsedContent = parseAiObject(aiResponseText(response));
 
     // Auto-save generated draft with safe_source_references
     await _memoryDeps.saveStudentMemory(studentId, parsedContent, { references: sourceReferences });
@@ -393,6 +381,8 @@ export type StudentHistoryEvent = {
   type: StudentHistoryEventType;
   sourceId: string;
   occurredAt: string;
+  /** PROFEA-278: última modificación del registro; `occurredAt` es cuándo ocurrió. */
+  changedAt?: string;
   title: string;
   summary: string;
   status: StudentHistoryEventStatus;
@@ -461,19 +451,19 @@ export async function getStudentHistory(studentId: string, client?: unknown, exi
     // 3. Fetch submissions, gradebook entries, grading records
     const subsPromise = supabase
       .from("assessment_submissions")
-      .select("id, evaluation_id, evaluation_student_id, submission_status, submitted_at, grade_numeric, created_at")
+      .select("id, evaluation_id, evaluation_student_id, submission_status, submitted_at, grade_numeric, created_at, updated_at")
       .eq("student_id", studentId)
       .eq("user_id", user.id);
 
     const gbPromise = supabase
       .from("gradebook_entries")
-      .select("id, evaluation_id, evaluation_student_id, grade_numeric, status, published_at, created_at")
+      .select("id, evaluation_id, evaluation_student_id, grade_numeric, status, published_at, created_at, updated_at")
       .eq("student_id", studentId)
       .eq("user_id", user.id);
 
     const recPromise = supabase
       .from("grading_records")
-      .select("id, evaluation_id, approved_score, status, approved_at, created_at")
+      .select("id, evaluation_id, approved_score, status, approved_at, created_at, updated_at")
       .eq("student_id", studentId)
       .eq("user_id", user.id);
 
@@ -513,6 +503,7 @@ export async function getStudentHistory(studentId: string, client?: unknown, exi
         type: "report",
         sourceId: report.id as string,
         occurredAt: (report.created_at || report.updated_at) as string,
+        changedAt: (report.updated_at as string | null) ?? undefined,
         title: (report.title || "Informe Pedagógico") as string,
         summary: `Informe (${report.report_type || "General"})`,
         status: ((report.status as string) || "draft") as StudentHistoryEventStatus,
@@ -594,6 +585,9 @@ export async function getStudentHistory(studentId: string, client?: unknown, exi
         sourceId: sourceId as string,
         evaluationId: evalId,
         occurredAt: occurredAt as string,
+        changedAt: [gb?.updated_at, rec?.updated_at, sub?.updated_at]
+          .filter((value): value is string => typeof value === "string")
+          .sort((x, y) => Date.parse(y) - Date.parse(x))[0],
         title,
         summary,
         status,

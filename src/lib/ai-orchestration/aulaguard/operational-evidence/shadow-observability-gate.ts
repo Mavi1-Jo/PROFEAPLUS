@@ -131,6 +131,7 @@ export function aggregateShadowEvidence(
       continue;
     }
 
+    const repeatedEventId = eventIds.has(row.event_id);
     eventIds.add(row.event_id);
 
     if (row.operation_key === "unknown") {
@@ -140,7 +141,7 @@ export function aggregateShadowEvidence(
       eventsByOp[row.operation_key] = (eventsByOp[row.operation_key] || 0) + 1;
     }
 
-    if (row.duplicate_execution_suspected === true) {
+    if (repeatedEventId || row.duplicate_execution_suspected === true) {
       duplicateEvents++;
     }
 

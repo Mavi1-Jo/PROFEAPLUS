@@ -14,7 +14,7 @@ import { PROFEA_COPY } from "@/lib/copy/profea-copy";
 import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 
 export const metadata: Metadata = {
-  title: "Documentos escolares | PROFEA",
+  title: "Documentos escolares",
   description: "Crea y gestiona documentos escolares para reuniones, UTP, coordinación interna y seguimiento pedagógico.",
 };
 

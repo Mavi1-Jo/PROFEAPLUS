@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { FileText, AlertCircle, Download } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Material compartido | Profe A+",
+  title: "Material compartido",
 };
 
 function hashToken(token: string): string {

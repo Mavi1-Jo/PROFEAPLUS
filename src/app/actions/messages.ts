@@ -1,4 +1,5 @@
 "use server";
+import { parseAiObject, requireAiText } from "@/lib/ai/output-validation";
 import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 
 import { createClient } from "@/lib/supabase/server";
@@ -165,7 +166,9 @@ Debes responder usando el esquema JSON proporcionado.`;
       });
       const responseText = response.text;
       if (!responseText) throw new Error("Empty response from AI");
-      return JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
+      const output = parseAiObject(responseText);
+      requireAiText(output, "body");
+      return output as { subject: string; body: string; call_to_action: string };
     },
   });
 
@@ -422,7 +425,9 @@ Responde en el esquema JSON indicado.`;
       });
       const responseText = response.text;
       if (!responseText) throw new Error("Respuesta vacía del modelo");
-      return JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
+      const output = parseAiObject(responseText);
+      requireAiText(output, "body");
+      return output as { subject: string; body: string; call_to_action: string };
     },
   });
 
@@ -577,7 +582,9 @@ Responde en el esquema JSON indicado.`;
       });
       const responseText = response.text;
       if (!responseText) throw new Error("Respuesta vacía del modelo");
-      return JSON.parse(responseText) as { subject: string; body: string; call_to_action: string };
+      const output = parseAiObject(responseText);
+      requireAiText(output, "body");
+      return output as { subject: string; body: string; call_to_action: string };
     },
   });
 
