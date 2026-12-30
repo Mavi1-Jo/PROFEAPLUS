@@ -89,7 +89,7 @@ export function TermsGateClient({
               <label htmlFor="gate-terms" className="text-sm text-foreground leading-relaxed cursor-pointer">
                 Acepto los{" "}
                 <a href="/terminos" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">
-                  Terminos y Condiciones de Profe A+
+                  Términos y Condiciones de Profe A+
                 </a>
               </label>
             </div>
@@ -107,7 +107,7 @@ export function TermsGateClient({
               <label htmlFor="gate-privacy" className="text-sm text-foreground leading-relaxed cursor-pointer">
                 Acepto la{" "}
                 <a href="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium">
-                  Politica de Privacidad de Profe A+
+                  Política de Privacidad de Profe A+
                 </a>
               </label>
             </div>
@@ -124,9 +124,9 @@ export function TermsGateClient({
               />
               <label htmlFor="gate-responsibility" className="text-sm text-foreground leading-relaxed cursor-pointer">
                 <a href="/responsabilidad-docente" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium block mb-1">
-                  Declaracion de Responsabilidad Docente y Uso de Datos de Estudiantes
+                  Declaración de Responsabilidad Docente y Uso de Datos de Estudiantes
                 </a>
-                Declaro que soy responsable de los datos de estudiantes que ingreso y que revisare todo contenido generado por IA antes de usarlo.
+                Declaro que soy responsable de los datos de estudiantes que ingreso y que revisaré todo contenido generado por IA antes de usarlo.
               </label>
             </div>
           )}
