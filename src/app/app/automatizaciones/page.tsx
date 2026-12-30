@@ -12,7 +12,7 @@ import { AuthModalTrigger } from "@/components/auth/auth-modal-trigger";
 import { Info } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Automatizaciones Pedagógicas | Profe A+",
+  title: "Automatizaciones Pedagógicas",
   description:
     "Centro de reglas y automatizaciones docentes: alertas de asistencia, tareas y comunicaciones con control humano.",
 };

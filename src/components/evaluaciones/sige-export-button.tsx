@@ -183,7 +183,7 @@ export function SigeExportButton({
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
                 data-testid="confirm-download-sige-csv"
               >
-                <Download className="w-4 h-4 mr-1.5" /> Descargar {exportResult.filename}
+                <Download className="w-4 h-4 mr-1.5" /> Descargar planilla (CSV)
               </Button>
             </div>
           </div>
