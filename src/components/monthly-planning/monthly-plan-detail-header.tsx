@@ -1,6 +1,7 @@
 import { CalendarDays, Clock, Users, FileQuestion } from "lucide-react";
 import type { MonthlyPlan, MonthlyPlanStatus } from "@/app/actions/monthly-planning";
 import Link from "next/link";
+import { MonthlyPlanDeleteButton } from "@/components/monthly-planning/monthly-plan-delete-button";
 import { Button } from "@/components/ui/button";
 
 const STATUS_LABELS: Record<MonthlyPlanStatus, string> = {
@@ -62,6 +63,7 @@ export function MonthlyPlanDetailHeader({ plan }: MonthlyPlanDetailHeaderProps) 
           >
             {STATUS_LABELS[status] ?? status}
           </span>
+          <MonthlyPlanDeleteButton planId={plan.id} />
         </div>
       </div>
 
