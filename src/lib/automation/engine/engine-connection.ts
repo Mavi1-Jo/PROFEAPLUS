@@ -7,7 +7,11 @@
  *
  * Al conectar un evento (emisor + ejecutor programado + prueba), se agrega aquí y solo aquí.
  */
-export const CONNECTED_TRIGGER_EVENTS: ReadonlySet<string> = new Set<string>([]);
+export const CONNECTED_TRIGGER_EVENTS: ReadonlySet<string> = new Set<string>([
+  // MF04 (piloto, aprobado por el Owner el 30-12): el ciclo diario /api/cron/automatizaciones emite
+  // un evento por tarea vencida y deja solo borradores y pendientes; nunca envía mensajes.
+  'task.overdue',
+]);
 
 export const ENGINE_NOT_CONNECTED_MESSAGE =
   'Aún no se ejecuta sola en Profe A+. Hoy puedes ver cómo funciona y su simulación; la activaremos cuando esté conectada.';

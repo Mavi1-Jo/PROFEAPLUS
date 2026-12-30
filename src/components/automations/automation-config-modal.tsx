@@ -49,7 +49,7 @@ export function AutomationConfigModal({
 }: AutomationConfigModalProps) {
   const [courseId, setCourseId] = useState<string>("");
   const [approvalPreference, setApprovalPreference] = useState<
-    "ALWAYS_HUMAN_APPROVAL" | "AUTO_ALLOWED"
+    "ALWAYS_HUMAN_APPROVAL" | "AUTO_ALLOWED" | "POLICY_OPTIONAL"
   >("ALWAYS_HUMAN_APPROVAL");
   const [activeTab, setActiveTab] = useState<"config" | "preview">("config");
   const [simulation, setSimulation] = useState<DryRunSimulationResult | null>(null);
@@ -58,8 +58,8 @@ export function AutomationConfigModal({
   useEffect(() => {
     if (template) {
       setApprovalPreference(
-        template.approvalPreference === "AUTO_ALLOWED"
-          ? "AUTO_ALLOWED"
+        template.approvalPreference === "AUTO_ALLOWED" || template.approvalPreference === "POLICY_OPTIONAL"
+          ? template.approvalPreference
           : "ALWAYS_HUMAN_APPROVAL"
       );
       if (courses.length > 0 && !courseId) {
@@ -233,6 +233,29 @@ export function AutomationConfigModal({
                 Tu aprobación antes de enviar
               </Label>
               <div className="space-y-2">
+                {template.approvalPreference === "POLICY_OPTIONAL" ? (
+                  // Flujos que solo dejan borradores y pendientes (ej. seguimiento de entregas): nada sale
+                  // sin que el docente lo revise y lo envíe él mismo desde sus Comunicaciones.
+                  <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-border bg-card cursor-pointer hover:border-primary/50 text-xs">
+                    <input
+                      type="radio"
+                      name="approval"
+                      data-testid="approval-drafts-only"
+                      checked={approvalPreference === "POLICY_OPTIONAL"}
+                      onChange={() => setApprovalPreference("POLICY_OPTIONAL")}
+                      className="mt-0.5"
+                    />
+                    <div>
+                      <span className="font-semibold text-foreground flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+                        Deja borradores y pendientes para que los revises (Recomendado)
+                      </span>
+                      <p className="text-muted-foreground text-2xs mt-0.5">
+                        Profe A+ prepara el borrador y te avisa. No envía nada: tú lo revisas y lo envías cuando quieras.
+                      </p>
+                    </div>
+                  </label>
+                ) : (
                 <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-border bg-card cursor-pointer hover:border-primary/50 text-xs">
                   <input
                     type="radio"
@@ -251,6 +274,7 @@ export function AutomationConfigModal({
                     </p>
                   </div>
                 </label>
+                )}
 
                 {template.approvalPreference === "AUTO_ALLOWED" && (
                   <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-border bg-card cursor-pointer hover:border-primary/50 text-xs">
