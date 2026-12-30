@@ -381,6 +381,8 @@ export type StudentHistoryEvent = {
   type: StudentHistoryEventType;
   sourceId: string;
   occurredAt: string;
+  /** PROFEA-278: última modificación del registro; `occurredAt` es cuándo ocurrió. */
+  changedAt?: string;
   title: string;
   summary: string;
   status: StudentHistoryEventStatus;
@@ -449,19 +451,19 @@ export async function getStudentHistory(studentId: string, client?: unknown, exi
     // 3. Fetch submissions, gradebook entries, grading records
     const subsPromise = supabase
       .from("assessment_submissions")
-      .select("id, evaluation_id, evaluation_student_id, submission_status, submitted_at, grade_numeric, created_at")
+      .select("id, evaluation_id, evaluation_student_id, submission_status, submitted_at, grade_numeric, created_at, updated_at")
       .eq("student_id", studentId)
       .eq("user_id", user.id);
 
     const gbPromise = supabase
       .from("gradebook_entries")
-      .select("id, evaluation_id, evaluation_student_id, grade_numeric, status, published_at, created_at")
+      .select("id, evaluation_id, evaluation_student_id, grade_numeric, status, published_at, created_at, updated_at")
       .eq("student_id", studentId)
       .eq("user_id", user.id);
 
     const recPromise = supabase
       .from("grading_records")
-      .select("id, evaluation_id, approved_score, status, approved_at, created_at")
+      .select("id, evaluation_id, approved_score, status, approved_at, created_at, updated_at")
       .eq("student_id", studentId)
       .eq("user_id", user.id);
 
@@ -501,6 +503,7 @@ export async function getStudentHistory(studentId: string, client?: unknown, exi
         type: "report",
         sourceId: report.id as string,
         occurredAt: (report.created_at || report.updated_at) as string,
+        changedAt: (report.updated_at as string | null) ?? undefined,
         title: (report.title || "Informe Pedagógico") as string,
         summary: `Informe (${report.report_type || "General"})`,
         status: ((report.status as string) || "draft") as StudentHistoryEventStatus,
@@ -582,6 +585,9 @@ export async function getStudentHistory(studentId: string, client?: unknown, exi
         sourceId: sourceId as string,
         evaluationId: evalId,
         occurredAt: occurredAt as string,
+        changedAt: [gb?.updated_at, rec?.updated_at, sub?.updated_at]
+          .filter((value): value is string => typeof value === "string")
+          .sort((x, y) => Date.parse(y) - Date.parse(x))[0],
         title,
         summary,
         status,
