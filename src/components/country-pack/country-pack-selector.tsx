@@ -262,12 +262,6 @@ export function CountryPackSelector({
                 </div>
                 <div className="space-y-1.5 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Sistema:</span>
-                    <span className="font-medium text-foreground">
-                      {selectedSummary.gradingScaleName}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
                     <span className="text-muted-foreground">Rango oficial:</span>
                     <span className="font-semibold text-foreground">
                       {selectedSummary.minGrade} a {selectedSummary.maxGrade}
@@ -358,7 +352,7 @@ export function CountryPackSelector({
       <div className="p-4 rounded-xl bg-blue-50/60 border border-blue-200 dark:bg-blue-950/20 dark:border-blue-900 flex items-start gap-3 text-xs text-blue-900 dark:text-blue-200">
         <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
         <div>
-          <strong>Garantía de Estabilidad Pedagógica:</strong> Chile (CL) es la base canónica GA completamente integrada con las Bases Curriculares MINEDUC, el SIMCE y el Sistema de Información General de Estudiantes (SIGE). Los marcos de México, Colombia, Perú y Argentina permiten una experiencia adaptada a sus escalas oficiales de calificación y vocabulario escolar.
+          <strong>Garantía de Estabilidad Pedagógica:</strong> Chile (CL) tiene disponibilidad general, con escala de 1 a 7 y referencias curriculares del MINEDUC. México, Colombia, Perú y Argentina están en piloto, con sus escalas de calificación y vocabulario escolar.
         </div>
       </div>
     </div>

@@ -45,7 +45,8 @@ export default async function PaisConfiguracionPage() {
         </div>
       )}
 
-      {accountCountry && (
+      {/* PROFEA-80: sin país confirmado, el aviso del diseño ya muestra este formulario. */}
+      {accountCountry?.isUserConfirmed && (
         <AccountCountryConfirm
           initialCountry={accountCountry.countryCode}
           isUserConfirmed={accountCountry.isUserConfirmed}

@@ -61,6 +61,17 @@ export interface TeacherTaskRecord {
   courses?: { name?: string } | null;
 }
 
+// PROFEA-91: estados en español, los mismos de la ficha de la evaluación.
+const EVALUATION_STATUS_LABELS: Record<string, string> = {
+  draft: "Borrador",
+  scheduled: "Programada",
+  in_progress: "En progreso",
+  grading: "Corrigiendo",
+  incomplete: "Incompleta",
+  closed: "Cerrada",
+  archived: "Archivada",
+};
+
 /**
  * Maps database evaluation records into standard calendar events.
  */
@@ -75,7 +86,7 @@ export function mapEvaluationsToEvents(
     return {
       id: `eval_${ev.id}`,
       title: `[Evaluación] ${ev.title}`,
-      description: `Asignatura: ${subject}${courseName ? ` • Curso: ${courseName}` : ""} • Estado: ${ev.status || "Programada"}`,
+      description: `Asignatura: ${subject}${courseName ? ` • Curso: ${courseName}` : ""} • Estado: ${EVALUATION_STATUS_LABELS[ev.status || "scheduled"] ?? "Programada"}`,
       category: "EVALUACION",
       startDate: date,
       endDate: date,
