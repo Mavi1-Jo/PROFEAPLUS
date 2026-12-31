@@ -32,9 +32,10 @@ const PLAN_LIMITS: Record<PlanKey, Limits> = {
     heavy: { daily: 0, weekly: 0 },
   },
   profea_plus: {
-    advanced: { daily: 35, weekly: 140 },
-    standard: { daily: 120, weekly: 500 },
-    basic: { daily: 250, weekly: 900 },
+    // PROFEA-661: avanzado y estandar comparten el tope. La regla que se aplica vive en la base.
+    advanced: { daily: 50, weekly: 150 },
+    standard: { daily: 50, weekly: 150 },
+    basic: { daily: 250, weekly: 150 },
     heavy: { daily: 8, weekly: 30 },
   },
   admin: {
@@ -244,6 +245,8 @@ export async function runWithProfeaUsage<T>(input: {
   const reservationId = crypto.randomUUID();
   const reservationMetadata = {
     ...(input.metadata || {}),
+    // PROFEA-661: la regla de Profe A+ recalcula el peso en la base y necesita el modo.
+    internal_mode_weight: input.mode ? getAiModeWeight(input.mode) : 1,
     internal_status: "reserved",
     internal_idempotency_key: idempotencyKey,
     reserved_at: new Date().toISOString(),

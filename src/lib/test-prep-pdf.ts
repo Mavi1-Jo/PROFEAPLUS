@@ -28,7 +28,7 @@ export async function buildTestPrepPdfBuffer(args: {
 
   const versionTag = isStudent ? "VERSIÓN ESTUDIANTE" : "VERSIÓN DOCENTE";
   textLines.push(`PROFE A+ - ${versionTag}`);
-  textLines.push(`TITULO: ${doc.title || "Material de Preparacion de Prueba"}`);
+  textLines.push(`TÍTULO: ${doc.title || "Material de Preparacion de Prueba"}`);
   textLines.push(`ASIGNATURA: ${doc.subject || "General"}${doc.level ? ` | NIVEL: ${doc.level}` : ""}`);
   textLines.push("--------------------------------------------------------------------------------");
 
