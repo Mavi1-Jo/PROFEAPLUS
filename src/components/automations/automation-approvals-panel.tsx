@@ -86,9 +86,6 @@ export function AutomationApprovalsPanel({
             >
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <Badge variant="outline" className="text-2xs font-medium">
-                    {item.actionType}
-                  </Badge>
                   <Badge className="bg-amber-100 text-amber-800 border-amber-200 text-2xs gap-1 font-medium hover:bg-amber-100">
                     <Clock className="w-3 h-3 text-amber-600" /> Pendiente de revisión
                   </Badge>
