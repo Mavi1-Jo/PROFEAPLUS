@@ -61,11 +61,11 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
     const email = formData.get("email") as string;
 
     if (pw.length < 8) {
-      setError("La contrasena debe tener al menos 8 caracteres.");
+      setError("La contraseña debe tener al menos 8 caracteres.");
       return;
     }
     if (pw !== confirm) {
-      setError("Las contrasenass no coinciden.");
+      setError("Las contraseñas no coinciden.");
       return;
     }
 
@@ -122,7 +122,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         <div className="flex items-start gap-3 bg-green-50 border border-green-200 text-green-800 p-4 rounded-lg text-sm">
           <Mail className="w-5 h-5 mt-0.5 shrink-0" />
           <p>
-            Cuenta creada exitosamente. Enviamos un enlace de confirmacion a{" "}
+            Cuenta creada exitosamente. Enviamos un enlace de confirmación a{" "}
             <strong>{registeredEmail}</strong>. Revisa tu bandeja de entrada
             (y la carpeta de spam).
           </p>
@@ -141,17 +141,17 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
           type="button"
         >
           <Mail className="w-4 h-4" />
-          {isResending ? "Enviando..." : "Reenviar correo de confirmacion"}
+          {isResending ? "Enviando..." : "Reenviar correo de confirmación"}
         </Button>
         <div className="text-sm text-center text-muted-foreground w-full">
           Una vez confirmado,{" "}
           {isModal ? (
             <button type="button" onClick={() => openModal("login")} className="text-primary hover:underline font-medium">
-              inicia sesion
+              inicia sesión
             </button>
           ) : (
             <Link href="/login" className="text-primary hover:underline font-medium">
-              inicia sesion
+              inicia sesión
             </Link>
           )}
         </div>
@@ -170,7 +170,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
       {/* Email */}
       <div className="space-y-2">
         <label htmlFor="email" className="text-sm font-medium leading-none">
-          Correo Electronico
+          Correo electrónico
         </label>
         <Input
           id="email"
@@ -186,7 +186,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
       {/* Password */}
       <div className="space-y-2">
         <label htmlFor="password" className="text-sm font-medium leading-none">
-          Contrasena
+          Contraseña
         </label>
         <div className="relative">
           <Input
@@ -202,7 +202,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? "Ocultar contrasena" : "Mostrar contrasena"}
+            aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground transition-colors"
           >
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -228,7 +228,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
       {/* Confirm Password */}
       <div className="space-y-2">
         <label htmlFor="confirmPassword" className="text-sm font-medium leading-none">
-          Confirmar Contrasena
+          Confirmar contraseña
         </label>
         <div className="relative">
           <Input
@@ -242,7 +242,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
           <button
             type="button"
             onClick={() => setShowConfirm((v) => !v)}
-            aria-label={showConfirm ? "Ocultar confirmacion de contrasena" : "Mostrar confirmacion de contrasena"}
+            aria-label={showConfirm ? "Ocultar confirmación de contraseña" : "Mostrar confirmación de contraseña"}
             className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground transition-colors"
           >
             {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -264,7 +264,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         <label htmlFor="terms" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
           Acepto los{" "}
           <Link href="/terminos" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-            Terminos y Condiciones de Profe A+
+            Términos y Condiciones de Profe A+
           </Link>
         </label>
       </div>
@@ -283,7 +283,7 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         <label htmlFor="privacy" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
           Acepto la{" "}
           <Link href="/politica-de-privacidad" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-            Politica de Privacidad de Profe A+
+            Política de Privacidad de Profe A+
           </Link>
         </label>
       </div>
@@ -301,9 +301,9 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         />
         <label htmlFor="responsibility" className="text-xs text-muted-foreground leading-relaxed cursor-pointer">
           <Link href="/responsabilidad-docente" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-medium block mb-1">
-            Declaracion de Responsabilidad Docente y Uso de Datos de Estudiantes
+            Declaración de Responsabilidad Docente y Uso de Datos de Estudiantes
           </Link>
-          Declaro que soy responsable de los datos de estudiantes que ingreso y que revisare todo contenido generado por IA antes de usarlo.
+          Declaro que soy responsable de los datos de estudiantes que ingreso y que revisaré todo contenido generado por IA antes de usarlo.
         </label>
       </div>
 
@@ -320,20 +320,20 @@ export function SignupForm({ onSuccess, isModal }: SignupFormProps) {
         </Button>
         <div className="text-sm text-center text-muted-foreground w-full space-y-1">
           <p>
-            Ya tienes una cuenta?{" "}
+            ¿Ya tienes una cuenta?{" "}
             {isModal ? (
               <button type="button" onClick={() => openModal("login")} className="text-primary hover:underline font-medium">
-                Inicia sesion
+                Inicia sesión
               </button>
             ) : (
               <Link href="/login" className="text-primary hover:underline font-medium">
-                Inicia sesion
+                Inicia sesión
               </Link>
             )}
           </p>
           <p>
             <Link href="/resend-confirmation" className="text-xs text-muted-foreground hover:text-primary hover:underline" onClick={() => onSuccess && onSuccess()}>
-              No recibiste el correo de confirmacion?
+              ¿No recibiste el correo de confirmación?
             </Link>
           </p>
         </div>
