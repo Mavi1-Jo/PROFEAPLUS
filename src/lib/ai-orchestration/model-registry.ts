@@ -128,8 +128,8 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
       "student_safe_alias",
       "institutional_document"
     ],
-    inputCostUsdPer1M: 0.75,
-    outputCostUsdPer1M: 3.75,
+    inputCostUsdPer1M: 1.5,
+    outputCostUsdPer1M: 7.5,
     maxContextTokens: 1000000,
     maxOutputTokens: 8192,
     defaultTemperature: 0.5,
@@ -137,8 +137,8 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
     speedScore: 8,
     safetyScore: 9,
     jsonScore: 9,
-    lastPricingReviewAt: "2026-08-29",
-    notes: "Introductory pricing through 2026-12-31."
+    lastPricingReviewAt: "2026-12-31",
+    notes: "Precio vigente desde 2027-01-01 (PROFEA-964)."
   },
   {
     key: "google_gemini.premium_text",
@@ -156,8 +156,8 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
       "student_safe_alias",
       "institutional_document"
     ],
-    inputCostUsdPer1M: 0.75,
-    outputCostUsdPer1M: 3.75,
+    inputCostUsdPer1M: 1.5,
+    outputCostUsdPer1M: 7.5,
     maxContextTokens: 2000000,
     maxOutputTokens: 8192,
     defaultTemperature: 0.3,
@@ -165,8 +165,8 @@ export const AI_MODEL_REGISTRY: readonly AiModelDefinition[] = [
     speedScore: 5,
     safetyScore: 10,
     jsonScore: 10,
-    lastPricingReviewAt: "2026-08-29",
-    notes: "Introductory pricing through 2026-12-31."
+    lastPricingReviewAt: "2026-12-31",
+    notes: "Precio vigente desde 2027-01-01 (PROFEA-964)."
   },
   {
     key: "deepseek.budget_text",
