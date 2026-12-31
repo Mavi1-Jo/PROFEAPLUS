@@ -127,8 +127,8 @@ describe("Stage 06 Test Prep - Unit & Integration Certification", () => {
 
     expect(studentText).toContain("VERSIÓN ESTUDIANTE");
     expect(teacherText).toContain("VERSIÓN DOCENTE");
-    expect(studentText).not.toContain("CLAVE DE RESPUESTAS Y EXPLICACION DOCENTE");
-    expect(teacherText).toContain("CLAVE DE RESPUESTAS Y EXPLICACION DOCENTE");
+    expect(studentText).not.toContain("CLAVE DE RESPUESTAS Y EXPLICACIÓN DOCENTE");
+    expect(teacherText).toContain("CLAVE DE RESPUESTAS Y EXPLICACIÓN DOCENTE");
   });
 
   it("T06 & T07 & T08: Source types and Question Bank structures are defined", () => {
