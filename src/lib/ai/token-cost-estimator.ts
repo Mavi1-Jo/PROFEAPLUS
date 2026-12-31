@@ -65,6 +65,16 @@ export const PRICING_RATES: Record<string, { inputPer1M: number; cachedInputPer1
 };
 
 /**
+ * PROFEA-964: el precio introductorio termina el 2026-12-31. Desde el 2027-01-01 (UTC) rigen estos
+ * (pagina de precios de Google Cloud, consultada el 2026-12-30).
+ */
+const RATES_FROM_2027: Partial<typeof PRICING_RATES> = {
+  "gemini-3.6-flash": { inputPer1M: 1.50, cachedInputPer1M: 0.15, outputPer1M: 7.50 },
+  "gemini-3.7-flash": { inputPer1M: 1.50, cachedInputPer1M: 0.15, outputPer1M: 7.50 },
+};
+const RATE_CHANGE_2027_MS = Date.UTC(2027, 0, 1);
+
+/**
  * Estimates the USD cost of an AI request based on token counts.
  * Correctly accounts for cached input tokens (promptTokenCount includes cachedContentTokenCount)
  * and billable output tokens (candidatesTokenCount + thoughtsTokenCount).
@@ -81,7 +91,8 @@ export function estimateAiRequestCostUsd(
   const cachedTokens = Math.max(0, Math.min(options.cachedInputTokens || 0, inputTokens));
   const uncachedInputTokens = Math.max(0, inputTokens - cachedTokens);
 
-  let rate = PRICING_RATES[options.model || "default"];
+  const modelKey = options.model || "default";
+  let rate = (Date.now() >= RATE_CHANGE_2027_MS ? RATES_FROM_2027[modelKey] : undefined) ?? PRICING_RATES[modelKey];
   if (!rate) {
     rate = PRICING_RATES["default"];
   }
