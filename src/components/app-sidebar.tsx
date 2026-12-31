@@ -24,7 +24,6 @@ import {
   PenTool,
   CreditCard,
   Shield,
-  PlayCircle,
   Sparkles,
   Settings2,
   ChevronDown,
@@ -226,7 +225,6 @@ export function AppSidebar({
     const allItems: NavItem[] = [
       { name: "Inicio", href: "/app", icon: LayoutDashboard, exact: true },
       ...allGroups.flatMap((g) => g.items),
-      { name: "Demo", href: "/app/demo-piloto", icon: PlayCircle },
     ];
 
     let bestMatch: NavItem | null = null;
@@ -332,6 +330,13 @@ export function AppSidebar({
                 <LayoutDashboard className="w-4 h-4 shrink-0" />
                 <span>Inicio</span>
               </Link>
+              <Link
+                href="/conoce-profea"
+                className="flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm text-primary/70 hover:bg-accent transition-all"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span className="font-medium">Conoce Profe A+</span>
+              </Link>
               <ThemeMenuItem className="py-1.5 mt-0.5" />
             </div>
 
@@ -422,24 +427,6 @@ export function AppSidebar({
 
             {/* Footer links */}
             <div className="px-3 pt-3 mt-3 border-t border-border space-y-0.5">
-              <Link
-                href="/app/demo-piloto"
-                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm transition-all ${
-                  isActive("/app/demo-piloto")
-                    ? "bg-primary/10 text-primary font-medium"
-                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                }`}
-              >
-                <PlayCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>Demo</span>
-              </Link>
-              <Link
-                href="/conoce-profea"
-                className="flex items-center gap-2.5 px-3 py-1.5 rounded-md text-sm text-primary/70 hover:bg-accent transition-all"
-              >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span className="font-medium">Conoce Profe A+</span>
-              </Link>
               <div className="pt-1">
                 {isAuthenticated ? (
                   <LogoutButton />
