@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { runAiGateway } from "@/lib/ai/provider-gateway";
 import { getAiCostProvenance, estimateAiRequestCostUsd } from "@/lib/ai/token-cost-estimator";
 import { buildAiSafeTelemetryEvent, validateAiSafeTelemetryEvent } from "@/lib/ai-orchestration/safe-telemetry";
@@ -42,6 +42,8 @@ vi.mock("@/lib/ai/ai-metrics-persistence", () => ({
 }));
 
 describe("AIORCH-ECO-P0: Privacy-Safe Usage Telemetry Foundation", () => {
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -155,6 +157,9 @@ describe("AIORCH-ECO-P0: Privacy-Safe Usage Telemetry Foundation", () => {
   });
 
   it("H. Estimated cost is distinct from provider billed cost, charges reasoning output, and prevents cached double counting", async () => {
+    // PROFEA-964: la tarifa depende de la fecha; aqui se comprueba la vigente en 2026.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T12:00:00Z") });
+
     const res = await runAiGateway({
       operation: "general",
       prompt: "Verificación de costos",

@@ -40,6 +40,7 @@ import {
   Share2,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
+import { ThemeMenuItem } from "@/components/theme-menu-item";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { AuthRequiredDialog } from "@/components/auth/auth-required-dialog";
 import { updateNavigationGroupPreference } from "@/app/actions/navigation-preferences";
@@ -331,6 +332,7 @@ export function AppSidebar({
                 <LayoutDashboard className="w-4 h-4 shrink-0" />
                 <span>Inicio</span>
               </Link>
+              <ThemeMenuItem className="py-1.5 mt-0.5" />
             </div>
 
             {/* Grupos colapsables */}

@@ -167,6 +167,7 @@ describe("AIORCH-ECO-P1 Unit: Fallback Fail-Closed Guard", () => {
       fallbackRegistryVersion: dummyRegistryVersion,
       fallbackCapabilityProfile: dummyCapabilityProfile,
       requiredCapabilities: [{ capability: "toolCalling" }], // toolCalling is UNKNOWN
+      evaluationTime: "2026-09-05T12:00:00Z", // PROFEA-964: antes del vencimiento del ejemplo
     });
 
     expect(result.eligible).toBe(false);
@@ -187,6 +188,7 @@ describe("AIORCH-ECO-P1 Unit: Fallback Fail-Closed Guard", () => {
       fallbackRegistryVersion: dummyRegistryVersion,
       fallbackCapabilityProfile: unsupportedProfile,
       requiredCapabilities: [{ capability: "structuredOutput" }],
+      evaluationTime: "2026-09-05T12:00:00Z", // PROFEA-964: antes del vencimiento del ejemplo
     });
 
     expect(result.eligible).toBe(false);
@@ -202,6 +204,7 @@ describe("AIORCH-ECO-P1 Unit: Fallback Fail-Closed Guard", () => {
       fallbackRegistryVersion: dummyRegistryVersion,
       fallbackCapabilityProfile: dummyCapabilityProfile,
       commonCauseEvidencePresent: false,
+      evaluationTime: "2026-09-05T12:00:00Z", // PROFEA-964: antes del vencimiento del ejemplo
     });
 
     expect(result.eligible).toBe(false);
