@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { estimateAiRequestCostUsd, getAiCostProvenance } from "@/lib/ai/token-cost-estimator";
 
 /**
@@ -8,6 +8,8 @@ import { estimateAiRequestCostUsd, getAiCostProvenance } from "@/lib/ai/token-co
  * y costo de modelo desconocido calculado con tarifa "default" etiquetada UNKNOWN.
  */
 describe("PROFEA-724 procedencia del costo de IA", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("modelo con tarifa configurada se etiqueta CONFIGURED_PRICE_ESTIMATE", () => {
     const p = getAiCostProvenance("gemini-3.6-flash");
     expect(p.costEstimateStatus).toBe("CONFIGURED_PRICE_ESTIMATE");
@@ -25,6 +27,8 @@ describe("PROFEA-724 procedencia del costo de IA", () => {
   });
 
   it("tokens cacheados y de razonamiento se concilian con la tarifa del modelo", () => {
+    // PROFEA-964: la tarifa depende de la fecha; aqui se comprueba la vigente en 2026.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T12:00:00Z") });
     const base = estimateAiRequestCostUsd(1_000_000, 0, { provider: "google", model: "gemini-3.6-flash" });
     const cached = estimateAiRequestCostUsd(1_000_000, 0, { provider: "google", model: "gemini-3.6-flash", cachedInputTokens: 1_000_000 });
     const reasoning = estimateAiRequestCostUsd(0, 0, { provider: "google", model: "gemini-3.6-flash", reasoningTokens: 1_000_000 });
