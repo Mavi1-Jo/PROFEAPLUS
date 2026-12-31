@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, XCircle, Clock, AlertTriangle, PlayCircle } from "lucide-react";
 import { AutomationExecutionRecord } from "@/lib/domains/automation/automation-service";
+import { describeTriggerIdentity } from "@/lib/domains/automation/trigger-labels";
 
 interface AutomationHistoryTableProps {
   executions: AutomationExecutionRecord[];
@@ -85,11 +86,7 @@ export function AutomationHistoryTable({ executions }: AutomationHistoryTablePro
                   </div>
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">
-                  <span className="font-mono text-2xs bg-muted/60 px-1.5 py-0.5 rounded">
-                    {exec.triggerIdentity.length > 25
-                      ? `${exec.triggerIdentity.substring(0, 25)}...`
-                      : exec.triggerIdentity}
-                  </span>
+                  <span data-testid={`history-trigger-${exec.executionId}`}>{describeTriggerIdentity(exec.triggerIdentity)}</span>
                 </td>
                 <td className="px-4 py-3">
                   {getStatusBadge(exec.status)}
@@ -104,13 +101,15 @@ export function AutomationHistoryTable({ executions }: AutomationHistoryTablePro
                   })}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">
-                  {exec.failureReason ? (
-                    <div className="flex items-center gap-1 text-rose-600 max-w-[250px] truncate" title={exec.failureReason}>
+                  {exec.status === "FAILED" ? (
+                    <div data-testid={`history-result-${exec.executionId}`} className="flex items-center gap-1 text-rose-600 max-w-[250px]">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{exec.failureReason}</span>
+                      <span>No se pudo completar. Revisa la automatización o inténtalo de nuevo más tarde.</span>
                     </div>
+                  ) : exec.status === "COMPLETED" ? (
+                    <span data-testid={`history-result-${exec.executionId}`} className="text-muted-foreground">Ejecución exitosa</span>
                   ) : (
-                    <span className="text-muted-foreground">Ejecución exitosa</span>
+                    <span data-testid={`history-result-${exec.executionId}`} className="text-muted-foreground">En proceso</span>
                   )}
                 </td>
               </tr>

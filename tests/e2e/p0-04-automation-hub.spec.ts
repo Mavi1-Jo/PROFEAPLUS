@@ -388,7 +388,7 @@ test.describe("P0-04 — Minimal Automation Hub Playwright E2E", () => {
 
     // Verify history table and execution row
     await expect(page.getByTestId("automation-history-table")).toBeVisible();
-    await expect(page.getByText(/task.overdue/i)).toBeVisible();
+    await expect(page.getByText(/Cuando una tarea vence/i)).toBeVisible();
     await expect(page.getByText(/Completada/i)).toBeVisible();
   });
 
