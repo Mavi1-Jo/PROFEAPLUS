@@ -107,7 +107,7 @@ export async function buildReportPdfBuffer(report: ReportForPdfExport): Promise<
 
   const lines: string[] = [];
   lines.push(`PROFE A+ - ${typeLabel.toUpperCase()}`);
-  lines.push(`TITULO: ${report.title}`);
+  lines.push(`TÍTULO: ${report.title}`);
   if (report.courseName) lines.push(`CURSO: ${report.courseName}`);
   if (report.studentName) lines.push(`ALUMNO: ${report.studentName}`);
   lines.push(`FECHA: ${dateStr}`);
