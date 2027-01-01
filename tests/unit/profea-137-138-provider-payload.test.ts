@@ -100,6 +100,11 @@ const SENTINELS: Record<string, { text: string; leaks: RegExp }> = {
   RUT: { text: "Su RUT es 12.345.678-5 según la lista.", leaks: /12\.?345\.?678-5/ },
   correo: { text: "Escribir a zq.sintetico@example.cl mañana.", leaks: /zq\.sintetico@example\.cl/i },
   teléfono: { text: "Llamar al +56 9 8765 4321 en la tarde.", leaks: /8765\s?4321/ },
+  // PROFEA-145: datos sensibles adicionales escritos en texto libre.
+  dirección: { text: "Vive en Av. Providencia 1234, depto 5.", leaks: /Providencia\s+1234/i },
+  "fecha de nacimiento": { text: "Nació el 15 de agosto de 2010.", leaks: /15\s+de\s+agosto\s+de\s+2010/i },
+  salud: { text: "Tiene epilepsia diagnosticada desde pequeño.", leaks: /epilepsia/i },
+  judicial: { text: "Tiene orden de alejamiento vigente.", leaks: /orden\s+de\s+alejamiento/i },
 };
 const CLEAN = "Participó en clase y completó la actividad Rinoceronte.";
 
@@ -205,6 +210,12 @@ const KNOWN_LEAKS: Record<string, string[]> = {
   RUT: [],
   correo: [],
   teléfono: [],
+  // PROFEA-145: fugas reales aún sin corregir, en rutas de otras líneas de trabajo (refuerzo: línea paralela;
+  // título y rúbrica de calificación: Junior). La prueba se pone en rojo cuando se corrijan: quitar la ruta.
+  dirección: ["refuerzo"],
+  "fecha de nacimiento": ["refuerzo"],
+  salud: ["calificación: título", "calificación: rúbrica"],
+  judicial: ["calificación: título", "calificación: rúbrica"],
 };
 
 const IDENTITY = new RegExp(

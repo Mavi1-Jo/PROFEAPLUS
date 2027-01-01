@@ -109,7 +109,7 @@ export function redactPrivatePii(input: PrivatePiiRedactionInput): PrivatePiiRed
 
     // 5. Address pattern (e.g. Av. Providencia 1234, Calle Los Alerces #45, Pasaje Las Rosas 32)
     if (opts.redactAddress) {
-      const addressRegex = /\b(?:Av\.|Avenida|Calle|Pasaje|Pje\.)\s+[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+\s+(?:#|N°|No\.)?\s*\d+\b/gi;
+      const addressRegex = /\b(?:Av\.|Avenida|Calle|Pasaje|Pje\.|Camino|Psje\.)\s+[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+?\s+(?:#|N°|No\.)?\s*\d+\b|\b(?:[Vv]ive\s+en|[Dd]omicilio:?|[Dd]irecci(?:ó|o)n:?)\s+(?:[A-ZÁÉÍÓÚÑ][A-Za-záéíóúñ]+\s+){1,3}(?:#|N°)?\s*\d{1,5}\b/gi;
       const addressMatches = sanitized.match(addressRegex);
       if (addressMatches && addressMatches.length > 0) {
         totalRedacted += addressMatches.length;
@@ -120,7 +120,7 @@ export function redactPrivatePii(input: PrivatePiiRedactionInput): PrivatePiiRed
 
     // 6. Explicit Birth Date pattern (e.g., Fecha de nacimiento: 12/05/2012, Nacido el 15-08-2010)
     if (opts.redactBirthDate) {
-      const birthDateRegex = /\b(?:Fecha de nacimiento|Nacido el|Nacida el):\s*\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b/gi;
+      const birthDateRegex = /\b(?:Fecha de nacimiento|Nacido el|Nacida el|Naci(?:ó|o) el|Cumple a(?:ñ|n)os el)\s*:?\s*(?:\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{1,2}\s+de\s+[A-Za-záéíóúñ]+(?:\s+de\s+\d{4})?)/gi;
       const birthMatches = sanitized.match(birthDateRegex);
       if (birthMatches && birthMatches.length > 0) {
         totalRedacted += birthMatches.length;
@@ -187,7 +187,7 @@ export function redactPrivatePii(input: PrivatePiiRedactionInput): PrivatePiiRed
 
       // (iii) Role/relationship prefix cues
       const rolePrefixRegex = new RegExp(
-        `(${WB_START})([Ee]l\\s+alumno|[Ll]a\\s+alumna|[Ee]l\\s+estudiante|[Ll]a\\s+estudiante|[Ee]l\\s+profesor(?:\\s+jefe)?|[Ll]a\\s+profesora(?:\\s+jefe)?|[Ee]l\\s+docente|[Ll]a\\s+docente|[Ee]l\\s+tutor(?:\\s+legal)?|[Ll]a\\s+tutora(?:\\s+legal)?|[Ss]u\\s+apoderado|[Ss]u\\s+apoderada|[Ee]l\\s+apoderado|[Ll]a\\s+apoderada|[Ll]a\\s+mamá\\s+de|[Ee]l\\s+papá\\s+de|[Ll]a\\s+madre\\s+de|[Ee]l\\s+padre\\s+de|[Ll]os\\s+padres\\s+de)\\s+(${NAME_SPAN})(${WB_END})`,
+        `(${WB_START})([Ee]l\\s+alumno|[Ll]a\\s+alumna|[Ee]l\\s+estudiante|[Ll]a\\s+estudiante|[Ee]l\\s+profesor(?:\\s+jefe)?|[Ll]a\\s+profesora(?:\\s+jefe)?|[Ee]l\\s+docente|[Ll]a\\s+docente|[Ll]a\\s+señora|[Ee]l\\s+señor|[Ll]a\\s+abuela|[Ee]l\\s+abuelo|[Ll]a\\s+tía|[Ee]l\\s+tío|[Ee]l\\s+tutor(?:\\s+legal)?|[Ll]a\\s+tutora(?:\\s+legal)?|[Ss]u\\s+apoderado|[Ss]u\\s+apoderada|[Ee]l\\s+apoderado|[Ll]a\\s+apoderada|[Ll]a\\s+mamá\\s+de|[Ee]l\\s+papá\\s+de|[Ll]a\\s+madre\\s+de|[Ee]l\\s+padre\\s+de|[Ll]os\\s+padres\\s+de)\\s+(${NAME_SPAN})(${WB_END})`,
         "g"
       );
       sanitized = sanitized.replace(rolePrefixRegex, (_match, wb1, prefix, name, wb2) => {
