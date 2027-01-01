@@ -38,7 +38,7 @@ function parseStructuredResponse<T>(text: string, schema: z.ZodType<T>): T {
 }
 
 // El informe habla de estudiantes reales: nada que el docente no haya entregado.
-export const FACTS_RULE = `REGLA DE VERACIDAD (prevalece sobre las demás): afirma solo hechos presentes en los datos del contexto o en las instrucciones del profesor. No inventes ni supongas actitudes, participación, compromiso, avances, logros, dificultades, evaluaciones ni notas. Con pocos datos, escribe un informe breve y deja espacios para completar, como [fortaleza observada].`;
+export const FACTS_RULE = `REGLA DE VERACIDAD (prevalece sobre las demás): afirma solo hechos presentes en los datos del contexto o en las instrucciones del profesor. No inventes ni supongas actitudes, participación, compromiso, dedicación, apoyo de la familia, avances, logros, dificultades, evaluaciones ni notas, ni califiques cómo se hizo un trabajo. Pedir un texto más largo o más cálido no autoriza a añadir hechos: la calidez va en el tono y en las sugerencias. Con pocos datos, escribe un informe breve y deja espacios para completar, como [fortaleza observada].`;
 
 const reportGatewaySchema: AiGatewayJsonSchema = {
   type: "OBJECT",
