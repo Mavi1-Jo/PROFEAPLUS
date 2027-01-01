@@ -911,25 +911,32 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       );
     };
 
-    const candidates: DynamicModelCandidate[] = [
-      candidateTargetRouteToDynamicModelCandidate(
-        snapshot.primaryCandidate,
-        resolveRouteHealth(snapshot.primaryCandidate)
-      ),
-      ...snapshot.fallbackCandidates.map((c) =>
-        candidateTargetRouteToDynamicModelCandidate(c, resolveRouteHealth(c))
-      ),
-    ];
+    // PROFEA-700: una ruta que no pasa privacidad, seguridad o capacidad, o que esta retirada,
+    // no llega a la evaluacion.
+    const routes = [snapshot.primaryCandidate, ...snapshot.fallbackCandidates].filter(
+      (r) =>
+        r.passesPrivacy &&
+        r.passesSafety &&
+        r.passesCapability &&
+        !r.unexecutableForProfeA &&
+        !r.deterministicModelRetired
+    );
+    const candidates: DynamicModelCandidate[] = routes.map((r) =>
+      candidateTargetRouteToDynamicModelCandidate(r, resolveRouteHealth(r))
+    );
 
-    const countryDecision = evaluateCountryAwareRouteDecision(envelope, {
-      candidates,
-      countryInput: {
-        accountCountry: canonicalAccountCountry,
-        allowDefaultMarketConfig: false,
-      },
-      now: new Date(),
-      pilotAuthorized: false,
-    });
+    const evaluateRoutes = (eligible: DynamicModelCandidate[]) =>
+      evaluateCountryAwareRouteDecision(envelope, {
+        candidates: eligible,
+        countryInput: {
+          accountCountry: canonicalAccountCountry,
+          allowDefaultMarketConfig: false,
+        },
+        now: new Date(),
+        pilotAuthorized: false,
+      });
+
+    const countryDecision = evaluateRoutes(candidates);
 
     if (countryDecision.wouldBlockAuthoritativeExecution || !countryDecision.selectedCandidate) {
       const reasonCode = countryDecision.explanation.final_reason_codes[0] || "AIORCH_ROUTE_UNRESOLVED";
@@ -957,15 +964,56 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       );
     }
 
-    const selected = countryDecision.selectedCandidate;
+    const transportOf = (c: DynamicModelCandidate): AiTransportId =>
+      c.supported_transports.includes("vercel_ai_gateway")
+        ? "vercel_ai_gateway"
+        : (c.supported_transports[0] as AiTransportId) || "direct_provider";
+
+    let routeDecision = countryDecision;
+    let selected = countryDecision.selectedCandidate;
+
+    // PROFEA-700: con cuota degradada se usa la ruta autorizada mas barata (mismo transporte y
+    // proveedor), pasando los mismos controles. Si no hay una mas barata, queda la seleccionada.
+    // Con modo seguro o un bloqueo de emergencia activo no se cambia de ruta.
+    if (isDegradedQuotaTierActive() && !snapshot.safeModeEnabled && snapshot.activeOverrides.length === 0) {
+      const transport = transportOf(selected);
+      const provider = selected.provider;
+      const price = (c: DynamicModelCandidate) =>
+        estimateAiRequestCostUsd(estimatedInputTokens, request.maxOutputTokens ?? 2048, {
+          provider: c.provider,
+          model: c.provider_model_id,
+          operation,
+        });
+      const currentPrice = price(selected);
+      const cheaper = candidates
+        .filter(
+          (c) =>
+            c.provider === provider &&
+            transportOf(c) === transport &&
+            hasKnownPricingRate(c.provider_model_id) &&
+            price(c) < currentPrice
+        )
+        .sort((a, b) => price(a) - price(b));
+
+      for (const candidate of cheaper) {
+        const decision = evaluateRoutes([candidate]);
+        if (!decision.wouldBlockAuthoritativeExecution && decision.selectedCandidate) {
+          routeDecision = decision;
+          selected = decision.selectedCandidate;
+          break;
+        }
+      }
+    }
+
+    // El proveedor de inferencia es el de la ruta elegida, no siempre el de la primaria.
+    const routeInferenceProvider = routes[candidates.indexOf(selected)]?.inferenceProvider;
+
     const dispatchModel = selected.provider_model_id;
     const dispatchProvider = selected.provider;
-    const dispatchTransport: AiTransportId = selected.supported_transports.includes("vercel_ai_gateway")
-      ? "vercel_ai_gateway"
-      : (selected.supported_transports[0] as AiTransportId) || "direct_provider";
+    const dispatchTransport = transportOf(selected);
 
     // 5. Pre-dispatch Revalidation
-    const predispatch = countryDecision.revalidatePredispatch();
+    const predispatch = routeDecision.revalidatePredispatch();
     if (!predispatch.valid) {
       throw new AiorchCutoverError(
         "AIORCH_ROUTE_NONEXECUTABLE",
@@ -1134,7 +1182,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
         // Provenance: canonical route policy & approved inference providers
         // Invariant: CLIENT_CAN_OVERRIDE_GATEWAY_PROVIDER_ALLOWLIST = False
         const approvedProviders = getApprovedInferenceProvidersForCanonicalModel(dispatchModel);
-        const targetInferenceProvider = snapshot.primaryCandidate.inferenceProvider;
+        const targetInferenceProvider = routeInferenceProvider;
 
         let allowedProviders: readonly string[];
         if (
@@ -1395,7 +1443,7 @@ export async function runAiGateway(request: AiGatewayRequest): Promise<AiGateway
       provider: dispatchProvider as AiProviderId,
       canonicalProvider: dispatchProvider === "google_gemini" ? "google_gemini" : (dispatchProvider as RealAiProviderId),
       transport: dispatchTransport as AiTransportId,
-      inferenceProvider: snapshot.primaryCandidate.inferenceProvider || dispatchProvider,
+      inferenceProvider: routeInferenceProvider || dispatchProvider,
       model: dispatchModel,
       operation,
       metrics,
