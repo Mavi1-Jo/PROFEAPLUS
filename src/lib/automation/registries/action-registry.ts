@@ -432,6 +432,12 @@ export const ACTION_REGISTRY: Record<ActionType, ActionMetadataRecord> = ({
         },
         "due_date": {
           "type": "string"
+        },
+        "course_id": {
+          "type": "string"
+        },
+        "student_id": {
+          "type": "string"
         }
       },
       "required": [

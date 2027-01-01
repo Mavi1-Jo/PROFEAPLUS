@@ -227,7 +227,12 @@ const MF04_TEMPLATE: FlowTemplate = {
       step_id: 'MF04-S2',
       action_type: 'task.create_teacher_task',
       action_version: '1.0.0',
-      input_mapping: { task_text: 'Seguimiento de entrega pendiente', due_date: '3 days' },
+      input_mapping: {
+        task_text: 'Seguimiento de entrega pendiente',
+        due_date: '3 days',
+        course_id: 'auto:course',
+        student_id: 'auto:student',
+      },
       on_failure: 'CONTINUE',
     },
   ],

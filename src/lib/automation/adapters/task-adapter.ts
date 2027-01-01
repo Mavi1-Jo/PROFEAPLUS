@@ -22,6 +22,13 @@ export function resolveDueDate(value: string | undefined, now: Date = new Date()
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Un 'auto:...' que el evento no pudo resolver llega como texto: se ignora en vez de romper el insert. */
+export function asOptionalUuid(value: unknown): string | null {
+  return typeof value === 'string' && UUID_RE.test(value) ? value : null;
+}
+
 export interface TaskActionInput {
   task_text: string;
   due_date?: string;
@@ -75,8 +82,8 @@ export async function executeTaskActionCommit(
         priority: input.priority || 'medium',
         title: input.task_text,
         due_date: resolveDueDate(input.due_date),
-        course_id: input.course_id || null,
-        student_id: input.student_id || null,
+        course_id: asOptionalUuid(input.course_id),
+        student_id: asOptionalUuid(input.student_id),
         status: 'open',
         dedupe_key: dedupeKey,
       })

@@ -72,7 +72,7 @@ describe("MF04 — ciclo del motor con base de datos real", () => {
         JSON.stringify({ node_type: "GROUP", operator: "AND", children: [] }),
         JSON.stringify([
           { step_id: "MF04-S1", action_type: "communication.send_reminder", action_version: "1.0.0", input_mapping: { task_id: "auto:task_overdue" }, approval_preference: "POLICY_OPTIONAL", on_failure: "HALT" },
-          { step_id: "MF04-S2", action_type: "task.create_teacher_task", action_version: "1.0.0", input_mapping: { task_text: "Seguimiento de entrega pendiente", due_date: "3 days" }, on_failure: "CONTINUE" },
+          { step_id: "MF04-S2", action_type: "task.create_teacher_task", action_version: "1.0.0", input_mapping: { task_text: "Seguimiento de entrega pendiente", due_date: "3 days", course_id: "auto:course", student_id: "auto:student" }, on_failure: "CONTINUE" },
         ]),
         TEACHER_A,
       ]
@@ -111,12 +111,15 @@ describe("MF04 — ciclo del motor con base de datos real", () => {
 
   it("crea un pendiente de seguimiento con plazo a 3 días", async () => {
     const t = await pg.query(
-      `SELECT title, status, due_date::text AS due FROM teacher_tasks WHERE user_id = $1 AND title = 'Seguimiento de entrega pendiente'`,
+      `SELECT title, status, due_date::text AS due, course_id, student_id FROM teacher_tasks WHERE user_id = $1 AND title = 'Seguimiento de entrega pendiente'`,
       [TEACHER_A]
     );
     expect(t.rows).toHaveLength(1);
     expect(t.rows[0].status).toBe("open");
     expect(t.rows[0].due).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // El pendiente queda vinculado al curso y al estudiante de la tarea vencida.
+    expect(t.rows[0].course_id).toBe(ids.courseA);
+    expect(t.rows[0].student_id).toBe(ids.studentA);
   });
 
   it("registra la ejecución completada con sus dos pasos", async () => {
