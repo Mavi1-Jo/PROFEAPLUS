@@ -202,11 +202,10 @@ const KNOWN_LEAKS: Record<string, string[]> = {
     "memoria", "estilo", "revisor pedagógico", "resumen semanal", "documento institucional", "banco de preguntas",
     "recursos", "preparación de prueba: temario", "preparación de prueba: preguntas",
     "planificación: analizar documento", "planificación: materiales de semana",
-    "calificación: título", "calificación: rúbrica",
   ],
-  RUT: ["calificación: título", "calificación: rúbrica"],
-  correo: ["calificación: título", "calificación: rúbrica"],
-  teléfono: ["calificación: título", "calificación: rúbrica"],
+  RUT: [],
+  correo: [],
+  teléfono: [],
 };
 
 const IDENTITY = new RegExp(
