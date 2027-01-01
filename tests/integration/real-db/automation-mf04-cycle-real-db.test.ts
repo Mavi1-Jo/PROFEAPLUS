@@ -111,12 +111,15 @@ describe("MF04 — ciclo del motor con base de datos real", () => {
 
   it("crea un pendiente de seguimiento con plazo a 3 días", async () => {
     const t = await pg.query(
-      `SELECT title, status, due_date::text AS due FROM teacher_tasks WHERE user_id = $1 AND title = 'Seguimiento de entrega pendiente'`,
+      `SELECT title, status, due_date::text AS due, course_id, student_id FROM teacher_tasks WHERE user_id = $1 AND title = 'Seguimiento de entrega pendiente'`,
       [TEACHER_A]
     );
     expect(t.rows).toHaveLength(1);
     expect(t.rows[0].status).toBe("open");
     expect(t.rows[0].due).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // El pendiente queda vinculado al curso y al estudiante de la tarea vencida.
+    expect(t.rows[0].course_id).toBe(ids.courseA);
+    expect(t.rows[0].student_id).toBe(ids.studentA);
   });
 
   it("registra la ejecución completada con sus dos pasos", async () => {

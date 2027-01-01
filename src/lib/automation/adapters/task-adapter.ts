@@ -22,6 +22,13 @@ export function resolveDueDate(value: string | undefined, now: Date = new Date()
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Un 'auto:...' que el evento no pudo resolver llega como texto: se ignora en vez de romper el insert. */
+export function asOptionalUuid(value: unknown): string | null {
+  return typeof value === 'string' && UUID_RE.test(value) ? value : null;
+}
+
 export interface TaskActionInput {
   task_text: string;
   due_date?: string;
@@ -38,7 +45,9 @@ export async function executeTaskActionCommit(
   supabase: SupabaseClient,
   principal: AutomationExecutionPrincipal,
   rawInput: Record<string, unknown>,
-  stepId?: string
+  stepId?: string,
+  /** Curso y estudiante del evento que disparó el flujo; no forman parte de la entrada congelada de la acción. */
+  links?: { course_id?: unknown; student_id?: unknown }
 ): Promise<{ ok: true; data: TaskCommitResult } | { ok: false; error: string }> {
   // 1. Validate inputs strictly against frozen Action Registry schema
   const validation = validateActionInputPayload('task.create_teacher_task', rawInput);
@@ -75,8 +84,8 @@ export async function executeTaskActionCommit(
         priority: input.priority || 'medium',
         title: input.task_text,
         due_date: resolveDueDate(input.due_date),
-        course_id: input.course_id || null,
-        student_id: input.student_id || null,
+        course_id: asOptionalUuid(links?.course_id ?? input.course_id),
+        student_id: asOptionalUuid(links?.student_id ?? input.student_id),
         status: 'open',
         dedupe_key: dedupeKey,
       })
