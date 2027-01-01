@@ -20,12 +20,6 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-// Prueba de rutas sin base de datos: la nomina del docente (filtro de nombres, PROFEA-137) no se consulta aqui.
-vi.mock("@/lib/ai-safety/roster-name-redaction", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/ai-safety/roster-name-redaction")>()),
-  getRosterNameRedactor: async () => (text: string) => text,
-}));
-
 const mockGenerateContent = vi.fn().mockImplementation(async () => ({
   text: "Legacy Gemini mock response",
   usageMetadata: {

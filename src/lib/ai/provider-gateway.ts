@@ -782,9 +782,9 @@ export function assertAiJsonMatchesSchema(text: string, schema: AiGatewayJsonSch
 }
 
 async function loadTeacherRosterNames(userId: string): Promise<RosterNameRow[]> {
-  // Solo en pruebas unitarias sin base de datos configurada (mismo criterio que la resolucion de pais arriba):
-  // en cualquier otro entorno una nomina ilegible bloquea la llamada.
-  if (process.env.NODE_ENV === "test" && !process.env.SUPABASE_SERVICE_ROLE_KEY) return [];
+  // Sin credencial de servicio y fuera de Vercel (pruebas unitarias y maquinas locales sin base de datos) no hay
+  // nomina que consultar. En Vercel la credencial siempre existe, asi que una nomina ilegible bloquea la llamada.
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.VERCEL) return [];
   try {
     const { data, error } = await createServiceClient()
       .from("students")
