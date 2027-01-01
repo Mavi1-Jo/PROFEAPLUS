@@ -12,11 +12,16 @@ export type CourseEvaluationRow = {
 const normalize = (value: string) =>
   value.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
 
+// El contexto del curso se recorta a los 3.000 caracteres: con estos topes por línea,
+// 10 evaluaciones caben completas junto al resumen del curso.
+const MAX_TITLE = 60;
+const MAX_GOALS = 100;
+
 /** Texto libre del docente: se omite si contiene datos sensibles. */
-function safe(value: string | null | undefined): string {
+function safe(value: string | null | undefined, maxLength: number): string {
   if (!value) return "";
   const { safetyResult, safeText } = prepareMonthlyPlanningFreeTextForAi(value);
-  return safetyResult.level === "red" ? "" : (safeText ?? "").slice(0, 160);
+  return safetyResult.level === "red" ? "" : (safeText ?? "").slice(0, maxLength);
 }
 
 /**
@@ -40,8 +45,11 @@ export function buildCourseEvaluationsBlock(
     .map((e) => {
       const [year, month, day] = e.scheduled_date!.split("-");
       const codes = Array.isArray(e.oa_codes) ? e.oa_codes.filter((c) => typeof c === "string") : [];
-      const goals = [safe(codes.join(", ")), safe(e.objective_text)].filter(Boolean).join("; ");
-      return `- ${day}-${month}-${year}: ${safe(e.title) || "Evaluación"}${goals ? ` (objetivos: ${goals})` : ""}`;
+      const goals = [safe(codes.join(", "), MAX_GOALS), safe(e.objective_text, MAX_GOALS)]
+        .filter(Boolean)
+        .join("; ")
+        .slice(0, MAX_GOALS);
+      return `- ${day}-${month}-${year}: ${safe(e.title, MAX_TITLE) || "Evaluación"}${goals ? ` (objetivos: ${goals})` : ""}`;
     });
 
   if (lines.length === 0) return "";

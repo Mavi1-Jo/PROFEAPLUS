@@ -1,6 +1,7 @@
 "use server";
 
 import { getReportGraph } from "@/lib/ai/graph/report/workflow";
+import { FACTS_RULE } from "@/lib/ai/graph/report/nodes";
 import {
   requireCurrentLegalAcceptance,
   isLegalAcceptanceRequiredError,
@@ -108,6 +109,8 @@ Reglas:
 - Redacta en párrafos fluidos (sin encabezados numerados) que cubran: síntesis general, evidencia observada, fortalezas, aspectos a reforzar, acciones sugeridas y seguimiento recomendado.
 - Extensión: 3-5 párrafos.
 - Escribe en español profesional neutro profesional.${modeSuffix}
+
+${FACTS_RULE}
 
 Datos:
 ${contextLines}`;
