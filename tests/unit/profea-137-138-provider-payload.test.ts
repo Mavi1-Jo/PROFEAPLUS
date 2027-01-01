@@ -83,6 +83,9 @@ function client() {
   };
 }
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => client() }));
+// PROFEA-137/144: el gateway lee la nomina del docente (cliente de servicio) para quitar nombres escritos a mano.
+vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-dummy-service-key");
+vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => client() }));
 vi.mock("@/lib/supabase/admin", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   createAdminClient: () => client(),
@@ -198,11 +201,7 @@ async function send(route: string, free: string) {
 
 /** Rutas donde hoy el dato SÍ llega al proveedor (hallazgo, no se corrige en este ticket). */
 const KNOWN_LEAKS: Record<string, string[]> = {
-  nombre: [
-    "memoria", "estilo", "revisor pedagógico", "resumen semanal", "documento institucional", "banco de preguntas",
-    "recursos", "preparación de prueba: temario", "preparación de prueba: preguntas",
-    "planificación: analizar documento", "planificación: materiales de semana",
-  ],
+  nombre: [],
   RUT: [],
   correo: [],
   teléfono: [],

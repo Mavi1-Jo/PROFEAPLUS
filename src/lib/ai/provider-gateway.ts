@@ -59,6 +59,11 @@ import { createHealthTargetKey, type HealthState } from "@/lib/ai-orchestration/
 import { createServiceClient } from "@/lib/supabase/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { runLegacyRouteControls } from "@/lib/ai/legacy-route-controls";
+import {
+  RosterRedactionUnavailableError,
+  getRosterNameRedactor,
+  type RosterNameRow,
+} from "@/lib/ai-safety/roster-name-redaction";
 import { CHEAPEST_GEMINI_MODEL, isDegradedQuotaTierActive } from "@/lib/ai/degraded-tier-context";
 
 export type { TokenMeasurementSource, CostEstimateStatus, AiCostProvenance, AiTrafficClass };
@@ -776,8 +781,44 @@ export function assertAiJsonMatchesSchema(text: string, schema: AiGatewayJsonSch
   if (err) throw new AiGatewayInvalidOutputError(`AI structured output does not match the requested schema: ${err}`);
 }
 
-export async function runAiGateway(request: AiGatewayRequest): Promise<AiGatewayResponse> {
-  validateAiGatewaySafetyMetadata(request);
+async function loadTeacherRosterNames(userId: string): Promise<RosterNameRow[]> {
+  // Sin credencial de servicio y fuera de Vercel (pruebas unitarias y maquinas locales sin base de datos) no hay
+  // nomina que consultar. En Vercel la credencial siempre existe, asi que una nomina ilegible bloquea la llamada.
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY && !process.env.VERCEL) return [];
+  try {
+    const { data, error } = await createServiceClient()
+      .from("students")
+      .select("first_name, last_name")
+      .eq("user_id", userId)
+      .limit(5000);
+    // 22P02: el identificador no es un uuid valido, asi que no puede tener estudiantes (no hay nomina que filtrar).
+    if (error?.code === "22P02") return [];
+    if (error) throw error;
+    return (data ?? []) as RosterNameRow[];
+  } catch {
+    throw new RosterRedactionUnavailableError();
+  }
+}
+
+/**
+ * PROFEA-137/144: ultimo punto antes del proveedor. Un nombre de estudiante escrito a mano en un texto
+ * libre se reemplaza por "[estudiante]". Falla cerrado si no se puede leer la nomina del docente.
+ */
+export async function redactRosterNamesInRequest(request: AiGatewayRequest): Promise<AiGatewayRequest> {
+  const userId = typeof request.userId === "string" ? request.userId.trim() : "";
+  if (!userId) return request;
+  const redact = await getRosterNameRedactor(userId, loadTeacherRosterNames);
+  return {
+    ...request,
+    prompt: typeof request.prompt === "string" ? redact(request.prompt) : request.prompt,
+    systemInstruction: request.systemInstruction ? redact(request.systemInstruction) : request.systemInstruction,
+    content: request.content?.map((part) => (part.type === "text" ? { ...part, text: redact(part.text) } : part)),
+  };
+}
+
+export async function runAiGateway(originalRequest: AiGatewayRequest): Promise<AiGatewayResponse> {
+  validateAiGatewaySafetyMetadata(originalRequest);
+  const request = await redactRosterNamesInRequest(originalRequest);
 
   const runtimeEnv = resolveTrustedRuntimeEnvironment();
   const localHarnessMode = getRuntimeExecutionAuthority();
