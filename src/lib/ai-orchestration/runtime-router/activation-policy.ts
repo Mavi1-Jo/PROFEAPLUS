@@ -14,6 +14,7 @@
  * - Privileged admin-only mutation: append-only audit trail
  */
 
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import crypto from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -271,7 +272,7 @@ export class RuntimeActivationPolicyStore {
         return null;
       } catch (err) {
         if (process.env.NODE_ENV !== "test" && process.env.NEXT_PUBLIC_SUPABASE_URL) {
-          console.warn(`[AIORCH_ACTIVATION_LOAD_FAILED] env=${environment}`, err instanceof Error ? err.message : String(err));
+          console.warn(`[AIORCH_ACTIVATION_LOAD_FAILED] env=${environment}`, safeErrorInfo(err));
         }
         return existing ? existing.policy : null;
       } finally {

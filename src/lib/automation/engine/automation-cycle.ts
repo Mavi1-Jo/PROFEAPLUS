@@ -2,6 +2,7 @@
  * Un ciclo del motor de automatizaciones: emite los eventos que corresponden y procesa la cola.
  * Lo ejecuta la ruta programada /api/cron/automatizaciones (una vez al día) y las pruebas.
  */
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import { SupabaseClient } from '@supabase/supabase-js';
 import { emitOverdueTaskEvents } from './overdue-task-emitter';
 import { processOutboxEventRecord } from './outbox-processor';
@@ -54,7 +55,7 @@ export async function runAutomationCycle(
         p_max_attempts: MAX_ATTEMPTS,
         p_backoff_seconds: BACKOFF_SECONDS,
       });
-      console.error('[AUTOMATION_CYCLE_EVENT_FAILED]', { eventId: event.event_id, message: err instanceof Error ? err.message : 'error' });
+      console.error('[AUTOMATION_CYCLE_EVENT_FAILED]', { eventId: event.event_id, ...safeErrorInfo(err) });
     }
   }
 

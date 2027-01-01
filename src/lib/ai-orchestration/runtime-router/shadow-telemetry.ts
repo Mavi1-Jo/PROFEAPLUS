@@ -11,6 +11,7 @@
  * - SHADOW_TELEMETRY_FAILURE_BREAKS_PRODUCT = False
  */
 
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import type { ShadowTelemetryEvent } from "./types";
 
 const FORBIDDEN_KEY_PATTERNS = [
@@ -112,18 +113,18 @@ export function emitShadowTelemetrySafe(event: ShadowTelemetryEvent): boolean {
         const result = customSink(event);
         if (result && typeof (result as Promise<void>).catch === "function") {
           (result as Promise<void>).catch((sinkErr) => {
-            console.warn("[SHADOW_TELEMETRY_SINK_PROMISE_ERROR]", sinkErr instanceof Error ? sinkErr.message : String(sinkErr));
+            console.warn("[SHADOW_TELEMETRY_SINK_PROMISE_ERROR]", safeErrorInfo(sinkErr));
           });
         }
       } catch (sinkErr) {
-        console.warn("[SHADOW_TELEMETRY_SINK_ERROR]", sinkErr instanceof Error ? sinkErr.message : String(sinkErr));
+        console.warn("[SHADOW_TELEMETRY_SINK_ERROR]", safeErrorInfo(sinkErr));
       }
     }
 
     return true;
   } catch (error) {
     // Non-blocking: failures in telemetry must never break Product execution
-    console.warn("[SHADOW_TELEMETRY_EMIT_FAILED]", error instanceof Error ? error.message : String(error));
+    console.warn("[SHADOW_TELEMETRY_EMIT_FAILED]", safeErrorInfo(error));
     return false;
   }
 }
