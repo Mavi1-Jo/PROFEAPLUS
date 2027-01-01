@@ -34,6 +34,8 @@ const FREE_TEACHER = "00000000-0000-4000-a966-000000000002";
 const FREE_EMAIL = "docente_gratis_e2e@profea.local";
 const PASSWORD = "Password123!";
 const GUARDIAN_PHONE = "56987654321";
+const CRON_SECRET_E2E = "cron-ficticio-solo-para-pruebas";
+const MF04_OVERDUE_TASK = "00000000-0000-4000-a966-000000000901";
 
 let app: ChildProcess | null = null;
 let ai: Server | null = null;
@@ -198,6 +200,8 @@ test.beforeAll(async ({ browser }) => {
     AI_GATEWAY_API_KEY: "clave-simulada-sin-valor",
     GEMINI_API_KEY: "",
     NEXT_TELEMETRY_DISABLED: "1",
+    // Valor ficticio solo para esta prueba: permite llamar a la tarea programada de automatizaciones (MF04).
+    CRON_SECRET: CRON_SECRET_E2E,
     NODE_ENV: "production",
   };
   const build = spawnSync("npm", ["run", "build"], { env, stdio: "pipe", maxBuffer: 64 * 1024 * 1024 });
@@ -387,6 +391,41 @@ test("seguimiento de entregas (MF04): se ve, se simula, se activa y se pausa (pi
   await expect(page.getByText(/activada con éxito/)).toBeVisible({ timeout: 20_000 });
   const activas = await query("SELECT count(*)::int AS n FROM public.automation_definitions WHERE teacher_id = $1 AND status = 'ENABLED'", [TEACHER]);
   expect(activas[0].n).toBe(1);
+
+  // Primer ciclo real (como lo haría la tarea programada): una entrega vencida hace 3 días, con curso y alumno.
+  await query(
+    `INSERT INTO public.teacher_tasks (id, user_id, course_id, student_id, task_type, status, title, due_date, dedupe_key)
+     VALUES ($1, $2, $3, $4, 'manual', 'open', 'Entregar guía de fracciones (prueba MF04)', CURRENT_DATE - 3, 'e2e-mf04-vencida')`,
+    [MF04_OVERDUE_TASK, TEACHER, COURSE, LUCAS]
+  );
+  const ciclo = await fetch(`${BASE}/api/cron/automatizaciones`, { headers: { authorization: `Bearer ${CRON_SECRET_E2E}` } });
+  expect(ciclo.status).toBe(200);
+  await expect
+    .poll(async () => (await query("SELECT 1 FROM public.messages WHERE user_id = $1 AND teacher_task_id = $2", [TEACHER, MF04_OVERDUE_TASK])).length, { timeout: 30_000 })
+    .toBe(1);
+  // Solo un borrador para revisar: nada se envía ni se aprueba solo.
+  const borrador = await query("SELECT draft_status, approved_at, source_type, student_id FROM public.messages WHERE user_id = $1 AND teacher_task_id = $2", [TEACHER, MF04_OVERDUE_TASK]);
+  expect(borrador[0].draft_status).toBe("draft");
+  expect(borrador[0].approved_at).toBeNull();
+  expect(borrador[0].student_id).toBe(LUCAS);
+  // El pendiente de seguimiento queda con el curso y el alumno de la entrega vencida.
+  const seguimiento = await query("SELECT course_id, student_id FROM public.teacher_tasks WHERE user_id = $1 AND title = 'Seguimiento de entrega pendiente'", [TEACHER]);
+  expect(seguimiento.length).toBeGreaterThanOrEqual(1);
+  expect(seguimiento.filter((t) => t.course_id === COURSE && t.student_id === LUCAS).length).toBe(seguimiento.length);
+
+  // Lo que ve la docente: el pendiente con su alumno y el borrador en Comunicaciones.
+  await abrir(page, `${BASE}/app/pendientes`);
+  await expect(page.getByText("Seguimiento de entrega pendiente")).toBeVisible();
+  await expect(page.locator("div").filter({ hasText: "Seguimiento de entrega pendiente" }).filter({ hasText: /Lucas/ }).last()).toBeVisible();
+  await shot(page, "f4-seguimiento-entregas-pendiente-con-alumno");
+  await abrir(page, `${BASE}/app/comunicaciones`);
+  await expect(page.getByText("Origen: Pendiente").first()).toBeVisible();
+  await expect(page.getByText("Borrador", { exact: true }).first()).toBeVisible();
+  await shot(page, "f5-seguimiento-entregas-borrador-en-comunicaciones");
+  // Dejar todo como estaba para las pruebas siguientes.
+  await query("DELETE FROM public.messages WHERE user_id = $1 AND teacher_task_id = $2", [TEACHER, MF04_OVERDUE_TASK]);
+  await query("DELETE FROM public.teacher_tasks WHERE user_id = $1 AND id = $2 OR (user_id = $1 AND title = 'Seguimiento de entrega pendiente')", [TEACHER, MF04_OVERDUE_TASK]);
+  await abrir(page, `${BASE}/app/automatizaciones`);
 
   // Pausar desde "Mis Flujos" y dejar todo como estaba para las pruebas siguientes.
   await page.getByTestId("tab-active").click();
