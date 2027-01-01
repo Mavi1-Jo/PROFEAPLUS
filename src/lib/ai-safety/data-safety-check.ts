@@ -20,6 +20,7 @@ export type DataSafetyFinding = {
 };
 
 import { SafetyBlockReason, getSafetyBlockCopy } from "./safety-block-copy";
+import { redactPrivatePii } from "@/lib/multimodal/pii-redactor";
 
 export type DataSafetyCheckResult = {
   level: DataSafetyLevel;
@@ -33,6 +34,17 @@ export type DataSafetyCheckResult = {
 const RUT_REGEX = /\b\d{1,2}\.?\d{3}\.?\d{3}[-][0-9kK]\b/;
 const EMAIL_REGEX = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
 const PHONE_REGEX = /(\+?56\s*9|0?9)\s*\d{4}\s*\d{4}\b/;
+
+// PROFEA-145: diagnosticos y condiciones dichos sobre una persona. Solo en contexto personal (tiene, padece,
+// sufre de, presenta, diagnosticado con, en tratamiento por...) para no bloquear una clase sobre el tema.
+const HEALTH_TERMS =
+  "epilepsia|asma|diabetes|c[aá]ncer|leucemia|autismo|espectro\\s+autista|asperger|dislexia|discalculia|disgraf[ií]a|d[eé]ficit\\s+atencional|d[eé]ficit\\s+de\\s+atenci[oó]n|hiperactividad|s[ií]ndrome\\s+de\\s+down|discapacidad\\s+(?:intelectual|cognitiva|auditiva|visual|motora)|esquizofrenia|bipolar|anorexia|bulimia|tics?|alergia\\s+severa|cardiopat[ií]a|fibrosis\\s+qu[ií]stica|par[aá]lisis\\s+cerebral|retraso\\s+del\\s+desarrollo";
+const PERSONAL_HEALTH_REGEX = new RegExp(
+  `(?:\\b(?:tiene|tienen|padece|padecen|sufre|sufren|presenta|presentan|diagnosticad[oa]s?\\s+con|diagnosticad[oa]s?\\s+de|en\\s+tratamiento\\s+(?:por|de)|tratamiento\\s+(?:psicol[oó]gico|psiqui[aá]trico|neurol[oó]gico)|terapia\\s+(?:psicol[oó]gica|psiqui[aá]trica|ocupacional|fonoaudiol[oó]gica)|lo\\s+atiende\\s+(?:un|una)\\s+\\w+\\s+por)\\s+(?:de\\s+|un\\s+|una\\s+)?(?:${HEALTH_TERMS})\\b|\\b(?:${HEALTH_TERMS})\\s+diagnosticad[oa]s?\\b|\\b(?:tratamiento|terapia)\\s+(?:psicol[oó]gic[oa]|psiqui[aá]trico|psiqui[aá]trica|neurol[oó]gico|neurol[oó]gica|ocupacional|fonoaudiol[oó]gica)\\b|\\bneur[oó]log[oa]\\b|\\bpsiquiatra\\b)`,
+  "i"
+);
+const JUDICIAL_REGEX =
+  /(?:^|\W)(?:orden\s+de\s+alejamiento|medida\s+cautelar|antecedentes\s+penales|causa\s+judicial|causa\s+penal|libertad\s+vigilada|est[aá]\s+(?:preso|presa|detenid[oa]|privad[oa]\s+de\s+libertad)|en\s+la\s+c[aá]rcel|viol(?:ó|o)\s+a|denuncia\s+por\s+(?:maltrato|abuso|violencia))(?:$|\W)/i;
 
 export function checkFreeTextDataSafety(
   text?: string | null,
@@ -86,6 +98,19 @@ export function checkFreeTextDataSafety(
       findings.push({ type: "health_or_diagnosis", level: "red", label: "Salud/Diagnóstico", matchedPattern: kw });
       level = "red";
     }
+  }
+
+  // 11.2b PROFEA-145: salud dicha sobre una persona ("tiene epilepsia", "sufre de asma") y diagnosticos
+  // de aprendizaje, aunque no use una palabra de la lista anterior. No bloquea el tema en un texto curricular.
+  if (PERSONAL_HEALTH_REGEX.test(lowerText) && !findings.some((f) => f.type === "health_or_diagnosis")) {
+    findings.push({ type: "health_or_diagnosis", level: "red", label: "Salud/Diagnóstico", matchedPattern: "personal_health" });
+    level = "red";
+  }
+
+  // 11.2c PROFEA-145: antecedentes judiciales sin necesidad de nombrar a la familia.
+  if (JUDICIAL_REGEX.test(lowerText) && !findings.some((f) => f.type === "family_sensitive" && f.level === "red")) {
+    findings.push({ type: "family_sensitive", level: "red", label: "Antecedentes judiciales", matchedPattern: "judicial" });
+    level = "red";
   }
 
   // 11.3 Familia sensible
@@ -179,6 +204,16 @@ export function sanitizeFreeTextForAi(text?: string | null, maxLength = 2000): s
 
   const nameIntroRegex1 = /\b([Ee]l alumno|[Ll]a alumna|[Ee]l estudiante|[Ll]a estudiante)\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)/g;
   clean = clean.replace(nameIntroRegex1, "$1");
+
+  // PROFEA-145: nombres sin etiqueta en contexto personal, direcciones y fechas de nacimiento.
+  if (clean.length > 0) {
+    try {
+      clean = redactPrivatePii({ text: clean, options: { redactRut: false, redactEmail: false, redactPhone: false } }).sanitizedText;
+    } catch {
+      // Texto no tratable: no se envia sin revisar.
+      return undefined;
+    }
+  }
 
   return clean;
 }
