@@ -98,4 +98,16 @@ describe("el gateway aplica el filtro antes del proveedor", () => {
       redactRosterNamesInRequest({ operation: "report_generate", userId: "u9", prompt: "Zacarias Quilodran" } as never)
     ).rejects.toThrow(/No pudimos verificar los datos de los estudiantes/);
   });
+
+  it("un identificador que no es uuid no tiene nómina: no bloquea ni filtra", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-dummy-service-key");
+    vi.doMock("@/lib/supabase/service", () => ({
+      createServiceClient: () => ({
+        from: () => ({ select: () => ({ eq: () => ({ limit: async () => ({ data: null, error: { code: "22P02", message: "invalid input syntax for type uuid" } }) }) }) }),
+      }),
+    }));
+    const { redactRosterNamesInRequest } = await import("@/lib/ai/provider-gateway");
+    const out = await redactRosterNamesInRequest({ operation: "report_generate", userId: "user-1", prompt: "Hola" } as never);
+    expect(out.prompt).toBe("Hola");
+  });
 });

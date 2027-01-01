@@ -791,6 +791,8 @@ async function loadTeacherRosterNames(userId: string): Promise<RosterNameRow[]> 
       .select("first_name, last_name")
       .eq("user_id", userId)
       .limit(5000);
+    // 22P02: el identificador no es un uuid valido, asi que no puede tener estudiantes (no hay nomina que filtrar).
+    if (error?.code === "22P02") return [];
     if (error) throw error;
     return (data ?? []) as RosterNameRow[];
   } catch {
