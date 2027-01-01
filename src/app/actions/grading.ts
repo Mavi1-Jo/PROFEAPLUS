@@ -301,10 +301,17 @@ export async function* runGradingAgent(
         return;
       }
 
+      // PROFEA-137: el título y la rúbrica también viajan al proveedor; mismo filtro que la respuesta.
+      const redact = (text: string) => (text ? redactPrivatePii({ text, rosterAliases }).sanitizedText : text);
+
       const terminalPayload = {
-        title: title || "Evaluación",
-        courseLevel: courseLevel || "",
-        rubricCriteria: rubricCriteria || [],
+        title: redact(title) || "Evaluación",
+        courseLevel: redact(courseLevel || ""),
+        rubricCriteria: (rubricCriteria || []).map((c) => ({
+          ...c,
+          name: redact(c.name),
+          description: redact(c.description),
+        })),
         studentResponse: `[INSTRUCCIONES DE SEGURIDAD APLICADAS:\n${safeContext.safePromptContext}]\n\nRESPUESTA DEL ESTUDIANTE:\n${safeContext.sanitizedStudentResponse}`,
         teacherReviewRequired: true,
       };
