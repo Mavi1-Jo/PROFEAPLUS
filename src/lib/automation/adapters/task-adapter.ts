@@ -45,7 +45,9 @@ export async function executeTaskActionCommit(
   supabase: SupabaseClient,
   principal: AutomationExecutionPrincipal,
   rawInput: Record<string, unknown>,
-  stepId?: string
+  stepId?: string,
+  /** Curso y estudiante del evento que disparó el flujo; no forman parte de la entrada congelada de la acción. */
+  links?: { course_id?: unknown; student_id?: unknown }
 ): Promise<{ ok: true; data: TaskCommitResult } | { ok: false; error: string }> {
   // 1. Validate inputs strictly against frozen Action Registry schema
   const validation = validateActionInputPayload('task.create_teacher_task', rawInput);
@@ -82,8 +84,8 @@ export async function executeTaskActionCommit(
         priority: input.priority || 'medium',
         title: input.task_text,
         due_date: resolveDueDate(input.due_date),
-        course_id: asOptionalUuid(input.course_id),
-        student_id: asOptionalUuid(input.student_id),
+        course_id: asOptionalUuid(links?.course_id ?? input.course_id),
+        student_id: asOptionalUuid(links?.student_id ?? input.student_id),
         status: 'open',
         dedupe_key: dedupeKey,
       })

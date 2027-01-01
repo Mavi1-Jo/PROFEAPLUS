@@ -279,7 +279,9 @@ export async function processOutboxEventRecord(
           supabase,
           principal,
           stepInputs,
-          `${step.step_id}:${eventId}`
+          `${step.step_id}:${eventId}`,
+          // El pendiente queda asociado al curso y al estudiante de la tarea vencida.
+          { course_id: referenceIds.course_id, student_id: referenceIds.student_id }
         );
 
         if (commitRes.ok) {

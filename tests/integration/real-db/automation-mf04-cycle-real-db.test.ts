@@ -72,7 +72,7 @@ describe("MF04 — ciclo del motor con base de datos real", () => {
         JSON.stringify({ node_type: "GROUP", operator: "AND", children: [] }),
         JSON.stringify([
           { step_id: "MF04-S1", action_type: "communication.send_reminder", action_version: "1.0.0", input_mapping: { task_id: "auto:task_overdue" }, approval_preference: "POLICY_OPTIONAL", on_failure: "HALT" },
-          { step_id: "MF04-S2", action_type: "task.create_teacher_task", action_version: "1.0.0", input_mapping: { task_text: "Seguimiento de entrega pendiente", due_date: "3 days", course_id: "auto:course", student_id: "auto:student" }, on_failure: "CONTINUE" },
+          { step_id: "MF04-S2", action_type: "task.create_teacher_task", action_version: "1.0.0", input_mapping: { task_text: "Seguimiento de entrega pendiente", due_date: "3 days" }, on_failure: "CONTINUE" },
         ]),
         TEACHER_A,
       ]
