@@ -1,5 +1,6 @@
 "use server";
 
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import { createClient } from "@/lib/supabase/server";
 import { recordAllCanonicalLegalAcceptances } from "@/lib/legal/canonical-legal-writer";
 
@@ -51,10 +52,7 @@ export async function acceptAllCurrentLegalDocuments(
     await recordAllCanonicalLegalAcceptances(user.id, "reacceptance");
     return { success: true };
   } catch (err) {
-    console.error(
-      "[ACCEPT_ALL_LEGAL_ERROR]",
-      err instanceof Error ? err.message : "unknown"
-    );
+    console.error("[ACCEPT_ALL_LEGAL_ERROR]", safeErrorInfo(err));
     return { error: GENERIC_LEGAL_ERROR };
   }
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -205,7 +206,7 @@ export async function signup(formData: FormData) {
       try {
         await recordAllCanonicalLegalAcceptances(data.user.id, "signup");
       } catch (writeErr) {
-        console.error("[SIGNUP_CANONICAL_WRITE_FAILED]", writeErr instanceof Error ? writeErr.message : "unknown");
+        console.error("[SIGNUP_CANONICAL_WRITE_FAILED]", safeErrorInfo(writeErr));
         return { info: "confirm_email" as const, canonicalPending: true };
       }
     }

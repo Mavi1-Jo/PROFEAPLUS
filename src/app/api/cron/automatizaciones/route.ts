@@ -1,3 +1,4 @@
+import { safeErrorInfo } from "@/lib/ai/user-facing-error";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { timingSafeStringEqual } from "@/lib/timing-safe-equal";
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
     const result = await runAutomationCycle(createServiceClient());
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
-    console.error("[CRON_AUTOMATIONS_FAILED]", err instanceof Error ? err.message : "error");
+    console.error("[CRON_AUTOMATIONS_FAILED]", safeErrorInfo(err));
     return NextResponse.json({ ok: false, error: "cycle_failed" }, { status: 500 });
   }
 }

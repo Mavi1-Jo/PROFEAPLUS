@@ -259,7 +259,7 @@ export async function importGradesBulk(
 
     if (error) {
       // PROFEA-100: el mensaje de la base está en inglés y es técnico; el docente ve un texto claro.
-      console.error("[bulk-grades] RPC import_evaluation_grades_bulk falló:", error.message);
+      console.error("[bulk-grades] RPC import_evaluation_grades_bulk falló:", error.code ?? "sin-codigo");
       return {
         success: false,
         importedCount: 0,

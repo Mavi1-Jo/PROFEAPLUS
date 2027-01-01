@@ -44,7 +44,7 @@ describe("PROFEA-723 errores seguros de persistencia legal", () => {
     expect(JSON.stringify(r)).not.toMatch(/constraint|pkey|violates|canonical_legal/i);
     expect(r).not.toHaveProperty("success");
     expect(r).toHaveProperty("canonicalPending", true);
-    expect(console.error).toHaveBeenCalledWith("[SIGNUP_CANONICAL_WRITE_FAILED]", expect.any(String));
+    expect(console.error).toHaveBeenCalledWith("[SIGNUP_CANONICAL_WRITE_FAILED]", { name: "Error" });
   });
 
   it("sin sesion inmediata (confirmacion de correo) no se escribe aceptacion canonica ni se declara exito", async () => {
